@@ -2,7 +2,7 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import {
-	averageRating,
+	calculateAverageRating,
 	calculateRatio,
 	formatInsightSemester,
 	formatRating,
@@ -87,7 +87,7 @@ function RatingSegment({
 	);
 }
 
-function shareByChannel(entries: readonly FeedbackEntry[]) {
+function countChannelAnswers(entries: readonly FeedbackEntry[]) {
 	const answered = entries.reduce((total, entry) => total + entry.answered, 0);
 	const counts = new Map<string, number>();
 	for (const entry of entries) {
@@ -101,7 +101,7 @@ function shareByChannel(entries: readonly FeedbackEntry[]) {
 type Participation = StudentData["participation"][number];
 type TrendColumns = ReturnType<typeof buildTrendColumns>;
 
-function repeatShare(entry: { students: number; repeaters: number }) {
+function calculateRepeatShare(entry: { students: number; repeaters: number }) {
 	return calculateRatio(entry.repeaters, entry.students);
 }
 
@@ -135,7 +135,7 @@ function buildParticipationTrends(
 				color: PRIMARY_SERIES_COLOR,
 				values: columns.map((column) => {
 					const entry = byCode.get(column.code);
-					const share = entry ? repeatShare(entry) : null;
+					const share = entry ? calculateRepeatShare(entry) : null;
 					return share === null ? null : share * 100;
 				}),
 			},
@@ -145,8 +145,8 @@ function buildParticipationTrends(
 			return entry ? `${entry.repeaters} av ${entry.students} studenter` : null;
 		}),
 		lastYear:
-			lastYear && repeatShare(lastYear) !== null
-				? { value: (repeatShare(lastYear) as number) * 100, name: lastYear.code }
+			lastYear && calculateRepeatShare(lastYear) !== null
+				? { value: (calculateRepeatShare(lastYear) as number) * 100, name: lastYear.code }
 				: null,
 	};
 
@@ -181,7 +181,7 @@ function buildParticipationTrends(
 	return { distinct, repeat, arrivals };
 }
 
-function workShare(entry: { workYes: number; workAnswers: number } | undefined) {
+function calculateWorkShare(entry: { workYes: number; workAnswers: number } | undefined) {
 	const share = entry ? calculateRatio(entry.workYes, entry.workAnswers) : null;
 	return share === null ? null : share * 100;
 }
@@ -199,7 +199,7 @@ function buildFeedbackTrends(
 				key: "work",
 				name: "Kunne tenkt seg å jobbe der",
 				color: PRIMARY_SERIES_COLOR,
-				values: columns.map((column) => workShare(feedbackByCode.get(column.code))),
+				values: columns.map((column) => calculateWorkShare(feedbackByCode.get(column.code))),
 			},
 		],
 		bases: columns.map((column) => {
@@ -207,10 +207,10 @@ function buildFeedbackTrends(
 			return entry && entry.workAnswers > 0 ? `${formatCount(entry.workAnswers)} svar` : null;
 		}),
 		lastYear:
-			workShare(feedbackLastYear ?? undefined) === null
+			calculateWorkShare(feedbackLastYear ?? undefined) === null
 				? null
 				: {
-						value: workShare(feedbackLastYear ?? undefined) as number,
+						value: calculateWorkShare(feedbackLastYear ?? undefined) as number,
 						name: feedbackLastYear?.code ?? "",
 					},
 	};
@@ -224,7 +224,7 @@ function buildFeedbackTrends(
 				color: PRIMARY_SERIES_COLOR,
 				values: columns.map((column) => {
 					const entry = feedbackByCode.get(column.code);
-					return entry ? averageRating(entry.ratings) : null;
+					return entry ? calculateAverageRating(entry.ratings) : null;
 				}),
 			},
 		],
@@ -237,9 +237,9 @@ function buildFeedbackTrends(
 				: `${formatCount(answers)} svar fra ${entry.events} arrangementer`;
 		}),
 		lastYear:
-			feedbackLastYear && averageRating(feedbackLastYear.ratings) !== null
+			feedbackLastYear && calculateAverageRating(feedbackLastYear.ratings) !== null
 				? {
-						value: averageRating(feedbackLastYear.ratings) as number,
+						value: calculateAverageRating(feedbackLastYear.ratings) as number,
 						name: feedbackLastYear.code,
 					}
 				: null,
@@ -269,7 +269,7 @@ const prikkMeasure: ShareMeasure = {
 	base: (entry) => entry.registered,
 };
 
-function groupReachRows(
+function collectReachRows(
 	reach: StudentData["reach"],
 	key: "cohort" | "program",
 	measure: ShareMeasure,
@@ -287,7 +287,7 @@ function groupReachRows(
 	return rows;
 }
 
-function shareBreakdown(
+function buildReachBreakdown(
 	key: string,
 	title: string,
 	measure: ShareMeasure,
@@ -445,8 +445,8 @@ function buildChannelBreakdown(
 		scope === "all"
 			? feedback.slice(-8, -4)
 			: feedback.filter((entry) => entry.code === getPreviousYearCode(formatSemesterCode(scope)));
-	const now = shareByChannel(nowEntries);
-	const previousShares = shareByChannel(beforeEntries);
+	const now = countChannelAnswers(nowEntries);
+	const previousShares = countChannelAnswers(beforeEntries);
 	const channelLabels = [...now.counts.keys()]
 		.sort((a, b) => (now.counts.get(b) ?? 0) - (now.counts.get(a) ?? 0))
 		.slice(0, 8);
@@ -541,7 +541,7 @@ function buildSatisfactionBreakdown(
 	}
 	const productSatisfaction = [...productRatings]
 		.flatMap(([product, counts]) => {
-			const average = averageRating(counts);
+			const average = calculateAverageRating(counts);
 			return average === null
 				? []
 				: [{ product, average, answers: counts.reduce((total, count) => total + count, 0) }];
@@ -608,7 +608,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const hasSatisfaction = satisfaction.series[0]?.values.some((value) => value !== null);
 
 	const reachScope = scope !== "all" && isSameSemester(scope, open);
-	const cohortRows = groupReachRows(data.reach, "cohort", reachMeasure, null);
+	const cohortRows = collectReachRows(data.reach, "cohort", reachMeasure, null);
 	const chosenKull = params.get("kull");
 	const kull = chosenKull !== null && cohortRows.has(chosenKull) ? chosenKull : null;
 	const kullSelect = (
@@ -689,18 +689,18 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 	const items = [
 		...(reachScope
 			? [
-					shareBreakdown("kull", "Hvilke kull når vi?", reachMeasure, cohortRows),
-					shareBreakdown(
+					buildReachBreakdown("kull", "Hvilke kull når vi?", reachMeasure, cohortRows),
+					buildReachBreakdown(
 						"kullPrikk",
 						"Hvilke kull får prikk?",
 						prikkMeasure,
-						groupReachRows(data.reach, "cohort", prikkMeasure, null),
+						collectReachRows(data.reach, "cohort", prikkMeasure, null),
 					),
-					shareBreakdown(
+					buildReachBreakdown(
 						"programPrikk",
 						"Hvilke studieprogram får prikk?",
 						prikkMeasure,
-						groupReachRows(data.reach, "program", prikkMeasure, kull),
+						collectReachRows(data.reach, "program", prikkMeasure, kull),
 						kullSelect,
 						kull !== null,
 					),

@@ -24,7 +24,7 @@ import {
 } from "@workspace/ui/components/table";
 import { useQuery } from "convex/react";
 import { STATS_CELL, STATS_HEAD } from "@/components/common/table-classes";
-import { followUpNote, type UnregisterLog } from "./engagement-format";
+import { formatFollowUpNote, type UnregisterLog } from "./engagement-format";
 
 type LogEntry = UnregisterLog["entries"][number];
 
@@ -73,7 +73,7 @@ export function UnregisterLogDialog({
 	onOpenChange: (open: boolean) => void;
 }>) {
 	const log = useQuery(api.engagement.queries.unregisterLog, open ? { eventId } : "skip");
-	const note = log ? followUpNote(log) : null;
+	const note = log ? formatFollowUpNote(log) : null;
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>

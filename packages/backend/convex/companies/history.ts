@@ -121,19 +121,19 @@ async function loadEventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise
 	return histories.flat();
 }
 
-function orderDateLabel(order: Doc<"jobListingOrders">) {
+function getOrderDateLabel(order: Doc<"jobListingOrders">) {
 	if (order.decidedAt) return "Avgjort";
 	if (order.confirmedAt) return "Bekreftet";
 	return "Registrert";
 }
 
-function orderHistory(orders: Doc<"jobListingOrders">[]): TimelineItem[] {
+function buildOrderHistory(orders: Doc<"jobListingOrders">[]): TimelineItem[] {
 	return orders.map((order) => ({
 		id: `order-${order._id}`,
 		at: order.decidedAt ?? order.confirmedAt ?? order._creationTime,
 		label: `Annonsekjøp ${order.reference}: ${order.productName}`,
 		detail: `${orderStatusLabels[order.status]} · ${order.quantity} ${order.quantity === 1 ? "annonse" : "annonser"}`,
-		dateLabel: orderDateLabel(order),
+		dateLabel: getOrderDateLabel(order),
 	}));
 }
 
@@ -164,7 +164,10 @@ async function loadListingHistory(
 	return entries.flat();
 }
 
-async function invoiceHistory(ctx: QueryCtx, sources: InvoiceSource[]): Promise<TimelineItem[]> {
+async function loadInvoiceHistory(
+	ctx: QueryCtx,
+	sources: InvoiceSource[],
+): Promise<TimelineItem[]> {
 	const entries = await Promise.all(
 		sources.map(async (source): Promise<TimelineItem[]> => {
 			const invoice = await findInvoice(ctx, source);
@@ -185,7 +188,7 @@ async function invoiceHistory(ctx: QueryCtx, sources: InvoiceSource[]): Promise<
 	return entries.flat();
 }
 
-function requestHistory(requests: Doc<"companyUpdateRequests">[]): TimelineItem[] {
+function buildRequestHistory(requests: Doc<"companyUpdateRequests">[]): TimelineItem[] {
 	return requests.map((request) => ({
 		id: `request-${request._id}`,
 		at: request.decidedAt ?? request._creationTime,
@@ -250,10 +253,10 @@ export const getHistory = query({
 			{ id: `company-${companyId}`, at: company._creationTime, label: "Bedrift registrert" },
 			...(await loadApplicationHistory(ctx, applications)),
 			...(await loadEventHistory(ctx, events)),
-			...orderHistory(orders),
-			...(await invoiceHistory(ctx, invoiceSources)),
+			...buildOrderHistory(orders),
+			...(await loadInvoiceHistory(ctx, invoiceSources)),
 			...(await loadListingHistory(ctx, listings, new Set(orders.map((order) => order._id)))),
-			...requestHistory(requests),
+			...buildRequestHistory(requests),
 		];
 		timeline.sort((a, b) => b.at - a.at);
 		return timeline.slice(0, 200);

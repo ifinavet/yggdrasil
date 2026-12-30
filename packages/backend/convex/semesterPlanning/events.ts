@@ -46,7 +46,7 @@ import { listSemesterEvents, requireSemester } from "./semesters/helper";
 
 const PLACEHOLDER = EVENT_TEXT_PLACEHOLDER;
 
-const invoiceSource = (application: Doc<"companyApplications">) => ({
+const buildInvoiceSource = (application: Doc<"companyApplications">) => ({
 	kind: "companyApplication" as const,
 	applicationId: application._id,
 });
@@ -58,7 +58,7 @@ export async function syncEventInvoice(
 	eventStart: number,
 	options?: { newEvent: true },
 ): Promise<void> {
-	const source = invoiceSource(application);
+	const source = buildInvoiceSource(application);
 	const status = getSponsorStatus(await ctx.db.get(hostingCompany), eventStart);
 	if (status === "exempt") {
 		await exemptInvoice(ctx, source, eventStart, options);
@@ -220,8 +220,8 @@ export async function detachEvent(
 		.query("feedbackCampaigns")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 		.first();
-	const invoice = await findInvoice(ctx, invoiceSource(application));
-	await cancelInvoice(ctx, invoiceSource(application));
+	const invoice = await findInvoice(ctx, buildInvoiceSource(application));
+	await cancelInvoice(ctx, buildInvoiceSource(application));
 	if (campaign) return null;
 
 	const semester = await ctx.db.get(application.semesterId);

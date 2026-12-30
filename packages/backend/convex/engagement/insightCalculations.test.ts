@@ -13,6 +13,7 @@ import {
 	calculateSemesterValues,
 	collectFirstTimers,
 	collectSemesterStarts,
+	countRepeatNoShows,
 	countRepeatPrikk,
 	countSemesterPrikker,
 	countStudents,
@@ -33,7 +34,6 @@ import {
 	listOffers,
 	parseSemesterCode,
 	poolAttendanceByBucket,
-	repeatNoShows,
 	sampleEvenPoints,
 	tallyReminder,
 	tallySeats,
@@ -476,7 +476,7 @@ describe("students", () => {
 	});
 
 	it("finds no-shows from students who had an earlier no-show", () => {
-		const result = repeatNoShows([
+		const result = countRepeatNoShows([
 			{ start: 3, registrants: ["a", "b"], noShowUsers: ["a"] },
 			{ start: 1, registrants: ["a", "c"], noShowUsers: ["a", "c"] },
 			{ start: 2, registrants: ["a", "b"], noShowUsers: [] },

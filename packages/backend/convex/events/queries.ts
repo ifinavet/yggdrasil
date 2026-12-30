@@ -71,11 +71,11 @@ export const getUpcoming = query({
 			.order("asc")
 			.take(n);
 
-		return withHostingCompanyLogo(ctx, events);
+		return attachHostingCompany(ctx, events);
 	},
 });
 
-async function withHostingCompanyLogo(ctx: QueryCtx, events: Doc<"events">[]) {
+async function attachHostingCompany(ctx: QueryCtx, events: Doc<"events">[]) {
 	const loadCompany = createCompanyLoader(ctx);
 	return Promise.all(
 		events.map(async (event) => {
@@ -192,7 +192,7 @@ export const getCurrentSemester = query({
 		});
 
 		const [eventsWithLogo, participationCounts] = await Promise.all([
-			withHostingCompanyLogo(ctx, filteredEvents),
+			attachHostingCompany(ctx, filteredEvents),
 			Promise.all(
 				filteredEvents.map(async (event) => {
 					const registrations = await ctx.db

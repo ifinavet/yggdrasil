@@ -25,7 +25,7 @@ function isWithinStorageLimit(blob: Blob): boolean {
 	return blob.size <= LOGO_MAX_BYTES;
 }
 
-function displaySize(image: ImageData): Readonly<{ width: number; height: number }> | null {
+function calculateDisplaySize(image: ImageData): Readonly<{ width: number; height: number }> | null {
 	const longestEdge = Math.max(image.width, image.height);
 	if (longestEdge <= LOGO_MAX_EDGE_PX) return null;
 	const scale = LOGO_MAX_EDGE_PX / longestEdge;
@@ -51,7 +51,7 @@ async function compressRaster(
 	const lossless = findSmallestBlob([file, ...(await codecs.encodeLossless(image))]);
 	if (isWithinStorageLimit(lossless)) return lossless;
 
-	const target = displaySize(image);
+	const target = calculateDisplaySize(image);
 	if (!target) throw new LogoCompressionError(LOGO_MESSAGES.notCompressible);
 	const downscaled = await codecs.resize(image, target.width, target.height);
 	const fallback = findSmallestBlob(await codecs.encodeLossless(downscaled));

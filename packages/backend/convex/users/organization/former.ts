@@ -6,7 +6,7 @@ import { purge, withDeleted } from "../../deletions/database";
 import { internalMutation, type MutationCtx, type QueryCtx, query } from "../../functions";
 import { findUserAccount, findUsersByEmail } from "../../iam/accounts";
 import { findInternalByUser } from "./helper";
-import { groupName } from "./membership";
+import { findGroupName } from "./membership";
 
 const MAX_LISTED = 200;
 const PURGE_BATCH = 200;
@@ -37,7 +37,7 @@ export const list = query({
 					lastName: user.lastName,
 					workspaceEmail: account?.workspaceEmail ?? user.email,
 					uioEmail: account?.uioEmail,
-					group: await groupName(ctx, row),
+					group: await findGroupName(ctx, row),
 					removedAt: deletedAt,
 				};
 			}),

@@ -11,7 +11,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { linkClass } from "@/components/form-controls";
-import { compactDateList, formatBillingLines } from "@/lib/company-application-format";
+import { formatBillingLines, formatDateList } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
 const ROWS = COPY.receipt.rows;
@@ -62,7 +62,7 @@ export function ApplicationReceipt({ receipt }: Readonly<{ receipt: Receipt }>) 
 					<Row label={ROWS.students}>
 						{formatStudentRange(receipt.minStudents, receipt.maxStudents)}
 					</Row>
-					<Row label={ROWS.dates}>{compactDateList(receipt.availableDates)}</Row>
+					<Row label={ROWS.dates}>{formatDateList(receipt.availableDates)}</Row>
 					<Row label={ROWS.venue}>{VENUE_LABELS[receipt.venue]}</Row>
 					<Row label={ROWS.escape}>{ESCAPE_LABELS[receipt.wantsToUseEscape]}</Row>
 					<Row label={ROWS.invoice}>

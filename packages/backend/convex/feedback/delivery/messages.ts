@@ -4,7 +4,7 @@ import { getFeedbackRoundTime } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { recordReminderSent } from "../../events/reminders/delivery";
+import { markReminderSent } from "../../events/reminders/delivery";
 import { formatFeedbackSentText, reportSentText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../../functions";
@@ -193,7 +193,7 @@ export const onEmailEvent = internalMutation({
 			})
 		)
 			return;
-		if (await recordReminderSent(ctx, id, event.type)) return;
+		if (await markReminderSent(ctx, id, event.type)) return;
 		const delivery = await ctx.db
 			.query("feedbackDeliveries")
 			.withIndex("by_emailId", (index) => index.eq("emailId", id))

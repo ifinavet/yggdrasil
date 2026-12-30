@@ -193,7 +193,7 @@ describe("cancelInterviewByBoard", () => {
 describe("closePeriod", () => {
 	const COUNTS = { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 };
 
-	async function closeFixture() {
+	async function createCloseFixture() {
 		const fixture = await createApplicationFixture();
 		const { t, adminClient, periodId, applicationId } = fixture;
 		await insertInterview(t, periodId, applicationId, { publishedAt: Date.now() });
@@ -210,7 +210,7 @@ describe("closePeriod", () => {
 	}
 
 	it("refuses to close when an address changed after the review", async () => {
-		const { t, applicant, periodId, review, close } = await closeFixture();
+		const { t, applicant, periodId, review, close } = await createCloseFixture();
 		const reviewed = await review();
 		await t.run((ctx) => ctx.db.patch(applicant._id, { email: CHANGED }));
 		await expect(close(reviewed)).rejects.toThrow("Kontroller kandidatene");
@@ -224,7 +224,7 @@ describe("closePeriod", () => {
 	});
 
 	it("holds a queued cancellation when the address changes before sending", async () => {
-		const { t, admin, applicant, applicationId, review, close } = await closeFixture();
+		const { t, admin, applicant, applicationId, review, close } = await createCloseFixture();
 		await t.run(async (ctx) => {
 			const interview = await findCurrentInterview(ctx, applicationId);
 			if (!interview) throw new Error("Expected an interview");
@@ -255,7 +255,7 @@ describe("closePeriod", () => {
 	});
 
 	it("closes without emailing a deleted applicant", async () => {
-		const { t, applicant, review, close } = await closeFixture();
+		const { t, applicant, review, close } = await createCloseFixture();
 		await t.run((ctx) => ctx.db.patch(applicant._id, { deleted: true }));
 		await close(await review());
 		const [operation] = await t.run((ctx) => loadOperations(ctx));
@@ -264,7 +264,7 @@ describe("closePeriod", () => {
 	});
 
 	async function createExpiredFixture() {
-		const fixture = await closeFixture();
+		const fixture = await createCloseFixture();
 		const { t, admin, periodId, applicationId } = fixture;
 		const interviewId = await t.run(async (ctx) => {
 			const interview = await findCurrentInterview(ctx, applicationId);

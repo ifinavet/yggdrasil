@@ -20,7 +20,12 @@ type DriveFile = {
 	content?: string | Uint8Array;
 };
 
-function driveFile(id: string, name: string, parent: string, overrides: Partial<DriveFile> = {}) {
+function buildDriveFile(
+	id: string,
+	name: string,
+	parent: string,
+	overrides: Partial<DriveFile> = {},
+) {
 	return {
 		id,
 		name,
@@ -166,13 +171,15 @@ afterEach(() => {
 describe("reading Drive", () => {
 	it("reads files in subfolders, page by page, and leaves out what is not in scope", async () => {
 		const state = fakeDrive([
-			driveFile("2026", "2026", BOARD_MEETINGS_FOLDER_ID, { mimeType: DRIVE_FOLDER }),
-			driveFile("a", "24.11", "2026"),
-			driveFile("b", "10.11", "2026", { modifiedTime: "2026-11-10T10:00:00.000Z" }),
-			driveFile("c", "Trivselssamtaler H26", "2026"),
-			driveFile("d", "Budsjett", "2026", { mimeType: "application/vnd.google-apps.spreadsheet" }),
-			driveFile("archive", "Arkiv", BOARD_MEETINGS_FOLDER_ID, { mimeType: DRIVE_FOLDER }),
-			driveFile("e", "Gammelt", "archive"),
+			buildDriveFile("2026", "2026", BOARD_MEETINGS_FOLDER_ID, { mimeType: DRIVE_FOLDER }),
+			buildDriveFile("a", "24.11", "2026"),
+			buildDriveFile("b", "10.11", "2026", { modifiedTime: "2026-11-10T10:00:00.000Z" }),
+			buildDriveFile("c", "Trivselssamtaler H26", "2026"),
+			buildDriveFile("d", "Budsjett", "2026", {
+				mimeType: "application/vnd.google-apps.spreadsheet",
+			}),
+			buildDriveFile("archive", "Arkiv", BOARD_MEETINGS_FOLDER_ID, { mimeType: DRIVE_FOLDER }),
+			buildDriveFile("e", "Gammelt", "archive"),
 		]);
 		state.pageSize = 1;
 		const { t } = await setup();
@@ -183,7 +190,7 @@ describe("reading Drive", () => {
 
 	it("reads Word files and removes secrets", async () => {
 		fakeDrive([
-			driveFile("w", "18_1.docx", BOARD_MEETINGS_FOLDER_ID, {
+			buildDriveFile("w", "18_1.docx", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: READABLE_TYPES.word,
 				content: buildWordFile("Vedtak: ny kaffetrakter. Konto 1234 56 78903."),
 			}),
@@ -198,7 +205,7 @@ describe("reading Drive", () => {
 		"reads every sheet of accounts as %s",
 		async (mimeType) => {
 			fakeDrive([
-				driveFile("r", "Regnskap 26", BOARD_MEETINGS_FOLDER_ID, {
+				buildDriveFile("r", "Regnskap 26", BOARD_MEETINGS_FOLDER_ID, {
 					mimeType,
 					content: buildSpreadsheet({
 						Budsjett: [
@@ -222,7 +229,7 @@ describe("reading Drive", () => {
 
 	it("reads who is responsible in plans, but not unknown columns or sheets", async () => {
 		fakeDrive([
-			driveFile("s", "Semesterplan H26", BOARD_MEETINGS_FOLDER_ID, {
+			buildDriveFile("s", "Semesterplan H26", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: SPREADSHEET_TYPES.sheets,
 				content: buildSpreadsheet({
 					Plan: [
@@ -271,7 +278,7 @@ describe("reading Drive", () => {
 
 	it("counts the answers from companies", async () => {
 		fakeDrive([
-			driveFile("b", "Bedriftsoversikt_V27", BOARD_MEETINGS_FOLDER_ID, {
+			buildDriveFile("b", "Bedriftsoversikt_V27", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: SPREADSHEET_TYPES.sheets,
 				content: buildSpreadsheet({
 					Tracker: [
@@ -296,13 +303,13 @@ describe("reading Drive", () => {
 		const limit = 20 * 1024 * 1024;
 		const large = { mimeType: READABLE_TYPES.word, size: String(limit + 1) };
 		const state = fakeDrive([
-			driveFile("large", "Stor.docx", BOARD_MEETINGS_FOLDER_ID, large),
-			driveFile("allowed", "Akkurat.docx", BOARD_MEETINGS_FOLDER_ID, {
+			buildDriveFile("large", "Stor.docx", BOARD_MEETINGS_FOLDER_ID, large),
+			buildDriveFile("allowed", "Akkurat.docx", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: READABLE_TYPES.word,
 				size: String(limit),
 				content: buildWordFile("Innenfor grensen"),
 			}),
-			driveFile("doc", "24.11", BOARD_MEETINGS_FOLDER_ID, { size: String(limit + 1) }),
+			buildDriveFile("doc", "24.11", BOARD_MEETINGS_FOLDER_ID, { size: String(limit + 1) }),
 		]);
 		const { t } = await setup();
 		await runSync(t);
@@ -315,7 +322,7 @@ describe("reading Drive", () => {
 	});
 
 	it("does not remove a document that a newer run has added", async () => {
-		fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
+		fakeDrive([buildDriveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
 		await runSync(t);
 		const { reconcile } = internal.assistant.documents;
@@ -324,7 +331,7 @@ describe("reading Drive", () => {
 	});
 
 	it("does not replace a newer text with an older one", async () => {
-		fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
+		fakeDrive([buildDriveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
 		await runSync(t);
 		const {
@@ -347,7 +354,7 @@ describe("reading Drive", () => {
 	});
 
 	it("only reads a file again when it has changed", async () => {
-		const state = fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
+		const state = fakeDrive([buildDriveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
 		await runSync(t);
 		await runSync(t);
@@ -364,9 +371,9 @@ describe("reading Drive", () => {
 	it("removes documents that are deleted or no longer shared", async () => {
 		const state = fakeDrive(
 			[
-				driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID),
-				driveFile("b", "10.11", BOARD_MEETINGS_FOLDER_ID),
-				driveFile("g", "Ansvar", GROUPS),
+				buildDriveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID),
+				buildDriveFile("b", "10.11", BOARD_MEETINGS_FOLDER_ID),
+				buildDriveFile("g", "Ansvar", GROUPS),
 			],
 			[BOARD_MEETINGS_FOLDER_ID, GROUPS],
 		);
@@ -383,7 +390,7 @@ describe("reading Drive", () => {
 	});
 
 	it.each([403, 500])("keeps every document when Google answers %i", async (status) => {
-		const state = fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
+		const state = fakeDrive([buildDriveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
 		await runSync(t);
 		state.listStatus = status;
@@ -393,11 +400,11 @@ describe("reading Drive", () => {
 
 	it("goes on when one file cannot be read, and tries it again the next time", async () => {
 		const state = fakeDrive([
-			driveFile("bad", "Ødelagt.docx", BOARD_MEETINGS_FOLDER_ID, {
+			buildDriveFile("bad", "Ødelagt.docx", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: READABLE_TYPES.word,
 				content: "ikke en Word-fil",
 			}),
-			driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID),
+			buildDriveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID),
 		]);
 		const { t } = await setup();
 		await runSync(t);
@@ -408,7 +415,7 @@ describe("reading Drive", () => {
 
 	it("keeps the old date when a changed file cannot be read", async () => {
 		const state = fakeDrive([
-			driveFile("w", "Notat.docx", BOARD_MEETINGS_FOLDER_ID, {
+			buildDriveFile("w", "Notat.docx", BOARD_MEETINGS_FOLDER_ID, {
 				mimeType: READABLE_TYPES.word,
 				content: buildWordFile("Gammelt vedtak"),
 			}),
@@ -425,7 +432,7 @@ describe("reading Drive", () => {
 	});
 
 	it("removes secrets from titles", async () => {
-		fakeDrive([driveFile("a", "Rapport 12345678901", BOARD_MEETINGS_FOLDER_ID)]);
+		fakeDrive([buildDriveFile("a", "Rapport 12345678901", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
 		await runSync(t);
 		expect(await listDocumentTitles(t, "boardMeetings")).toEqual(["Rapport [fjernet]"]);
@@ -433,8 +440,8 @@ describe("reading Drive", () => {
 
 	it("keeps files apart when only the removed number in the name differs", async () => {
 		fakeDrive([
-			driveFile("a", "Rapport 01020312345", BOARD_MEETINGS_FOLDER_ID),
-			driveFile("b", "Rapport 01020354321", BOARD_MEETINGS_FOLDER_ID),
+			buildDriveFile("a", "Rapport 01020312345", BOARD_MEETINGS_FOLDER_ID),
+			buildDriveFile("b", "Rapport 01020354321", BOARD_MEETINGS_FOLDER_ID),
 		]);
 		const { t } = await setup();
 		await runSync(t);
@@ -446,8 +453,8 @@ describe("reading Drive", () => {
 
 	it("uses the meeting date from Bifrost, since titles lack the year", async () => {
 		fakeDrive([
-			driveFile("old", "05.12", BOARD_MEETINGS_FOLDER_ID),
-			driveFile("new", "24.11", BOARD_MEETINGS_FOLDER_ID),
+			buildDriveFile("old", "05.12", BOARD_MEETINGS_FOLDER_ID),
+			buildDriveFile("new", "24.11", BOARD_MEETINGS_FOLDER_ID),
 		]);
 		const { t } = await setup();
 		await t.run(async (ctx) => {
@@ -462,7 +469,7 @@ describe("reading Drive", () => {
 
 	it("cuts very long documents and says so", async () => {
 		fakeDrive([
-			driveFile("a", "Lang", BOARD_MEETINGS_FOLDER_ID, { content: "ord ".repeat(20_000) }),
+			buildDriveFile("a", "Lang", BOARD_MEETINGS_FOLDER_ID, { content: "ord ".repeat(20_000) }),
 		]);
 		const { t } = await setup();
 		await runSync(t);
@@ -475,7 +482,7 @@ describe("reading Drive", () => {
 describe("status", () => {
 	it("does nothing without a Google connection", async () => {
 		vi.stubEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL", "");
-		const state = fakeDrive([driveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
+		const state = fakeDrive([buildDriveFile("a", "24.11", BOARD_MEETINGS_FOLDER_ID)]);
 		const { t } = await setup();
 		await runSync(t);
 		expect(state.reads).toEqual([]);

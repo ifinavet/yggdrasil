@@ -8,6 +8,7 @@ import {
 	calculateOfferValueRange,
 	collectFirstTimers,
 	countDeclines,
+	countRepeatNoShows,
 	countRepeatPrikk,
 	countSemesterPrikker,
 	countStudents,
@@ -25,7 +26,6 @@ import {
 	type Purchase,
 	parseSemesterCode,
 	type ReachGroup,
-	repeatNoShows,
 	summarizeCompanyOffers,
 } from "@workspace/shared/insight";
 import { listDatedListingSales, type Sale } from "@workspace/shared/products";
@@ -43,7 +43,7 @@ import { v } from "convex/values";
 import { getAll } from "convex-helpers/server/relationships";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { isSponsoredTime } from "../companies/sponsorship";
+import { isActiveSponsor } from "../companies/sponsorship";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
@@ -334,7 +334,7 @@ export const attendanceDetail = query({
 		}
 		const repeat = [...registrantsBySemester].map(([code, list]) => ({
 			code,
-			...repeatNoShows(list),
+			...countRepeatNoShows(list),
 		}));
 
 		const firstTimers = collectFirstTimers(
@@ -366,7 +366,7 @@ export const attendanceDetail = query({
 
 type ReportBucket = { value: string; label: string; count: number };
 
-async function reportRows(ctx: QueryCtx, until: number) {
+async function loadReports(ctx: QueryCtx, until: number) {
 	const reports = await ctx.db
 		.query("feedbackReports")
 		.withIndex("by_eventStart", (q) =>
@@ -432,7 +432,7 @@ async function toPrikkRows(ctx: QueryCtx, stored: readonly Doc<"points">[]) {
 	});
 }
 
-function groupReach(
+function buildReachGroups(
 	population: Awaited<ReturnType<typeof loadStudentDirectory>>["population"],
 	{ counted, complete }: Awaited<ReturnType<typeof loadSemesterRegistrants>>,
 	prikkUsers: ReadonlySet<string>,
@@ -500,7 +500,7 @@ export const students = query({
 				loadSemesterRegistrants(ctx, open, now),
 				loadStudentDirectory(ctx, now),
 				loadRecentPrikker(ctx, now),
-				reportRows(ctx, now),
+				loadReports(ctx, now),
 				loadAdmissionCounts(ctx, now),
 			]);
 		const lastYearCutoff = getSameDateLastYear(now);
@@ -655,7 +655,7 @@ export const students = query({
 					: null,
 			},
 			satisfactionByProduct: [...ratingsByProduct.values()],
-			reach: groupReach(directory.population, openEvents, prikkUsers),
+			reach: buildReachGroups(directory.population, openEvents, prikkUsers),
 			feedback: [...groupByCode([...reports].reverse())].map(([code, list]) => ({
 				code,
 				...summarizeFeedback(list),
@@ -714,7 +714,7 @@ export const companies = query({
 			loadInsightEvents(ctx, now),
 			loadPublishedListings(ctx, now),
 			loadApplicationStatuses(ctx, target),
-			reportRows(ctx, now),
+			loadReports(ctx, now),
 			loadStudentDirectory(ctx, now),
 			loadSemesterRegistrants(ctx, open, now),
 			loadPlanDemand(ctx, now),
@@ -1121,7 +1121,7 @@ async function buildBudget(ctx: QueryCtx, target: InsightSemester, now: number) 
 			const heldAt =
 				event?.eventStart ??
 				(application.assignedDate ? convertOsloDateTime(application.assignedDate, "12:00") : now);
-			if (isSponsoredTime(company, heldAt) || company?.excludedFromRevenue) return [0];
+			if (isActiveSponsor(company, heldAt) || company?.excludedFromRevenue) return [0];
 			return [event?.product?.unitPriceOre ?? (await productPrice(application.productId))];
 		}),
 	);
@@ -1144,7 +1144,7 @@ async function buildBudget(ctx: QueryCtx, target: InsightSemester, now: number) 
 				return pending.map((offer) => ({
 					offer,
 					free:
-						isSponsoredTime(company, convertOsloDateTime(offer.date, "12:00")) ||
+						isActiveSponsor(company, convertOsloDateTime(offer.date, "12:00")) ||
 						company?.excludedFromRevenue === true,
 				}));
 			}),

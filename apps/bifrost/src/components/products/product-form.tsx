@@ -34,7 +34,7 @@ import { OfferPreviewPanel } from "./product-panels";
 
 const TIER_HEAD = "pb-1.5 text-left font-medium text-caption text-muted-foreground";
 
-function boundInput(field: FormField<string>) {
+function buildInputProps(field: FormField<string>) {
 	return {
 		name: field.name,
 		value: field.state.value,
@@ -59,7 +59,7 @@ function AmountField({
 	return (
 		<LabeledField field={field} label={label} description={description}>
 			{(control) => (
-				<AffixInput affix={affix} inputMode={inputMode} {...boundInput(field)} {...control} />
+				<AffixInput affix={affix} inputMode={inputMode} {...buildInputProps(field)} {...control} />
 			)}
 		</LabeledField>
 	);
@@ -194,7 +194,7 @@ export default function ProductForm({
 																				className="tabular-nums"
 																				aria-label="Antall annonser"
 																				aria-invalid={isFieldInvalid(field)}
-																				{...boundInput(field)}
+																				{...buildInputProps(field)}
 																			/>
 																		)}
 																	</form.Field>
@@ -207,7 +207,7 @@ export default function ProductForm({
 																				inputMode="decimal"
 																				aria-label="Totalpris eks. mva."
 																				aria-invalid={isFieldInvalid(field)}
-																				{...boundInput(field)}
+																				{...buildInputProps(field)}
 																			/>
 																		)}
 																	</form.Field>

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 const parseTime = Date.parse;
 const unfinished = { semester: "høst", year: 2026 } as const;
-const purchase = (product: string, day: string) => ({
+const buildPurchase = (product: string, day: string) => ({
 	product,
 	soldAt: parseTime(`${day}T16:00Z`),
 });
@@ -18,7 +18,7 @@ const purchase = (product: string, day: string) => ({
 describe("first purchase", () => {
 	const findFirstPurchase = (first: string, ...later: string[]) =>
 		getFirstPurchase(
-			[...later.map((day) => purchase("Annonse", day)), purchase("Bedpres", first)],
+			[...later.map((day) => buildPurchase("Annonse", day)), buildPurchase("Bedpres", first)],
 			{ unfinished, knownSince: undefined },
 		);
 
@@ -48,7 +48,7 @@ describe("first purchase", () => {
 	});
 
 	it("leaves out companies known from before their first priced purchase", () => {
-		const purchases = [purchase("Bedpres", "2025-03-10")];
+		const purchases = [buildPurchase("Bedpres", "2025-03-10")];
 		expect(
 			getFirstPurchase(purchases, { unfinished, knownSince: parseTime("2023-03-10T16:00Z") }),
 		).toBeNull();

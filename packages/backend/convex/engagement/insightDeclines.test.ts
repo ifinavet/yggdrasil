@@ -22,7 +22,7 @@ type OfferInput = {
 	at?: number;
 };
 
-async function planSetup() {
+async function setupPlan() {
 	const { t, admin } = await setupAdminAndEditor();
 	const semesterId = await insertSemester(t);
 	const productId = await getProductId(t, "regularEvent");
@@ -55,7 +55,7 @@ async function planSetup() {
 
 describe("decline reasons per semester", () => {
 	it("counts every reason and keeps declines without one apart from other", async () => {
-		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const { t, semesterId, addOffer, readDeclines } = await setupPlan();
 		const reasons = [...DECLINE_REASONS, "price" as const, undefined];
 		for (const [index, reason] of reasons.entries()) {
 			const orgNumber = String(900_000_000 + index);
@@ -74,7 +74,7 @@ describe("decline reasons per semester", () => {
 	});
 
 	it("counts a company once across several offers and applications, with its latest reason", async () => {
-		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const { t, semesterId, addOffer, readDeclines } = await setupPlan();
 		const first = await insertApplication(t, semesterId, { orgNumber: "900000000" });
 		const second = await insertApplication(t, semesterId, { orgNumber: "900000000" });
 		await addOffer(first, { reason: "date", at: NOW - 3 * DAY_MS });
@@ -91,7 +91,7 @@ describe("decline reasons per semester", () => {
 	});
 
 	it("keeps a decline when the company later accepts another offer", async () => {
-		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const { t, semesterId, addOffer, readDeclines } = await setupPlan();
 		const applicationId = await insertApplication(t, semesterId, { status: "confirmed" });
 		await addOffer(applicationId, { reason: "date", at: NOW - DAY_MS });
 		await addOffer(applicationId, { status: "accepted" });
@@ -99,7 +99,7 @@ describe("decline reasons per semester", () => {
 	});
 
 	it("puts a decline in the semester the offer was for and marks those from before reasons were stored", async () => {
-		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const { t, semesterId, addOffer, readDeclines } = await setupPlan();
 		const autumnId = await insertSemester(t, { year: 2026, term: "autumn" });
 		await addOffer(await insertApplication(t, semesterId), { reason: "price" });
 		await addOffer(await insertApplication(t, autumnId), { at: DECLINE_REASON_START - 1 });
@@ -121,7 +121,7 @@ describe("decline reasons per semester", () => {
 	])(
 		"keeps an older semester behind $newer newer declines, or says it is incomplete",
 		async ({ newer, codes, complete }) => {
-			const { t, semesterId, addOffer, readRevenue } = await planSetup();
+			const { t, semesterId, addOffer, readRevenue } = await setupPlan();
 			const autumnId = await insertSemester(t, { year: 2026, term: "autumn" });
 			const older = await insertApplication(t, autumnId, { orgNumber: "900000001" });
 			const busy = await insertApplication(t, semesterId, { orgNumber: "900000002" });
@@ -135,7 +135,7 @@ describe("decline reasons per semester", () => {
 	);
 
 	it.each([19, 20, 21])("keeps a reason given before %i declines without one", async (newer) => {
-		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const { t, semesterId, addOffer, readDeclines } = await setupPlan();
 		const applicationId = await insertApplication(t, semesterId);
 		await addOffer(applicationId, { reason: "price", at: NOW - DAY_MS });
 		await addOffer(applicationId, {}, newer);
@@ -143,14 +143,14 @@ describe("decline reasons per semester", () => {
 	});
 
 	it("counts declines for a semester later than the next one", async () => {
-		const { t, addOffer, readDeclines } = await planSetup();
+		const { t, addOffer, readDeclines } = await setupPlan();
 		const autumnId = await insertSemester(t, { year: 2027, term: "autumn" });
 		await addOffer(await insertApplication(t, autumnId), { reason: "date" });
 		expect((await readDeclines()).map(({ code }) => code)).toEqual(["H27"]);
 	});
 
 	it("reports nothing for a semester where no offer was declined", async () => {
-		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const { t, semesterId, addOffer, readDeclines } = await setupPlan();
 		for (const status of ["pending", "accepted", "new_date_requested", "superseded"] as const) {
 			await addOffer(await insertApplication(t, semesterId), { status });
 		}
@@ -158,7 +158,7 @@ describe("decline reasons per semester", () => {
 	});
 
 	it("returns totals only", async () => {
-		const { t, semesterId, addOffer, readDeclines } = await planSetup();
+		const { t, semesterId, addOffer, readDeclines } = await setupPlan();
 		await addOffer(await insertApplication(t, semesterId), { reason: "price" });
 		const [entry] = await readDeclines();
 		expect(Object.keys(entry ?? {}).sort()).toEqual([

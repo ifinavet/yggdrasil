@@ -18,7 +18,7 @@ import { usePaginatedQuery, useQuery } from "convex/react";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { matchesAny } from "@/lib/search";
+import { matchesSearchText } from "@/lib/search";
 
 export default function CompaniesGrid() {
 	const [search, setSearch] = useState("");
@@ -40,7 +40,10 @@ export default function CompaniesGrid() {
 	);
 	const source = search.trim() ? (matchingSource ?? []) : companies;
 	const visibleCompanies = useMemo(
-		() => source.filter((company) => matchesAny([company.name, String(company.orgNumber)], search)),
+		() =>
+			source.filter((company) =>
+				matchesSearchText([company.name, String(company.orgNumber)], search),
+			),
 		[source, search],
 	);
 

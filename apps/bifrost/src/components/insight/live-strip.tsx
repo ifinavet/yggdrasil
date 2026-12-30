@@ -113,11 +113,11 @@ const ALERT_LABELS: Record<EngagementAlert["rule"], string> = {
 	noRegistrations: "Ingen påmeldinger",
 };
 
-function alertLabel(alert: EngagementAlert) {
+function getAlertLabel(alert: EngagementAlert) {
 	return ALERT_LABELS[alert.rule];
 }
 
-function alertDetail(alert: EngagementAlert, event: UpcomingEvent) {
+function getAlertDetail(alert: EngagementAlert, event: UpcomingEvent) {
 	return alert.detail ?? alert.summary.replace(` på ${event.title}, ${event.companyName}`, "");
 }
 
@@ -219,11 +219,11 @@ export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps
 							key={alert._id}
 							className="flex flex-wrap items-center justify-between gap-x-3 text-caption text-warning-surface-foreground"
 						>
-							{alertLabel(alert)}
+							{getAlertLabel(alert)}
 							{actions && (
 								<>
 									<AlertActions alert={alert} event={event} onShowLog={onShowLog} />
-									<span className="w-full">{alertDetail(alert, event)}</span>
+									<span className="w-full">{getAlertDetail(alert, event)}</span>
 								</>
 							)}
 						</div>
@@ -262,13 +262,13 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 											{...(actions
 												? tip(
 														<div>
-															<b className="font-semibold">{alertLabel(alert)}</b>
-															<div>{alertDetail(alert, event)}</div>
+															<b className="font-semibold">{getAlertLabel(alert)}</b>
+															<div>{getAlertDetail(alert, event)}</div>
 														</div>,
 													)
 												: {})}
 										>
-											{alertLabel(alert)}
+											{getAlertLabel(alert)}
 										</span>
 										{actions && (
 											<AlertActions

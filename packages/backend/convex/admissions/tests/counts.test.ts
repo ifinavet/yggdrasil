@@ -16,7 +16,7 @@ import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../te
 import { api, internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 
-const repeat = (label: string, count: number) => Array.from({ length: count }, () => label);
+const repeatLabel = (label: string, count: number) => Array.from({ length: count }, () => label);
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -25,7 +25,12 @@ afterEach(() => {
 describe("countApplicants", () => {
 	it("merges groups with fewer than five applicants", () => {
 		expect(
-			countApplicants([...repeat("A", 8), ...repeat("B", 5), ...repeat("C", 3), ...repeat("D", 2)]),
+			countApplicants([
+				...repeatLabel("A", 8),
+				...repeatLabel("B", 5),
+				...repeatLabel("C", 3),
+				...repeatLabel("D", 2),
+			]),
 		).toEqual([
 			{ label: "A", count: 8 },
 			{ label: "B", count: 5 },
@@ -34,7 +39,7 @@ describe("countApplicants", () => {
 	});
 
 	it("hides the smallest shown group too when the merged group would be under five", () => {
-		expect(countApplicants([...repeat("A", 8), ...repeat("B", 5), "C"])).toEqual([
+		expect(countApplicants([...repeatLabel("A", 8), ...repeatLabel("B", 5), "C"])).toEqual([
 			{ label: "A", count: 8 },
 			{ label: "Andre", count: 6 },
 		]);
@@ -42,9 +47,9 @@ describe("countApplicants", () => {
 
 	it.each([
 		["no applicants", []],
-		["fewer than five applicants", repeat("A", 4)],
-		["only small groups", [...repeat("A", 4), ...repeat("B", 4)]],
-		["one group that must hide a single applicant", [...repeat("A", 5), "B"]],
+		["fewer than five applicants", repeatLabel("A", 4)],
+		["only small groups", [...repeatLabel("A", 4), ...repeatLabel("B", 4)]],
+		["one group that must hide a single applicant", [...repeatLabel("A", 5), "B"]],
 	])("shows nothing for %s", (_name, labels) => {
 		expect(countApplicants(labels)).toEqual([]);
 	});

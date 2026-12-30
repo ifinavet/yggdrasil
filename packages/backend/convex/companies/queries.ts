@@ -1,13 +1,13 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internalQuery, query } from "../functions";
-import { findCompanyByOrgNumber, pickPublicFields, withLogoUrl } from "./helper";
+import { attachLogoUrl, findCompanyByOrgNumber, pickPublicFields } from "./helper";
 
 export const getAllPaged = query({
 	args: { paginationOpts: paginationOptsValidator },
 	handler: async (ctx, { paginationOpts }) => {
 		const companies = await ctx.db.query("companies").paginate(paginationOpts);
-		const page = await Promise.all(companies.page.map((company) => withLogoUrl(ctx, company)));
+		const page = await Promise.all(companies.page.map((company) => attachLogoUrl(ctx, company)));
 		return { ...companies, page };
 	},
 });
@@ -22,7 +22,7 @@ export const getAll = query({
 export const getAllWithLogoUrl = query({
 	handler: async (ctx) => {
 		const companies = await ctx.db.query("companies").collect();
-		return Promise.all(companies.map((company) => withLogoUrl(ctx, company)));
+		return Promise.all(companies.map((company) => attachLogoUrl(ctx, company)));
 	},
 });
 

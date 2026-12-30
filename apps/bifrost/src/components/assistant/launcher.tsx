@@ -211,7 +211,7 @@ function OpenButton({
 function Launcher() {
 	const { open } = useAssistant();
 	const isMobile = useIsMobile();
-	const [corner, moveTo] = useCorner();
+	const [corner, moveCorner] = useCorner();
 	const button = useRef<HTMLButtonElement>(null);
 	const hasBeenOpen = useRef(open);
 
@@ -224,9 +224,9 @@ function Launcher() {
 		<div className="pointer-events-none sticky top-2 z-30 h-0">
 			<div className="absolute inset-x-0 top-12 h-[calc(100svh-4rem)] group-has-[[data-bottom-bar]]/sidebar-wrapper:h-[calc(100svh-8.5rem)]">
 				{open && !isMobile ? (
-					<FloatingPanel corner={corner} onMove={moveTo} />
+					<FloatingPanel corner={corner} onMove={moveCorner} />
 				) : (
-					<OpenButton button={button} corner={corner} onMove={moveTo} />
+					<OpenButton button={button} corner={corner} onMove={moveCorner} />
 				)}
 				{isMobile && <MobilePanel />}
 			</div>

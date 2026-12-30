@@ -4,7 +4,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { loadHeldPosition } from "./heldPosition";
 import { findInternalByUser } from "./helper";
-import { groupName } from "./membership";
+import { findGroupName } from "./membership";
 
 const MAX_CHANGES = 50;
 
@@ -63,7 +63,7 @@ async function loadMemberValues(
 	const { termEndsOn, semesterPlanAccess } = member;
 	return {
 		position: (await loadHeldPosition(ctx, member)).name,
-		group: await groupName(ctx, member),
+		group: await findGroupName(ctx, member),
 		termEndsOn,
 		semesterPlanAccess: semesterPlanAccess ? "true" : "",
 	};

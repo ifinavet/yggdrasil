@@ -19,7 +19,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { findFollowupEnd } from "../../feedback/reports/lifecycle";
 import { createSlackClient } from "../../iam/slack";
 import { getOrganizers } from "../queries";
-import { recordReminderSent } from "../reminders/delivery";
+import { markReminderSent } from "../reminders/delivery";
 import { formatWelcomeMessage } from "./messages";
 import { queueEventNotification } from "./state";
 
@@ -410,10 +410,10 @@ describe("company semester event lifecycle", () => {
 				sent: false,
 			}),
 		);
-		await t.run((ctx) => recordReminderSent(ctx, "email1", "email.queued"));
+		await t.run((ctx) => markReminderSent(ctx, "email1", "email.queued"));
 		expect(await t.run((ctx) => ctx.db.query("eventSlackNotifications").collect())).toHaveLength(0);
-		await t.run((ctx) => recordReminderSent(ctx, "email1", "email.sent"));
-		await t.run((ctx) => recordReminderSent(ctx, "email1", "email.delivered"));
+		await t.run((ctx) => markReminderSent(ctx, "email1", "email.sent"));
+		await t.run((ctx) => markReminderSent(ctx, "email1", "email.delivered"));
 		expect(await t.run((ctx) => ctx.db.query("eventSlackNotifications").collect())).toHaveLength(1);
 	});
 	it("welcome includes actual dates and enabled work only, including across DST", async () => {

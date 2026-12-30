@@ -3,7 +3,7 @@ import { isLocalDevelopment } from "@workspace/auth/local";
 import { type NextRequest, NextResponse } from "next/server";
 import { buildEntryRedirect } from "@/lib/entry-redirect";
 
-const searchParamsMiddleware = (request: NextRequest) => {
+const forwardSearchParams = (request: NextRequest) => {
 	const redirect = buildEntryRedirect(request);
 	if (redirect) return redirect;
 	return NextResponse.next({
@@ -15,9 +15,9 @@ const searchParamsMiddleware = (request: NextRequest) => {
 };
 
 export const proxy = isLocalDevelopment
-	? searchParamsMiddleware
+	? forwardSearchParams
 	: clerkMiddleware((_, req) => {
-			return searchParamsMiddleware(req);
+			return forwardSearchParams(req);
 		});
 
 export const config = {

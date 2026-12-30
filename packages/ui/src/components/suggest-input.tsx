@@ -51,7 +51,7 @@ export function SuggestInput<Item extends Suggestion>({
 		close();
 	};
 
-	const routeKey = (event: KeyboardEvent<HTMLInputElement>) => {
+	const handleInputKey = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (getAddressKeyTarget(event, { open, navigated }) === "input") {
 			event.stopPropagation();
 			if (event.key === "Enter") close();
@@ -77,7 +77,7 @@ export function SuggestInput<Item extends Suggestion>({
 								if (openOnFocus) onActiveChange(true);
 							}}
 							aria-expanded={open}
-							onKeyDown={routeKey}
+							onKeyDown={handleInputKey}
 							onBlur={() => {
 								close();
 								onBlur?.();

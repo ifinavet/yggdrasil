@@ -3,7 +3,7 @@ import { getMeetingSemester } from "@workspace/shared/board-meetings";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
-import { matchesAny } from "@/lib/search";
+import { matchesSearchText } from "@/lib/search";
 import type { Meeting } from "./meeting-overview";
 
 export type ArchivedMeeting = FunctionReturnType<typeof api.boardMeetings.archive.list>[number];
@@ -69,6 +69,6 @@ export function searchMeetings(meetings: readonly MeetingEntry[], search: string
 			chair,
 			name,
 		];
-		return words.every((word) => matchesAny(texts, word));
+		return words.every((word) => matchesSearchText(texts, word));
 	});
 }

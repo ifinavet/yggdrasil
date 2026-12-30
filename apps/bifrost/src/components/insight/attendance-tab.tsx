@@ -18,6 +18,7 @@ import {
 	formatShare,
 	formatShortProgramName,
 	getOutcome,
+	getSizeBucket,
 	getWeekBucket,
 	type InsightEvent,
 	isSameSemester,
@@ -25,7 +26,6 @@ import {
 	poolAttendanceByBucket,
 	SIZE_LABELS,
 	SMALL_PROGRAM,
-	sizeBucket,
 	WEEK_LABELS,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
@@ -107,7 +107,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 
 	const outcomes = calculateSemesterValues(events, semesters, getOutcome);
 	const lastYear = calculateLastYearValue(events, now, getOutcome);
-	const share = (count: number, seats: number) => {
+	const calculatePercentage = (count: number, seats: number) => {
 		const value = calculateRatio(count, seats);
 		return value === null ? null : value * 100;
 	};
@@ -118,26 +118,28 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				key: "onTime",
 				name: OUTCOME_LABELS[0],
 				color: PRIMARY_SERIES_COLOR,
-				values: outcomes.map(({ value }) => share(value.onTime, value.seats)),
+				values: outcomes.map(({ value }) => calculatePercentage(value.onTime, value.seats)),
 			},
 			{
 				key: "late",
 				name: OUTCOME_LABELS[1],
 				color: INSIGHT_LIGHT_COLOR,
-				values: outcomes.map(({ value }) => share(value.late, value.seats)),
+				values: outcomes.map(({ value }) => calculatePercentage(value.late, value.seats)),
 			},
 			{
 				key: "noShow",
 				name: OUTCOME_LABELS[2],
 				color: INSIGHT_ACCENT_COLOR,
-				values: outcomes.map(({ value }) => share(value.noShows, value.seats)),
+				values: outcomes.map(({ value }) => calculatePercentage(value.noShows, value.seats)),
 			},
 			{
 				key: "unregistered",
 				name: OUTCOME_LABELS[3],
 				color: INSIGHT_NEUTRAL_COLOR,
 				values: outcomes.map(({ value }) =>
-					value.unregistrationsKnown ? share(value.lateUnregistered, value.seats) : null,
+					value.unregistrationsKnown
+						? calculatePercentage(value.lateUnregistered, value.seats)
+						: null,
 				),
 			},
 		],
@@ -239,7 +241,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		buildDotBreakdown(
 			"storrelse",
 			{ title: "Dropper flere å komme på store arrangementer?", column: "Størrelse" },
-			poolAttendanceByBucket(scoped, SIZE_LABELS, (event) => sizeBucket(event.limit)),
+			poolAttendanceByBucket(scoped, SIZE_LABELS, (event) => getSizeBucket(event.limit)),
 		),
 		buildDotBreakdown(
 			"nykommer",

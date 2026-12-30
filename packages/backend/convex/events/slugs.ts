@@ -44,7 +44,7 @@ async function findAnyEventBySlug(ctx: MutationCtx, slug: string): Promise<Doc<"
 		.first();
 }
 
-async function uniqueSlug(ctx: MutationCtx, source: SlugSource): Promise<string> {
+async function createUniqueSlug(ctx: MutationCtx, source: SlugSource): Promise<string> {
 	const base = buildEventSlug(source);
 	let slug = base;
 	let suffix = 2;
@@ -60,7 +60,7 @@ export async function buildInitialSlug(
 	eventId: Id<"events">,
 	source: SlugSource,
 ): Promise<string> {
-	return hasEventText(source.title) ? await uniqueSlug(ctx, source) : eventId;
+	return hasEventText(source.title) ? await createUniqueSlug(ctx, source) : eventId;
 }
 
 async function hasPublishTrace(ctx: MutationCtx, event: Doc<"events">): Promise<boolean> {

@@ -28,7 +28,7 @@ export function CompanyOffer({
 }>) {
 	const offer = usePreloadedQuery(preloadedOffer);
 	const [step, setStep] = useState<"offer" | "new-date" | "decline">("offer");
-	const backToOffer = () => setStep("offer");
+	const showOffer = () => setStep("offer");
 
 	const content = (() => {
 		switch (offer.state) {
@@ -36,14 +36,10 @@ export function CompanyOffer({
 				return <UnknownOffer />;
 			case "pending":
 				if (step === "decline") {
-					return <DeclineOfferForm token={token} offer={offer} onBack={backToOffer} />;
+					return <DeclineOfferForm token={token} offer={offer} onBack={showOffer} />;
 				}
 				return step === "new-date" ? (
-					<RequestNewDateForm
-						token={token}
-						openDates={offer.openDates ?? []}
-						onBack={backToOffer}
-					/>
+					<RequestNewDateForm token={token} openDates={offer.openDates ?? []} onBack={showOffer} />
 				) : (
 					<AcceptOfferForm
 						token={token}
@@ -56,7 +52,7 @@ export function CompanyOffer({
 				return <AcceptedOffer offer={offer} />;
 			case "new_date_requested":
 				return step === "decline" ? (
-					<DeclineOfferForm token={token} offer={offer} onBack={backToOffer} />
+					<DeclineOfferForm token={token} offer={offer} onBack={showOffer} />
 				) : (
 					<NewDateRequested offer={offer} onDecline={() => setStep("decline")} />
 				);

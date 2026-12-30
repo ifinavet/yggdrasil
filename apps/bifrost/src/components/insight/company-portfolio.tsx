@@ -91,7 +91,7 @@ function CompanyDot({
 	);
 }
 
-function tickAnchor(tick: number, max: number) {
+function getTickAnchor(tick: number, max: number) {
 	if (tick === 0) return "start";
 	if (tick === max) return "end";
 	return "middle";
@@ -212,7 +212,7 @@ export function CompanyMap({
 							key={`x${tick}`}
 							x={x(tick)}
 							y={height - MAP_BOTTOM + 18}
-							textAnchor={tickAnchor(tick, xMax)}
+							textAnchor={getTickAnchor(tick, xMax)}
 							className="fill-muted-foreground text-xs"
 						>
 							{formatNokFromOre(tick)}

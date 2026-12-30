@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildProductChangeEntries,
-	changeAuthor,
-	changeInitials,
-	changeTimestamp,
+	formatAuthor,
+	formatAuthorInitials,
+	formatChangeTime,
 	formatChangeValue,
 } from "./product-history-format";
 
@@ -95,15 +95,15 @@ describe("product history format", () => {
 	});
 
 	it("names the author and falls back to Navet", () => {
-		expect(changeAuthor("Kari Nordmann")).toBe("Kari Nordmann");
-		expect(changeAuthor(null)).toBe("Navet");
-		expect(changeInitials("Kari Nordmann")).toBe("KN");
-		expect(changeInitials("Kari Anne Nordmann")).toBe("KN");
-		expect(changeInitials("kari")).toBe("K");
-		expect(changeInitials(null)).toBe("NV");
+		expect(formatAuthor("Kari Nordmann")).toBe("Kari Nordmann");
+		expect(formatAuthor(null)).toBe("Navet");
+		expect(formatAuthorInitials("Kari Nordmann")).toBe("KN");
+		expect(formatAuthorInitials("Kari Anne Nordmann")).toBe("KN");
+		expect(formatAuthorInitials("kari")).toBe("K");
+		expect(formatAuthorInitials(null)).toBe("NV");
 	});
 
 	it("formats the timestamp in Oslo time", () => {
-		expect(changeTimestamp(Date.UTC(2026, 7, 12, 12, 2))).toBe("12.08.2026 kl. 14:02");
+		expect(formatChangeTime(Date.UTC(2026, 7, 12, 12, 2))).toBe("12.08.2026 kl. 14:02");
 	});
 });

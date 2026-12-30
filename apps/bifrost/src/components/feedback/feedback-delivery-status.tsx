@@ -26,7 +26,7 @@ type DeliveryStatus = NonNullable<
 	FunctionReturnType<typeof api.feedback.delivery.status.getEventFeedbackDelivery>
 >;
 
-function scheduleLine({ status, opensAt, closesAt }: DeliveryStatus) {
+function formatSchedule({ status, opensAt, closesAt }: DeliveryStatus) {
 	const formatTimestamp = (timestamp: number) => formatOsloDate(timestamp, "d. MMM 'kl.' HH:mm");
 	if (status === "scheduled") return `Sendes ${formatTimestamp(opensAt)}`;
 	if (status === "open") return `Stenger ${formatTimestamp(closesAt)}`;
@@ -63,7 +63,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 	const delivery = useQuery(api.feedback.delivery.status.getEventFeedbackDelivery, { eventId });
 	if (!delivery) return null;
 	const badge = CAMPAIGN_STATUS_BADGES[delivery.status];
-	const schedule = scheduleLine(delivery);
+	const schedule = formatSchedule(delivery);
 	return (
 		<Card>
 			<CardHeader>

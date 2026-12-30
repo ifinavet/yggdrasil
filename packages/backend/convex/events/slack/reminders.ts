@@ -50,7 +50,7 @@ export type Reminder = {
 
 export type OrganizerReminder = {
 	name: string;
-	due: (input: ReminderInput) => Promise<Reminder | null>;
+	findDueNotice: (input: ReminderInput) => Promise<Reminder | null>;
 };
 
 export function defineReminder<Facts = undefined>(
@@ -58,7 +58,7 @@ export function defineReminder<Facts = undefined>(
 ): OrganizerReminder {
 	return {
 		name: definition.name,
-		async due(input) {
+		async findDueNotice(input) {
 			const steps = await definition.steps(input);
 			const index = steps.filter((step) => step.at <= input.now).length - 1;
 			const step = steps[index];
@@ -144,7 +144,7 @@ const promotion = defineReminder<string[]>({
 	],
 	facts: async (input) => {
 		if (input.event.completedChecklistSteps?.includes("promotion")) return null;
-		if (await missingText.due(input)) return null;
+		if (await missingText.findDueNotice(input)) return null;
 		return listMissingTextFields(input.event);
 	},
 });
@@ -293,6 +293,8 @@ export const ORGANIZER_REMINDERS = [
 export async function listDueOrganizerReminders(ctx: QueryCtx, event: Doc<"events">, now: number) {
 	const campaign = event.feedbackEnabled ? await findLatestCampaign(ctx, event._id) : null;
 	const input = { ctx, event, campaign, now };
-	const reminders = await Promise.all(ORGANIZER_REMINDERS.map((reminder) => reminder.due(input)));
+	const reminders = await Promise.all(
+		ORGANIZER_REMINDERS.map((reminder) => reminder.findDueNotice(input)),
+	);
 	return reminders.filter((reminder) => reminder !== null);
 }

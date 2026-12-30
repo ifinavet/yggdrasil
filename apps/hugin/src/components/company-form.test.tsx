@@ -37,26 +37,26 @@ afterEach(() => {
 
 const click = (index: number) =>
 	act(async () => container.querySelectorAll("button")[index]?.click());
-const alertText = () => container.querySelector('[role="alert"]')?.textContent;
+const getAlertText = () => container.querySelector('[role="alert"]')?.textContent;
 
 it("sends the answers without an error", async () => {
 	send.mockResolvedValue();
 	await click(0);
 	expect(send).toHaveBeenCalledExactlyOnceWith("answer");
-	expect(alertText()).toBeUndefined();
+	expect(getAlertText()).toBeUndefined();
 });
 
 it("shows a failure until it is cleared", async () => {
 	send.mockRejectedValue(new ConvexError("Datoen er tatt."));
 	await click(0);
-	expect(alertText()).toBe("Datoen er tatt.");
+	expect(getAlertText()).toBe("Datoen er tatt.");
 	await click(1);
-	expect(alertText()).toBeUndefined();
+	expect(getAlertText()).toBeUndefined();
 });
 
 it("clears an earlier failure on a new attempt", async () => {
 	send.mockRejectedValueOnce(new ConvexError("Datoen er tatt.")).mockResolvedValueOnce();
 	await click(0);
 	await click(0);
-	expect(alertText()).toBeUndefined();
+	expect(getAlertText()).toBeUndefined();
 });

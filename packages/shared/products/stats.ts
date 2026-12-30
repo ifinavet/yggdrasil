@@ -173,7 +173,7 @@ export type SalesTotals = {
 	averageJobListingPriceOre: number | null;
 };
 
-const average = (total: number, count: number) => (count === 0 ? null : total / count);
+const calculateAverage = (total: number, count: number) => (count === 0 ? null : total / count);
 
 export function calculateSalesTotals(sales: readonly Sale[]): SalesTotals {
 	const events = sales.filter((sale) => !isJobListingSale(sale));
@@ -187,14 +187,14 @@ export function calculateSalesTotals(sales: readonly Sale[]): SalesTotals {
 		revenueOre: sumRevenue(sales),
 		eventsSold: sumQuantity(events),
 		guessedEvents: sumQuantity(events.filter((sale) => sale.guessed)),
-		averagePresentationPriceOre: average(
+		averagePresentationPriceOre: calculateAverage(
 			sumRevenue(pricedPresentations),
 			sumQuantity(pricedPresentations),
 		),
 		payingCompanies: collectPayingCompanyIds(sales).size,
 		jobListings,
 		jobListingRevenueOre,
-		averageJobListingPriceOre: average(jobListingRevenueOre, jobListings),
+		averageJobListingPriceOre: calculateAverage(jobListingRevenueOre, jobListings),
 	};
 }
 
@@ -221,7 +221,7 @@ function findFirstPurchaseKeys(sales: readonly Sale[]): Map<string, string> {
 	return first;
 }
 
-function purchaseSemesterCounts(sales: readonly Sale[]): Map<string, Set<string>> {
+function collectPurchaseSemesters(sales: readonly Sale[]): Map<string, Set<string>> {
 	const semesters = new Map<string, Set<string>>();
 	for (const sale of sales) {
 		if (sale.revenueOre <= 0) continue;
@@ -250,7 +250,7 @@ export function buildSalesOverview(
 			totals: calculateSalesTotals(windowSales),
 			previous: null,
 			comparedWith: null,
-			returningCompanies: [...purchaseSemesterCounts(windowSales).values()].filter(
+			returningCompanies: [...collectPurchaseSemesters(windowSales).values()].filter(
 				(keys) => keys.size > 1,
 			).length,
 		};

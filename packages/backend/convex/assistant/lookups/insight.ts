@@ -1,6 +1,6 @@
 import {
-	averageRating,
 	type CompanyStats,
+	calculateAverageRating,
 	collectCompanyStats,
 	FIRST_INSIGHT_SEMESTER,
 	formatInsightSemester,
@@ -41,7 +41,7 @@ type Figures = {
 };
 
 function summarizeRatings(ratings: readonly number[]) {
-	const average = averageRating(ratings);
+	const average = calculateAverageRating(ratings);
 	return average === null
 		? undefined
 		: { average: `${formatRating(average)} av 5`, answers: sum(ratings) };

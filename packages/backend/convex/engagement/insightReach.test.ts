@@ -1,7 +1,7 @@
 import {
 	calculateAttendanceOutcomes,
+	calculateProgramReach,
 	formatShortProgramName,
-	programReach,
 	type ReachGroup,
 } from "@workspace/shared/insight";
 import { describe, expect, it } from "vitest";
@@ -51,7 +51,7 @@ describe("attendance outcomes", () => {
 
 describe("program reach", () => {
 	it("puts the program with the lowest share of attending students first", () => {
-		const { programs } = programReach([
+		const { programs } = calculateProgramReach([
 			group({ program: "Høy", registered: 60, attended: 50, population: 100 }),
 			group({ program: "Lav", registered: 60, attended: 50, population: 400 }),
 			group({ program: "Ingen", population: 30 }),
@@ -60,7 +60,7 @@ describe("program reach", () => {
 	});
 
 	it("adds up every year and separates students without recorded attendance", () => {
-		const { programs } = programReach([
+		const { programs } = calculateProgramReach([
 			group({ registered: 10, attended: 6, missed: 1, population: 40 }),
 			group({ cohort: "Master 4. år", registered: 5, attended: 2, missed: 2, population: 20 }),
 		]);
@@ -70,7 +70,7 @@ describe("program reach", () => {
 	});
 
 	it("keeps programs under 20 students and single courses last whatever their share", () => {
-		const { programs, small } = programReach([
+		const { programs, small } = calculateProgramReach([
 			group({ program: "Enkeltemne(r)", population: 70 }),
 			group({ program: "Nitten", population: 19 }),
 			group({ program: "Tjue", attended: 20, registered: 20, population: 20 }),
@@ -80,7 +80,7 @@ describe("program reach", () => {
 	});
 
 	it("judges program size on all years when only one is shown", () => {
-		const { programs, small } = programReach(
+		const { programs, small } = calculateProgramReach(
 			[
 				group({ population: 5, registered: 1, attended: 1 }),
 				group({ cohort: "Master 4. år", population: 50 }),

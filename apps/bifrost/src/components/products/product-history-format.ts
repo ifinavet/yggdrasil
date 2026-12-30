@@ -116,11 +116,11 @@ export function buildProductChangeEntries(
 	}
 }
 
-export function changeAuthor(name: string | null) {
+export function formatAuthor(name: string | null) {
 	return name ?? SYSTEM_AUTHOR;
 }
 
-export function changeInitials(name: string | null) {
+export function formatAuthorInitials(name: string | null) {
 	if (name === null) return SYSTEM_INITIALS;
 	const words = name.trim().split(/\s+/);
 	const first = words[0]?.[0] ?? "";
@@ -128,6 +128,6 @@ export function changeInitials(name: string | null) {
 	return `${first}${last}`.toUpperCase();
 }
 
-export function changeTimestamp(time: number) {
+export function formatChangeTime(time: number) {
 	return `${formatOsloDate(time, DATE_PATTERNS.numericDate)} kl. ${formatOsloDate(time, DATE_PATTERNS.time)}`;
 }

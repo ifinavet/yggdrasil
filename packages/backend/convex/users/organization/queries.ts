@@ -17,7 +17,7 @@ import { findStudentByUser } from "../students/helper";
 import { loadOnboardingContact } from "./former";
 import { findPositionByName, isOnBoard, loadHeldPosition } from "./heldPosition";
 import { findCallerInternal } from "./helper";
-import { groupName } from "./membership";
+import { findGroupName } from "./membership";
 
 const MAX_PENDING = 200;
 
@@ -74,7 +74,7 @@ export const getBoard = query({
 				_id: member._id,
 				userId: member.userId,
 				position: position.name,
-				group: await groupName(ctx, member),
+				group: await findGroupName(ctx, member),
 				positionEmail: position.email,
 				rank: position.rank,
 				fullName: (user && `${user.firstName} ${user.lastName}`) ?? "Styremedlem",
@@ -108,7 +108,7 @@ export const getById = query({
 
 		return {
 			...internal,
-			group: await groupName(ctx, internal),
+			group: await findGroupName(ctx, internal),
 			fullName: `${user.firstName} ${user.lastName}`,
 			email: user.email,
 			image: user.image,
@@ -131,7 +131,7 @@ export const getAll = query({
 					_id,
 					userId,
 					position: (await loadHeldPosition(ctx, member)).name,
-					group: await groupName(ctx, member),
+					group: await findGroupName(ctx, member),
 					semesterPlanAccess,
 					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
 				};
@@ -193,7 +193,7 @@ export const getAllInternals = query({
 					_id,
 					userId,
 					position: position.name,
-					group: await groupName(ctx, member),
+					group: await findGroupName(ctx, member),
 					positionEmail: position.email,
 					rank: position.rank,
 					termStartsOn,
@@ -226,7 +226,7 @@ export const getPendingMembers = query({
 				_id: account._id,
 				pending: true as const,
 				position: NO_POSITION,
-				group: await groupName(ctx, account),
+				group: await findGroupName(ctx, account),
 				contact: (await loadOnboardingContact(ctx, account)).contact ?? {},
 				fullName: formatFullName(await findAccountName(ctx, account)),
 				email: account.workspaceEmail,

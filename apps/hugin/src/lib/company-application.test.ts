@@ -14,8 +14,8 @@ import {
 } from "./company-application";
 import {
 	calculateCalendarMonths,
-	compactDateList,
 	formatBillingLines,
+	formatDateList,
 	formatProductDescription,
 } from "./company-application-format";
 import { loadDraft, loadDraftSemesterId, saveDraft } from "./company-application-storage";
@@ -398,10 +398,10 @@ describe("company application dates", () => {
 	});
 
 	it("lists chosen dates compactly, naming each month once", () => {
-		expect(compactDateList(["2027-02-04", "2027-01-28", "2027-02-02", "2027-02-09"])).toBe(
+		expect(formatDateList(["2027-02-04", "2027-01-28", "2027-02-02", "2027-02-09"])).toBe(
 			"28. jan, 2., 4. og 9. feb",
 		);
-		expect(compactDateList(["2027-01-28"])).toBe("28. jan");
+		expect(formatDateList(["2027-01-28"])).toBe("28. jan");
 	});
 });
 

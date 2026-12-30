@@ -41,7 +41,7 @@ const NO_OFFERS: Offers = {
 	pending: 0,
 	medianAnswerMs: null,
 };
-const plan = (offers: Partial<Offers>) => [
+const buildPlanRows = (offers: Partial<Offers>) => [
 	{ code: "V26", applications: 5, dates: 5, offers: { ...NO_OFFERS, ...offers } },
 ];
 
@@ -60,13 +60,13 @@ const createCompany = (overrides: Partial<Company>): Company => ({
 
 describe("company purchases", () => {
 	it("hides the offer panels until an offer has been sent", () => {
-		expect(render(<CompanyOffers plan={plan({})} columns={columns} />)).toBe("");
+		expect(render(<CompanyOffers plan={buildPlanRows({})} columns={columns} />)).toBe("");
 	});
 
 	it("shows the answers and how long half of the companies took", () => {
 		const html = render(
 			<CompanyOffers
-				plan={plan({ accepted: 3, declined: 1, medianAnswerMs: 4 * 24 * 60 * 60 * 1000 })}
+				plan={buildPlanRows({ accepted: 3, declined: 1, medianAnswerMs: 4 * 24 * 60 * 60 * 1000 })}
 				columns={columns}
 			/>,
 		);

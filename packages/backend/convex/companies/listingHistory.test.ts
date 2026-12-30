@@ -22,7 +22,7 @@ async function setupHistory() {
 	return { t, companyId, client, listing };
 }
 
-async function orderFixture(
+async function createOrderFixture(
 	t: Awaited<ReturnType<typeof setup>>["t"],
 	companyId: Doc<"companies">["_id"],
 ) {
@@ -49,7 +49,7 @@ async function orderFixture(
 	};
 }
 
-function orderItem(listing: Awaited<ReturnType<typeof setupHistory>>["listing"]) {
+function buildOrderItem(listing: Awaited<ReturnType<typeof setupHistory>>["listing"]) {
 	const { teaser, title, type, description, applicationUrl } = listing;
 	return { teaser, title, type, description, applicationUrl, deadline: "2020-01-01" };
 }
@@ -105,7 +105,7 @@ describe("company listing history", () => {
 
 	it("shows an order once instead of its linked listings, preserving unlinked listings with the same title", async () => {
 		const { t, companyId, client, listing } = await setupHistory();
-		const order = await orderFixture(t, companyId);
+		const order = await createOrderFixture(t, companyId);
 		const { orderId, linkedIds, unlinkedId } = await t.run(async (ctx) => {
 			const orderId = await ctx.db.insert("jobListingOrders", {
 				...order,
@@ -117,7 +117,7 @@ describe("company listing history", () => {
 				const jobListingId = await ctx.db.insert("jobListings", listing);
 				linkedIds.push(jobListingId);
 				await ctx.db.insert("jobListingOrderItems", {
-					...orderItem(listing),
+					...buildOrderItem(listing),
 					orderId,
 					position,
 					jobListingId,
@@ -138,7 +138,7 @@ describe("company listing history", () => {
 
 	it("keeps a listing when its order falls outside the order history window", async () => {
 		const { t, companyId, client, listing } = await setupHistory();
-		const order = await orderFixture(t, companyId);
+		const order = await createOrderFixture(t, companyId);
 		const oldOrderId = await t.run((ctx) =>
 			ctx.db.insert("jobListingOrders", { ...order, reference: "OLD", submissionId: "old" }),
 		);
@@ -153,7 +153,7 @@ describe("company listing history", () => {
 		const jobListingId = await t.run(async (ctx) => {
 			const id = await ctx.db.insert("jobListings", listing);
 			await ctx.db.insert("jobListingOrderItems", {
-				...orderItem(listing),
+				...buildOrderItem(listing),
 				orderId: oldOrderId,
 				position: 0,
 				jobListingId: id,

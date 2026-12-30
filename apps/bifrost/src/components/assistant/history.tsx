@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useAssistant } from "./assistant-provider";
 import type { ConversationId } from "./use-conversation";
 
-const attempt = (action: Promise<unknown>) =>
+const showActionError = (action: Promise<unknown>) =>
 	action.catch((error) => toast.error(getConvexErrorMessage(error)));
 
 export function History() {
@@ -52,7 +52,7 @@ export function History() {
 						<Button
 							variant="ghost"
 							className="h-auto min-w-0 flex-1 flex-col items-start gap-0.5 px-2 py-2"
-							onClick={() => attempt(show(_id))}
+							onClick={() => showActionError(show(_id))}
 						>
 							<span className="max-w-full truncate">{title}</span>
 							<span className="text-xs font-normal text-muted-foreground">
@@ -68,7 +68,7 @@ export function History() {
 							title="Slette samtalen?"
 							description="Den blir borte for godt."
 							confirmLabel="Slett"
-							onConfirm={() => attempt(erase(_id))}
+							onConfirm={() => showActionError(erase(_id))}
 						/>
 					</li>
 				))}
@@ -82,7 +82,7 @@ export function History() {
 				title="Slette alle samtalene dine?"
 				description="De blir borte for godt."
 				confirmLabel="Slett alle"
-				onConfirm={() => attempt(eraseAll())}
+				onConfirm={() => showActionError(eraseAll())}
 			/>
 		</>
 	);

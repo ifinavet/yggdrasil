@@ -14,12 +14,12 @@ import {
 	alignCurve,
 	BASELINE_SIZE,
 	COMPANY_BASELINE,
+	calculateMedianCurve,
 	calculateSeatDelta,
 	classify,
 	computeProgress,
 	type ForecastTimeline,
 	filterRecentUnregistrations,
-	medianCurve,
 	projectFill,
 } from "./metrics";
 import { loadEventNumbers } from "./stats";
@@ -92,8 +92,8 @@ export function createBaseline(
 	const pool = pastCurves
 		.filter((past) => hasMatchingReminders(past) && !ownIds.has(past.eventId))
 		.slice(0, BASELINE_SIZE);
-	const poolCurve = medianCurve(pool.map(scaleAlignedCurve));
-	const ownCurve = medianCurve(matchingCompanyCurves.map(scaleAlignedCurve));
+	const poolCurve = calculateMedianCurve(pool.map(scaleAlignedCurve));
+	const ownCurve = calculateMedianCurve(matchingCompanyCurves.map(scaleAlignedCurve));
 	const size = pool.length + matchingCompanyCurves.length;
 	if (ownCurve && matchingCompanyCurves.length >= MIN_FORECAST_EVENTS)
 		return { curve: ownCurve, size: matchingCompanyCurves.length };

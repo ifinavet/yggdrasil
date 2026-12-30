@@ -26,7 +26,11 @@ function createPlanRow(id: string, overrides: Partial<PlanRow> = {}): PlanRow {
 
 const kari = "kari" as Id<"users">;
 
-function planEvent(id: string, date: string, overrides: Partial<PlanEventRow> = {}): PlanEventRow {
+function buildPlanEvent(
+	id: string,
+	date: string,
+	overrides: Partial<PlanEventRow> = {},
+): PlanEventRow {
 	return {
 		planEventId: id as Id<"semesterPlanEvents">,
 		eventId: `event-${id}` as Id<"events">,
@@ -92,7 +96,7 @@ describe("buildPlanDays with events in the plan", () => {
 			[createSemesterDate("2027-02-09"), createSemesterDate("2027-02-11")],
 			[],
 			undefined,
-			[planEvent("x", "2027-02-09")],
+			[buildPlanEvent("x", "2027-02-09")],
 		);
 
 		expect(days.map((day) => [day.date, day.kind])).toEqual([
@@ -103,7 +107,7 @@ describe("buildPlanDays with events in the plan", () => {
 	});
 
 	it("calls no day extra in a semester without dates", () => {
-		expect(buildPlanDays([], [], undefined, [planEvent("w", "2025-10-08")])).toMatchObject([
+		expect(buildPlanDays([], [], undefined, [buildPlanEvent("w", "2025-10-08")])).toMatchObject([
 			{ kind: "event", date: "2025-10-08", extraDay: false },
 		]);
 	});
@@ -113,7 +117,7 @@ describe("buildPlanDays with events in the plan", () => {
 			[createSemesterDate("2027-02-09"), createSemesterDate("2027-02-11")],
 			[],
 			undefined,
-			[planEvent("w", "2027-02-10")],
+			[buildPlanEvent("w", "2027-02-10")],
 		);
 
 		expect(days.map((day) => [day.date, day.kind])).toEqual([
@@ -129,7 +133,7 @@ describe("buildPlanDays with events in the plan", () => {
 			[createSemesterDate("2027-02-09"), createSemesterDate("2027-02-11", "Kickoff")],
 			[createPlanRow("a", { assignedDate: "2027-02-09" })],
 			undefined,
-			[planEvent("x", "2027-02-09"), planEvent("y", "2027-02-11")],
+			[buildPlanEvent("x", "2027-02-09"), buildPlanEvent("y", "2027-02-11")],
 		);
 
 		expect(days.map((day) => [day.date, day.kind])).toEqual([
@@ -146,7 +150,7 @@ describe("buildPlanDays with events in the plan", () => {
 			[createSemesterDate("2027-02-09")],
 			[createPlanRow("a", { assignedDate: "2027-02-09", eventId })],
 			undefined,
-			[planEvent("x", "2027-02-09", { eventId })],
+			[buildPlanEvent("x", "2027-02-09", { eventId })],
 		);
 
 		expect(days.map((day) => day.kind)).toEqual(["assigned"]);
@@ -164,7 +168,10 @@ describe("filterPlanDays with events in the plan", () => {
 			}),
 		],
 		undefined,
-		[planEvent("x", "2027-02-11", { responsibleUserId: kari }), planEvent("y", "2027-02-10")],
+		[
+			buildPlanEvent("x", "2027-02-11", { responsibleUserId: kari }),
+			buildPlanEvent("y", "2027-02-10"),
+		],
 	);
 
 	it("drops events with a status filter and keeps them with a matching kontaktperson", () => {

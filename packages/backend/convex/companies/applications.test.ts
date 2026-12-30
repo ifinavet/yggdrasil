@@ -25,10 +25,10 @@ async function createApplicationFixture(orgNumber?: number) {
 	const findLinkedCompany = () =>
 		t.run(async (ctx) => (await ctx.db.get(applicationId))?.companyId ?? null);
 	const admin = asUser(t, user);
-	const profile = async () =>
+	const getApplicationCompanyId = async () =>
 		(await admin.query(api.semesterPlanning.applications.queries.get, { applicationId })).companyId;
 	const fields = { name: "Bekk", description: "", logo };
-	return { t, companyId, applicationId, admin, fields, findLinkedCompany, profile };
+	return { t, companyId, applicationId, admin, fields, findLinkedCompany, getApplicationCompanyId };
 }
 
 describe("company links", () => {
@@ -79,37 +79,39 @@ describe("company links", () => {
 	});
 
 	it("keeps the link when the company changes organisation number", async () => {
-		const { admin, companyId, fields, profile } = await createApplicationFixture(ORG_NUMBER);
+		const { admin, companyId, fields, getApplicationCompanyId } =
+			await createApplicationFixture(ORG_NUMBER);
 		await admin.mutation(api.companies.mutations.update, {
 			...fields,
 			id: companyId,
 			orgNumber: ORG_NUMBER,
 		});
-		expect(await profile()).toBe(companyId);
+		expect(await getApplicationCompanyId()).toBe(companyId);
 		await admin.mutation(api.companies.mutations.update, {
 			...fields,
 			id: companyId,
 			orgNumber: 987654321,
 		});
-		expect(await profile()).toBe(companyId);
+		expect(await getApplicationCompanyId()).toBe(companyId);
 
 		await admin.mutation(api.companies.mutations.create, { ...fields, orgNumber: ORG_NUMBER });
-		expect(await profile()).toBe(companyId);
+		expect(await getApplicationCompanyId()).toBe(companyId);
 	});
 
 	it("moves the link from a deleted company to its replacement", async () => {
-		const { admin, companyId, fields, profile } = await createApplicationFixture(ORG_NUMBER);
+		const { admin, companyId, fields, getApplicationCompanyId } =
+			await createApplicationFixture(ORG_NUMBER);
 		await admin.mutation(api.companies.mutations.update, {
 			...fields,
 			id: companyId,
 			orgNumber: ORG_NUMBER,
 		});
-		expect(await profile()).toBe(companyId);
+		expect(await getApplicationCompanyId()).toBe(companyId);
 		await admin.mutation(api.companies.mutations.remove, { id: companyId });
-		expect(await profile()).toBeNull();
+		expect(await getApplicationCompanyId()).toBeNull();
 
 		await admin.mutation(api.companies.mutations.create, { ...fields, orgNumber: ORG_NUMBER });
-		const replacement = await profile();
+		const replacement = await getApplicationCompanyId();
 		expect(replacement).not.toBeNull();
 		expect(replacement).not.toBe(companyId);
 	});

@@ -3,11 +3,11 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { formatFullName } from "../users/names";
 import { findUpcomingMeetings } from "./helper";
-import { type Meeting, startEpoch } from "./rules";
+import { calculateStartTime, type Meeting } from "./rules";
 
 export async function findNextMeeting(ctx: QueryCtx, now: number) {
 	const meetings = await findUpcomingMeetings(ctx, getOsloDay(now));
-	return meetings.find((meeting) => !meeting.cancelled && startEpoch(meeting) > now);
+	return meetings.find((meeting) => !meeting.cancelled && calculateStartTime(meeting) > now);
 }
 
 export async function listInternalNames(ctx: QueryCtx) {
@@ -25,11 +25,11 @@ export async function countStraffepils(ctx: QueryCtx, meeting: Meeting) {
 		.order("desc")
 		.filter((q) => q.neq(q.field("cancelled"), true))
 		.first();
-	const previousStart = previousMeeting ? startEpoch(previousMeeting) : 0;
+	const previousStart = previousMeeting ? calculateStartTime(previousMeeting) : 0;
 	const straffepils = ctx.db
 		.query("straffepils")
 		.withIndex("by_creation_time", (q) =>
-			q.gte("_creationTime", previousStart).lt("_creationTime", startEpoch(meeting)),
+			q.gte("_creationTime", previousStart).lt("_creationTime", calculateStartTime(meeting)),
 		);
 	for await (const { userId } of straffepils) counts.set(userId, (counts.get(userId) ?? 0) + 1);
 	return counts;

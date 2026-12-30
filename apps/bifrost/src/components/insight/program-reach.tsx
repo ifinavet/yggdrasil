@@ -1,10 +1,10 @@
 "use client";
 
 import {
+	calculateProgramReach,
 	calculateRatio,
 	formatShare,
 	type ProgramReachRow,
-	programReach,
 	type ReachGroup,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
@@ -77,7 +77,7 @@ export function ProgramReachPanel({
 	semester: string;
 	controls: ReactNode;
 }>) {
-	const { programs, small } = programReach(reach, cohort);
+	const { programs, small } = calculateProgramReach(reach, cohort);
 	const rows = [...programs, ...small];
 	if (rows.length === 0) return null;
 	const shown = PARTS.filter(({ key }) => key !== "undecided" || rows.some((row) => row[key] > 0));

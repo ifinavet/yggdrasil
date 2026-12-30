@@ -59,7 +59,7 @@ export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>)
 		<FolderCard key={tag} name={tag} count={resources.length} />
 	);
 	const favoriteIds = new Set(favorites.resources.map(({ _id }) => _id));
-	const putFavoritesFirst = (shown: Doc<"resources">[]) => [
+	const sortFavorites = (shown: Doc<"resources">[]) => [
 		...shown.filter(({ _id }) => favoriteIds.has(_id)),
 		...shown.filter(({ _id }) => !favoriteIds.has(_id)),
 	];
@@ -67,7 +67,7 @@ export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>)
 		.filter(({ tag }) => searching || tag === folder)
 		.map(({ tag, resources }) => ({
 			tag,
-			shown: putFavoritesFirst(searching ? resources.filter(isShown) : resources),
+			shown: sortFavorites(searching ? resources.filter(isShown) : resources),
 		}))
 		.filter(({ shown }) => shown.length > 0);
 	const showsFolders = !searching && !folder;
