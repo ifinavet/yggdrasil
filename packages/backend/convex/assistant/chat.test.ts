@@ -17,7 +17,10 @@ import {
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 import { refreshEventStats } from "../engagement/stats";
+import type { ActionCtx } from "../functions";
+import { LOOKUPS } from "./lookups";
 import { prepareDraft } from "./sources";
 import { searchWeb } from "./web";
 
@@ -802,6 +805,121 @@ describe("pages in Bifrost", () => {
 			salesOre: "30 000 kr",
 			products: [{ name: "Ordinær bedpres", ore: "30 000 kr", quantity: 1 }],
 		});
+	});
+
+	async function seedPrograms(t: TestBackend, companyId: Id<"companies">) {
+		const day = Date.parse("2026-10-20T16:00:00Z");
+		const event = { eventStart: day, registrationOpens: day - 1, participationLimit: 100 };
+		const recordedId = await insertEvent(t, companyId, event);
+		const unrecordedId = await insertEvent(t, companyId, event);
+		await t.run(async (ctx) => {
+			const addStudents = async (
+				studyProgram: string,
+				count: number,
+				eventId?: Id<"events">,
+				attendanceStatus?: "confirmed" | "no_show",
+				status: "registered" | "waitlist" = "registered",
+			) => {
+				for (let index = 0; index < count; index++) {
+					const userId = await ctx.db.insert("users", {
+						email: "deltaker@student.no",
+						firstName: "Test",
+						lastName: "Deltakersen",
+						image: "",
+						externalId: `${studyProgram}-${eventId}-${attendanceStatus}-${status}-${index}`,
+						locked: false,
+					});
+					await ctx.db.insert("students", {
+						userId,
+						studyProgram,
+						year: 4,
+						degree: "Master",
+					});
+					if (eventId)
+						await ctx.db.insert("registrations", {
+							eventId,
+							userId,
+							status,
+							registrationTime: day - 1,
+							attendanceStatus,
+						});
+				}
+			};
+			await addStudents("Data science", 2, recordedId, "confirmed");
+			await addStudents("Data science", 3, recordedId, "no_show");
+			await addStudents("Data science", 1, unrecordedId);
+			await addStudents("Data science", 1, recordedId, undefined, "waitlist");
+			await addStudents("Data science", 18);
+			await addStudents("Informatikk: design, bruk og interaksjon", 18, recordedId, "confirmed");
+			await addStudents("Informatikk: design, bruk og interaksjon", 6, recordedId, "no_show");
+			await addStudents("Informatikk: språkteknologi", 20);
+			await addStudents("Computational science", 1, recordedId, "no_show");
+			await addStudents("Computational science", 18);
+			await addStudents("Enkeltemne(r)", 21);
+			await refreshEventStats(ctx, recordedId);
+			await refreshEventStats(ctx, unrecordedId);
+		});
+	}
+
+	it("gives reach per study programme, without figures for small groups or students", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		await seedPrograms(t, companyId);
+		const call = { name: "get_study_programs", args: {} };
+		const { results, sources } = await runLookups(intern, call);
+		const text = normalizeSpaces(results[0]);
+		expect(sources[0]).toMatchObject({
+			title: "Studieprogram høsten 2026",
+			url: expect.stringMatching(/\/insight\?tab=studenter$/),
+		});
+		expect(text).toContain("Studieprogram høsten 2026");
+		expect(parseRows(text)).toEqual([
+			{ finished: true, tooFewStudents: ["Enkeltemne(r)", "Computational science"] },
+			{
+				program: "Språkteknologi",
+				students: 20,
+				attendedShare: "0 %",
+				attended: 0,
+				missed: 0,
+				undecided: 0,
+				notRegistered: 20,
+			},
+			{
+				program: "Data science",
+				students: 25,
+				attendedShare: "8 %",
+				attended: 2,
+				missed: 3,
+				undecided: 1,
+				notRegistered: 19,
+			},
+			{
+				program: "Design, bruk og interaksjon",
+				students: 24,
+				attendedShare: "75 %",
+				attended: 18,
+				missed: 6,
+				undecided: 0,
+				notRegistered: 0,
+				seats: 24,
+				seatsAttended: 18,
+			},
+		]);
+		expect(text).not.toMatch(/Deltakersen|student\.no/);
+
+		vi.setSystemTime("2026-11-20T10:00:00Z");
+		const { results: running } = await runLookups(intern, call);
+		expect(parseRows(running[0])[0]).toMatchObject({ finished: false });
+	});
+
+	it("refuses study programme figures without an internal role", async () => {
+		const { t } = await setupIntern();
+		const student = asUser(t, await insertUser(t, "student@uio.no"));
+		for (const caller of [t, student])
+			expect(
+				await getRefusalMessage(
+					caller.run((ctx) => LOOKUPS.get_study_programs?.find(ctx as unknown as ActionCtx, {})),
+				),
+			).toContain("Unauthorized");
 	});
 
 	it("gives earlier events with who is responsible, but never who took part or what they wrote", async () => {
