@@ -14,14 +14,14 @@ export function MiniBars({ bars }: Readonly<{ bars: readonly MiniBar[] }>) {
 						title={bar.title}
 						className={cn(
 							"rounded-t-[3px]",
-							index === bars.length - 1 ? "bg-series-jobs" : "bg-primary/85",
+							index === bars.length - 1 ? "bg-series-jobs" : "bg-primary-text/85",
 						)}
 						style={{ height: `${max > 0 ? (bar.value / max) * 100 : 0}%` }}
 					/>
 				))}
 			</div>
 			<div
-				className="mt-1.5 grid gap-1.5 text-center text-[10.5px] text-muted-foreground"
+				className="mt-1.5 grid gap-1.5 text-center text-xs text-muted-foreground"
 				style={columns}
 			>
 				{bars.map((bar) => (

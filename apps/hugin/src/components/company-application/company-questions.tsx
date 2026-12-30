@@ -1,43 +1,143 @@
-import { fieldErrorText } from "@/components/input-cards/question-block";
+import { api } from "@workspace/backend/convex/api";
+import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
+import { isValidOrgNumber } from "@workspace/shared/semester/org-number";
+import { useQuery } from "convex/react";
+import { useMemo } from "react";
+import {
+	type CompanyOption,
+	CompanyPicker,
+	formatHitMeta,
+	type PickedCompany,
+} from "@/components/company-picker/company-picker";
+import { formatFieldError } from "@/components/input-cards/question-block";
+import {
+	type CompanyCard,
+	CompanyConfirmCard,
+} from "@/components/job-listing-order/company-confirm-card";
+import { NewCompanyFields } from "@/components/job-listing-order/new-company-fields";
+import { type ChosenCompany, emptyNewCompany } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
+import { emptyCompanyReview } from "@/lib/company-changes";
 import {
 	ApplicationQuestion,
-	answerAria,
+	buildAnswerAria,
 	FieldLabel,
 	FormSection,
 	TextAnswer,
 } from "./application-question";
-import { CompanySearch } from "./company-search";
 import type { ApplicationFormApi } from "./use-application-form";
 
-/** «Bedriften»: the company, its contact person and who fills in the form. */
-export function CompanyQuestions({ form }: Readonly<{ form: ApplicationFormApi }>) {
+const NO_COMPANIES: readonly CompanyOption[] = [];
+
+function toChosenCompany(picked: PickedCompany): ChosenCompany {
+	if (picked.kind === "existing") {
+		const { _id, orgNumber, name } = picked.company;
+		return { orgNumber: String(orgNumber), name, companyId: _id };
+	}
+	const { orgNumber, name, organizationForm, city } = picked.hit;
+	return { orgNumber, name, organizationForm, ...(city ? { city } : {}) };
+}
+
+export function CompanyQuestions({
+	form,
+	card,
+}: Readonly<{ form: ApplicationFormApi; card: CompanyCard | null | undefined }>) {
+	const all = useQuery(api.companies.queries.pickerOptions);
+	const companies = useMemo(
+		() => all?.filter((company) => isValidOrgNumber(String(company.orgNumber))) ?? NO_COMPANIES,
+		[all],
+	);
+
 	return (
 		<>
 			<FormSection>{COPY.sections.company}</FormSection>
 
 			<form.Field name="company">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					const company = field.state.value;
 					return (
-						<ApplicationQuestion name="company" label={COPY.company.label} error={error}>
-							<CompanySearch
-								company={company}
-								onChange={field.handleChange}
+						<ApplicationQuestion
+							name="company"
+							label={COPY.company.label}
+							labelTargetId="company"
+							error={error}
+						>
+							<CompanyPicker
+								id="company"
+								selectedName={company?.name ?? ""}
+								selectedId={
+									companies.find((option) => String(option.orgNumber) === company?.orgNumber)?._id
+								}
+								companies={companies}
 								invalid={Boolean(error)}
-								describedBy={answerAria("company", error)["aria-describedby"]}
+								describedBy={buildAnswerAria("company", error)["aria-describedby"]}
+								contactEmail={COMPANY_CONTACT_EMAIL}
+								onChange={(picked) => {
+									const selectedCompany = toChosenCompany(picked);
+									field.handleChange(selectedCompany);
+									form.setFieldValue("newCompany", {
+										...emptyNewCompany,
+										displayName: selectedCompany.companyId ? "" : selectedCompany.name,
+									});
+									form.setFieldValue("companyCorrect", emptyCompanyReview.companyCorrect);
+									form.setFieldValue("companyChanges", emptyCompanyReview.companyChanges);
+									form.setFieldValue("billing.addressId", "");
+								}}
 							/>
+							{company?.companyId && (
+								<p className="m-0 mt-2 text-caption text-muted-foreground tabular-nums">
+									{formatHitMeta(company)}
+								</p>
+							)}
+							{company?.companyId && card && (
+								<div className="mt-3">
+									<form.Field name="companyCorrect">
+										{(answer) => (
+											<form.Field name="companyChanges">
+												{(changes) => (
+													<CompanyConfirmCard
+														key={card._id}
+														id="company"
+														card={card}
+														answer={answer}
+														changes={changes}
+														renderField={(name, render) => (
+															<form.Field name={`companyChanges.${name}`}>{render}</form.Field>
+														)}
+														onSaved={() =>
+															document
+																.querySelector('[data-question="contact"]')
+																?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+														}
+													/>
+												)}
+											</form.Field>
+										)}
+									</form.Field>
+								</div>
+							)}
+							{company && !company.companyId && (
+								<div className="mt-3">
+									<NewCompanyFields
+										key={company.orgNumber}
+										orgNumber={company.orgNumber}
+										registryName={company.name}
+										renderField={(name, render) => (
+											<form.Field name={`newCompany.${name}`}>{render}</form.Field>
+										)}
+									/>
+								</div>
+							)}
 						</ApplicationQuestion>
 					);
 				}}
 			</form.Field>
-
 			<form.Field name="contact">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					const contact = field.state.value;
-					const aria = answerAria("contact", error);
+					const aria = buildAnswerAria("contact", error);
 					return (
 						<ApplicationQuestion name="contact" label={COPY.contact.label} error={error}>
 							<div className="grid gap-3">

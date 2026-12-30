@@ -3,13 +3,8 @@ import { ConvexError, type Infer, v } from "convex/values";
 import { parse } from "convex-helpers/validators";
 import { components, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import {
-	internalMutation,
-	type MutationCtx,
-	mutation,
-	type QueryCtx,
-} from "../../_generated/server";
 import { adminRoles, requireRole } from "../../auth/accessRights";
+import { internalMutation, type MutationCtx, mutation, type QueryCtx } from "../../functions";
 import { workflow } from "../../lib/workflow";
 import { finishClose } from "../lifecycle";
 import { MAX_APPLICATIONS } from "../rules";
@@ -30,11 +25,15 @@ export const deliver = workflow
 		);
 	});
 
-export async function startDelivery(ctx: MutationCtx, operation: Operation) {
-	const existing = await ctx.db
+export function findWorkflowByKey(ctx: QueryCtx | MutationCtx, idempotencyKey: string) {
+	return ctx.db
 		.query("admissionWorkflows")
-		.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", operation.idempotencyKey))
+		.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
 		.unique();
+}
+
+export async function startDelivery(ctx: MutationCtx, operation: Operation) {
+	const existing = await findWorkflowByKey(ctx, operation.idempotencyKey);
 	if (existing) return existing._id;
 	const workflowId = await workflow.start(
 		ctx,
@@ -67,18 +66,16 @@ export async function readOperation(ctx: QueryCtx | MutationCtx, ref: Doc<"admis
 	};
 }
 
-export async function listOperations(
+export async function listActiveOperations(
 	ctx: QueryCtx | MutationCtx,
 	periodId: Id<"admissionPeriods">,
-	activeOnly = false,
 ) {
-	const query = ctx.db.query("admissionWorkflows");
-	const refs = await (activeOnly
-		? query.withIndex("by_periodId_and_completedAt", (q) =>
-				q.eq("periodId", periodId).eq("completedAt", undefined),
-			)
-		: query.withIndex("by_periodId", (q) => q.eq("periodId", periodId))
-	).take(MAX_APPLICATIONS * 20 + 1);
+	const refs = await ctx.db
+		.query("admissionWorkflows")
+		.withIndex("by_periodId_and_completedAt", (q) =>
+			q.eq("periodId", periodId).eq("completedAt", undefined),
+		)
+		.take(MAX_APPLICATIONS * 20 + 1);
 	if (refs.length > MAX_APPLICATIONS * 20)
 		throw new ConvexError("For mange utsendinger i opptaket.");
 	return Promise.all(refs.map((ref) => readOperation(ctx, ref)));
@@ -87,10 +84,7 @@ export async function listOperations(
 export const completed = internalMutation({
 	args: { workflowId: vWorkflowId, result: vResultValidator, context: v.string() },
 	handler: async (ctx, { workflowId, result, context: idempotencyKey }): Promise<void> => {
-		const ref = await ctx.db
-			.query("admissionWorkflows")
-			.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
-			.unique();
+		const ref = await findWorkflowByKey(ctx, idempotencyKey);
 		const period = ref ? await ctx.db.get(ref.periodId) : null;
 		if (!period) {
 			await workflow.cleanup(ctx, workflowId);
@@ -112,10 +106,7 @@ export const retry = mutation({
 	args: { idempotencyKey: v.string() },
 	handler: async (ctx, { idempotencyKey }) => {
 		await requireRole(ctx, adminRoles);
-		const ref = await ctx.db
-			.query("admissionWorkflows")
-			.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", idempotencyKey))
-			.unique();
+		const ref = await findWorkflowByKey(ctx, idempotencyKey);
 		if (!ref) return { queued: false };
 		if ((await workflow.status(ctx, ref.workflowId)).type !== "failed") return { queued: false };
 		await workflow.restart(ctx, ref.workflowId, { from: 0 });

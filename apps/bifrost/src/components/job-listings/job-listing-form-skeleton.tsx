@@ -1,4 +1,4 @@
-import { placeholderKeys } from "@workspace/shared/utils";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -18,25 +18,21 @@ export default function JobListingFormSkeleton({
 				<Skeleton className="h-4 w-96" />
 			</CardHeader>
 			<CardContent className="space-y-6">
-				{/* Title field */}
 				<div className="space-y-2">
 					<Skeleton className="h-4 w-12" />
 					<Skeleton className="h-10 w-full" />
 				</div>
 
-				{/* Teaser field */}
 				<div className="space-y-2">
 					<Skeleton className="h-4 w-16" />
 					<Skeleton className="h-20 w-full" />
 				</div>
 
-				{/* Description field */}
 				<div className="space-y-2">
 					<Skeleton className="h-4 w-20" />
 					<Skeleton className="h-32 w-full" />
 				</div>
 
-				{/* Company and Type row */}
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<div className="space-y-2">
 						<Skeleton className="h-4 w-16" />
@@ -48,7 +44,6 @@ export default function JobListingFormSkeleton({
 					</div>
 				</div>
 
-				{/* Deadline and Application URL row */}
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<div className="space-y-2">
 						<Skeleton className="h-4 w-20" />
@@ -60,11 +55,10 @@ export default function JobListingFormSkeleton({
 					</div>
 				</div>
 
-				{/* Contacts section */}
 				<div className="space-y-4">
 					<Skeleton className="h-6 w-32" />
 					<div className="space-y-4">
-						{placeholderKeys("job-listing-contact", 2).map((key) => (
+						{buildPlaceholderKeys("job-listing-contact", 2).map((key) => (
 							<Card key={key} className="p-4">
 								<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 									<div className="space-y-2">
@@ -86,7 +80,6 @@ export default function JobListingFormSkeleton({
 					<Skeleton className="h-10 w-36" />
 				</div>
 
-				{/* Action buttons */}
 				<div className="flex flex-col gap-2 pt-4 sm:flex-row">
 					<Button disabled className="flex-1">
 						<Send className="size-4" />

@@ -1,12 +1,13 @@
 import type { ApplicationStatus } from "@workspace/shared/semester/labels";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
 import { formatMoment } from "../format";
-import { isActiveStatus, STATUS_RING_CLASSES } from "../status";
-import { type ApplicationDetails, lastChangeTo, latestOffer } from "./model";
+import { STATUS_RING_CLASSES } from "../status";
+import { type ApplicationDetails, findLastStatusChange, findLatestOffer } from "./model";
 
-const STEPS = ["Søkt", "Tilbud sendt", "Bekreftet"] as const;
-const STEP_OF: Record<ApplicationStatus, number> = {
+const STEPS = ["Søkt", "Tilbud opprettet", "Bekreftet"] as const;
+const STEP_INDEX: Record<ApplicationStatus, number> = {
 	applied: 0,
 	offer_sent: 1,
 	new_date_requested: 1,
@@ -16,8 +17,7 @@ const STEP_OF: Record<ApplicationStatus, number> = {
 	withdrawn: 0,
 };
 
-/** When the application was confirmed, «Venter» while the company answers, or a dash. */
-function confirmedStamp(
+function formatConfirmationStamp(
 	current: number,
 	status: ApplicationStatus,
 	confirmedAt: number | undefined,
@@ -27,25 +27,20 @@ function confirmedStamp(
 	return "–";
 }
 
-/**
- * Søkt, Tilbud sendt and Bekreftet as a step bar, each with when it happened. Reached steps are
- * green, and the next one is ringed in the status colour. A declined, rejected or withdrawn
- * application shows how far it got, struck through.
- */
 export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application, offers, activity } = details;
 	const { status } = application;
 	const closed = !isActiveStatus(status);
-	const offer = latestOffer(offers);
-	const confirmedChange = lastChangeTo(activity, "confirmed");
+	const offer = findLatestOffer(offers);
+	const confirmedChange = findLastStatusChange(activity, "confirmed");
 
 	const current = closed
-		? STEP_OF[lastChangeTo(activity, status)?.fromStatus ?? "applied"]
-		: STEP_OF[status];
+		? STEP_INDEX[findLastStatusChange(activity, status)?.fromStatus ?? "applied"]
+		: STEP_INDEX[status];
 	const stamps = [
 		formatMoment(application._creationTime, "day"),
 		current >= 1 && offer ? formatMoment(offer.sentAt, "dayTime") : "–",
-		confirmedStamp(current, status, confirmedChange?._creationTime),
+		formatConfirmationStamp(current, status, confirmedChange?._creationTime),
 	];
 
 	return (
@@ -57,10 +52,9 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 					<li
 						key={label}
 						aria-current={index === current ? "step" : undefined}
-						className="relative flex flex-col items-center text-center text-[13px]"
+						className="relative flex flex-col items-center text-center text-caption"
 					>
 						{index < STEPS.length - 1 && (
-							// The line to the next step, green once that step is reached too.
 							<span
 								aria-hidden
 								className={cn(
@@ -72,7 +66,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						<span
 							aria-hidden
 							className={cn(
-								"relative z-10 grid size-8 place-items-center rounded-full border-2 bg-card font-semibold text-[13px] text-muted-foreground",
+								"relative z-10 grid size-8 place-items-center rounded-full border-2 bg-card text-caption font-semibold text-muted-foreground",
 								reached &&
 									(closed
 										? "border-muted-foreground bg-muted-foreground text-background"
@@ -92,7 +86,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						</b>
 						<span
 							className={cn(
-								"text-[12.5px] text-muted-foreground tabular-nums",
+								"text-caption text-muted-foreground tabular-nums",
 								closed && "line-through",
 							)}
 						>

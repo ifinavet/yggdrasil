@@ -5,23 +5,16 @@ import { MIDGARD_URL } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FormStatePanel } from "@/components/form-state-panel";
 import { feedbackCopy, feedbackStateCopy } from "@/lib/feedback/copy";
 import { readFeedbackToken } from "@/lib/feedback/form";
+import { useLocationHash } from "@/lib/use-location-hash";
 import { type FeedbackCredential, TokenFeedbackForm } from "./token-feedback-form";
 
-function subscribeToLink(onChange: () => void) {
-	window.addEventListener("hashchange", onChange);
-	return () => window.removeEventListener("hashchange", onChange);
-}
 export function TokenFeedbackPage() {
 	const [attempt, setAttempt] = useState(0);
-	const fragment = useSyncExternalStore(
-		subscribeToLink,
-		() => window.location.hash,
-		() => "",
-	);
+	const fragment = useLocationHash("");
 	const token = readFeedbackToken(fragment);
 	const credential = useMemo(() => (token ? { token } : null), [token]);
 	return (
@@ -60,7 +53,6 @@ function FeedbackInvitation({
 		}
 		let active = true;
 		setResult({ status: "loading" });
-		// Resolving only reads the invitation. A preview or retry must never submit a response.
 		const request = "token" in credential ? resolveToken(credential) : resolveInvite(credential);
 		void request.then(
 			(value) => {
@@ -114,7 +106,7 @@ function SubmissionReceipt() {
 			<FormStatePanel
 				{...feedbackStateCopy.submitted}
 				action={
-					<output aria-live="polite" className="text-muted-foreground text-sm">
+					<output aria-live="polite" className="text-sm text-muted-foreground">
 						{feedbackCopy.redirectCountdown(secondsRemaining)}
 					</output>
 				}

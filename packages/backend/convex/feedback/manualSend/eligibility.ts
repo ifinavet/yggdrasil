@@ -1,19 +1,19 @@
-import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, internalQuery, type QueryCtx, query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
-import { isLocalDevelopment } from "../../auth/local";
-import { hashLinkToken } from "../../lib/tokens";
-import { latestCampaign, selectedVersion } from "../delivery/campaigns";
-import { feedbackEmailContext } from "../delivery/emailContext";
-import { feedbackResend, feedbackSender } from "../delivery/messages";
+import { internalMutation, internalQuery, type QueryCtx, query } from "../../functions";
+import { formatFullName } from "../../users/names";
+import {
+	FRESH_INVITE_FLAGS,
+	findFeedbackFormVersion,
+	findLatestCampaign,
+} from "../delivery/campaigns";
+import { loadFeedbackEmailContext } from "../delivery/emailContext";
+import { queueFeedbackEmail } from "../delivery/queue";
 
 const maxRegistrants = 500;
 const invitationRound = 0;
 const recipientArgs = { eventId: v.id("events"), userId: v.id("users") };
-
-const fullName = (user: Doc<"users">) => `${user.firstName} ${user.lastName}`;
 
 function isCollectingFeedback(event: Doc<"events">, campaign: Doc<"feedbackCampaigns">) {
 	return (
@@ -25,14 +25,14 @@ function isCollectingFeedback(event: Doc<"events">, campaign: Doc<"feedbackCampa
 	);
 }
 
-async function manualSendContext(
+async function loadManualSendContext(
 	ctx: QueryCtx,
 	{ eventId, userId }: { eventId: Id<"events">; userId: Id<"users"> },
 ) {
 	const sender = await requireRole(ctx, internalRoles);
 	const event = await ctx.db.get(eventId);
 	if (!event) throw new ConvexError("Fant ikke arrangementet.");
-	const campaign = await latestCampaign(ctx, eventId);
+	const campaign = await findLatestCampaign(ctx, eventId);
 	if (!campaign || !isCollectingFeedback(event, campaign))
 		throw new ConvexError("Arrangementet har ingen aktiv innsamling av tilbakemeldinger.");
 	const [registration, recipient, existingInvite] = await Promise.all([
@@ -53,9 +53,9 @@ async function manualSendContext(
 	if (registration?.status !== "registered" || !recipient || recipient.deleted)
 		throw new ConvexError("Deltakeren er ikke påmeldt arrangementet.");
 	if (existingInvite) throw new ConvexError("Deltakeren har allerede fått skjemaet.");
-	const formVersionId = campaign.formVersionId ?? (await selectedVersion(ctx, event))?._id;
+	const formVersionId = campaign.formVersionId ?? (await findFeedbackFormVersion(ctx, event))?._id;
 	if (!formVersionId) throw new ConvexError("Velg et publisert skjema.");
-	const email = await feedbackEmailContext(ctx, event, recipient);
+	const email = await loadFeedbackEmailContext(ctx, event, recipient);
 	if (!email) throw new ConvexError("Fant ikke bedriften.");
 	return { sender, campaign, registration, recipient, formVersionId, email };
 }
@@ -73,13 +73,13 @@ export const listRegistrants = query({
 		const users = await Promise.all(registrations.map(({ userId }) => ctx.db.get(userId)));
 		return users
 			.filter((user): user is Doc<"users"> => user !== null && !user.deleted)
-			.map((user) => ({ userId: user._id, name: fullName(user), email: user.email }));
+			.map((user) => ({ userId: user._id, name: formatFullName(user), email: user.email }));
 	},
 });
 
 export const prepare = internalQuery({
 	args: recipientArgs,
-	handler: async (ctx, args) => (await manualSendContext(ctx, args)).email,
+	handler: async (ctx, args) => (await loadManualSendContext(ctx, args)).email,
 });
 
 export const enqueue = internalMutation({
@@ -91,52 +91,25 @@ export const enqueue = internalMutation({
 		html: v.string(),
 	},
 	handler: async (ctx, args): Promise<string> => {
-		const context = await manualSendContext(ctx, args);
-		const token = feedbackTokenSchema.parse(args.token);
+		const context = await loadManualSendContext(ctx, args);
 		if (!context.campaign.formVersionId)
 			await ctx.db.patch(context.campaign._id, { formVersionId: context.formVersionId });
 		const inviteId = await ctx.db.insert("feedbackInvites", {
 			campaignId: context.campaign._id,
 			userId: context.recipient._id,
 			registrationId: context.registration._id,
-			responded: false,
-			bounced: false,
-			complained: false,
-			sent: false,
-			delivered: false,
+			...FRESH_INVITE_FLAGS,
 			sentBy: context.sender._id,
 			formVersionId: context.formVersionId,
 		});
-		const key = `feedback-manual:${inviteId}`;
-		const emailId = isLocalDevelopment()
-			? `local:${key}`
-			: await feedbackResend.sendEmail(ctx, {
-					...feedbackSender,
-					to: context.recipient.email,
-					subject: args.subject,
-					html: args.html,
-					idempotencyKey: key,
-				});
-		const deliveryId = await ctx.db.insert("feedbackDeliveries", {
-			campaignId: context.campaign._id,
+		await queueFeedbackEmail(ctx, {
+			campaign: context.campaign,
 			inviteId,
 			round: invitationRound,
-			emailId,
-			queuedAt: Date.now(),
+			to: context.recipient.email,
+			idempotencyKey: `feedback-manual:${inviteId}`,
+			email: args,
 		});
-		await ctx.db.insert("feedbackTokens", {
-			inviteId,
-			deliveryId,
-			tokenHash: await hashLinkToken(token),
-		});
-		if (isLocalDevelopment())
-			await ctx.db.insert("feedbackLocalEmails", {
-				deliveryId,
-				to: context.recipient.email,
-				subject: args.subject,
-				html: args.html,
-				url: args.url,
-			});
-		return fullName(context.recipient);
+		return formatFullName(context.recipient);
 	},
 });

@@ -1,35 +1,58 @@
-import { logoProblem } from "@workspace/shared/logo";
+import { getLogoProblem } from "@workspace/shared/logo";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { QueryCtx } from "../functions";
 
 export async function requireLogo(ctx: QueryCtx, id: string): Promise<Id<"_storage">> {
 	const storageId = ctx.db.system.normalizeId("_storage", id);
 	const file = storageId ? await ctx.db.system.get("_storage", storageId) : null;
 	if (!storageId || !file) throw new ConvexError("Last opp logoen på nytt.");
-	const problem = logoProblem(file.contentType, file.size);
+	const problem = getLogoProblem(file.contentType, file.size);
 	if (problem) throw new ConvexError(problem);
 	return storageId;
 }
 
-/**
- * The URL of a company's logo, or null when the company, its logo or the stored file is missing.
- * Unlike `getById`, it never throws, so a list can show the companies that have a logo.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Id<"companies">} companyId - The company profile.
- *
- * @returns {Promise<string | null>} - The logo URL, or null.
- */
+const COMPANY_FORMS = [" as", " asa"];
+
+function normalizeCompanyName(name: string): string {
+	const plain = name.trim().toLowerCase();
+	const form = COMPANY_FORMS.find((ending) => plain.endsWith(ending));
+	return form ? plain.slice(0, -form.length).trim() : plain;
+}
+
+export async function findCompanyByName(
+	ctx: QueryCtx,
+	name: string,
+): Promise<Doc<"companies"> | undefined> {
+	const candidates = await ctx.db
+		.query("companies")
+		.withSearchIndex("search_name", (q) => q.search("name", name))
+		.take(20);
+	const matches = candidates.filter(
+		(company) => normalizeCompanyName(company.name) === normalizeCompanyName(name),
+	);
+	return matches.length === 1 ? matches[0] : undefined;
+}
+
+export async function findCompanyByOrgNumber(
+	ctx: QueryCtx,
+	orgNumber: number,
+): Promise<Doc<"companies"> | null> {
+	return await ctx.db
+		.query("companies")
+		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", orgNumber))
+		.first();
+}
+
 export async function findCompanyLogoUrl(
 	ctx: QueryCtx,
 	companyId: Id<"companies">,
 ): Promise<string | null> {
 	const company = await ctx.db.get(companyId);
-	return company ? companyLogoUrl(ctx, company) : null;
+	return company ? resolveLogoUrl(ctx, company) : null;
 }
 
-export async function companyLogoUrl(
+export async function resolveLogoUrl(
 	ctx: QueryCtx,
 	company: Doc<"companies">,
 ): Promise<string | null> {
@@ -37,6 +60,13 @@ export async function companyLogoUrl(
 	return logo ? ctx.storage.getUrl(logo.image) : null;
 }
 
-export async function withLogoUrl(ctx: QueryCtx, company: Doc<"companies">) {
-	return { ...company, logoUrl: await companyLogoUrl(ctx, company) };
+export type PublicCompany = ReturnType<typeof pickPublicFields>;
+
+export function pickPublicFields(company: Doc<"companies">) {
+	const { _id, _creationTime, name, description, orgNumber, mainSponsor, logo } = company;
+	return { _id, _creationTime, name, description, orgNumber, mainSponsor, logo };
+}
+
+export async function attachLogoUrl(ctx: QueryCtx, company: Doc<"companies">) {
+	return { ...pickPublicFields(company), logoUrl: await resolveLogoUrl(ctx, company) };
 }

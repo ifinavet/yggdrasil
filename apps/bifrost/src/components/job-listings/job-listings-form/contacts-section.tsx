@@ -1,43 +1,39 @@
 "use client";
 
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
+import {
+	type FormField,
+	FormFieldError,
+	isFieldInvalid,
+} from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import BaseDataTable from "@/components/common/tables/data-table";
+import { ContactNameInput } from "@/components/companies/contact-name-input";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
 import { createColumns, type JobListingContact } from "../job-listing-contacts-table/columns";
-import { ContactsTable } from "../job-listing-contacts-table/contacts-table";
 
 interface ContactsSectionProps {
-	readonly field: {
-		name: string;
-		state: {
-			value: JobListingFormValues["contacts"];
-			meta: {
-				isTouched: boolean;
-				isValid: boolean;
-				errors: Array<{ message?: string } | undefined>;
-			};
-		};
-		handleChange: (value: JobListingFormValues["contacts"]) => void;
-		handleBlur: () => void;
-	};
+	readonly companyId: Id<"companies"> | undefined;
+	readonly field: FormField<JobListingFormValues["contacts"]>;
 }
 
-export default function ContactsSection({ field }: Readonly<ContactsSectionProps>) {
+export default function ContactsSection({ companyId, field }: Readonly<ContactsSectionProps>) {
 	const [contactName, setContactName] = useState("");
 	const [contactEmail, setContactEmail] = useState("");
 	const [contactPhone, setContactPhone] = useState("");
 
-	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+	const isInvalid = isFieldInvalid(field);
 
 	const contactsData: JobListingContact[] = useMemo(
 		() =>
 			field.state.value.map((contact) => ({
 				name: contact.name,
-				email: contact.email || "",
-				phone: contact.phone || "",
+				email: contact.email ?? "",
+				phone: contact.phone ?? "",
 			})),
 		[field.state.value],
 	);
@@ -61,7 +57,6 @@ export default function ContactsSection({ field }: Readonly<ContactsSectionProps
 
 		field.handleChange([...field.state.value, newContact]);
 
-		// Reset form fields
 		setContactName("");
 		setContactEmail("");
 		setContactPhone("");
@@ -89,10 +84,17 @@ export default function ContactsSection({ field }: Readonly<ContactsSectionProps
 			<FieldLabel htmlFor={field.name}>Kontakter</FieldLabel>
 			<div className="flex flex-col gap-4">
 				<div className="flex gap-4">
-					<Input
+					<ContactNameInput
+						label="Navn"
+						companyId={companyId}
 						placeholder="eks. Ole Hansen"
 						value={contactName}
-						onChange={(e) => setContactName(e.target.value)}
+						onChange={setContactName}
+						onPick={({ name, email, phone }) => {
+							setContactName(name);
+							setContactEmail(email ?? "");
+							setContactPhone(phone ?? "");
+						}}
 						onKeyDown={handleKeyDown}
 					/>
 					<Input
@@ -113,10 +115,14 @@ export default function ContactsSection({ field }: Readonly<ContactsSectionProps
 						Legg til
 					</Button>
 				</div>
-				<ContactsTable columns={columns} data={contactsData} />
+				<BaseDataTable
+					columns={columns}
+					data={contactsData}
+					emptyMessage="Ingen kontakter lagt til."
+				/>
 			</div>
 			<FieldDescription>Dette er en liste over kontakter for stillingsannonsen.</FieldDescription>
-			{isInvalid && <FieldError errors={field.state.meta.errors} />}
+			<FormFieldError field={field} />
 		</Field>
 	);
 }

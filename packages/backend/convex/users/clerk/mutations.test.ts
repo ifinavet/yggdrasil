@@ -1,17 +1,19 @@
 import { EVENT_GUIDE_STORAGE_KEY } from "@workspace/shared/events/guide";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
-	givePointsTo,
+	endUndoWindow,
+	getRegistrationStatus,
+	givePoints,
 	grantRole,
 	insertEvent,
 	insertInternal,
 	insertOrganizer,
 	insertRegistration,
+	insertSemester,
 	insertStudent,
 	insertUser,
 	setup,
-	statusOf,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
@@ -22,7 +24,7 @@ async function seedUserWithEveryReference() {
 	const user = await insertUser(t, "sletta@example.com");
 	const accessRightsId = await grantRole(t, user._id, "admin");
 	const studentId = await insertStudent(t, user._id);
-	const pointsId = await givePointsTo(t, studentId, 2);
+	const pointsId = await givePoints(t, studentId, 2);
 	const internalId = await insertInternal(t, user._id, "Leder");
 	const eventId = await insertEvent(t, companyId, { eventStart: Date.now() - 1 });
 	const registrationId = await insertRegistration(t, eventId, user._id, "registered");
@@ -31,6 +33,10 @@ async function seedUserWithEveryReference() {
 		guide: EVENT_GUIDE_STORAGE_KEY,
 		step: "checklist",
 	});
+	await t.run((ctx) =>
+		ctx.db.insert("resourceFavorites", { userId: user._id, target: "Bedpres", favorite: true }),
+	);
+	await t.run((ctx) => ctx.db.insert("straffepils", { userId: user._id }));
 	const seenGuideStepsId = await t.run(async (ctx) => {
 		const [doc] = await ctx.db.query("seenGuideSteps").collect();
 		if (!doc) throw new Error("Expected a stored guide step");
@@ -72,13 +78,68 @@ describe("deleting a user from Clerk", () => {
 
 		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
 
-		const byExternalId = await t.run((ctx) =>
+		const externalUser = await t.run((ctx) =>
 			ctx.db
 				.query("users")
 				.withIndex("by_ExternalId", (q) => q.eq("externalId", user.externalId))
 				.first(),
 		);
-		expect(byExternalId).toBeNull();
+		expect(externalUser).toBeNull();
+	});
+
+	it("student snapshots", async () => {
+		const { t, user, studentId } = await seedUserWithEveryReference();
+		const secondUser = await insertUser(t, "other@example.com");
+		const otherId = await insertStudent(t, secondUser._id);
+		const spring = await insertSemester(t, { term: "spring" });
+		const autumn = await insertSemester(t, { term: "autumn" });
+		await t.run(async (ctx) => {
+			for (const semesterId of [spring, autumn]) {
+				for (const id of [studentId, otherId]) {
+					await ctx.db.insert("semesterStudentSnapshots", {
+						semesterId,
+						studentId: id,
+						studyProgram: "Informatikk",
+						degree: "Bachelor",
+						year: 1,
+					});
+				}
+			}
+		});
+
+		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
+
+		const rows = await t.run((ctx) => ctx.db.query("semesterStudentSnapshots").collect());
+		expect(rows.map((row) => row.studentId)).toEqual([otherId, otherId]);
+		expect(rows.map((row) => row.semesterId)).toEqual([spring, autumn]);
+	});
+
+	it("erases every conversation with the assistant, but nobody else's", async () => {
+		const { t, user } = await seedUserWithEveryReference();
+		const secondUser = await insertUser(t, "other@example.com");
+		await grantRole(t, secondUser._id, "internal");
+		const save = internal.assistant.conversations.save;
+		const turn = {
+			questionId: "q1",
+			question: "Hva er FIF?",
+			answer: { text: "Et fond.", sources: [] },
+		};
+		vi.useFakeTimers();
+		for (let count = 0; count < 12; count++) await asUser(t, user).mutation(save, turn);
+		const { conversationId: keptConversationId } = await asUser(t, secondUser).mutation(save, turn);
+
+		await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		vi.useRealTimers();
+
+		const rows = await t.run(async (ctx) => [
+			await ctx.db.query("assistantConversations").collect(),
+			await ctx.db.query("assistantTurns").collect(),
+		]);
+		expect(rows).toEqual([
+			[expect.objectContaining({ _id: keptConversationId })],
+			[expect.objectContaining({ conversationId: keptConversationId })],
+		]);
 	});
 
 	it("removes the personal records that only exist for that user", async () => {
@@ -93,6 +154,8 @@ describe("deleting a user from Clerk", () => {
 			points: await ctx.db.get(pointsId),
 			internal: await ctx.db.get(internalId),
 			seenGuideSteps: await ctx.db.get(seenGuideStepsId),
+			favorite: await ctx.db.query("resourceFavorites").first(),
+			straffepils: await ctx.db.query("straffepils").first(),
 		}));
 		expect(remaining).toEqual({
 			accessRights: null,
@@ -100,6 +163,8 @@ describe("deleting a user from Clerk", () => {
 			points: null,
 			internal: null,
 			seenGuideSteps: null,
+			favorite: null,
+			straffepils: null,
 		});
 	});
 
@@ -135,7 +200,6 @@ describe("deleting a user from Clerk", () => {
 		await expect(
 			asUser(t, user).mutation(api.users.students.mutations.createByExternalId, {
 				externalId: user.externalId,
-				name: "Old name",
 				degree: "Bachelor",
 				year: 1,
 				studyProgram: "Informatikk: programmering og systemarkitektur",
@@ -191,9 +255,11 @@ describe("deleting a user from Clerk", () => {
 				responses.filter((response) => response.data.rating === 5).map((response) => response.data),
 			).toEqual(Array.from({ length: 105 }, () => ({ rating: 5 })));
 			expect(JSON.stringify(responses)).not.toContain(user.externalId);
-			const other = responses.find((response) => response.data.rating === 3);
-			expect(other && "userId" in other ? other.userId : undefined).toBe("someone_else");
-			expect(other?.data).toEqual({ userId: "someone_else", rating: 3 });
+			const anonymousResponse = responses.find((response) => response.data.rating === 3);
+			expect(
+				anonymousResponse && "userId" in anonymousResponse ? anonymousResponse.userId : undefined,
+			).toBe("someone_else");
+			expect(anonymousResponse?.data).toEqual({ userId: "someone_else", rating: 3 });
 			const tombstones = await t.run((ctx) => ctx.db.query("deletedClerkUsers").collect());
 			expect(tombstones[0]?.externalIdHash).toMatch(/^[a-f0-9]{64}$/);
 			expect(JSON.stringify(tombstones)).not.toContain(user.externalId);
@@ -204,7 +270,12 @@ describe("deleting a user from Clerk", () => {
 });
 
 describe("reading records that belong to a deleted user", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it("skips a deleted user and offers the freed seat to the next live user", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const seated = await insertUser(t, "sitter@example.com");
@@ -224,12 +295,35 @@ describe("reading records that belong to a deleted user", () => {
 		await asUser(t, seated).mutation(api.events.registrations.mutations.unregister, {
 			id: seatedRegistration,
 		});
+		await endUndoWindow(t);
 
-		expect(await statusOf(t, waitlistedRegistration)).toBeNull();
-		expect(await statusOf(t, liveRegistration)).toBe("pending");
+		expect(await getRegistrationStatus(t, waitlistedRegistration)).toBeNull();
+		expect(await getRegistrationStatus(t, liveRegistration)).toBe("pending");
 		const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-		expect(scheduled).toHaveLength(1);
-		expect(scheduled[0]?.args[0].participantEmail).toBe("venter@example.com");
+		expect(
+			scheduled.flatMap(({ args }) => (args[0].participantEmail ? [args[0].participantEmail] : [])),
+		).toEqual(["venter@example.com"]);
+	});
+
+	it("erases an unregistered place with its note, and gives the held seat away", async () => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
+		const leaving = await insertUser(t, "sletta@example.com");
+		const leavingId = await insertRegistration(t, eventId, leaving._id, "registered");
+		const waiting = await insertUser(t, "venter@example.com");
+		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist");
+		await asUser(t, leaving).mutation(api.events.registrations.mutations.unregister, {
+			id: leavingId,
+		});
+
+		await t.mutation(deleteFromClerk, { clerkUserId: leaving.externalId });
+
+		expect(await t.run((ctx) => ctx.db.get(leavingId))).toBeNull();
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		const log = await t.run((ctx) => ctx.db.query("registrationLog").collect());
+		expect(log.map(({ change }) => change)).toEqual(["unregistered", "offered"]);
+		await endUndoWindow(t);
 	});
 
 	it("shows the anonymized name in the registration list", async () => {
@@ -268,7 +362,7 @@ describe("reading records that belong to a deleted user", () => {
 		await grantRole(t, admin._id, "admin");
 		const deleted = await insertUser(t, "sletta@example.com");
 		const studentId = await insertStudent(t, deleted._id);
-		await givePointsTo(t, studentId, 2);
+		await givePoints(t, studentId, 2);
 
 		await t.mutation(deleteFromClerk, { clerkUserId: deleted.externalId });
 
@@ -286,8 +380,8 @@ describe("reading records that belong to a deleted user", () => {
 			const live = await insertUser(t, "venter@example.com");
 			const waiting = await insertRegistration(t, eventId, live._id, "waitlist", Date.now() + 1);
 			await t.mutation(deleteFromClerk, { clerkUserId: deleted.externalId });
-			expect(await statusOf(t, registration)).toBeNull();
-			expect(await statusOf(t, waiting)).toBe("pending");
+			expect(await getRegistrationStatus(t, registration)).toBeNull();
+			expect(await getRegistrationStatus(t, waiting)).toBe("pending");
 			const log = await t.run((ctx) =>
 				ctx.db
 					.query("registrationLog")

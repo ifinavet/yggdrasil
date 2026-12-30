@@ -1,11 +1,11 @@
-import { jobListingLatestDeadline } from "@workspace/shared/time";
+import { getLatestListingDeadline } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	DAY_IN_MS,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -20,7 +20,7 @@ const jobListingProduct = {
 	active: true,
 };
 
-async function fixture() {
+async function createListingFixture() {
 	const { t, companyId } = await setup();
 	const user = await insertUser(t, "internal@example.test");
 	await grantRole(t, user._id, "admin");
@@ -40,7 +40,7 @@ const listingArgs = {
 
 describe("jobListings.mutations", () => {
 	it("snapshots the active job listing product on create", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const productId = await t.run((ctx) => ctx.db.insert("products", jobListingProduct));
 
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
@@ -53,7 +53,7 @@ describe("jobListings.mutations", () => {
 	});
 
 	it("preserves the product snapshot when the listing is updated", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const productId = await t.run((ctx) => ctx.db.insert("products", jobListingProduct));
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
@@ -73,35 +73,35 @@ describe("jobListings.mutations", () => {
 	});
 
 	it("records the publish time and refuses a deadline more than six months later", async () => {
-		const { t, companyId, client } = await fixture();
-		const before = Date.now();
+		const { t, companyId, client } = await createListingFixture();
+		const creationStartedAt = Date.now();
 
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
 			company: companyId,
-			deadline: before + DAY_IN_MS,
+			deadline: creationStartedAt + DAY_IN_MS,
 		});
 		const publishedAt = (await t.run((ctx) => ctx.db.get(listingId)))?.publishedAt ?? 0;
-		expect(publishedAt).toBeGreaterThanOrEqual(before);
+		expect(publishedAt).toBeGreaterThanOrEqual(creationStartedAt);
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.create, {
 				...listingArgs,
 				company: companyId,
-				deadline: jobListingLatestDeadline(Date.now()) + DAY_IN_MS,
+				deadline: getLatestListingDeadline(Date.now()) + DAY_IN_MS,
 			}),
 		);
 		expect(refusal).toContain("6 måneder");
 	});
 
 	it("allows postponing the deadline up to six months after the first publish", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
 			company: companyId,
 		});
 		const publishedAt = (await t.run((ctx) => ctx.db.get(listingId)))?.publishedAt ?? 0;
-		const latest = jobListingLatestDeadline(publishedAt);
+		const latest = getLatestListingDeadline(publishedAt);
 
 		await client.mutation(api.jobListings.mutations.update, {
 			...listingArgs,
@@ -111,7 +111,7 @@ describe("jobListings.mutations", () => {
 		});
 		expect((await t.run((ctx) => ctx.db.get(listingId)))?.deadline).toBe(latest);
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.update, {
 				...listingArgs,
 				id: listingId,
@@ -123,7 +123,7 @@ describe("jobListings.mutations", () => {
 	});
 
 	it("keeps the first publish time when a listing is unpublished and published again", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
 			company: companyId,
@@ -146,8 +146,8 @@ describe("jobListings.mutations", () => {
 	});
 
 	it("does not cap drafts that have never been published", async () => {
-		const { t, companyId, client } = await fixture();
-		const deadline = jobListingLatestDeadline(Date.now()) + 30 * DAY_IN_MS;
+		const { t, companyId, client } = await createListingFixture();
+		const deadline = getLatestListingDeadline(Date.now()) + 30 * DAY_IN_MS;
 
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
@@ -162,33 +162,33 @@ describe("jobListings.mutations", () => {
 	});
 
 	it("measures legacy published listings from their creation time", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const { contacts: _contacts, ...listingFields } = listingArgs;
 		const listingId = await t.run((ctx) =>
-			ctx.db.insert("jobListings", { ...listingFields, company: companyId }),
+			ctx.db.insert("jobListings", { ...listingFields, contactIds: [], company: companyId }),
 		);
 		const creationTime = (await t.run((ctx) => ctx.db.get(listingId)))?._creationTime ?? 0;
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.update, {
 				...listingArgs,
 				id: listingId,
 				company: companyId,
-				deadline: jobListingLatestDeadline(creationTime) + 1,
+				deadline: getLatestListingDeadline(creationTime) + 1,
 			}),
 		);
 		expect(refusal).toContain("6 måneder");
 	});
 
 	it("publishes a draft from the list and records the publish time", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
 			company: companyId,
 			published: false,
 			deadline: Date.now() + DAY_IN_MS,
 		});
-		const before = Date.now();
+		const publishStartedAt = Date.now();
 
 		await client.mutation(api.jobListings.mutations.setPublished, {
 			id: listingId,
@@ -197,19 +197,19 @@ describe("jobListings.mutations", () => {
 
 		const listing = await t.run((ctx) => ctx.db.get(listingId));
 		expect(listing?.published).toBe(true);
-		expect(listing?.publishedAt).toBeGreaterThanOrEqual(before);
+		expect(listing?.publishedAt).toBeGreaterThanOrEqual(publishStartedAt);
 	});
 
 	it("refuses to publish a draft whose deadline is past the cap", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
 			company: companyId,
 			published: false,
-			deadline: jobListingLatestDeadline(Date.now()) + 30 * DAY_IN_MS,
+			deadline: getLatestListingDeadline(Date.now()) + 30 * DAY_IN_MS,
 		});
 
-		const refusal = await refusalMessageFrom(
+		const refusal = await getRefusalMessage(
 			client.mutation(api.jobListings.mutations.setPublished, {
 				id: listingId,
 				published: true,
@@ -221,7 +221,7 @@ describe("jobListings.mutations", () => {
 	});
 
 	it("unpublishes a listing and keeps its first publish time", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
 			company: companyId,
@@ -241,11 +241,11 @@ describe("jobListings.mutations", () => {
 	it.each(["update", "setPublished"] as const)(
 		"allows %s to unpublish a legacy listing past its deadline cap",
 		async (method) => {
-			const { t, companyId, client } = await fixture();
+			const { t, companyId, client } = await createListingFixture();
 			const { contacts: _contacts, ...fields } = listingArgs;
-			const deadline = jobListingLatestDeadline(Date.now()) + DAY_IN_MS;
+			const deadline = getLatestListingDeadline(Date.now()) + DAY_IN_MS;
 			const id = await t.run((ctx) =>
-				ctx.db.insert("jobListings", { ...fields, company: companyId, deadline }),
+				ctx.db.insert("jobListings", { ...fields, contactIds: [], company: companyId, deadline }),
 			);
 			const original = await t.run((ctx) => ctx.db.get(id));
 			if (method === "update") {
@@ -274,7 +274,7 @@ describe("jobListings.mutations", () => {
 	);
 
 	it("refuses to change the published state for users without an internal role", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createListingFixture();
 		const listingId = await client.mutation(api.jobListings.mutations.create, {
 			...listingArgs,
 			company: companyId,

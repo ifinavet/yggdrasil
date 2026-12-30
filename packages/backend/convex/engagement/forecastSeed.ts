@@ -2,11 +2,10 @@ import { DAY_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalAction, internalMutation, type MutationCtx } from "../_generated/server";
-import { logoSvg, requireLocal } from "../products/localSeed";
+import { internalAction, internalMutation, type MutationCtx } from "../functions";
+import { buildLogoSvg, requireLocalDeployment } from "../products/localSeed";
+import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
 
-// Deterministic local examples. Changes are actual registration log entries,
-// including cancelled seats and waitlist acceptances, not precomputed charts.
 const SCENARIOS = [
 	{
 		name: "Fjordkode",
@@ -41,6 +40,7 @@ async function seedEvent(
 		teaser: "Lokale eksempeldata",
 		description: "Lokale eksempeldata for påmeldingsprognosen.",
 		eventStart,
+		semesterId: await resolveEventSemester(ctx, eventStart),
 		registrationOpens: eventStart - 14 * DAY_MS,
 		participationLimit: 80,
 		location: "IFI",
@@ -57,7 +57,7 @@ async function seedEvent(
 			return queuedAt <= now ? [ctx.db.insert("eventReminders", { eventId, kind, queuedAt })] : [];
 		}),
 	);
-	const { entries, seated } = registrationData(eventId, userIds, scenario, eventStart, now);
+	const { entries, seated } = buildRegistrationData(eventId, userIds, scenario, eventStart, now);
 	await Promise.all(entries.map((entry) => ctx.db.insert("registrationLog", entry)));
 	await Promise.all(
 		[...seated].map(([userId, registrationTime]) =>
@@ -72,7 +72,7 @@ async function seedEvent(
 	return eventId;
 }
 
-function registrationData(
+function buildRegistrationData(
 	eventId: Id<"events">,
 	userIds: Id<"users">[],
 	scenario: (typeof SCENARIOS)[number],
@@ -122,9 +122,9 @@ function registrationData(
 export const seed = internalAction({
 	args: {},
 	handler: async (ctx): Promise<unknown> => {
-		requireLocal();
+		requireLocalDeployment();
 		const image = await ctx.storage.store(
-			new Blob([logoSvg("Demo", 220)], { type: "image/svg+xml" }),
+			new Blob([buildLogoSvg("Demo", 220)], { type: "image/svg+xml" }),
 		);
 		return ctx.runMutation(internal.engagement.forecastSeed.insert, { image });
 	},
@@ -133,7 +133,7 @@ export const seed = internalAction({
 export const insert = internalMutation({
 	args: { image: v.id("_storage") },
 	handler: async (ctx, { image }) => {
-		requireLocal();
+		requireLocalDeployment();
 		const existing = await ctx.db
 			.query("companies")
 			.withIndex("by_orgNumber", (q) => q.eq("orgNumber", 915000001))
@@ -156,7 +156,6 @@ export const insert = internalMutation({
 				});
 				await ctx.db.insert("students", {
 					userId,
-					name: `Student ${index} Eksempel`,
 					studyProgram: "Informatikk: programmering og systemarkitektur",
 					year: (index % 3) + 1,
 					degree: "Bachelor",

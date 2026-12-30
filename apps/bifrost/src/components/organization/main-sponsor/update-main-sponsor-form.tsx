@@ -4,18 +4,13 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-	FieldSet,
-} from "@workspace/ui/components/field";
+import { FieldSet } from "@workspace/ui/components/field";
+import { LabeledField } from "@workspace/ui/components/form-fields";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useConvex, useMutation } from "convex/react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod/v4";
+import { z } from "zod";
 
 const schema = z.object({
 	companyId: z.custom<Id<"companies">>(
@@ -28,7 +23,6 @@ export default function UpdateMainSponsorForm({
 	companyId,
 	companyName: initialCompanyName,
 }: Readonly<{ companyId: Id<"companies">; companyName: string }>) {
-	const labelId = useId();
 	const [companyName, setCompanyName] = useState(initialCompanyName);
 	const convex = useConvex();
 	const searchCompanies = async (searchQuery: string) => {
@@ -59,20 +53,21 @@ export default function UpdateMainSponsorForm({
 			onSubmit={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 			className="space-y-6"
 		>
 			<FieldSet>
 				<form.Field name="companyId">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field className="flex flex-col">
-								<FieldLabel id={labelId}>Endre hovedsamarbeidspartner</FieldLabel>
+					{(field) => (
+						<LabeledField
+							field={field}
+							label="Endre hovedsamarbeidspartner"
+							description="Søk og velg en bedrift til å være hovedsamarbeidspartner."
+						>
+							{(control) => (
 								<SearchSelect
-									aria-labelledby={labelId}
-									aria-invalid={isInvalid}
+									{...control}
 									className="w-full"
 									search={searchCompanies}
 									value={field.state.value}
@@ -86,13 +81,9 @@ export default function UpdateMainSponsorForm({
 									searchPlaceholder="Søk eks. ifi-navet"
 									emptyText="Fant ingen bedrift(er)."
 								/>
-								<FieldDescription>
-									Søk og velg en bedrift til å være hovedsamarbeidspartner.
-								</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+							)}
+						</LabeledField>
+					)}
 				</form.Field>
 			</FieldSet>
 

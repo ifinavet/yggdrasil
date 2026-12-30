@@ -1,21 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	setupAdminAndEditor as fixture,
+	getRefusalMessage,
 	insertEvent,
-	refusalMessageFrom,
 } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import { api } from "../_generated/api";
-
-const eventProduct = {
-	name: "Ordinær bedriftspresentasjon",
-	shortDescription: "",
-	longDescription: "",
-	category: "event" as const,
-	unitPriceOre: 3_000_000,
-	vatRate: 25,
-	sortOrder: 0,
-	active: true,
-};
 
 const springEvent = new Date("2027-02-10T10:00:00Z").getTime();
 
@@ -23,7 +13,7 @@ describe("eventsForTagging", () => {
 	it("refuses callers below admin", async () => {
 		const { editor } = await fixture();
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				editor.query(api.products.tagging.eventsForTagging, { semester: "vår", year: 2027 }),
 			),
 		).resolves.toContain("Unauthorized");
@@ -97,6 +87,16 @@ describe("eventsForTagging", () => {
 			year: 2027,
 		});
 		expect(events).toEqual([expect.objectContaining({ mainSponsor: true })]);
+
+		await t.run((ctx) =>
+			ctx.db.patch(companyId, {
+				mainSponsor: true,
+				sponsorPeriods: [{ from: springEvent + 1 }],
+			}),
+		);
+		expect(
+			await admin.query(api.products.tagging.eventsForTagging, { semester: "vår", year: 2027 }),
+		).toEqual([expect.objectContaining({ mainSponsor: false })]);
 	});
 });
 
@@ -105,7 +105,7 @@ describe("bulkAssignEventProduct", () => {
 		const { t, admin } = await fixture();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.products.tagging.bulkAssignEventProduct, {
 					eventIds: [],
 					productId,
@@ -122,7 +122,7 @@ describe("bulkAssignEventProduct", () => {
 		);
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.products.tagging.bulkAssignEventProduct, { eventIds, productId }),
 			),
 		).resolves.toBe("Velg mellom 1 og 200 arrangementer.");
@@ -135,7 +135,7 @@ describe("bulkAssignEventProduct", () => {
 		await t.run((ctx) => ctx.db.delete(eventId));
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				admin.mutation(api.products.tagging.bulkAssignEventProduct, {
 					eventIds: [eventId],
 					productId,
@@ -150,7 +150,7 @@ describe("bulkAssignEventProduct", () => {
 		const eventId = await insertEvent(t, companyId);
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				editor.mutation(api.products.tagging.bulkAssignEventProduct, {
 					eventIds: [eventId],
 					productId,
@@ -188,5 +188,41 @@ describe("bulkAssignEventProduct", () => {
 		expect(changes).toMatchObject([
 			{ action: "assigned", changes: [{ field: "assignedEvents", after: "2" }] },
 		]);
+	});
+
+	it("archived product", async () => {
+		const { t, companyId, admin } = await fixture();
+		const productId = await t.run((ctx) =>
+			ctx.db.insert("products", { ...eventProduct, active: false }),
+		);
+		const eventId = await insertEvent(t, companyId, {
+			product: { productId, name: eventProduct.name, unitPriceOre: 2_500_000 },
+			productGuessed: true,
+		});
+		await expect(
+			admin.mutation(api.products.tagging.bulkAssignEventProduct, {
+				eventIds: [eventId],
+				productId,
+			}),
+		).rejects.toThrow("aktivt produkt");
+		expect((await t.run((ctx) => ctx.db.get(eventId)))?.productGuessed).toBe(true);
+	});
+
+	it("keeps the sold price when an event is tagged again with the same product", async () => {
+		const { t, companyId, admin } = await fixture();
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
+		const keptId = await insertEvent(t, companyId, {
+			product: { productId, name: eventProduct.name, unitPriceOre: 2_500_000, vatRate: 25 },
+		});
+		const newId = await insertEvent(t, companyId);
+		await t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: 4_000_000 }));
+
+		await admin.mutation(api.products.tagging.bulkAssignEventProduct, {
+			eventIds: [keptId, newId],
+			productId,
+		});
+
+		expect((await t.run((ctx) => ctx.db.get(keptId)))?.product?.unitPriceOre).toBe(2_500_000);
+		expect((await t.run((ctx) => ctx.db.get(newId)))?.product?.unitPriceOre).toBe(4_000_000);
 	});
 });

@@ -1,15 +1,16 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
+import { ActionButton } from "@workspace/ui/components/action-button";
+import { Note } from "@workspace/ui/components/note";
 import type { FunctionReturnType } from "convex/server";
 
 type Job = NonNullable<
 	FunctionReturnType<typeof api.admissions.queries.adminOverview>
 >["jobs"][number];
 
-import { Button } from "@workspace/ui/components/button";
-import { Callout } from "@workspace/ui/components/products/callout";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
+import type { Candidate } from "./model";
 
 const jobLabels: Record<Job["kind"], string> = {
 	publish: "Intervjuinvitasjon",
@@ -24,37 +25,45 @@ const jobLabels: Record<Job["kind"], string> = {
 };
 
 export function DeliveryStatus({
+	candidates,
 	jobs,
 	closing,
 }: Readonly<{
+	candidates: Candidate[];
 	jobs: Job[];
 	closing: boolean;
 }>) {
 	const retry = useMutation(api.admissions.delivery.workflow.retry);
 	const { pending: retrying, error, run } = useAsyncAction();
-	const failures = jobs.filter((job) => job.state === "failed");
+	const failures = jobs
+		.filter((job) => job.state === "failed")
+		.map((job) => ({
+			job,
+			candidate: candidates.find((row) => row._id === job.applicationId),
+		}));
 	const active = jobs.filter((job) => job.state === "inProgress" && job.dueAt <= Date.now());
 
 	return (
 		<>
 			{error && (
 				<div role="alert">
-					<Callout tone="danger">{error}</Callout>
+					<Note tone="bad">{error}</Note>
 				</div>
 			)}
 			{closing && (
-				<Callout>
+				<Note>
 					Opptaket avsluttes. Kalenderavtaler ryddes, Slack-kanalen arkiveres og søknadsdata
 					slettes.
-				</Callout>
+				</Note>
 			)}
-			{!closing && active.length > 0 && <Callout>{active.length} utsendinger behandles.</Callout>}
-			{failures.map((job) => (
-				<Callout
+			{!closing && active.length > 0 && <Note>{active.length} utsendinger behandles.</Note>}
+			{failures.map(({ job, candidate }) => (
+				<Note
 					key={job._id}
-					tone="danger"
+					tone="bad"
 					action={
-						<Button
+						<ActionButton
+							hint="Prøv den mislykkede oppgaven på nytt."
 							variant="outline"
 							disabled={retrying}
 							onClick={() =>
@@ -66,12 +75,20 @@ export function DeliveryStatus({
 							}
 						>
 							Prøv igjen
-						</Button>
+						</ActionButton>
 					}
 				>
 					<strong>{jobLabels[job.kind]}</strong>
-					<p>{job.lastError ?? "Handlingen feilet. Prøv igjen eller følg opp manuelt."}</p>
-				</Callout>
+					{candidate && (
+						<p className="break-all">
+							{candidate.name} ({candidate.email})
+						</p>
+					)}
+					{job.kind === "send_decision" && candidate && !candidate.decisionSentAt && (
+						<p>Vedtaket er ennå ikke synlig i Hugin.</p>
+					)}
+					<p>Handlingen feilet. Prøv igjen eller følg opp manuelt.</p>
+				</Note>
 			))}
 		</>
 	);

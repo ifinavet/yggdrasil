@@ -17,16 +17,6 @@ export const orderPageCopy = {
 
 export const companyCopy = {
 	legend: "Bedrift",
-	placeholder: "Velg bedrift",
-	search: "Søk etter bedrift",
-	empty: "Fant ingen bedrifter.",
-	newCompany: "Finner dere ikke bedriften? Søk i Enhetsregisteret",
-	registrySearch: "Søk på navn eller organisasjonsnummer",
-	registrySearching: "Søker ...",
-	registryEmpty: "Ingen treff i Enhetsregisteret.",
-	registryTooShort: "Skriv minst to tegn.",
-	registryBlocked: "Kan ikke velges",
-	backToList: "Velg fra listen i stedet",
 	orgNumber: "Organisasjonsnummer",
 	registryName: "Navn i Enhetsregisteret",
 	displayName: "Visningsnavn",
@@ -43,11 +33,9 @@ export const companyCopy = {
 	changesLegend: "Endringsforslag",
 	changesHint: "Endringene sendes til Navet for godkjenning.",
 	saveChanges: "Lagre endringsforslag",
-	changesSaved: "Endringsforslaget er lagt ved bestillingen.",
-	changesSavedHint: "Navet godkjenner det før det vises. Fortsett med bestillingen under.",
+	changesSaved: "Endringsforslaget er lagt ved.",
+	changesSavedHint: "Navet godkjenner det før det vises. Fortsett med skjemaet under.",
 	editChanges: "Rediger",
-	billingOnFile: "Fakturainformasjon er registrert.",
-	billingMissing: "Fakturainformasjon mangler.",
 } as const;
 
 export const packageCopy = {
@@ -83,9 +71,9 @@ export const contactCopy = {
 export const billingCopy = {
 	legend: "Faktura",
 	address: "Fakturaadresse",
+	newAddress: "Ny fakturaadresse",
 	email: "Fakturaepost",
 	reference: "Referanse",
-	change: "Oppdater fakturainformasjonen",
 	ehfInvoice: "Send fakturaen som EHF",
 } as const;
 
@@ -100,13 +88,8 @@ export const submitCopy = {
 } as const;
 
 export const checkEmailCopy = {
-	title: "Sjekk e-posten",
 	body: (email: string) =>
 		`Vi har sendt en lenke til ${email}. Bestillingen sendes først når du har bekreftet den.`,
-	resend: "Send e-posten på nytt",
-	resending: "Sender ...",
-	resent: "Ny e-post er sendt.",
-	failed: "Kunne ikke sende e-posten. Prøv igjen.",
 } as const;
 
 export const confirmCopy = {

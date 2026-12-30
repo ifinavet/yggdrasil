@@ -1,7 +1,9 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { closedDateLabel } from "@workspace/shared/semester/labels";
+import { formatClosedLabel } from "@workspace/shared/semester/labels";
+import { formatDay, toIsoDay } from "@workspace/shared/time";
+import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import {
@@ -12,14 +14,15 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { differenceInCalendarMonths, format, parse } from "date-fns";
-import { nb } from "date-fns/locale";
+import { parseISO } from "date-fns";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { DayButtonProps } from "react-day-picker";
 import { toast } from "sonner";
-import { capitalize, longDay, shortDay } from "../format";
+import { formatShortDay } from "../format";
+import { buildCalendarProps, CALENDAR_CELL } from "../semester-calendar";
 import { type Application, moveConsequence, type SemesterContext, useRunMutation } from "./model";
 
 const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
@@ -28,30 +31,48 @@ const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
 	"confirmed",
 ]);
 
-/** Whether giving the application a new date takes back an offer the company has or accepted. */
-export function replacesOffer(application: Application): boolean {
+export function hasReplaceableOffer(application: Application): boolean {
 	return OFFER_STATUSES.has(application.status);
 }
 
-/** Gives the application a date, or clears it with null, and says how it went. */
-export function useAssignDate(application: Application, companyName: string) {
+function useClearDate(applicationId: Application["_id"]) {
 	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
+	const undoableDelete = useUndoableDelete();
+
+	return useCallback(async () => {
+		const deletion = await undoableDelete(
+			"Datoen er fjernet og arrangementet slettet",
+			async () => (await assignDate({ applicationId, date: null })).deletion,
+		);
+		if (!deletion) toast.success("Datoen er fjernet.");
+	}, [applicationId, assignDate, undoableDelete]);
+}
+
+export function useAssignDate(
+	application: Application,
+	companyName: string,
+	failureMessage?: string,
+) {
+	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
+	const clearDate = useClearDate(application._id);
 	const { pending, run } = useRunMutation();
 
 	const assign = useCallback(
 		(date: string | null) =>
-			run(
-				() => assignDate({ applicationId: application._id, date }),
-				({ outsideAvailable }) => {
-					if (date === null) toast.success("Datoen er fjernet.");
-					else if (outsideAvailable)
-						toast.warning(
-							`${companyName} har ikke krysset av ${shortDay(date)}. Datoen er valgt likevel.`,
-						);
-					else toast.success(`${companyName} har fått ${shortDay(date)}.`);
-				},
-			),
-		[application._id, assignDate, companyName, run],
+			date === null
+				? run(clearDate, undefined, failureMessage)
+				: run(
+						() => assignDate({ applicationId: application._id, date }),
+						({ outsideAvailable }) => {
+							if (outsideAvailable)
+								toast.warning(
+									`${companyName} har ikke krysset av ${formatShortDay(date)}. Datoen er valgt likevel.`,
+								);
+							else toast.success(`${companyName} har fått ${formatShortDay(date)}.`);
+						},
+						failureMessage,
+					),
+		[application._id, assignDate, clearDate, companyName, failureMessage, run],
 	);
 
 	return { assign, pending };
@@ -61,14 +82,9 @@ type DateOption = {
 	date: string;
 	checked: boolean;
 	requested: boolean;
-	/** Why the day cannot be picked, and the closed label or the company holding it. */
 	blocked?: { reason: "stengt" | "tatt"; detail: string };
 };
 
-/**
- * Picks a date for the application among the semester's days. The days the company ticked or
- * asked for come first; a closed or taken day cannot be picked.
- */
 export function AssignDateDialog({
 	open,
 	onOpenChange,
@@ -88,8 +104,8 @@ export function AssignDateDialog({
 }>) {
 	const { assign, pending } = useAssignDate(application, companyName);
 	const [picked, setPicked] = useState<string | undefined>(initialDate);
-	const [lastInitial, setLastInitial] = useState(initialDate);
-	if (initialDate !== lastInitial) {
+	const [previousInitialDate, setLastInitial] = useState(initialDate);
+	if (initialDate !== previousInitialDate) {
 		setLastInitial(initialDate);
 		setPicked(initialDate);
 	}
@@ -97,18 +113,22 @@ export function AssignDateDialog({
 	const checked = new Set(application.availableDates);
 	const requested = new Set(requestedDates);
 	const options: DateOption[] = context.dates
-		.filter((day) => day.date !== application.assignedDate || !replacesOffer(application))
+		.filter((day) => day.date !== application.assignedDate || !hasReplaceableOffer(application))
 		.map((day) => ({
 			date: day.date,
 			checked: checked.has(day.date),
 			requested: requested.has(day.date),
-			blocked: blockedReason(day.closedLabel, context.takenBy.get(day.date)),
+			blocked: getBlockedReason(day.closedLabel, context.takenBy.get(day.date)),
 		}));
 	const pickedOption = options.find((option) => option.date === picked);
 
 	const close = (next: boolean) => {
 		if (!next) setPicked(initialDate);
 		onOpenChange(next);
+	};
+
+	const submit = async () => {
+		if (picked && (await assign(picked))) close(false);
 	};
 
 	return (
@@ -122,8 +142,8 @@ export function AssignDateDialog({
 				<DateCalendar options={options} picked={picked} onPick={setPicked} />
 
 				{pickedOption && !pickedOption.checked && !pickedOption.requested && (
-					<p role="alert" className="font-medium text-attention text-sm">
-						{companyName} har ikke krysset av {shortDay(pickedOption.date)}. Du kan velge den
+					<p role="alert" className="text-sm font-medium text-attention">
+						{companyName} har ikke krysset av {formatShortDay(pickedOption.date)}. Du kan velge den
 						likevel.
 					</p>
 				)}
@@ -132,13 +152,7 @@ export function AssignDateDialog({
 					<Button type="button" variant="outline" onClick={() => close(false)}>
 						Avbryt
 					</Button>
-					<Button
-						type="button"
-						disabled={!picked || pending}
-						onClick={async () => {
-							if (picked && (await assign(picked))) close(false);
-						}}
-					>
+					<Button type="button" disabled={!picked || pending} onClick={() => void submit()}>
 						{assignLabel(pending, picked)}
 					</Button>
 				</DialogFooter>
@@ -147,38 +161,33 @@ export function AssignDateDialog({
 	);
 }
 
-/** What giving the application a date does to its status and any offer. */
 function assignDescription(application: Application): string {
 	if (application.status === "confirmed") return moveConsequence(application);
-	if (replacesOffer(application) && application.assignedDate) {
-		return `Tilbudet på ${shortDay(application.assignedDate)} slutter å gjelde, og søknaden går tilbake til «Søkt» til du sender nytt tilbud.`;
+	if (hasReplaceableOffer(application) && application.assignedDate) {
+		return `Tilbudet på ${formatShortDay(application.assignedDate)} slutter å gjelde, og søknaden går tilbake til «Søkt» til du sender nytt tilbud.`;
 	}
-	return "Velg en dato. Tilbudet sendes først når du trykker «Send tilbud».";
+	return "Velg en dato. Tilbudet lages først når du trykker «Lag tilbud».";
 }
 
 function assignLabel(pending: boolean, picked: string | undefined): string {
 	if (pending) return "Velger …";
-	return picked ? `Velg ${shortDay(picked)}` : "Velg dato";
+	return picked ? `Velg ${formatShortDay(picked)}` : "Velg dato";
 }
 
-function blockedReason(
+function getBlockedReason(
 	closedLabel: string | undefined,
 	holder: string | undefined,
 ): DateOption["blocked"] {
-	if (closedLabel !== undefined) return { reason: "stengt", detail: closedDateLabel(closedLabel) };
+	if (closedLabel !== undefined)
+		return { reason: "stengt", detail: formatClosedLabel(closedLabel) };
 	if (holder) return { reason: "tatt", detail: holder };
 	return undefined;
 }
 
-const ISO_DAY = "yyyy-MM-dd";
-
-const CELL = "grid h-9 w-full place-items-center rounded-md text-[13px] tabular-nums";
-
 const STRIPED =
 	"bg-[repeating-linear-gradient(135deg,var(--muted)_0_3px,transparent_3px_6px)] text-muted-foreground";
 
-/** The chip style for a semester day, by what the company said about it and whether it is free. */
-function dayClasses(option: DateOption, isPicked: boolean): string {
+function getDayClasses(option: DateOption, isPicked: boolean): string {
 	if (isPicked) return "border border-primary bg-primary font-semibold text-primary-foreground";
 	if (option.blocked) return cn(STRIPED, "line-through decoration-foreground/40");
 	if (option.requested) {
@@ -190,8 +199,7 @@ function dayClasses(option: DateOption, isPicked: boolean): string {
 	return "border border-border bg-background text-foreground hover:bg-muted";
 }
 
-/** How a screen reader hears a day: «krysset av», «ønsket», «stengt: Kickoff», «tatt av X» or «ledig». */
-function dayState(option: DateOption): string {
+function formatDayState(option: DateOption): string {
 	if (option.blocked) return `${option.blocked.reason}: ${option.blocked.detail}`;
 	if (option.requested) return "ønsket av bedriften";
 	if (option.checked) return "krysset av av bedriften";
@@ -204,15 +212,6 @@ const DateCalendarContext = createContext<{
 	onPick: (date: string) => void;
 }>({ byDate: new Map(), picked: undefined, onPick: () => {} });
 
-function toDay(date: string): Date {
-	return parse(date, ISO_DAY, new Date());
-}
-
-/**
- * The semester as one small calendar per month. Only the semester's days can be picked; the days
- * the company ticked are tinted, a day it asked for is ringed, and closed or taken days are
- * striped. The picked day is filled.
- */
 function DateCalendar({
 	options,
 	picked,
@@ -222,51 +221,34 @@ function DateCalendar({
 	picked: string | undefined;
 	onPick: (date: string) => void;
 }>) {
-	const byDate = useMemo(() => new Map(options.map((option) => [option.date, option])), [options]);
-	const context = useMemo(() => ({ byDate, picked, onPick }), [byDate, picked, onPick]);
+	const dateOptions = useMemo(
+		() => new Map(options.map((option) => [option.date, option])),
+		[options],
+	);
+	const context = useMemo(
+		() => ({ byDate: dateOptions, picked, onPick }),
+		[dateOptions, picked, onPick],
+	);
 	const first = options[0]?.date;
 	const last = options.at(-1)?.date;
 	if (first === undefined || last === undefined) {
-		return <p className="text-muted-foreground text-sm">Semesteret har ingen datoer.</p>;
+		return <p className="text-sm text-muted-foreground">Semesteret har ingen datoer.</p>;
 	}
-	const firstDay = toDay(first);
 
 	return (
 		<DateCalendarContext.Provider value={context}>
 			<Calendar
+				{...buildCalendarProps(
+					first,
+					last,
+					"grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3",
+				)}
 				mode="single"
-				selected={picked ? toDay(picked) : undefined}
-				onSelect={(day) => day && onPick(format(day, ISO_DAY))}
-				month={firstDay}
-				numberOfMonths={differenceInCalendarMonths(toDay(last), firstDay) + 1}
-				hideNavigation
-				disableNavigation
-				showOutsideDays={false}
-				ISOWeek
-				locale={nb}
+				selected={picked ? parseISO(picked) : undefined}
+				onSelect={(day) => day && onPick(toIsoDay(day))}
 				disabled={(day) => {
-					const option = byDate.get(format(day, ISO_DAY));
+					const option = dateOptions.get(toIsoDay(day));
 					return !option || option.blocked !== undefined;
-				}}
-				formatters={{
-					formatCaption: (month) => capitalize(format(month, "LLLL", { locale: nb })),
-					formatWeekdayName: (weekday) => format(weekday, "EEEEE", { locale: nb }),
-				}}
-				className="w-full bg-transparent p-0"
-				classNames={{
-					root: "w-full",
-					months: "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3",
-					month: "rounded-xl border bg-background/60 p-3 shadow-xs",
-					month_caption: "mb-2 border-b pb-2",
-					caption_label: "font-semibold text-sm",
-					month_grid: "w-full table-fixed border-separate border-spacing-0.5",
-					weekdays: "",
-					weekday: "pb-1 font-medium text-muted-foreground text-xs",
-					week: "",
-					day: "p-0",
-					today: "",
-					disabled: "",
-					outside: "",
 				}}
 				components={{ DayButton: DateCalendarDay }}
 			/>
@@ -275,7 +257,6 @@ function DateCalendar({
 	);
 }
 
-/** A day in the calendar: a semester date is a chip in its state, any other day is just a number. */
 function DateCalendarDay({
 	day,
 	modifiers: _modifiers,
@@ -286,7 +267,7 @@ function DateCalendarDay({
 	const option = byDate.get(day.isoDate);
 	if (!option) {
 		return (
-			<span aria-hidden className={cn(CELL, "text-muted-foreground/60")}>
+			<span aria-hidden className={cn(CALENDAR_CELL, "text-muted-foreground")}>
 				{day.date.getDate()}
 			</span>
 		);
@@ -298,16 +279,16 @@ function DateCalendarDay({
 			type="button"
 			disabled={option.blocked !== undefined}
 			aria-pressed={isPicked}
-			aria-label={`${capitalize(longDay(option.date))}, ${dayState(option)}`}
+			aria-label={`${capitalize(formatDay(option.date, "longNoYear"))}, ${formatDayState(option)}`}
 			title={
 				option.blocked
 					? `${capitalize(option.blocked.reason)}: ${option.blocked.detail}`
 					: undefined
 			}
 			className={cn(
-				CELL,
-				"outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
-				dayClasses(option, isPicked),
+				CALENDAR_CELL,
+				"transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+				getDayClasses(option, isPicked),
 			)}
 		>
 			{day.date.getDate()}
@@ -315,22 +296,23 @@ function DateCalendarDay({
 	);
 }
 
-/** What the tints and stripes mean, under the calendar. */
 function Legend() {
-	const swatch = (className: string) => (
+	const renderSwatch = (className: string) => (
 		<span aria-hidden className={cn("inline-block size-3.5 rounded-sm border", className)} />
 	);
 	return (
-		<ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-muted-foreground text-xs">
+		<ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
 			<li className="flex items-center gap-1.5">
-				{swatch("border-primary/40 bg-primary-light")} Krysset av av bedriften
+				{renderSwatch("border-primary/40 bg-primary-light")} Krysset av av bedriften
 			</li>
 			<li className="flex items-center gap-1.5">
-				{swatch("border-2 border-status-new-date bg-background")} Ønsket av bedriften
+				{renderSwatch("border-2 border-status-new-date bg-background")} Ønsket av bedriften
 			</li>
-			<li className="flex items-center gap-1.5">{swatch("border-border bg-background")} Ledig</li>
 			<li className="flex items-center gap-1.5">
-				{swatch(cn(STRIPED, "border-border"))} Stengt eller tatt
+				{renderSwatch("border-border bg-background")} Ledig
+			</li>
+			<li className="flex items-center gap-1.5">
+				{renderSwatch(cn(STRIPED, "border-border"))} Stengt eller tatt
 			</li>
 		</ul>
 	);

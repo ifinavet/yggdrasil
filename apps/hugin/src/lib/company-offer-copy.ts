@@ -1,6 +1,3 @@
-// Company-facing copy for the offer page on Hugin (/bestill-bedpres/tilbud/<token>). The page
-// speaks to the company as «dere». Answer rules live in lib/schema/company-offer-schema.ts.
-
 export const COMPANY_OFFER_COPY = {
 	loading: "Henter tilbudet …",
 	optional: "Valgfritt",
@@ -9,7 +6,7 @@ export const COMPANY_OFFER_COPY = {
 	facts: {
 		type: "Type",
 		students: "Studenter",
-		upTo: (count: number) => `Opptil ${count}`,
+		formatStudentLimit: (count: number) => `Opptil ${count}`,
 		venue: "Sted",
 		terms: "Vilkår",
 		termsLink: "Standardvilkår",
@@ -17,11 +14,10 @@ export const COMPANY_OFFER_COPY = {
 	offer: {
 		title: (company: string) => `Tilbud til ${company}`,
 		held: "Datoen er holdt av",
-		confirmSoon: "Vi ber om at dere bekrefter så fort som mulig.",
+		confirmPrompt: "Vi ber om at dere bekrefter så fort som mulig.",
 		termsLabel: "Vi har lest og godtar",
 		termsLink: "standardvilkårene",
 		termsLabelEnd: "for bedriftsarrangement.",
-		/** When the semester has no terms to link to. */
 		termsLabelPlain: "Vi godtar vilkårene for bedriftsarrangement.",
 		accept: "Godta dato og vilkår",
 		accepting: "Godtar …",
@@ -31,7 +27,7 @@ export const COMPANY_OFFER_COPY = {
 	newDate: {
 		title: "Be om en annen dato",
 		lede: "Bedriftskontakten ser ønsket og kommer tilbake med et nytt tilbud.",
-		pickSeveral: "Velg gjerne flere datoer, så er det lettere å finne en som passer.",
+		multipleDatesHint: "Velg gjerne flere datoer, så er det lettere å finne en som passer.",
 		datesLabel: "Hvilke datoer passer bedre?",
 		atLimit: (max: number) => `Dere kan velge opptil ${max} datoer.`,
 		noDates: "Det er ingen andre datoer å velge her. Skriv til",
@@ -42,9 +38,11 @@ export const COMPANY_OFFER_COPY = {
 	decline: {
 		title: "Takke nei til tilbudet?",
 		withdraws: (semester: string) => `Da trekker vi søknaden deres for ${semester}`,
-		freesDay: ", og",
-		freesDayEnd: "blir ledig for en annen bedrift.",
+		releaseNoticePrefix: ", og",
+		releaseNoticeSuffix: "blir ledig for en annen bedrift.",
 		welcomeBack: "Dere er velkomne til å søke igjen et annet semester.",
+		reasonLabel: "Hva er hovedgrunnen?",
+		reasonPlaceholder: "Velg en grunn",
 		commentLabel: "Vil dere si hvorfor?",
 		send: "Takk nei",
 	},
@@ -56,13 +54,12 @@ export const COMPANY_OFFER_COPY = {
 		acceptedBody: "Takk! Bedriftskontakten ser svaret deres.",
 		acceptedAt: (moment: string) => `Godtatt ${moment}`,
 		accepted: "Godtatt",
-		acceptedNext: "Org-ansvarlig tar kontakt 4–5 uker før arrangementet.",
+		nextStepNote: "Org-ansvarlig tar kontakt 4–5 uker før arrangementet.",
 		newDateTitle: "Vi har fått ønsket deres",
-		newDateAskedFor: "Dere ba om",
+		requestedDatesLabel: "Dere ba om",
 		newDateBody: "Bedriftskontakten ser ønsket og kommer tilbake med et nytt tilbud.",
 		newDateCard: "Dere har bedt om en annen dato",
 		newDateDecline: "Vil dere heller takke nei?",
-		or: " eller ",
 		supersededTitle: "Dere har fått et nyere tilbud",
 		supersededBody:
 			"Dette tilbudet gjelder ikke lenger. Bruk den nyeste lenken dere har fått fra Navet.",

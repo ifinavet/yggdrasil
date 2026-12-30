@@ -4,29 +4,34 @@ import { api } from "@workspace/backend/convex/api";
 import { LOGO_ACCEPT, LOGO_MESSAGES } from "@workspace/shared/logo";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
-import {
-	logoUploadErrorMessage,
-	type UploadedLogo,
-	uploadLogo,
-} from "@workspace/ui/lib/logo-upload";
-import { useMutation } from "convex/react";
+import { formatLogoUploadError, uploadLogo } from "@workspace/ui/lib/logo-upload";
+import { useMutation, useQuery } from "convex/react";
 import Image from "next/image";
-import { type ChangeEvent, type ReactNode, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { companyCopy } from "@/lib/job-listing-order/copy";
 
-export function useLogoUpload(onUploaded: (logo: UploadedLogo) => void) {
+export function useLogoUpload(onUploaded: (logo: string) => void) {
 	const generateUploadUrl = useMutation(api.jobListingOrders.form.generateLogoUploadUrl);
 	const input = useRef<HTMLInputElement>(null);
+	const mounted = useRef(false);
 	const [uploading, setUploading] = useState(false);
 	const [error, setError] = useState<string>();
+
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
 
 	const upload = async (file: File) => {
 		setError(undefined);
 		setUploading(true);
 		try {
-			onUploaded(await uploadLogo(file, generateUploadUrl));
+			const logo = await uploadLogo(file, generateUploadUrl);
+			if (mounted.current) onUploaded(logo);
 		} catch (uploadError) {
-			setError(logoUploadErrorMessage(uploadError));
+			setError(formatLogoUploadError(uploadError));
 		} finally {
 			setUploading(false);
 		}
@@ -52,11 +57,8 @@ export function useLogoUpload(onUploaded: (logo: UploadedLogo) => void) {
 	return { open: () => input.current?.click(), uploading, error, fileInput };
 }
 
-export function LogoPreview({
-	url,
-	name,
-	fallback,
-}: Readonly<{ url: string | undefined; name: string; fallback: ReactNode }>) {
+export function LogoPreview({ logo, name }: Readonly<{ logo: string; name: string }>) {
+	const url = useQuery(api.jobListingOrders.form.uploadedLogoUrl, logo ? { logo } : "skip");
 	return (
 		<span className="inline-grid size-16 flex-none place-items-center overflow-hidden rounded-lg border bg-white">
 			{url ? (
@@ -69,40 +71,34 @@ export function LogoPreview({
 					className="size-full object-contain p-1.5"
 				/>
 			) : (
-				fallback
+				<span className="size-full bg-muted" />
 			)}
 		</span>
 	);
 }
 
-function uploadButtonLabel(uploading: boolean, hasLogo: boolean): string {
+function formatUploadButtonLabel(uploading: boolean, hasLogo: boolean): string {
 	if (uploading) return companyCopy.logoUploading;
 	return hasLogo ? companyCopy.replaceLogo : companyCopy.uploadLogo;
 }
 
 export function LogoUploadField({
 	id,
-	previewUrl,
+	logo,
 	name,
-	hasLogo,
 	onUploaded,
 	invalid,
 }: Readonly<{
 	id: string;
-	previewUrl: string | undefined;
+	logo: string;
 	name: string;
-	hasLogo: boolean;
-	onUploaded: (logo: UploadedLogo) => void;
+	onUploaded: (logo: string) => void;
 	invalid?: boolean;
 }>) {
-	const logo = useLogoUpload(onUploaded);
+	const upload = useLogoUpload(onUploaded);
 	return (
 		<div className="flex items-center gap-4">
-			<LogoPreview
-				url={previewUrl}
-				name={name}
-				fallback={<span className="size-full bg-muted" />}
-			/>
+			<LogoPreview logo={logo} name={name} />
 			<div className="flex flex-col gap-1.5">
 				<Button
 					id={id}
@@ -110,15 +106,15 @@ export function LogoUploadField({
 					variant="outline"
 					size="sm"
 					aria-invalid={invalid}
-					disabled={logo.uploading}
-					onClick={logo.open}
+					disabled={upload.uploading}
+					onClick={upload.open}
 				>
-					{uploadButtonLabel(logo.uploading, hasLogo)}
+					{formatUploadButtonLabel(upload.uploading, logo !== "")}
 				</Button>
-				<span className="text-muted-foreground text-sm">{LOGO_MESSAGES.hint}</span>
-				{logo.error && <FieldError>{logo.error}</FieldError>}
+				<span className="text-sm text-muted-foreground">{LOGO_MESSAGES.hint}</span>
+				{upload.error && <FieldError>{upload.error}</FieldError>}
 			</div>
-			{logo.fileInput}
+			{upload.fileInput}
 		</div>
 	);
 }

@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -12,12 +12,10 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
-import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import { QrCode } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePostHog } from "posthog-js/react";
-import type * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import RegisterAttendanceByQr from "./register-by-qr-code";
@@ -26,45 +24,12 @@ const QRScanner = dynamic(() => import("@/components/events/registration-scanner
 	ssr: false,
 });
 
-export type QRScannerDialogProps = {
-	readonly open?: boolean;
-	readonly defaultOpen?: boolean;
-	readonly onOpenChangeAction?: (open: boolean) => void;
-	readonly title?: string;
-	readonly description?: string;
-	readonly trigger?: React.ReactNode;
-	readonly contentClassName?: string;
-	readonly showCloseButton?: boolean;
-	/**
-	 * Props applied to the default trigger Button when a custom `trigger` isn't provided.
-	 */
-	readonly triggerButtonProps?: React.ComponentProps<typeof Button>;
-};
-
-/**
- * A reusable dialog that wraps the QRScanner component.
- *
- * Usage:
- * <QRScannerDialog />
- * or with a custom trigger:
- * <QRScannerDialog trigger={<Button>Åpne skanner</Button>} />
- */
-export default function QRScannerDialog({
-	open,
-	defaultOpen,
-	onOpenChangeAction,
-	title = "Scan QR kode",
-	description = "Bruk kameraet til å registrere oppmøte.",
-	trigger,
-	contentClassName,
-	showCloseButton = true,
-	triggerButtonProps,
-}: Readonly<QRScannerDialogProps>) {
+export default function QRScannerDialog() {
 	const [registrationId, setRegistrationId] = useState<Id<"registrations"> | null>(null);
 
 	const registrant = useQuery(
 		api.events.registrations.queries.getUserByRegistrationId,
-		registrationId ? { id: registrationId as Id<"registrations"> } : "skip",
+		registrationId ? { id: registrationId } : "skip",
 	);
 
 	const postHog = usePostHog();
@@ -77,7 +42,7 @@ export default function QRScannerDialog({
 		})
 			.then(() => {
 				toast.success("Registration successful", {
-					description: humanReadableFullDateTime(new Date()),
+					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
 				});
 
 				postHog.capture("bifrost-attendance_updated", {
@@ -102,28 +67,27 @@ export default function QRScannerDialog({
 			.finally(() => setRegistrationId(null));
 
 	return (
-		<Dialog open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChangeAction}>
+		<Dialog>
 			<DialogTrigger asChild>
-				{trigger ?? (
-					<Button {...triggerButtonProps} className="text-white">
-						<QrCode className="size-4" /> Scan QR
-					</Button>
-				)}
+				<Button>
+					<QrCode className="size-4" /> Scan QR
+				</Button>
 			</DialogTrigger>
-			<DialogContent
-				className={cn("mx-auto sm:max-w-md md:max-w-xl xl:w-auto", contentClassName)}
-				showCloseButton={showCloseButton}
-			>
+			<DialogContent className="mx-auto sm:max-w-md md:max-w-xl xl:w-auto">
 				<DialogHeader>
-					<DialogTitle>{title}</DialogTitle>
-					{description ? <DialogDescription>{description}</DialogDescription> : null}
+					<DialogTitle>Scan QR kode</DialogTitle>
+					<DialogDescription>Bruk kameraet til å registrere oppmøte.</DialogDescription>
 				</DialogHeader>
 				<QRScanner onDecodedAction={(text) => setRegistrationId(text as Id<"registrations">)} />
 				<p>
 					<strong>Student: </strong>
 					{registrant ? `${registrant?.firstName} ${registrant?.lastName}` : "venter..."}
 				</p>
-				{registrationId ? <RegisterAttendanceByQr onRegisterAction={handleRegister} /> : null}
+				{registrationId ? (
+					<RegisterAttendanceByQr
+						onRegisterAction={(newStatus) => void handleRegister(newStatus)}
+					/>
+				) : null}
 			</DialogContent>
 		</Dialog>
 	);

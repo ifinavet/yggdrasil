@@ -1,42 +1,32 @@
 import {
 	DEGREE_YEARS,
 	DEGREES,
+	findStudentProfileIssue,
 	type StudentProfile,
-	studentProfileIssue,
 } from "@workspace/shared/constants";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { internalMutation, mutation } from "../../_generated/server";
-import { adminRoles, userHasRole } from "../../auth/accessRights";
-import { getIdentity } from "../../auth/currentUser";
-import { getCurrentUserOrThrow } from "../clerk/queries";
+import { adminRoles, hasUserRole } from "../../auth/accessRights";
+import { getCurrentUserOrThrow, getIdentity } from "../../auth/currentUser";
+import { internalMutation, mutation } from "../../functions";
+import { PENDING_NAME } from "../names";
+import { findStudentByUser } from "./helper";
 import { studentDegree } from "./schema";
 
 function assertValidProfile(profile: StudentProfile) {
-	const issue = studentProfileIssue(profile);
+	const issue = findStudentProfileIssue(profile);
 	if (issue) throw new ConvexError(issue.message);
 }
 
-/**
- * Creates a student record for an external user id.
- *
- * @param {string} externalId - The external auth provider id.
- * @param {"Årsstudium" | "Bachelor" | "Master" | "PhD"} degree - The student's degree.
- * @param {number} year - The student's study year.
- * @param {string} studyProgram - The student's study program.
- * @param {string} name - The student's display name.
- *
- * @returns {null} - Returns null when the student is created successfully.
- */
 export const createByExternalId = mutation({
 	args: {
 		externalId: v.string(),
 		degree: studentDegree,
 		year: v.number(),
 		studyProgram: v.string(),
-		name: v.string(),
+		name: v.optional(v.string()),
 	},
-	handler: async (ctx, { externalId, degree, year, studyProgram, name }) => {
+	handler: async (ctx, { externalId, degree, year, studyProgram }) => {
 		assertValidProfile({ studyProgram: studyProgram.trim(), degree, year });
 		const identity = await getIdentity(ctx);
 		if (identity === null) {
@@ -46,10 +36,10 @@ export const createByExternalId = mutation({
 			throw new ConvexError("Unauthorized: externalId stemmer ikke med innlogget bruker.");
 		}
 
-		const userId = await ctx.runMutation(internal.users.clerk.mutations.createIfNotExists, {
+		const userId = await ctx.runMutation(internal.users.clerk.mutations.createMissingUser, {
 			externalId,
-			firstName: identity?.givenName?.trimEnd() ?? "Pending...",
-			lastName: identity?.familyName?.trimEnd() ?? "Pending...",
+			firstName: identity?.givenName?.trimEnd() ?? PENDING_NAME,
+			lastName: identity?.familyName?.trimEnd() ?? PENDING_NAME,
 			email: identity?.email ?? "Pending...",
 			image: identity?.profileUrl ?? "Pending...",
 		});
@@ -58,14 +48,10 @@ export const createByExternalId = mutation({
 			degree,
 			year,
 			studyProgram: studyProgram.trim(),
-			name: name.trim(),
 			graduatedAt: undefined,
 		};
 
-		const existingStudent = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.first();
+		const existingStudent = await findStudentByUser(ctx, userId);
 
 		if (existingStudent) {
 			await ctx.db.patch(existingStudent._id, studentFields);
@@ -76,16 +62,6 @@ export const createByExternalId = mutation({
 	},
 });
 
-/**
- * Updates the current student's study information.
- *
- * @param {number} year - The updated study year.
- * @param {string} studyProgram - The updated study program.
- * @param {"Årsstudium" | "Bachelor" | "Master" | "PhD"} degree - The updated degree.
- *
- * @throws - An error if the current user has no linked student record.
- * @returns {null} - Returns null when the student is updated successfully.
- */
 export const updateCurrent = mutation({
 	args: {
 		year: v.number(),
@@ -96,10 +72,7 @@ export const updateCurrent = mutation({
 		assertValidProfile({ studyProgram, degree, year });
 		const user = await getCurrentUserOrThrow(ctx);
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await findStudentByUser(ctx, user._id);
 
 		if (!student) {
 			throw new ConvexError("Fant ingen studentprofil for brukeren din.");
@@ -114,17 +87,6 @@ export const updateCurrent = mutation({
 	},
 });
 
-/**
- * Updates a student record by id.
- *
- * @param {Id<"students">} id - The id of the student to update.
- * @param {number} year - The updated study year.
- * @param {string} studyProgram - The updated study program.
- * @param {"Årsstudium" | "Bachelor" | "Master" | "PhD"} degree - The updated degree.
- *
- * @throws - An error if the caller is unauthenticated.
- * @returns {null} - Returns null when the student is updated successfully.
- */
 export const update = mutation({
 	args: {
 		id: v.id("students"),
@@ -142,7 +104,7 @@ export const update = mutation({
 		}
 
 		const isOwner = student.userId === user._id;
-		const isAdmin = await userHasRole(ctx, user._id, adminRoles);
+		const isAdmin = await hasUserRole(ctx, user._id, adminRoles);
 
 		if (!isOwner && !isAdmin) {
 			throw new ConvexError("Unauthorized: Du kan kun oppdatere din egen studentprofil.");
@@ -157,11 +119,6 @@ export const update = mutation({
 	},
 });
 
-/**
- * Moves every current student up a year, and marks those in their final year as graduated.
- *
- * @returns {null} - Returns null when all student years have been updated.
- */
 export const updateYear = internalMutation({
 	handler: async (ctx) => {
 		const now = Date.now();

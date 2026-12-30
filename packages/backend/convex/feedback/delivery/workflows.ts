@@ -1,4 +1,4 @@
-import { feedbackRoundAt, REMINDER_DAYS } from "@workspace/shared/time";
+import { getFeedbackRoundTime, REMINDER_DAYS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { workflow } from "../../lib/workflow";
@@ -43,7 +43,7 @@ export const invitationV1 = workflow
 				internal.feedback.delivery.mail.sendFeedbackEmail,
 				{ ...invitation, round },
 				{
-					runAt: feedbackRoundAt(opensAt, round),
+					runAt: getFeedbackRoundTime(opensAt, round),
 					retry: deliveryRetry,
 				},
 			);
@@ -69,7 +69,7 @@ export const lateInvitationV1 = workflow
 			await step.runAction(
 				internal.feedback.delivery.mail.sendFeedbackEmail,
 				{ ...invitation, round },
-				{ runAt: feedbackRoundAt(opensAt, round), retry: deliveryRetry },
+				{ runAt: getFeedbackRoundTime(opensAt, round), retry: deliveryRetry },
 			);
 		}
 	});

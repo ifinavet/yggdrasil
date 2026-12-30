@@ -1,13 +1,14 @@
 import { v } from "convex/values";
-import type { MutationCtx } from "../../_generated/server";
-import { internalMutation } from "../../_generated/server";
-import { feedbackResend, feedbackSender } from "../../feedback/delivery/messages";
-import { oneOf } from "../../lib/validators";
-import { reminderSentText } from "../slack/messages";
+import { feedbackSender } from "../../feedback/delivery/queue";
+import type { MutationCtx } from "../../functions";
+import { internalMutation } from "../../functions";
+import { buildLiteralUnion } from "../../lib/validators";
+import { sendEventEmail } from "../planning/helpers";
+import { formatReminderSentText } from "../slack/messages";
 import { queueEventNotification } from "../slack/state";
 import { REMINDER_KINDS } from "./schedule";
 
-const batchArgs = { eventId: v.id("events"), kind: oneOf(REMINDER_KINDS) };
+const batchArgs = { eventId: v.id("events"), kind: buildLiteralUnion(REMINDER_KINDS) };
 export const enqueue = internalMutation({
 	args: {
 		...batchArgs,
@@ -38,7 +39,8 @@ export const enqueue = internalMutation({
 			)
 			.unique();
 		if (existing) return;
-		const emailId = await feedbackResend.sendEmail(ctx, {
+		const emailId = await sendEventEmail(ctx, eventId, {
+			sendToOrganizers: false,
 			...feedbackSender,
 			replyTo: [replyTo],
 			to,
@@ -57,8 +59,7 @@ export const enqueue = internalMutation({
 	},
 });
 
-/** Provider callbacks, never enqueue success, confirm that a reminder batch was sent. */
-export async function recordReminderSent(ctx: MutationCtx, emailId: string, type: string) {
+export async function markReminderSent(ctx: MutationCtx, emailId: string, type: string) {
 	const delivery = await ctx.db
 		.query("eventReminderDeliveries")
 		.withIndex("by_emailId", (q) => q.eq("emailId", emailId))
@@ -72,7 +73,7 @@ export async function recordReminderSent(ctx: MutationCtx, emailId: string, type
 		ctx,
 		delivery.eventId,
 		`reminder-sent:${delivery.kind}`,
-		reminderSentText(delivery.kind),
+		formatReminderSentText(delivery.kind),
 	);
 	return true;
 }

@@ -1,32 +1,26 @@
 import { start } from "@convex-dev/workflow";
 import {
-	feedbackOpensAt,
-	feedbackRetentionAt,
-	feedbackRoundAt,
-	remindersAfterLateInvitation,
+	calculateFeedbackRetention,
+	getFeedbackOpening,
+	getFeedbackRoundTime,
+	listLateInvitationReminders,
 } from "@workspace/shared/time";
 import type { FunctionArgs, FunctionReference } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "../../_generated/server";
-import { getLatestPublishedVersion } from "../forms/helpers";
+import { hasShownUp } from "../../events/registrations/helpers";
+import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
+import { getDefaultForm, getLatestPublishedVersion } from "../forms/helpers";
 
 export const campaignArgs = { campaignId: v.id("feedbackCampaigns"), generation: v.number() };
 
-export async function selectedVersion(ctx: QueryCtx, event: Doc<"events">) {
-	const formId =
-		event.feedbackFormId ??
-		(
-			await ctx.db
-				.query("feedbackForms")
-				.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
-				.unique()
-		)?._id;
+export async function findFeedbackFormVersion(ctx: QueryCtx, event: Doc<"events">) {
+	const formId = event.feedbackFormId ?? (await getDefaultForm(ctx))?._id;
 	return formId ? getLatestPublishedVersion(ctx, formId) : null;
 }
 
-export async function latestCampaign(ctx: QueryCtx, eventId: Id<"events">) {
+export async function findLatestCampaign(ctx: QueryCtx, eventId: Id<"events">) {
 	return await ctx.db
 		.query("feedbackCampaigns")
 		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
@@ -52,7 +46,7 @@ async function canScheduleFeedback(
 	let schedulingError: string | null = null;
 	if (opensAt <= Date.now()) {
 		schedulingError = "Slå på tilbakemeldinger før utsendelsestidspunktet.";
-	} else if (!(await selectedVersion(ctx, event))) {
+	} else if (!(await findFeedbackFormVersion(ctx, event))) {
 		schedulingError = "Publiser et skjema før tilbakemeldinger slås på.";
 	}
 	if (schedulingError && requireSchedule) throw new ConvexError(schedulingError);
@@ -68,7 +62,7 @@ export async function finishCampaign(
 	await ctx.db.patch(campaign._id, {
 		status,
 		closedAt,
-		retentionAt: feedbackRetentionAt(closedAt),
+		retentionAt: calculateFeedbackRetention(closedAt),
 	});
 	if (status === "closed" && campaign.formVersionId)
 		await ctx.scheduler.runAfter(0, internal.feedback.reports.build.prepareClosedReport, {
@@ -87,24 +81,22 @@ export async function syncFeedbackCampaign(
 ): Promise<void> {
 	const event = await ctx.db.get(eventId);
 	if (!event) throw new ConvexError("Arrangementet finnes ikke.");
-	const existing = await latestCampaign(ctx, eventId);
+	const existing = await findLatestCampaign(ctx, eventId);
 	if (event.feedbackEnabled !== true || !event.published || event.externalEvent) {
 		if (existing?.status === "scheduled" && !(await hasSentForms(ctx, existing)))
 			await finishCampaign(ctx, existing, "cancelled");
 		return;
 	}
-	// Once invitations exist, changes to the event cannot reset answers or send a second campaign.
 	if (existing && existing.status !== "scheduled" && existing.formVersionId) return;
-	const opensAt = feedbackOpensAt(event.eventStart);
+	const opensAt = getFeedbackOpening(event.eventStart);
 	if (existing?.status === "scheduled" && existing.opensAt === opensAt) return;
-	// Routine event edits must still save when feedback can no longer be scheduled.
 	if (!(await canScheduleFeedback(ctx, event, opensAt, requireSchedule))) {
 		if (existing?.status === "scheduled" && !(await hasSentForms(ctx, existing)))
 			await finishCampaign(ctx, existing, "cancelled");
 		return;
 	}
 	const generation = (existing?.generation ?? 0) + 1;
-	const closesAt = feedbackRoundAt(opensAt, 14);
+	const closesAt = getFeedbackRoundTime(opensAt, 14);
 	const schedule = {
 		status: "scheduled" as const,
 		generation,
@@ -120,7 +112,6 @@ export async function syncFeedbackCampaign(
 	} else {
 		campaignId = await ctx.db.insert("feedbackCampaigns", { eventId, ...schedule });
 	}
-	// Old sleeping workflows are harmless: every step checks the campaign generation before writing.
 	const workflowId = await start(ctx, internal.feedback.delivery.workflows.campaignV1, {
 		campaignId,
 		generation,
@@ -155,7 +146,7 @@ export const openCampaign = internalMutation({
 		}
 		const version = campaign.formVersionId
 			? await ctx.db.get(campaign.formVersionId)
-			: await selectedVersion(ctx, event);
+			: await findFeedbackFormVersion(ctx, event);
 		if (!version) {
 			await finishCampaign(ctx, campaign, "cancelled");
 			await ctx.db.patch(campaignId, {
@@ -187,19 +178,24 @@ export const closeCampaign = internalMutation({
 	},
 });
 
-export function attendedRegistration(registration: Doc<"registrations">) {
-	return (
-		registration.status === "registered" &&
-		(registration.attendanceStatus === "confirmed" || registration.attendanceStatus === "late")
-	);
+export function isAttendedRegistration(registration: Doc<"registrations">) {
+	return registration.status === "registered" && hasShownUp(registration.attendanceStatus);
 }
+
+export const FRESH_INVITE_FLAGS = {
+	responded: false,
+	bounced: false,
+	complained: false,
+	sent: false,
+	delivered: false,
+};
 
 async function insertInvite(
 	ctx: MutationCtx,
 	campaign: Doc<"feedbackCampaigns">,
 	registration: Doc<"registrations">,
 ) {
-	if (!attendedRegistration(registration)) return null;
+	if (!isAttendedRegistration(registration)) return null;
 	const organizer = await ctx.db
 		.query("eventOrganizers")
 		.withIndex("by_eventId_and_userId", (index) =>
@@ -219,11 +215,7 @@ async function insertInvite(
 		campaignId: campaign._id,
 		userId: registration.userId,
 		registrationId: registration._id,
-		responded: false,
-		bounced: false,
-		complained: false,
-		sent: false,
-		delivered: false,
+		...FRESH_INVITE_FLAGS,
 	});
 }
 
@@ -241,7 +233,7 @@ async function startInvitation<F extends FunctionReference<"mutation", "internal
 }
 
 export async function inviteLateAttendee(ctx: MutationCtx, registration: Doc<"registrations">) {
-	const campaign = await latestCampaign(ctx, registration.eventId);
+	const campaign = await findLatestCampaign(ctx, registration.eventId);
 	const now = Date.now();
 	if (campaign?.status !== "open" || now >= campaign.closesAt) return;
 	const inviteId = await insertInvite(ctx, campaign, registration);
@@ -250,7 +242,7 @@ export async function inviteLateAttendee(ctx: MutationCtx, registration: Doc<"re
 		inviteId,
 		generation: campaign.generation,
 		opensAt: campaign.opensAt,
-		reminderDays: remindersAfterLateInvitation(campaign.opensAt, now),
+		reminderDays: listLateInvitationReminders(campaign.opensAt, now),
 	});
 }
 

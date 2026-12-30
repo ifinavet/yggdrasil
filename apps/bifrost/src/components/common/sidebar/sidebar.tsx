@@ -1,6 +1,7 @@
 import { hasAdminRights, hasAllRights, hasEditRights } from "@workspace/auth";
 import { SignOutButton } from "@workspace/auth/client";
 import { currentUser } from "@workspace/auth/server";
+import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import {
 	DropdownMenu,
@@ -43,57 +44,75 @@ import LogoNBlue from "@/assets/navet/logo_n_blaa.webp";
 import LogoBlue from "@/assets/navet/simple_logo_blaa.webp";
 import { SidebarContentGroup } from "./sidebar-content-group";
 
-const externalPaths = {
-	external: [
-		{
-			title: "Clerk",
-			icon: UserCogIcon,
-			path: "https://dashboard.clerk.com/apps",
-		},
-		{
-			title: "Convex",
-			icon: DatabaseIcon,
-			path: "https://dashboard.convex.dev/t/ifinavet",
-		},
-		{
-			title: "Sentry",
-			icon: BugIcon,
-			path: "https://ifi-navet.sentry.io/",
-		},
-		{
-			title: "Vercel",
-			icon: ServerCogIcon,
-			path: "https://vercel.com/webansvarlig-ifi-navets-projects",
-		},
-		{
-			title: "PostHog",
-			icon: ChartScatterIcon,
-			path: "https://eu.posthog.com/project/54712",
-		},
-		{
-			title: "Axiom",
-			icon: ScrollTextIcon,
-			path: "https://app.axiom.co/ifi-navet-admq/datasets/yggdrasil",
-		},
-		{
-			title: "Resend",
-			icon: MailsIcon,
-			path: "https://resend.com/metrics",
-		},
-		{
-			title: "GitHub",
-			icon: GitGraphIcon,
-			path: "https://github.com/ifinavet/project-yggdrasil",
-		},
-	],
-};
+const externalServices = [
+	{
+		title: "Clerk",
+		icon: UserCogIcon,
+		path: "https://dashboard.clerk.com/apps",
+	},
+	{
+		title: "Convex",
+		icon: DatabaseIcon,
+		path: "https://dashboard.convex.dev/t/ifinavet",
+	},
+	{
+		title: "Sentry",
+		icon: BugIcon,
+		path: "https://ifi-navet.sentry.io/",
+	},
+	{
+		title: "Vercel",
+		icon: ServerCogIcon,
+		path: "https://vercel.com/webansvarlig-ifi-navets-projects",
+	},
+	{
+		title: "PostHog",
+		icon: ChartScatterIcon,
+		path: "https://eu.posthog.com/project/54712",
+	},
+	{
+		title: "Axiom",
+		icon: ScrollTextIcon,
+		path: "https://app.axiom.co/ifi-navet-admq/datasets/yggdrasil",
+	},
+	{
+		title: "Resend",
+		icon: MailsIcon,
+		path: "https://resend.com/metrics",
+	},
+	{
+		title: "GitHub",
+		icon: GitGraphIcon,
+		path: REPOSITORY_URL,
+	},
+];
+
+function SidebarUser({
+	name,
+	email,
+	imageUrl,
+}: Readonly<{ name: string; email: string | undefined; imageUrl: string }>) {
+	return (
+		<>
+			<Avatar className="h-8 w-8 rounded-lg">
+				<AvatarImage src={imageUrl} alt={name} />
+				<AvatarFallback className="rounded-lg">NA</AvatarFallback>
+			</Avatar>
+			<div className="grid flex-1 text-left text-sm leading-tight">
+				<span className="truncate font-semibold">{name}</span>
+				<span className="truncate text-xs">{email}</span>
+			</div>
+		</>
+	);
+}
 
 export default async function BifrostSidebar() {
-	const user = await currentUser();
-
-	const adminRights = await hasAdminRights();
-	const editRights = await hasEditRights();
-	const superAdminRights = await hasAllRights();
+	const [user, adminRights, editRights, superAdminRights] = await Promise.all([
+		currentUser(),
+		hasAdminRights(),
+		hasEditRights(),
+		hasAllRights(),
+	]);
 
 	if (!user) {
 		throw new Error("User not found");
@@ -109,13 +128,13 @@ export default async function BifrostSidebar() {
 								src={LogoBlue}
 								alt="Ifi-navet Logo"
 								className="group-data-[collapsible=icon]:hidden dark:brightness-0 dark:grayscale dark:invert"
-								priority
+								preload
 							/>
 							<Image
 								src={LogoNBlue}
 								alt="Ifi-navet Logo"
 								className="hidden h-8 object-contain group-data-[collapsible=icon]:block dark:brightness-0 dark:grayscale dark:invert"
-								priority
+								preload
 							/>
 						</Link>
 					</SidebarMenuItem>
@@ -134,7 +153,7 @@ export default async function BifrostSidebar() {
 						</SidebarGroupLabel>
 						<SidebarGroupContent>
 							<SidebarMenu>
-								{externalPaths.external.map((item) => (
+								{externalServices.map((item) => (
 									<SidebarMenuItem key={item.title}>
 										<SidebarMenuButton tooltip={item.title} asChild>
 											<a href={item.path} target="_blank" rel="noopener noreferrer">
@@ -156,16 +175,13 @@ export default async function BifrostSidebar() {
 							<DropdownMenuTrigger asChild>
 								<SidebarMenuButton
 									size="lg"
-									className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:p-0!"
+									className="group-data-[collapsible=icon]:p-0! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
 								>
-									<Avatar className="h-8 w-8 rounded-lg">
-										<AvatarImage src={user.imageUrl} alt={user.fullName ?? "Ukjent"} />
-										<AvatarFallback className="rounded-lg">NA</AvatarFallback>
-									</Avatar>
-									<div className="grid flex-1 text-left text-sm leading-tight">
-										<span className="truncate font-semibold">{user.fullName ?? "Ukjent"}</span>
-										<span className="truncate text-xs">{user.emailAddresses[0]?.emailAddress}</span>
-									</div>
+									<SidebarUser
+										name={user.fullName ?? "Ukjent"}
+										email={user.primaryEmailAddress?.emailAddress}
+										imageUrl={user.imageUrl}
+									/>
 									<ChevronsUpDown className="ml-auto size-4" />
 								</SidebarMenuButton>
 							</DropdownMenuTrigger>
@@ -177,16 +193,11 @@ export default async function BifrostSidebar() {
 							>
 								<DropdownMenuLabel className="p-0 font-normal">
 									<div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-										<Avatar className="h-8 w-8 rounded-lg">
-											<AvatarImage src={user.imageUrl} alt={user.fullName ?? "Ukjent"} />
-											<AvatarFallback className="rounded-lg">NA</AvatarFallback>
-										</Avatar>
-										<div className="grid flex-1 text-left text-sm leading-tight">
-											<span className="truncate font-semibold">{user.fullName ?? "Ukjent"}</span>
-											<span className="truncate text-xs">
-												{user.primaryEmailAddress?.emailAddress}
-											</span>
-										</div>
+										<SidebarUser
+											name={user.fullName ?? "Ukjent"}
+											email={user.primaryEmailAddress?.emailAddress}
+											imageUrl={user.imageUrl}
+										/>
 									</div>
 								</DropdownMenuLabel>
 								<DropdownMenuSeparator />

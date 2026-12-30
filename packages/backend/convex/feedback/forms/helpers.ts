@@ -1,12 +1,19 @@
 import type { FeedbackField } from "@workspace/shared/feedback";
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../functions";
 
 export async function getFeedbackFormOrThrow(ctx: QueryCtx, formId: Id<"feedbackForms">) {
 	const feedbackForm = await ctx.db.get(formId);
 	if (!feedbackForm) throw new ConvexError("Skjemaet finnes ikke.");
 	return feedbackForm;
+}
+
+export async function getDefaultForm(ctx: QueryCtx) {
+	return await ctx.db
+		.query("feedbackForms")
+		.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
+		.unique();
 }
 
 export async function getLatestPublishedVersion(ctx: QueryCtx, formId: Id<"feedbackForms">) {
@@ -43,10 +50,7 @@ export async function insertFormVersion(
 }
 
 export async function markFormAsDefault(ctx: MutationCtx, formId: Id<"feedbackForms">) {
-	const previousDefaultForm = await ctx.db
-		.query("feedbackForms")
-		.withIndex("by_isDefault", (index) => index.eq("isDefault", true))
-		.unique();
+	const previousDefaultForm = await getDefaultForm(ctx);
 	if (previousDefaultForm) await ctx.db.patch(previousDefaultForm._id, { isDefault: false });
 	await ctx.db.patch(formId, { isDefault: true });
 }

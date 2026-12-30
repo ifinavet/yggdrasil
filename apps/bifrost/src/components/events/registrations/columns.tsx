@@ -2,32 +2,20 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { REGISTRATION_STATUS_LABELS, type RegistrationStatus } from "@workspace/shared/constants";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components//button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components//select";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogTitle,
-	AlertDialogTrigger,
-} from "@workspace/ui/components/alert-dialog";
-import { Badge } from "@workspace/ui/components/badge";
+import { ATTENDANCE_STATUS_LABELS, type RegistrationStatus } from "@workspace/shared/constants";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Button } from "@workspace/ui/components/button";
+import { ConfirmButton } from "@workspace/ui/components/confirm-button";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Trash } from "lucide-react";
+import Link from "next/link";
+import type { DataTableFeatures } from "@/components/common/tables/data-table";
+import { RegistrationStatusBadge } from "./registration-status-badge";
 
 export type Registration = {
 	registrationId: Id<"registrations">;
 	userName: string;
+	studentId?: Id<"students">;
 	note: string;
 	status: RegistrationStatus;
 	registrationTime: Date;
@@ -37,7 +25,7 @@ export type Registration = {
 export const createColumns = (
 	onDelete: (registrationId: Id<"registrations">) => void,
 	onRegister: (registrationId: Id<"registrations">, newStatus: string) => void,
-): ColumnDef<Registration>[] => [
+): ColumnDef<DataTableFeatures, Registration>[] => [
 	{
 		id: "index",
 		header: "#",
@@ -48,32 +36,19 @@ export const createColumns = (
 	{
 		accessorKey: "userName",
 		header: "Navn",
+		cell: ({ row: { original } }) =>
+			original.studentId ? (
+				<Link className="text-primary hover:underline" href={`/students/${original.studentId}`}>
+					{original.userName}
+				</Link>
+			) : (
+				original.userName
+			),
 	},
 	{
 		accessorKey: "status",
 		header: "Status",
-		cell: ({ row }) => {
-			if (row.original.status === "pending") {
-				return (
-					<Badge variant="secondary" className="bg-amber-400 text-white">
-						{REGISTRATION_STATUS_LABELS.pending}
-					</Badge>
-				);
-			}
-			if (row.original.status === "waitlist") {
-				return (
-					<Badge variant="default" className="bg-pink-500 text-white">
-						{REGISTRATION_STATUS_LABELS[row.original.status]}
-					</Badge>
-				);
-			}
-
-			return (
-				<Badge variant="default" className="text-white">
-					{REGISTRATION_STATUS_LABELS[row.original.status]}
-				</Badge>
-			);
-		},
+		cell: ({ row }) => <RegistrationStatusBadge status={row.original.status} />,
 	},
 	{
 		accessorKey: "note",
@@ -83,7 +58,9 @@ export const createColumns = (
 		accessorKey: "registrationTime",
 		header: "Påmeldings tidspunkt",
 		cell: ({ row }) => {
-			return <>{humanReadableFullDateTime(row.original.registrationTime)}</>;
+			return (
+				<>{formatOsloDate(row.original.registrationTime.getTime(), DATE_PATTERNS.fullDateTime)}</>
+			);
 		},
 	},
 	{
@@ -91,19 +68,16 @@ export const createColumns = (
 		header: "Status",
 		cell: ({ row }) => {
 			return (
-				<Select
-					defaultValue={row.original.attendanceStatus ?? ""}
-					onValueChange={(value) => onRegister(row.original.registrationId, value)}
-				>
-					<SelectTrigger className="w-[180px]">
-						<SelectValue placeholder="Registrer påmeldte" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="confirmed">Oppmøtt</SelectItem>
-						<SelectItem value="late">Møtt sent</SelectItem>
-						<SelectItem value="no_show">Ikke møtt</SelectItem>
-					</SelectContent>
-				</Select>
+				<OptionSelect
+					value={row.original.attendanceStatus as keyof typeof ATTENDANCE_STATUS_LABELS}
+					onChange={(value) => onRegister(row.original.registrationId, value)}
+					options={
+						Object.keys(ATTENDANCE_STATUS_LABELS) as (keyof typeof ATTENDANCE_STATUS_LABELS)[]
+					}
+					optionLabel={(status) => ATTENDANCE_STATUS_LABELS[status]}
+					placeholder="Registrer påmeldte"
+					className="w-[180px]"
+				/>
 			);
 		},
 	},
@@ -111,26 +85,17 @@ export const createColumns = (
 		id: "actions",
 		cell: ({ row }) => {
 			return (
-				<AlertDialog>
-					<AlertDialogTrigger asChild>
+				<ConfirmButton
+					trigger={
 						<Button variant="destructive" size="icon">
 							<Trash className="size-4" />
 						</Button>
-					</AlertDialogTrigger>
-					<AlertDialogContent>
-						<AlertDialogTitle>Er du sikker?</AlertDialogTitle>
-						<AlertDialogDescription>
-							Du vil slette denne påmeldingen? Dette er en irreversibel handling, og vil bli
-							loggført.
-						</AlertDialogDescription>
-						<AlertDialogFooter>
-							<AlertDialogCancel>Avbryt</AlertDialogCancel>
-							<AlertDialogAction onClick={() => onDelete(row.original.registrationId)}>
-								Slett
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
+					}
+					title="Er du sikker?"
+					description="Du vil slette denne påmeldingen? Dette er en irreversibel handling, og vil bli loggført."
+					confirmLabel="Slett"
+					onConfirm={() => onDelete(row.original.registrationId)}
+				/>
 			);
 		},
 	},

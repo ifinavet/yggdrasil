@@ -2,18 +2,15 @@
 
 import { useForm } from "@tanstack/react-form";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldLabel,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { FieldSet } from "@workspace/ui/components/field";
+import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Send, Trash } from "lucide-react";
-import { formSubmitOptions, handleFormSubmit } from "@/components/common/forms/form-submit-actions";
+import {
+	buildFormSubmitOptions,
+	handleFormSubmit,
+} from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
-import { type CompanyFormValues, formSchema } from "@/constants/schemas/companies-form-schema";
+import { type CompanyFormValues, companySchema } from "@/constants/schemas/companies-form-schema";
 import SelectImage from "./select-image";
 
 export default function CompanyForm({
@@ -28,71 +25,50 @@ export default function CompanyForm({
 	const form = useForm({
 		defaultValues,
 		validators: {
-			onSubmit: formSchema,
+			onSubmit: companySchema,
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onPrimarySubmitAction,
 			secondary: onSecondarySubmitAction,
 		}),
 	});
 
 	return (
-		<form onSubmit={(event) => handleFormSubmit(event, form.handleSubmit)} className="space-y-8">
+		<form
+			onSubmit={(event) => void handleFormSubmit(event, form.handleSubmit)}
+			className="space-y-8"
+		>
 			<FieldSet>
 				<form.Field name="name">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Bedrifts navn</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								<FieldDescription>Skriv inn bedriftens navn her.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Bedrifts navn"
+							description="Skriv inn bedriftens navn her."
+						/>
+					)}
 				</form.Field>
 
 				<form.Field name="orgNumber">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Org. nr.</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								<FieldDescription>Skriv inn bedriftens organisasjonsnummer her.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Org. nr."
+							description="Skriv inn bedriftens organisasjonsnummer her."
+						/>
+					)}
 				</form.Field>
 
 				<form.Field name="image">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel>Bedrifts bilde</FieldLabel>
-								<SelectImage field={field} />
-								<FieldDescription>Velg et bilde for bedriften her.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<LabeledField
+							field={field}
+							label="Bedrifts bilde"
+							description="Velg et bilde for bedriften her."
+						>
+							{() => <SelectImage field={field} />}
+						</LabeledField>
+					)}
 				</form.Field>
 
 				<form.Field name="description">
@@ -106,11 +82,11 @@ export default function CompanyForm({
 				</form.Field>
 			</FieldSet>
 
-			<div className="mb-4 flex gap-4">
+			<div className="mb-4 flex flex-wrap gap-4">
 				<Button
 					type="button"
 					disabled={form.state.isSubmitting}
-					onClick={() => form.handleSubmit({ submitAction: "primary" })}
+					onClick={() => void form.handleSubmit({ submitAction: "primary" })}
 				>
 					<Send /> {form.state.isSubmitting ? "Jobber..." : "Lagre og publiser"}
 				</Button>
@@ -119,7 +95,7 @@ export default function CompanyForm({
 						type="button"
 						disabled={form.state.isSubmitting}
 						variant="destructive"
-						onClick={() => form.handleSubmit({ submitAction: "secondary" })}
+						onClick={() => void form.handleSubmit({ submitAction: "secondary" })}
 					>
 						<Trash /> {form.state.isSubmitting ? "Jobber..." : "Slett Bedrift"}
 					</Button>

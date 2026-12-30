@@ -1,53 +1,45 @@
 "use client";
 
+import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
-import { format, parse } from "date-fns";
+import { parseISO } from "date-fns";
 import { nb } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import type { Matcher } from "react-day-picker";
 
-const ISO_DAY = "yyyy-MM-dd";
+const PAST_YEAR_COUNT = 10;
+const FUTURE_YEAR_COUNT = 5;
 
-// The years the month and year dropdowns offer. Without an end, the calendar stops at this year,
-// which makes a date next year impossible to pick.
-const YEARS_BACK = 10;
-const YEARS_AHEAD = 5;
-
-/**
- * A date button with a calendar popover. The value is a "YYYY-MM-DD" day or "" when nobody has
- * picked one yet; it never falls back to a default date. The year dropdown reaches a few years
- * ahead, so dates for coming semesters can be picked.
- */
 export function DatePicker({
 	id,
 	value,
 	onChange,
 	onBlur,
 	disabled,
-	invalid,
+	"aria-invalid": invalid,
+	"aria-describedby": describedBy,
 	disabledDays,
-	yearsAhead = YEARS_AHEAD,
+	futureYearCount = FUTURE_YEAR_COUNT,
 }: Readonly<{
 	id: string;
 	value: string;
 	onChange: (value: string) => void;
 	onBlur?: () => void;
 	disabled?: boolean;
-	invalid?: boolean;
-	/** Days the calendar refuses to select. */
+	"aria-invalid"?: boolean;
+	"aria-describedby"?: string;
 	disabledDays?: Matcher | Matcher[];
-	/** How many years past this one the year dropdown offers. */
-	yearsAhead?: number;
+	futureYearCount?: number;
 }>) {
 	const [open, setOpen] = useState(false);
-	const selected = value ? parse(value, ISO_DAY, new Date()) : undefined;
+	const selected = value ? parseISO(value) : undefined;
 	const thisYear = new Date().getFullYear();
-	const startMonth = new Date(Math.min(thisYear - YEARS_BACK, selected?.getFullYear() ?? thisYear), 0);
-	const endMonth = new Date(Math.max(thisYear + yearsAhead, selected?.getFullYear() ?? thisYear), 11);
+	const startMonth = new Date(Math.min(thisYear - PAST_YEAR_COUNT, selected?.getFullYear() ?? thisYear), 0);
+	const endMonth = new Date(Math.max(thisYear + futureYearCount, selected?.getFullYear() ?? thisYear), 11);
 
 	return (
 		<Popover
@@ -64,13 +56,14 @@ export function DatePicker({
 					variant="outline"
 					disabled={disabled}
 					aria-invalid={invalid}
+					aria-describedby={describedBy}
 					className={cn(
 						"w-full justify-start gap-2 px-3 font-normal tabular-nums",
 						!selected && "text-muted-foreground",
 					)}
 				>
 					<CalendarIcon className="text-muted-foreground" />
-					{selected ? format(selected, "dd.MM.yyyy") : "Velg dato"}
+					{selected ? formatDay(value, "numeric") : "Velg dato"}
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className="w-auto p-0" align="start">
@@ -86,7 +79,7 @@ export function DatePicker({
 					disabled={disabledDays}
 					onSelect={(date) => {
 						if (!date) return;
-						onChange(format(date, ISO_DAY));
+						onChange(toIsoDay(date));
 						setOpen(false);
 					}}
 				/>

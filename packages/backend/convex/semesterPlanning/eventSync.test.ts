@@ -1,36 +1,36 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	activityFor,
-	applicationById,
 	asUser,
+	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
 	insertFoodItem,
+	insertInternal,
 	insertOrganizer,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
+	listActivity,
+	loadApplication,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
-import { invoiceFor } from "../invoicing/schedule";
+import type { Doc, Id } from "../_generated/dataModel";
+import { cancelInvoice, findInvoice, scheduleInvoice } from "../invoicing/schedule";
 
-// An application with an event is one booking: the plan and the event editor change the same
-// date and the same team.
-
-// Tuesday 9 February 2027, 16:15 in Oslo.
 const FEB_9 = Date.parse("2027-02-09T15:15:00Z");
+const FEB_11 = Date.parse("2027-02-11T15:15:00Z");
 
-async function bookedSetup() {
+async function createBookedFixture() {
 	const { t, companyId } = await setup();
 	const editorUser = await insertUser(t, "kari@ifinavet.no", {
 		firstName: "Kari",
 		lastName: "Nordmann",
 	});
 	await grantRole(t, editorUser._id, "editor");
+	await insertInternal(t, editorUser._id, "Bedriftskontakt");
 	const [lead, helper, other] = await Promise.all(
 		["ola@ifinavet.no", "per@ifinavet.no", "siri@ifinavet.no"].map(async (email) => {
 			const user = await insertUser(t, email);
@@ -72,7 +72,7 @@ async function bookedSetup() {
 	};
 }
 
-async function organizersOf(t: TestBackend, eventId: Id<"events">) {
+async function listOrganizers(t: TestBackend, eventId: Id<"events">) {
 	const organizers = await t.run((ctx) =>
 		ctx.db
 			.query("eventOrganizers")
@@ -84,18 +84,20 @@ async function organizersOf(t: TestBackend, eventId: Id<"events">) {
 		.sort((a, b) => a.userId.localeCompare(b.userId));
 }
 
-async function invoiceServiceAt(t: TestBackend, applicationId: Id<"companyApplications">) {
+async function findServiceDate(t: TestBackend, applicationId: Id<"companyApplications">) {
 	const invoice = await t.run((ctx) =>
-		invoiceFor(ctx, { kind: "companyApplication", applicationId }),
+		findInvoice(ctx, { kind: "companyApplication", applicationId }),
 	);
 	return invoice?.serviceAt;
 }
 
 async function saveEvent(
-	booked: Awaited<ReturnType<typeof bookedSetup>>,
+	booked: Awaited<ReturnType<typeof createBookedFixture>>,
 	changes: {
+		hostingCompany?: Id<"companies">;
 		eventStart: number;
 		organizers: { userId: Id<"users">; role: "hovedansvarlig" | "medhjelper" }[];
+		productId?: Id<"products">;
 	},
 ) {
 	const { t, companyId, eventId, editor } = booked;
@@ -119,9 +121,167 @@ async function saveEvent(
 	});
 }
 
+const HOUR = 3_600_000;
+
+async function insertHost(
+	{ t, companyId }: Awaited<ReturnType<typeof createBookedFixture>>,
+	{ mainSponsor }: { mainSponsor: boolean },
+) {
+	return t.run(async (ctx) => {
+		const company = await ctx.db.get(companyId);
+		if (!company) throw new Error("Missing company");
+		return ctx.db.insert("companies", {
+			orgNumber: 987654321,
+			name: "Other host",
+			description: "",
+			mainSponsor,
+			logo: company.logo,
+		});
+	});
+}
+
+async function createInvoicedFixture() {
+	vi.setSystemTime(FEB_9 - 30 * 24 * HOUR);
+	const booked = await createBookedFixture();
+	const { t, applicationId, companyId, lead } = booked;
+	const source = { kind: "companyApplication", applicationId } as const;
+	await t.run((ctx) => scheduleInvoice(ctx, source, FEB_9));
+	return {
+		...booked,
+		lookup: () => t.run((ctx) => findInvoice(ctx, source)),
+		cancelManually: () => t.run((ctx) => cancelInvoice(ctx, source)),
+		setPeriods: (mainSponsor: boolean, sponsorPeriods: Doc<"companies">["sponsorPeriods"]) =>
+			t.run((ctx) => ctx.db.patch(companyId, { mainSponsor, sponsorPeriods })),
+		setSponsor: (mainSponsor: boolean) =>
+			t.run((ctx) =>
+				ctx.db.patch(companyId, {
+					mainSponsor,
+					sponsorPeriods: mainSponsor ? [{ from: Date.now() }] : undefined,
+				}),
+			),
+		save: (eventStart: number, hostingCompany = companyId) =>
+			saveEvent(booked, {
+				eventStart,
+				hostingCompany,
+				organizers: [{ userId: lead, role: "hovedansvarlig" }],
+			}),
+	};
+}
+
+describe("syncApplicationWithEvent", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it.each([
+		["a new time the same day", FEB_9 + HOUR],
+		["a new day", Date.parse("2027-02-11T15:15:00Z")],
+	])("keeps a delivered sponsor event invoiceable after %s", async (_, eventStart) => {
+		const { save, lookup, setSponsor } = await createInvoicedFixture();
+		vi.setSystemTime(Date.parse("2027-02-12T12:00:00Z"));
+		await setSponsor(true);
+		await save(eventStart);
+		expect(await lookup()).toMatchObject({ status: "pending", serviceAt: eventStart });
+	});
+
+	it("does not reopen an exempt sponsor event once it is delivered", async () => {
+		const { save, lookup, setSponsor } = await createInvoicedFixture();
+		await setSponsor(true);
+		await save(FEB_9 + HOUR);
+		expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		vi.setSystemTime(FEB_9 + 24 * HOUR);
+		await save(FEB_9);
+		expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+	});
+
+	it.each(["pending", "cancelled"] as const)(
+		"keeps a %s invoice exempt with the new date when a former sponsor's event moves",
+		async (before) => {
+			const { save, lookup, cancelManually, setPeriods } = await createInvoicedFixture();
+			await setPeriods(false, [
+				{ from: Date.parse("2027-02-01T00:00:00Z"), until: Date.parse("2027-02-12T00:00:00Z") },
+			]);
+			if (before === "cancelled") await cancelManually();
+			else await save(FEB_9 + HOUR);
+			await save(FEB_11);
+			const invoice = await lookup();
+			expect(invoice).toMatchObject({ status: "cancelled", serviceAt: FEB_11 });
+			expect(invoice?.cancelledForSponsor).toBe(before === "pending" || undefined);
+		},
+	);
+
+	it("invoices the current sponsor's event once it moves to before the sponsorship", async () => {
+		const { save, lookup, setPeriods } = await createInvoicedFixture();
+		await setPeriods(true, [{ from: Date.parse("2027-02-10T00:00:00Z") }]);
+		await save(FEB_11);
+		expect(await lookup()).toMatchObject({ status: "cancelled", cancelledForSponsor: true });
+		await save(FEB_9);
+		const invoice = await lookup();
+		expect(invoice).toMatchObject({ status: "pending", serviceAt: FEB_9 });
+		expect(invoice?.cancelledForSponsor).toBeUndefined();
+	});
+
+	it("keeps a cancelled invoice cancelled while the sponsor's start is unknown", async () => {
+		const { save, lookup, cancelManually, setPeriods } = await createInvoicedFixture();
+		await cancelManually();
+		await setPeriods(true, [{ from: Date.parse("2027-02-20T00:00:00Z"), startUnknown: true }]);
+		await save(FEB_11);
+		expect(await lookup()).toMatchObject({ status: "cancelled", serviceAt: FEB_11 });
+	});
+
+	it("keeps a manual cancellation when the event moves to a new day, from the editor or the plan", async () => {
+		const { applicationId, editor, save, lookup, cancelManually } = await createInvoicedFixture();
+		await cancelManually();
+		await save(FEB_11);
+		expect(await lookup()).toMatchObject({ status: "cancelled", serviceAt: FEB_11 });
+		await editor.mutation(api.semesterPlanning.applications.mutations.assignDate, {
+			applicationId,
+			date: "2027-02-16",
+		});
+		expect(await lookup()).toMatchObject({
+			status: "cancelled",
+			serviceAt: Date.parse("2027-02-16T15:15:00Z"),
+		});
+	});
+
+	it("keeps a manual cancellation when the time or the host changes the same day", async () => {
+		const invoiced = await createInvoicedFixture();
+		const { save, lookup, cancelManually } = invoiced;
+		await cancelManually();
+		await save(FEB_9 + HOUR);
+		expect(await lookup()).toMatchObject({ status: "cancelled", serviceAt: FEB_9 + HOUR });
+		await save(FEB_9 + HOUR, await insertHost(invoiced, { mainSponsor: false }));
+		expect((await lookup())?.status).toBe("cancelled");
+	});
+
+	it("host change without rescheduling", async () => {
+		vi.setSystemTime(FEB_9 - 30 * 24 * HOUR);
+		const booked = await createBookedFixture();
+		const { t, companyId, applicationId } = booked;
+		const sponsor = await insertHost(booked, { mainSponsor: true });
+		const save = (hostingCompany: Id<"companies">) =>
+			saveEvent(booked, {
+				eventStart: FEB_9,
+				hostingCompany,
+				organizers: [{ userId: booked.lead, role: "hovedansvarlig" }],
+			});
+		await save(sponsor);
+		await save(companyId);
+		expect(await findServiceDate(t, applicationId)).toBe(FEB_9);
+		await save(sponsor);
+		expect(
+			(await t.run((ctx) => findInvoice(ctx, { kind: "companyApplication", applicationId })))
+				?.status,
+		).toBe("cancelled");
+	});
+});
+
 describe("moving the date", () => {
 	it("in the plan moves the event to the same time on the new day and keeps it confirmed", async () => {
-		const booked = await bookedSetup();
+		const booked = await createBookedFixture();
 		const { t, eventId, applicationId, editor } = booked;
 
 		await editor.mutation(api.semesterPlanning.applications.mutations.assignDate, {
@@ -129,7 +289,7 @@ describe("moving the date", () => {
 			date: "2027-02-16",
 		});
 
-		const application = await applicationById(t, applicationId);
+		const application = await loadApplication(t, applicationId);
 		expect([application.status, application.assignedDate, application.eventId]).toEqual([
 			"confirmed",
 			"2027-02-16",
@@ -137,14 +297,14 @@ describe("moving the date", () => {
 		]);
 		const moved = Date.parse("2027-02-16T15:15:00Z");
 		expect((await t.run((ctx) => ctx.db.get(eventId)))?.eventStart).toBe(moved);
-		expect(await invoiceServiceAt(t, applicationId)).toBe(moved);
-		expect(await activityFor(t, applicationId)).toMatchObject([
+		expect(await findServiceDate(t, applicationId)).toBe(moved);
+		expect(await listActivity(t, applicationId)).toMatchObject([
 			{ type: "date_assigned", date: "2027-02-16" },
 		]);
 	});
 
 	it("in the event editor moves the application and its invoice", async () => {
-		const booked = await bookedSetup();
+		const booked = await createBookedFixture();
 		const { t, applicationId, lead, helper } = booked;
 		const eventStart = Date.parse("2027-02-11T17:00:00Z");
 
@@ -156,13 +316,13 @@ describe("moving the date", () => {
 			],
 		});
 
-		const application = await applicationById(t, applicationId);
+		const application = await loadApplication(t, applicationId);
 		expect([application.status, application.assignedDate]).toEqual(["confirmed", "2027-02-11"]);
-		expect(await invoiceServiceAt(t, applicationId)).toBe(eventStart);
+		expect(await findServiceDate(t, applicationId)).toBe(eventStart);
 	});
 
 	it("in the event editor is refused on a day the plan cannot give, and saves nothing", async () => {
-		const booked = await bookedSetup();
+		const booked = await createBookedFixture();
 		const { t, semesterId, eventId, applicationId, lead } = booked;
 		await insertApplication(t, semesterId, {
 			status: "offer_sent",
@@ -181,19 +341,19 @@ describe("moving the date", () => {
 			["2027-02-10", "Datoen finnes ikke i semesteret."],
 		] as const) {
 			expect(
-				await refusalMessageFrom(
+				await getRefusalMessage(
 					saveEvent(booked, { eventStart: Date.parse(`${day}T15:15:00Z`), organizers }),
 				),
 			).toBe(
-				`Arrangementet er bedriftspresentasjonen til FJORDKODE AS i semesterplanen, og datoen må passe der. ${reason}`,
+				`Arrangementet hører til søknaden fra FJORDKODE AS i semesterplanen, og datoen må passe der. ${reason}`,
 			);
 		}
 		expect((await t.run((ctx) => ctx.db.get(eventId)))?.eventStart).toBe(FEB_9);
-		expect((await applicationById(t, applicationId)).assignedDate).toBe("2027-02-09");
+		expect((await loadApplication(t, applicationId)).assignedDate).toBe("2027-02-09");
 	});
 
 	it("only changes the time when the event stays on its day", async () => {
-		const booked = await bookedSetup();
+		const booked = await createBookedFixture();
 		const { t, applicationId, lead } = booked;
 
 		await saveEvent(booked, {
@@ -201,14 +361,14 @@ describe("moving the date", () => {
 			organizers: [{ userId: lead, role: "hovedansvarlig" }],
 		});
 
-		expect((await applicationById(t, applicationId)).assignedDate).toBe("2027-02-09");
-		expect(await activityFor(t, applicationId)).toEqual([]);
+		expect((await loadApplication(t, applicationId)).assignedDate).toBe("2027-02-09");
+		expect(await listActivity(t, applicationId)).toEqual([]);
 	});
 });
 
 describe("changing the team", () => {
 	it("in the plan changes the event's organizers, and keeps another hovedansvarlig", async () => {
-		const booked = await bookedSetup();
+		const booked = await createBookedFixture();
 		const { t, eventId, applicationId, editor, lead, helper, other } = booked;
 		const extraLead = await insertUser(t, "ekstra@ifinavet.no");
 		await insertOrganizer(t, eventId, extraLead._id);
@@ -217,14 +377,14 @@ describe("changing the team", () => {
 		await editor.mutation(update, { applicationId, responsibleUserId: other });
 		await editor.mutation(update, { applicationId, helperUserIds: [lead] });
 
-		expect(await organizersOf(t, eventId)).toEqual(
+		expect(await listOrganizers(t, eventId)).toEqual(
 			[
 				{ userId: other, role: "hovedansvarlig" },
 				{ userId: extraLead._id, role: "hovedansvarlig" },
 				{ userId: lead, role: "medhjelper" },
 			].sort((a, b) => a.userId.localeCompare(b.userId)),
 		);
-		expect(await organizersOf(t, eventId)).not.toContainEqual(
+		expect(await listOrganizers(t, eventId)).not.toContainEqual(
 			expect.objectContaining({ userId: helper }),
 		);
 		const { application } = await editor.query(api.semesterPlanning.applications.queries.get, {
@@ -241,7 +401,7 @@ describe("changing the team", () => {
 	});
 
 	it("in the event editor shows in the plan and on the application", async () => {
-		const booked = await bookedSetup();
+		const booked = await createBookedFixture();
 		const { t, applicationId, editor, lead, other } = booked;
 
 		await saveEvent(booked, {
@@ -252,7 +412,7 @@ describe("changing the team", () => {
 			],
 		});
 
-		const application = await applicationById(t, applicationId);
+		const application = await loadApplication(t, applicationId);
 		expect([application.responsibleUserId, application.helperUserIds]).toEqual([other, [lead]]);
 		const [row] = await editor.query(api.semesterPlanning.applications.queries.getPlan, {
 			semesterId: booked.semesterId,
@@ -261,16 +421,120 @@ describe("changing the team", () => {
 	});
 
 	it("still refuses someone who is not an internal member", async () => {
-		const { t, applicationId, editor } = await bookedSetup();
+		const { t, applicationId, editor } = await createBookedFixture();
 		const outsider = await insertUser(t, "ute@example.com");
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				editor.mutation(api.semesterPlanning.applications.mutations.updatePlanningDetails, {
 					applicationId,
 					responsibleUserId: outsider._id,
 				}),
 			),
 		).toBe("Kontaktpersonen fra Navet må være et internt medlem.");
+	});
+});
+
+describe("food", () => {
+	const { createEvent, updatePlanningDetails } = api.semesterPlanning.applications.mutations;
+	const { get } = api.semesterPlanning.applications.queries;
+
+	async function createUnbookedFixture() {
+		const booked = await createBookedFixture();
+		await booked.t.run(async (ctx) => {
+			await ctx.db.patch(booked.applicationId, {
+				companyId: booked.companyId,
+				eventId: undefined,
+			});
+			await ctx.db.patch(booked.semesterId, { defaultEventStartTime: "16:15" });
+		});
+		return booked;
+	}
+
+	it("carries the choice to the draft event and its planning form", async () => {
+		const { t, applicationId, editor } = await createUnbookedFixture();
+		const foodItem = await insertFoodItem(t, "sushi");
+
+		await editor.mutation(updatePlanningDetails, { applicationId, foodItem });
+		await editor.mutation(createEvent, { applicationId });
+
+		const { eventId } = await loadApplication(t, applicationId);
+		if (!eventId) throw new Error("Expected the event.");
+		const { event, initial } = await editor.query(api.events.planning.admin.get, { eventId });
+		expect(event.foodItem).toBe(foodItem);
+		expect(initial.answers.food).toBe("🍣 Sushi");
+	});
+
+	it("creates the event without a choice", async () => {
+		const { t, applicationId, editor } = await createUnbookedFixture();
+		await editor.mutation(createEvent, { applicationId });
+
+		const { eventId } = await loadApplication(t, applicationId);
+		if (!eventId) throw new Error("Expected the event.");
+		const event = await t.run((ctx) => ctx.db.get(eventId));
+		expect(event).not.toBeNull();
+		expect(event).not.toHaveProperty("foodItem");
+	});
+
+	it("follows the event in both directions", async () => {
+		const booked = await createBookedFixture();
+		const { t, applicationId, eventId, editor } = booked;
+		const sushi = await insertFoodItem(t, "sushi");
+		const taco = await insertFoodItem(t, "taco");
+
+		await editor.mutation(updatePlanningDetails, { applicationId, foodItem: sushi });
+		const event = await t.run((ctx) => ctx.db.get(eventId));
+		expect(event).toMatchObject({ foodItem: sushi });
+
+		await t.run((ctx) => ctx.db.patch(eventId, { foodItem: taco }));
+		expect((await editor.query(get, { applicationId })).application.foodItem).toBe(taco);
+	});
+
+	it("refuses an unknown choice and a member without planner access", async () => {
+		const { t, applicationId, editor, lead } = await createBookedFixture();
+		const foodItem = await insertFoodItem(t);
+		const member = await t.run((ctx) => ctx.db.get(lead));
+		if (!member) throw new Error("Expected the member.");
+		await expect(
+			asUser(t, member).mutation(updatePlanningDetails, { applicationId, foodItem }),
+		).rejects.toThrow();
+
+		await t.run((ctx) => ctx.db.delete(foodItem));
+		expect(
+			await getRefusalMessage(editor.mutation(updatePlanningDetails, { applicationId, foodItem })),
+		).toBe("Fant ikke matvalget.");
+		expect(await loadApplication(t, applicationId)).not.toHaveProperty("foodItem");
+	});
+});
+
+describe("changing the product", () => {
+	it("in the plan gives the event a snapshot of the new product", async () => {
+		const { t, eventId, applicationId, editor } = await createBookedFixture();
+		const productId = await getProductId(t, "largeEvent");
+
+		await editor.mutation(api.semesterPlanning.applications.mutations.updateDetails, {
+			applicationId,
+			details: { productId },
+		});
+
+		const event = await t.run((ctx) => ctx.db.get(eventId));
+		expect(event?.product).toMatchObject({ productId, name: "Stor bedriftspresentasjon" });
+	});
+
+	it("in the event editor shows on the application", async () => {
+		const booked = await createBookedFixture();
+		const { t, applicationId, lead, helper } = booked;
+		const productId = await getProductId(t, "largeEvent");
+
+		await saveEvent(booked, {
+			eventStart: FEB_9,
+			organizers: [
+				{ userId: lead, role: "hovedansvarlig" },
+				{ userId: helper, role: "medhjelper" },
+			],
+			productId,
+		});
+
+		expect((await loadApplication(t, applicationId)).productId).toBe(productId);
 	});
 });

@@ -2,23 +2,25 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { EVENT_TYPE_SHORT_LABELS, STATUS_LABELS } from "@workspace/shared/semester/labels";
-import { formatSemesterDay } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { matchRowProduct } from "@workspace/shared/products";
+import { formatStudentRange, STATUS_LABELS } from "@workspace/shared/semester/labels";
+import { formatDay } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { TriangleAlert } from "lucide-react";
-import { type DragEvent, useState } from "react";
+import type { DragEvent } from "react";
 import { toast } from "sonner";
+import { useEventProducts } from "@/components/products/product-name";
+import { useAssignDate } from "../application/assign-date-dialog";
 import { clearConsequence, moveConsequence } from "../application/model";
-import { dayOfMonth, longDay, shortDay, studentRange } from "../format";
+import { formatShortDay, getDayOfMonth } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";
 import type { CellKind } from "./cell-kind";
 import { CELL_KIND_CLASSES, CHIP_BASE, DROP_TARGET } from "./cell-styles";
 
-/** Which chip is being dragged: the application and the date it holds now. */
 export type DragState = { applicationId: string; from: string } | null;
 
 function CellMark({
@@ -35,7 +37,9 @@ function CellMark({
 	dropTarget?: boolean;
 }>) {
 	if (kind === "got") {
-		return <span className={cn(CHIP_BASE, STATUS_CHIP_CLASSES[status])}>{dayOfMonth(date)}</span>;
+		return (
+			<span className={cn(CHIP_BASE, STATUS_CHIP_CLASSES[status])}>{getDayOfMonth(date)}</span>
+		);
 	}
 	if (!kind) {
 		return <span className={cn(CHIP_BASE, "group-hover:bg-muted/70")} />;
@@ -44,15 +48,11 @@ function CellMark({
 		<span
 			className={cn(CHIP_BASE, CELL_KIND_CLASSES[kind], (highlighted || dropTarget) && DROP_TARGET)}
 		>
-			{dayOfMonth(date)}
+			{getDayOfMonth(date)}
 		</span>
 	);
 }
 
-/**
- * A cell that cannot be clicked: a closed date, a date another company holds, or an application
- * that is locked or no longer active.
- */
 export function StaticCell({
 	kind,
 	status,
@@ -72,14 +72,6 @@ export function StaticCell({
 	);
 }
 
-/**
- * One date in one application's row. Clicking it asks «Velg <dag>?» (or «Fjerne <dag>?» on the
- * assigned date) in a popover. The assigned chip can also be dragged onto another free date the
- * company ticked: the move happens at once with «Angre», unless an offer is out or accepted, which
- * asks first because the company must answer again. The backend has the last word: it refuses dates
- * another company holds and a published event with a Norwegian message, and accepts dates the
- * company did not tick, which gets a warning. Dates another company holds are never shown as this cell.
- */
 export function AssignCell({
 	application,
 	date,
@@ -98,14 +90,18 @@ export function AssignCell({
 	onDragChange: (drag: DragState) => void;
 }>) {
 	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
-	const [saving, setSaving] = useState(false);
-
+	const products = useEventProducts();
 	const name = application.registry.name;
+	const { assign, pending } = useAssignDate(
+		application,
+		name,
+		"Kunne ikke endre datoen. Prøv igjen.",
+	);
+
 	const isOwn = kind === "got";
-	const fullDay = formatSemesterDay(date, "long");
-	const day = longDay(date);
+	const fullDay = formatDay(date, "long");
+	const day = formatDay(date, "longNoYear");
 	const ticked = application.availableDates.includes(date);
-	// What changes beyond the date, so the move asks first.
 	const consequence = moveConsequence(application);
 
 	const draggable = isOwn;
@@ -114,18 +110,18 @@ export function AssignCell({
 	const move = async (from: string) => {
 		try {
 			await assignDate({ applicationId: application._id, date });
-			toast.success(`${name} er flyttet til ${shortDay(date)}.`, {
+			toast.success(`${name} er flyttet til ${formatShortDay(date)}.`, {
 				action: {
 					label: "Angre",
 					onClick: () => {
 						assignDate({ applicationId: application._id, date: from }).catch((error) =>
-							toast.error(convexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),
+							toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),
 						);
 					},
 				},
 			});
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke flytte datoen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke flytte datoen. Prøv igjen."));
 		}
 	};
 
@@ -139,22 +135,7 @@ export function AssignCell({
 	};
 
 	const submit = async () => {
-		setSaving(true);
-		try {
-			const { outsideAvailable } = await assignDate({
-				applicationId: application._id,
-				date: isOwn ? null : date,
-			});
-			if (isOwn) toast.success("Datoen er fjernet.");
-			else if (outsideAvailable) {
-				toast.warning(`${name} har ikke krysset av ${shortDay(date)}. Datoen er valgt likevel.`);
-			} else toast.success(`${name} har fått ${shortDay(date)}.`);
-			onOpenChange(false);
-		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke endre datoen. Prøv igjen."));
-		} finally {
-			setSaving(false);
-		}
+		if (await assign(isOwn ? null : date)) onOpenChange(false);
 	};
 
 	let note: string;
@@ -169,9 +150,11 @@ export function AssignCell({
 		note = "Bedriften har ikke krysset av denne datoen.";
 		warning = true;
 	}
-	const moveFrom =
+	const sourceDate =
 		!isOwn && application.assignedDate
-			? [` Flyttes fra ${shortDay(application.assignedDate)}.`, consequence].join(" ").trimEnd()
+			? [` Flyttes fra ${formatShortDay(application.assignedDate)}.`, consequence]
+					.join(" ")
+					.trimEnd()
 			: "";
 
 	return (
@@ -210,27 +193,32 @@ export function AssignCell({
 				</button>
 			</PopoverTrigger>
 			<PopoverContent className="w-[268px] rounded-[10px] px-3.5 py-3" align="center">
-				<p className="font-semibold text-sm">{isOwn ? `Fjerne ${day}?` : `Velge ${day}?`}</p>
-				<p className="mt-1 text-[12.5px] text-muted-foreground leading-[1.45]">
-					{name} · {EVENT_TYPE_SHORT_LABELS[application.eventType].toLowerCase()},{" "}
-					{studentRange(application.minStudents, application.maxStudents)}. {!warning && note}
-					{moveFrom}
+				<p className="text-sm font-semibold">{isOwn ? `Fjerne ${day}?` : `Velge ${day}?`}</p>
+				<p className="mt-1 text-caption text-muted-foreground">
+					{name} · {matchRowProduct(products, application)?.name.toLowerCase()},{" "}
+					{formatStudentRange(application.minStudents, application.maxStudents)}. {!warning && note}
+					{sourceDate}
 				</p>
 				{warning && (
-					<p className="mt-1.5 flex gap-1.5 font-medium text-[12.5px] text-foreground leading-[1.45]">
-						<TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-status-new-date" aria-hidden />
+					<p className="mt-1.5 flex gap-1.5 text-caption font-medium text-foreground">
+						<TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-attention" aria-hidden />
 						{note}
 					</p>
 				)}
 				<div className="mt-2.5 flex gap-2">
-					<Button size="sm" className="text-[13px]" disabled={saving} onClick={submit}>
+					<Button
+						size="sm"
+						className="text-caption"
+						disabled={pending}
+						onClick={() => void submit()}
+					>
 						{isOwn ? "Fjern" : "Velg"}
 					</Button>
 					<Button
 						size="sm"
 						variant="outline"
-						className="text-[13px]"
-						disabled={saving}
+						className="text-caption"
+						disabled={pending}
 						onClick={() => onOpenChange(false)}
 					>
 						Avbryt

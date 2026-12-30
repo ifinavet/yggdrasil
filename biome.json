@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.13/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
@@ -31,6 +31,19 @@
 			"tailwindDirectives": true
 		}
 	},
+	"tailwind": {
+		"stylesheet": "./packages/ui/src/styles/globals.css"
+	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
+		}
+	},
+	"yaml": {
+		"formatter": {
+			"enabled": false
+		}
+	},
 	"formatter": {
 		"includes": ["**"],
 		"enabled": true,
@@ -43,10 +56,27 @@
 		"rules": {
 			"preset": "recommended",
 			"nursery": {
-				"useSortedClasses": {
+				"useTailwindSortedClasses": {
 					"fix": "safe",
-					"level": "warn",
+					"level": "error",
 					"options": {}
+				}
+			},
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"patterns": [
+							{
+								"group": ["zod/**"],
+								"message": "Import from \"zod\"."
+							},
+							{
+								"group": ["**//**"],
+								"message": "Remove the extra slash from the import path."
+							}
+						]
+					}
 				}
 			}
 		}
@@ -69,5 +99,30 @@
 				"organizeImports": "on"
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["apps/**", "packages/{auth,emails,shared}/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"useFilenamingConvention": {
+							"level": "error",
+							"options": {
+								"filenameCases": ["kebab-case"]
+							}
+						}
+					},
+					"suspicious": {
+						"noConsole": {
+							"level": "error",
+							"options": {
+								"allow": ["error", "warn"]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
 }

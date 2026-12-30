@@ -1,8 +1,6 @@
-import type { Infer } from "convex/values";
+import { ConvexError, type Infer } from "convex/values";
 import type { blockedReason, brregSnapshotAtSubmission } from "../schema";
-
-// The client for Enhetsregisteret (brreg). It is free, public and needs no key. It is only called
-// from actions, never from the browser.
+import { BLOCKED_MESSAGES, REGISTRY_UNAVAILABLE_MESSAGE } from "./messages";
 
 const BRREG_UNITS_URL = "https://data.brreg.no/enhetsregisteret/api/enheter";
 const REGISTRY_TIMEOUT_MS = 8000;
@@ -10,7 +8,6 @@ const BRREG_SEARCH_LIMIT = 10;
 
 type BrregSnapshot = Infer<typeof brregSnapshotAtSubmission>;
 
-/** Why a unit cannot apply, or null when it can. */
 export type BlockedReason = Infer<typeof blockedReason>;
 
 type BrregLookup =
@@ -25,7 +22,6 @@ export type BrregHit = {
 	blockedReason?: BlockedReason;
 };
 
-/** Thrown when brreg does not answer, so the caller can show «prøv igjen» instead of «not found». */
 export class RegistryUnavailableError extends Error {}
 
 type Json = Record<string, unknown>;
@@ -60,8 +56,7 @@ async function getJson(url: string): Promise<{ status: number; body: unknown }> 
 	return { status: response.status, body };
 }
 
-/** Why a brreg unit cannot apply: deleted, bankrupt, or being wound up. */
-function brregBlockedReason(unit: Json): BlockedReason | null {
+function findBlockedReason(unit: Json): BlockedReason | null {
 	if (readText(unit.slettedato)) return "deleted";
 	if (unit.konkurs === true) return "bankrupt";
 	if (unit.underAvvikling === true || unit.underTvangsavviklingEllerTvangsopplosning === true) {
@@ -70,7 +65,6 @@ function brregBlockedReason(unit: Json): BlockedReason | null {
 	return null;
 }
 
-/** The fields we keep from a brreg unit, as it was at this moment. */
 function toBrregSnapshot(unit: Json, fetchedAt: number): BrregSnapshot {
 	const address = isObject(unit.forretningsadresse) ? unit.forretningsadresse : undefined;
 	const addressLines = Array.isArray(address?.adresse)
@@ -107,17 +101,11 @@ function toBrregSnapshot(unit: Json, fetchedAt: number): BrregSnapshot {
 	};
 }
 
-/**
- * Looks up one unit by organization number. Deleted units come back as found, with the reason.
- *
- * @throws {RegistryUnavailableError} When brreg does not answer.
- */
 export async function fetchBrregUnit(orgNumber: string, now: number): Promise<BrregLookup> {
 	const { status, body } = await getJson(`${BRREG_UNITS_URL}/${orgNumber}`);
 
 	if (status === 404) return { status: "not_found" };
 	if (status === 410) {
-		// brreg answers 410 Gone for deleted units, with only a few fields.
 		const unit = isObject(body) ? body : {};
 		return { status: "found", snapshot: toBrregSnapshot(unit, now), blockedReason: "deleted" };
 	}
@@ -128,15 +116,30 @@ export async function fetchBrregUnit(orgNumber: string, now: number): Promise<Br
 	return {
 		status: "found",
 		snapshot: toBrregSnapshot(body, now),
-		blockedReason: brregBlockedReason(body),
+		blockedReason: findBlockedReason(body),
 	};
 }
 
-/**
- * Searches brreg by name and returns up to ten hits for the Hugin picker.
- *
- * @throws {RegistryUnavailableError} When brreg does not answer.
- */
+export async function requireActiveBrregUnit(
+	orgNumber: string,
+	now: number,
+): Promise<BrregSnapshot> {
+	let lookup: BrregLookup;
+	try {
+		lookup = await fetchBrregUnit(orgNumber, now);
+	} catch (error) {
+		if (error instanceof RegistryUnavailableError) {
+			throw new ConvexError(REGISTRY_UNAVAILABLE_MESSAGE);
+		}
+		throw error;
+	}
+	if (lookup.status === "not_found") {
+		throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
+	}
+	if (lookup.blockedReason) throw new ConvexError(BLOCKED_MESSAGES[lookup.blockedReason]);
+	return lookup.snapshot;
+}
+
 export async function searchBrregUnits(name: string): Promise<BrregHit[]> {
 	const params = new URLSearchParams({ navn: name, size: String(BRREG_SEARCH_LIMIT) });
 	const { status, body } = await getJson(`${BRREG_UNITS_URL}?${params}`);
@@ -154,7 +157,7 @@ export async function searchBrregUnits(name: string): Promise<BrregHit[]> {
 
 		const address = isObject(unit.forretningsadresse) ? unit.forretningsadresse : undefined;
 		const city = readText(address?.poststed);
-		const blockedReason = brregBlockedReason(unit);
+		const blockedReason = findBlockedReason(unit);
 
 		return [
 			{

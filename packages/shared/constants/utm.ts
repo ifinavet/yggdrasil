@@ -10,6 +10,7 @@ export const UTM_MEDIUM = {
 
 export const UTM_CAMPAIGN = {
 	FEEDBACK_REMINDER: "feedback_reminder",
+	EVENT_APPLICATION: "event_application",
 } as const;
 
 type Values<T> = T[keyof T];
@@ -21,7 +22,12 @@ export type UtmTags = {
 	content?: string;
 };
 
-export function utmParams({ source, medium, campaign, content }: UtmTags): Record<string, string> {
+export function buildUtmParams({
+	source,
+	medium,
+	campaign,
+	content,
+}: UtmTags): Record<string, string> {
 	return {
 		utm_source: source,
 		utm_medium: medium,

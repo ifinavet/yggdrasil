@@ -10,6 +10,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
 		<Sonner
 			theme={theme as ToasterProps["theme"]}
 			className='toaster group'
+			offset={{ bottom: "calc(var(--consent-banner-height, 0px) + 24px)" }}
+			mobileOffset={{ bottom: "calc(var(--consent-banner-height, 0px) + 16px)" }}
 			style={
 				{
 					"--normal-bg": "var(--popover)",

@@ -1,18 +1,30 @@
-import { domainOf, normalizeEmail, onboardingSchema, uioEmailSchema } from "@workspace/shared/iam";
+import { buildOnboardingSchema, normalizeEmail, uioEmailSchema } from "@workspace/shared/iam";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import { type MutationCtx, mutation } from "../_generated/server";
 import {
 	adminRoles,
+	hasUserRole,
 	requireRightToManageRole,
 	requireRole,
-	userHasRole,
 } from "../auth/accessRights";
-import { accountForEmail, accountForUser } from "./accounts";
-import { workspaceDomain } from "./config";
+import { type MutationCtx, mutation } from "../functions";
+import { parseOrThrow } from "../lib/validators";
+import { formatFullName } from "../users/names";
+import { findInternalByUser } from "../users/organization/helper";
+import { recordChange } from "../users/organization/history";
+import { chooseGroup } from "../users/organization/membership";
+import {
+	buildActiveAccountFields,
+	findAccountByEmail,
+	findUserAccount,
+	findUsersByEmail,
+} from "./accounts";
+import { getWorkspaceDomain } from "./config";
 import { runJob } from "./jobs";
-import { activate, usersWithEmail } from "./lifecycle";
+import { activate } from "./lifecycle";
+import { createUserLink, findAccountName } from "./names";
+import { isCurrentStage } from "./schema";
 
 async function requireAccount(ctx: MutationCtx, accountId: Doc<"memberAccounts">["_id"]) {
 	const account = await ctx.db.get(accountId);
@@ -25,20 +37,16 @@ function isProvisioning(account: Doc<"memberAccounts">) {
 }
 
 async function refuseDuplicates(ctx: MutationCtx, emails: readonly string[]) {
-	const accounts = await Promise.all(emails.map((email) => accountForEmail(ctx, email)));
-	const current = accounts.find(
-		(account) => account && account.stage !== "offboarded" && account.stage !== "cancelled",
-	);
+	const accounts = await Promise.all(emails.map((email) => findAccountByEmail(ctx, email)));
+	const current = accounts.find((account) => account && isCurrentStage(account.stage));
 	if (current?.stage === "offboarding") {
-		throw new ConvexError(`${current.firstName} blir fjernet akkurat nå. Prøv igjen om litt.`);
+		const { firstName } = await findAccountName(ctx, current);
+		throw new ConvexError(`${firstName} blir fjernet akkurat nå. Prøv igjen om litt.`);
 	}
 	if (current) throw new ConvexError(`${current.workspaceEmail} er allerede lagt til.`);
 
-	for (const user of await usersWithEmail(ctx, emails)) {
-		const internalMember = await ctx.db
-			.query("internals")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+	for (const user of await findUsersByEmail(ctx, emails)) {
+		const internalMember = await findInternalByUser(ctx, user._id);
 		if (internalMember) throw new ConvexError(`${user.email} er allerede internt medlem.`);
 	}
 
@@ -62,14 +70,20 @@ async function startOnboardingForCaller(
 		group: string;
 	},
 ) {
+	const { group, ...details } = input;
+	const membership = await chooseGroup(ctx, group);
 	const emails = [input.workspaceEmail, input.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
-	const [existingUser] = await usersWithEmail(ctx, emails);
+	const [existingUser] = await findUsersByEmail(ctx, emails);
 	if (existingUser) await requireRightToManageRole(ctx, existingUser._id);
-	const sameAddress = previous?.workspaceEmail === input.workspaceEmail;
+	const isSameAddress = previous?.workspaceEmail === input.workspaceEmail;
 	const fields = {
-		...input,
-		...(sameAddress && { googleUserId: previous.googleUserId, slackUserId: previous.slackUserId }),
+		...details,
+		...membership,
+		...(isSameAddress && {
+			googleUserId: previous.googleUserId,
+			slackUserId: previous.slackUserId,
+		}),
 		stage: "onboarding" as const,
 		google: "pending" as const,
 		invitedBy: caller._id,
@@ -86,25 +100,38 @@ async function startOnboardingForCaller(
 export async function validateAdmissionOffer(
 	ctx: MutationCtx,
 	userId: Doc<"users">["_id"],
-	group: string,
+	groupId: Doc<"internalGroups">["_id"] | undefined,
 	workspaceEmail: string,
+	approvedBy: Doc<"users">["_id"],
 ) {
 	const user = await ctx.db.get(userId);
 	if (!user?.email) throw new ConvexError("Søkerens e-postadresse mangler.");
-	const parsed = onboardingSchema(workspaceDomain()).safeParse({
-		firstName: user.firstName,
-		lastName: user.lastName,
-		uioEmail: normalizeEmail(user.email),
-		workspaceEmail,
-		group,
-	});
-	if (!parsed.success) throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig tilbud.");
-	const storedGroup = await ctx.db
-		.query("internalGroups")
-		.withIndex("by_name", (q) => q.eq("name", parsed.data.group))
-		.unique();
-	if (!storedGroup) throw new ConvexError("Velg en godkjent arbeidsgruppe før du sender tilbudet.");
-	return parsed.data;
+	const group = groupId ? await ctx.db.get(groupId) : undefined;
+	if (groupId && !group) throw new ConvexError("Den valgte arbeidsgruppen finnes ikke lenger.");
+	const schema = buildOnboardingSchema(getWorkspaceDomain());
+	const details = parseOrThrow(
+		schema.extend({ group: schema.shape.group.optional() }),
+		{
+			firstName: user.firstName,
+			lastName: user.lastName,
+			uioEmail: normalizeEmail(user.email),
+			workspaceEmail,
+			group: group?.name,
+		},
+		"Ugyldig tilbud.",
+	);
+	if (!(await hasUserRole(ctx, approvedBy, adminRoles)))
+		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
+	const emails = [details.workspaceEmail, details.uioEmail];
+	const previous = await refuseDuplicates(ctx, emails);
+	const users = await findUsersByEmail(ctx, emails);
+	if (
+		users.some((user) => user._id !== userId) ||
+		(previous?.userId && previous.userId !== userId) ||
+		(previous?.uioEmail && previous.uioEmail !== details.uioEmail)
+	)
+		throw new ConvexError("Adressen tilhører en annen bruker. Velg en annen Navet-adresse.");
+	return details;
 }
 
 export async function startAcceptedAdmissionOnboarding(
@@ -115,26 +142,25 @@ export async function startAcceptedAdmissionOnboarding(
 	if (
 		application?.decision !== "accepted" ||
 		application.offerStatus !== "accepted" ||
-		!application.reviewedGroupId ||
 		!application.reviewedWorkspaceEmail ||
 		!application.decisionBy
 	) {
 		throw new ConvexError("Tilbudet er ikke godkjent av søkeren.");
 	}
 	if (application.onboardingStartedAt) return null;
-	if (!(await userHasRole(ctx, application.decisionBy, adminRoles)))
-		throw new ConvexError("Administratorgodkjenningen er ikke lenger gyldig.");
 	const approvingAdmin = await ctx.db.get(application.decisionBy);
 	if (!approvingAdmin) throw new ConvexError("Fant ikke administratoren som godkjente opptaket.");
-	const group = await ctx.db.get(application.reviewedGroupId);
-	if (!group) throw new ConvexError("Den godkjente arbeidsgruppen finnes ikke lenger.");
 	const details = await validateAdmissionOffer(
 		ctx,
 		application.userId,
-		group.name,
+		application.reviewedGroupId,
 		application.reviewedWorkspaceEmail,
+		application.decisionBy,
 	);
-	const result = await startOnboardingForCaller(ctx, approvingAdmin, details);
+	const result = await startOnboardingForCaller(ctx, approvingAdmin, {
+		...details,
+		group: details.group ?? "",
+	});
 	await ctx.db.patch(applicationId, { onboardingStartedAt: Date.now() });
 	return result;
 }
@@ -149,71 +175,63 @@ export const startOnboarding = mutation({
 	},
 	handler: async (ctx, args) => {
 		const caller = await requireRole(ctx, adminRoles);
-		const parsed = onboardingSchema(workspaceDomain()).safeParse(args);
-		if (!parsed.success)
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig skjema.");
-		return startOnboardingForCaller(ctx, caller, parsed.data);
+		const input = parseOrThrow(
+			buildOnboardingSchema(getWorkspaceDomain()),
+			args,
+			"Ugyldig skjema.",
+		);
+		return startOnboardingForCaller(ctx, caller, input);
 	},
 });
-
-function isFormer(account: Doc<"memberAccounts">) {
-	return account.stage === "offboarded" || account.stage === "cancelled";
-}
 
 export const addUioEmail = mutation({
 	args: { internalId: v.id("internals"), uioEmail: v.string() },
 	handler: async (ctx, args) => {
-		await requireRole(ctx, adminRoles);
-		const parsed = uioEmailSchema.safeParse(args.uioEmail);
-		if (!parsed.success)
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig adresse.");
-		const uioEmail = parsed.data;
+		const caller = await requireRole(ctx, adminRoles);
+		const uioEmail = parseOrThrow(uioEmailSchema, args.uioEmail, "Ugyldig adresse.");
 
 		const internalMember = await ctx.db.get(args.internalId);
 		if (!internalMember) throw new ConvexError("Fant ikke det interne medlemmet.");
 		const user = await ctx.db.get(internalMember.userId);
 		if (!user?.email) throw new ConvexError("Medlemmet har ingen e-postadresse i Bifrost.");
-		const workspaceEmail = normalizeEmail(user.email);
 
-		const own = await accountForUser(ctx, user._id, workspaceEmail);
-		const taken = await accountForEmail(ctx, uioEmail);
-		if (taken && taken._id !== own?._id && !isFormer(taken))
-			throw new ConvexError(`${uioEmail} hører allerede til ${taken.firstName} ${taken.lastName}.`);
-		for (const other of await usersWithEmail(ctx, [uioEmail])) {
-			const otherInternal = await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", other._id))
-				.first();
+		const userAccount = await findUserAccount(ctx, user._id, user.email);
+		const emailAccount = await findAccountByEmail(ctx, uioEmail);
+		if (emailAccount && emailAccount._id !== userAccount?._id && isCurrentStage(emailAccount.stage))
+			throw new ConvexError(
+				`${uioEmail} hører allerede til ${formatFullName(await findAccountName(ctx, emailAccount))}.`,
+			);
+		for (const emailUser of await findUsersByEmail(ctx, [uioEmail])) {
+			const otherInternal = await findInternalByUser(ctx, emailUser._id);
 			if (otherInternal) throw new ConvexError(`${uioEmail} er allerede internt medlem.`);
 		}
 
 		const updatedAt = Date.now();
-		if (taken && taken._id !== own?._id)
-			await ctx.db.patch(taken._id, { uioEmail: undefined, updatedAt });
+		if (emailAccount && emailAccount._id !== userAccount?._id)
+			await ctx.db.patch(emailAccount._id, { uioEmail: undefined, updatedAt });
+		await recordChange(
+			ctx,
+			user._id,
+			{ uioEmail: userAccount?.uioEmail },
+			{ uioEmail },
+			caller._id,
+		);
 
-		if (own && !isFormer(own)) {
-			await ctx.db.patch(own._id, { uioEmail, userId: user._id, updatedAt });
-			await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, { accountId: own._id });
+		if (userAccount && isCurrentStage(userAccount.stage)) {
+			await ctx.db.patch(userAccount._id, { uioEmail, ...createUserLink(user._id), updatedAt });
+			await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, {
+				accountId: userAccount._id,
+			});
 			return;
 		}
-		const fields = {
-			workspaceEmail,
+		const fields = buildActiveAccountFields(user, {
+			groupId: internalMember.groupId,
 			uioEmail,
-			firstName: user.firstName,
-			lastName: user.lastName,
-			group: internalMember.group,
-			stage: "active" as const,
-			google:
-				domainOf(workspaceEmail) === workspaceDomain()
-					? ("existing" as const)
-					: ("not_applicable" as const),
-			googleUserId: own?.googleUserId,
-			slackUserId: own?.slackUserId,
-			userId: user._id,
+			previous: userAccount,
 			updatedAt,
-		};
-		if (own) await ctx.db.replace(own._id, fields);
-		const accountId = own?._id ?? (await ctx.db.insert("memberAccounts", fields));
+		});
+		if (userAccount) await ctx.db.replace(userAccount._id, fields);
+		const accountId = userAccount?._id ?? (await ctx.db.insert("memberAccounts", fields));
 		await ctx.scheduler.runAfter(0, internal.iam.actions.linkSlack, { accountId });
 	},
 });
@@ -263,6 +281,8 @@ export const cancelOnboarding = mutation({
 		}
 		await ctx.db.patch(accountId, {
 			stage: "cancelled",
+			contact: undefined,
+			contactHistory: undefined,
 			lastError: undefined,
 			updatedAt: Date.now(),
 		});
@@ -284,7 +304,7 @@ export const markSlackDeactivated = mutation({
 	},
 });
 
-export const checkNow = mutation({
+export const requestReconciliation = mutation({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
@@ -297,11 +317,11 @@ export const ignoreDrift = mutation({
 	handler: async (ctx, args) => {
 		const caller = await requireRole(ctx, adminRoles);
 		const email = normalizeEmail(args.email);
-		const alreadyIgnored = await ctx.db
+		const existingIgnore = await ctx.db
 			.query("accessDriftIgnores")
 			.withIndex("by_email", (q) => q.eq("email", email))
 			.first();
-		if (!alreadyIgnored)
+		if (!existingIgnore)
 			await ctx.db.insert("accessDriftIgnores", { email, ignoredBy: caller._id });
 
 		const rows = await ctx.db
@@ -311,3 +331,5 @@ export const ignoreDrift = mutation({
 		await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
 	},
 });
+
+export { requestReconciliation as checkNow };

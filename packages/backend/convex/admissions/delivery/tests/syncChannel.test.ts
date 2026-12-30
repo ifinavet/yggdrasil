@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
-	applicationFields,
+	buildApplicationFields,
+	buildPeriodFields,
 	insertInterview,
-	periodFields,
 } from "../../../../test/admissions-fixtures";
 import {
-	allOperations,
-	deliveryContext,
-	operationArgs,
+	loadDeliveryContext,
+	loadOperationArgs,
+	loadOperations,
 	stageOperation,
 } from "../../../../test/admissions-workflow";
 import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
@@ -54,16 +54,16 @@ it("reconciles Slack membership as soon as interviewer selection changes", async
 	const old = await insertUser(t, "old@ifinavet.no");
 	const staying = await insertUser(t, "stay@ifinavet.no");
 	const added = await insertUser(t, "new@ifinavet.no");
-	const alsoStaying = await insertUser(t, "also-stay@ifinavet.no");
+	const remainingMember = await insertUser(t, "also-stay@ifinavet.no");
 	await Promise.all(
-		[old, staying, added, alsoStaying].map((user) => grantRole(t, user._id, "internal")),
+		[old, staying, added, remainingMember].map((user) => grantRole(t, user._id, "internal")),
 	);
 	const periodId = await t.run((ctx) =>
 		ctx.db.insert(
 			"admissionPeriods",
-			periodFields(admin._id, {
+			buildPeriodFields(admin._id, {
 				revision: 1,
-				interviewers: [old, staying, alsoStaying].map(({ _id }) => ({
+				interviewers: [old, staying, remainingMember].map(({ _id }) => ({
 					userId: _id,
 					selectedCalendarIds: ["primary"],
 				})),
@@ -75,15 +75,15 @@ it("reconciles Slack membership as soon as interviewer selection changes", async
 		settings: {},
 		periodId,
 		expectedRevision: 1,
-		interviewers: [staying, added, alsoStaying].map(({ _id }) => ({
+		interviewers: [staying, added, remainingMember].map(({ _id }) => ({
 			userId: _id,
 			selectedCalendarIds: ["primary"],
 		})),
 	});
-	const job = await t.run((ctx) => allOperations(ctx).then((jobs) => jobs[0]));
+	const job = await t.run((ctx) => loadOperations(ctx).then((jobs) => jobs[0]));
 	expect(job).toMatchObject({ kind: "sync_channel", state: "inProgress", revision: 2 });
 	await t.action(internal.admissions.delivery.actions.execute, {
-		operation: await operationArgs(t, job?.idempotencyKey ?? ""),
+		operation: await loadOperationArgs(t, job?.idempotencyKey ?? ""),
 	});
 
 	expect(calls.find((call) => call.method === "conversations.kick")?.params.get("user")).toBe(
@@ -113,7 +113,7 @@ it("keeps full selected interviewer membership separate from an interview's assi
 	const periodId = await t.run((ctx) =>
 		ctx.db.insert(
 			"admissionPeriods",
-			periodFields(admin._id, {
+			buildPeriodFields(admin._id, {
 				status: "published",
 				interviewers: selected.map(({ _id }) => ({
 					userId: _id,
@@ -123,7 +123,7 @@ it("keeps full selected interviewer membership separate from an interview's assi
 		),
 	);
 	const applicationId = await t.run((ctx) =>
-		ctx.db.insert("admissionApplications", applicationFields(periodId, candidate._id)),
+		ctx.db.insert("admissionApplications", buildApplicationFields(periodId, candidate._id)),
 	);
 	const interviewId = await insertInterview(t, periodId, applicationId, {
 		interviewerIds: selected.slice(0, 2).map(({ _id }) => _id),
@@ -140,7 +140,7 @@ it("keeps full selected interviewer membership separate from an interview's assi
 			dueAt: Date.now(),
 		}),
 	);
-	const claimed = await deliveryContext(t, `publish:${interviewId}:1`);
+	const claimed = await loadDeliveryContext(t, `publish:${interviewId}:1`);
 	expect(claimed?.interviewers).toHaveLength(2);
 	expect(claimed?.selectedInterviewers).toHaveLength(3);
 });

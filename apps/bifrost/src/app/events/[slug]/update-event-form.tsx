@@ -1,7 +1,6 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { OrganizerRole } from "@workspace/shared/constants";
 import { formatOsloToday } from "@workspace/shared/time";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { useRouter } from "next/navigation";
@@ -30,14 +29,14 @@ export default function UpdateEventForm({
 		participantsLimit: event.participationLimit,
 		organizers: event.organizers.map((organizer) => ({
 			userId: organizer.userId,
-			role: organizer.role as OrganizerRole,
+			role: organizer.role,
 		})),
 		externalEvent: event.externalEvent ?? Boolean(event.externalUrl?.length),
 		hostingCompany: {
 			id: event.hostingCompany,
 			name: event.hostingCompanyName,
 		},
-		externalUrl: event.externalUrl || "",
+		externalUrl: event.externalUrl ?? "",
 		productId: event.product?.productId,
 	};
 

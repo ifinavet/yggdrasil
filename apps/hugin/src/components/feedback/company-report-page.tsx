@@ -2,11 +2,14 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
+import { Heading } from "@workspace/ui/components/title";
 import { useAction } from "convex/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { readFeedbackToken } from "@/lib/feedback/form";
+import { useLocationHash } from "@/lib/use-location-hash";
 
 const stateHeadings = {
 	loading: "Henter rapport …",
@@ -15,17 +18,9 @@ const stateHeadings = {
 	ready: "Rapport fra bedriftspresentasjon",
 };
 
-function subscribe(onChange: () => void) {
-	window.addEventListener("hashchange", onChange);
-	return () => window.removeEventListener("hashchange", onChange);
-}
 export function CompanyReportPage() {
 	const [attempt, setAttempt] = useState(0);
-	const fragment = useSyncExternalStore(
-		subscribe,
-		() => window.location.hash,
-		() => "",
-	);
+	const fragment = useLocationHash("");
 	return (
 		<CompanyReport
 			key={`${fragment}:${attempt}`}
@@ -85,7 +80,6 @@ function CompanyReport({
 			}
 		}
 		void load();
-		// Refresh access after returning to the tab, and while open, so revoked links stop displaying the report.
 		const refresh = () => {
 			if (document.visibilityState === "visible") void load();
 		};
@@ -98,12 +92,17 @@ function CompanyReport({
 		};
 	}, [token, resolve]);
 	return (
-		<div className="mx-auto my-6 w-full max-w-5xl overflow-hidden rounded-[10px] border bg-card text-left lg:w-5xl">
+		<Box className="mx-auto my-6 w-full max-w-5xl overflow-hidden text-left lg:w-5xl">
 			{state === "ready" && result ? (
-				<FeedbackReportView report={result.report} answers={result.answers} />
+				<>
+					<p className="border-b bg-muted/40 px-[22px] py-3 text-sm text-muted-foreground min-[521px]:px-[34px]">
+						Du kan videresende lenken til andre som skal se rapporten.
+					</p>
+					<FeedbackReportView report={result.report} answers={result.answers} />
+				</>
 			) : (
 				<div className="space-y-4 p-8">
-					<h1 className="font-semibold text-2xl">{stateHeadings[state]}</h1>
+					<Heading as="h1">{stateHeadings[state]}</Heading>
 					{state === "invalid" ? (
 						<p>Kontakt arrangøren dersom du trenger tilgang til rapporten.</p>
 					) : null}
@@ -119,6 +118,6 @@ function CompanyReport({
 					) : null}
 				</div>
 			)}
-		</div>
+		</Box>
 	);
 }

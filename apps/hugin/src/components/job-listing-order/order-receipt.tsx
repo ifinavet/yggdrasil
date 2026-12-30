@@ -1,19 +1,21 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { JOB_LISTING_ORDER_RECEIPT_REDIRECT_SECONDS } from "@workspace/shared/job-listing-orders";
+import { ORDER_RECEIPT_REDIRECT_SECONDS } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import { FieldLabel } from "@workspace/ui/components/field";
+import { FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Note } from "@workspace/ui/components/note";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Check, Printer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, type SubmitEvent, useCallback, useState } from "react";
 import { receiptCopy } from "@/lib/job-listing-order/copy";
 import { useRedirectCountdown } from "@/lib/use-redirect-countdown";
 
@@ -26,25 +28,25 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 	const router = useRouter();
 	const [paused, setPaused] = useState(false);
 	const goHome = useCallback(() => router.replace("/"), [router]);
-	const remaining = useRedirectCountdown(
-		JOB_LISTING_ORDER_RECEIPT_REDIRECT_SECONDS,
-		paused,
-		goHome,
-	);
+	const remaining = useRedirectCountdown(ORDER_RECEIPT_REDIRECT_SECONDS, paused, goHome);
 
 	return (
 		<div
 			className="mx-auto w-full max-w-3xl pt-7 print:max-w-none print:pt-0"
 			onFocusCapture={() => setPaused(true)}
 		>
-			<div className="fade-in zoom-in-50 mb-5 grid size-16 animate-in place-items-center rounded-full bg-success text-white duration-500 motion-reduce:animate-none print:hidden">
+			<div className="mb-5 grid size-16 animate-in place-items-center rounded-full bg-success text-white duration-500 zoom-in-50 fade-in motion-reduce:animate-none print:hidden">
 				<Check className="size-9" strokeWidth={3} />
 			</div>
-			<h1 className="m-0 mb-2 font-bold text-[20px] text-primary leading-[1.22] dark:text-primary-foreground">
+			<Heading as="h1" size="xl" className="mb-2 text-primary">
 				{receiptCopy.title}
-			</h1>
-			<p className="m-0 mb-6 text-[14.5px]">{receiptCopy.body}</p>
-			<dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 rounded-xl border p-5 text-sm print:border-black">
+			</Heading>
+			<p className="m-0 mb-6 text-sm">{receiptCopy.body}</p>
+			<Box
+				as="dl"
+				tone="plain"
+				className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 rounded-xl p-5 text-sm print:border-black"
+			>
 				<ReceiptRow label={receiptCopy.reference}>
 					<span className="font-mono font-semibold">{receipt.reference}</span>
 				</ReceiptRow>
@@ -62,7 +64,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 						))}
 					</ul>
 				</ReceiptRow>
-			</dl>
+			</Box>
 			{receipt.updateRequested && (
 				<Note className="mt-4 print:bg-transparent print:px-0 print:text-foreground">
 					{receiptCopy.updateRequested}
@@ -80,7 +82,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 				</Button>
 			</div>
 			{!paused && (
-				<p className="mt-3 text-muted-foreground text-sm print:hidden" aria-live="off">
+				<p className="mt-3 text-sm text-muted-foreground print:hidden" aria-live="off">
 					{receiptCopy.redirect(remaining)}
 				</p>
 			)}
@@ -99,8 +101,7 @@ function ReceiptRow({ label, children }: Readonly<{ label: string; children: Rea
 }
 
 type FeedbackState =
-	| { status: "idle" | "sending" | "sent" }
-	| { status: "failed"; message: string };
+	{ status: "idle" | "sending" | "sent" } | { status: "failed"; message: string };
 
 function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 	const saveFeedback = useMutation(api.jobListingOrders.orders.saveFeedback);
@@ -109,13 +110,13 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 
 	if (state.status === "sent") {
 		return (
-			<output className="mt-8 block text-muted-foreground text-sm print:hidden">
+			<output className="mt-8 block text-sm text-muted-foreground print:hidden">
 				{receiptCopy.feedbackThanks}
 			</output>
 		);
 	}
 
-	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+	const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (!feedback.trim()) return;
 		setState({ status: "sending" });
@@ -125,13 +126,16 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 		} catch (error) {
 			setState({
 				status: "failed",
-				message: convexErrorMessage(error, receiptCopy.feedbackFailed),
+				message: getConvexErrorMessage(error, receiptCopy.feedbackFailed),
 			});
 		}
 	};
 
 	return (
-		<form onSubmit={onSubmit} className="mt-10 flex flex-col gap-3 border-t pt-6 print:hidden">
+		<form
+			onSubmit={(event) => void onSubmit(event)}
+			className="mt-10 flex flex-col gap-3 border-t pt-6 print:hidden"
+		>
 			<FieldLabel htmlFor="order-feedback">{receiptCopy.feedback}</FieldLabel>
 			<Textarea
 				id="order-feedback"
@@ -139,11 +143,7 @@ function ReceiptFeedback({ token }: Readonly<{ token: string }>) {
 				value={feedback}
 				onChange={(event) => setFeedback(event.target.value)}
 			/>
-			{state.status === "failed" && (
-				<p role="alert" className="text-destructive text-sm">
-					{state.message}
-				</p>
-			)}
+			{state.status === "failed" && <FieldError>{state.message}</FieldError>}
 			<Button
 				type="submit"
 				variant="outline"

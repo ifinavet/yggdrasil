@@ -1,9 +1,9 @@
 import { reportAccessDeniedMessage } from "@workspace/shared/feedback/report";
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
 import { getAccessRole, internalRoles } from "../../auth/accessRights";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
+import type { QueryCtx } from "../../functions";
 
 async function hasReportAccess(ctx: QueryCtx, user: Doc<"users">) {
 	const role = await getAccessRole(ctx, user._id);

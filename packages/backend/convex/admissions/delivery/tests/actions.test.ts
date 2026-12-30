@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { admissionApplicationFixture, insertInterview } from "../../../../test/admissions-fixtures";
+import { createApplicationFixture, insertInterview } from "../../../../test/admissions-fixtures";
+import { createCalendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
 import { insertUser } from "../../../../test/fixtures";
 import { internal } from "../../../_generated/api";
 import * as config from "../../../iam/config";
@@ -16,7 +17,7 @@ afterEach(() => {
 it("retries decision email through the provider with a stable key and records only provider-confirmed delivery", async () => {
 	vi.stubEnv("APP_ENV", "local");
 	vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
-	const { t, periodId, applicationId } = await admissionApplicationFixture(
+	const { t, periodId, applicationId } = await createApplicationFixture(
 		{},
 		{ decision: "rejected", decisionRevision: 1, decisionQueuedAt: Date.now() },
 	);
@@ -67,7 +68,7 @@ it("retries decision email through the provider with a stable key and records on
 });
 
 it("refuses publication when Google busy time cannot be accounted for by visible events", async () => {
-	const { t, periodId, applicationId } = await admissionApplicationFixture({ status: "published" });
+	const { t, periodId, applicationId } = await createApplicationFixture({ status: "published" });
 	const people = await Promise.all(
 		["one@ifinavet.no", "two@ifinavet.no"].map((email) => insertUser(t, email)),
 	);
@@ -83,15 +84,10 @@ it("refuses publication when Google busy time cannot be accounted for by visible
 		interviewerIds: people.map(({ _id }) => _id),
 		selectedCalendarIds: ["primary"],
 	});
-	vi.spyOn(config, "googleConfig").mockReturnValue({
-		serviceAccountEmail: "service@example.test",
-		privateKey: "test-key",
-		adminEmail: "admin@ifinavet.no",
-		domain: "ifinavet.no",
-	});
+	vi.spyOn(config, "readGoogleConfig").mockReturnValue(GOOGLE_CONFIG);
 	const provider = {
-		listCalendars: vi.fn(),
-		freeBusy: vi.fn().mockResolvedValue({
+		...createCalendarProvider(),
+		queryBusyTimes: vi.fn().mockResolvedValue({
 			primary: {
 				busy: [
 					{
@@ -102,11 +98,8 @@ it("refuses publication when Google busy time cannot be accounted for by visible
 			},
 		}),
 		listEvents: vi.fn().mockResolvedValue([]),
-		getEvent: vi.fn(),
-		upsertEvent: vi.fn(),
-		cancelEvent: vi.fn(),
 	};
-	vi.spyOn(google, "googleCalendarClient").mockReturnValue(provider);
+	vi.spyOn(google, "createCalendarClient").mockReturnValue(provider);
 	const send = vi.spyOn(trackedEmail, "sendEmail");
 	await expect(
 		t.action(internal.admissions.delivery.actions.execute, {
@@ -129,26 +122,17 @@ it("refuses publication when Google busy time cannot be accounted for by visible
 it.each([false, true])(
 	"notifies the board when an interview is cancelled (applicant email: %s)",
 	async (notifyApplicant) => {
-		const { t, periodId, applicationId } = await admissionApplicationFixture();
+		const { t, periodId, applicationId } = await createApplicationFixture();
 		const owner = await insertUser(t, "interviewer@ifinavet.no");
 		const interviewId = await insertInterview(t, periodId, applicationId, {
 			status: "cancelled",
 			interviewerIds: [owner._id],
 			startAt: Date.now() + 86400000,
 		});
-		vi.spyOn(config, "googleConfig").mockReturnValue({
-			serviceAccountEmail: "service@example.test",
-			privateKey: "test-key",
-			adminEmail: "admin@ifinavet.no",
-			domain: "ifinavet.no",
-		});
-		vi.spyOn(google, "googleCalendarClient").mockReturnValue({
-			listCalendars: vi.fn(),
-			freeBusy: vi.fn(),
-			listEvents: vi.fn(),
+		vi.spyOn(config, "readGoogleConfig").mockReturnValue(GOOGLE_CONFIG);
+		vi.spyOn(google, "createCalendarClient").mockReturnValue({
+			...createCalendarProvider(),
 			getEvent: vi.fn().mockResolvedValue(null),
-			upsertEvent: vi.fn(),
-			cancelEvent: vi.fn(),
 		});
 		vi.stubEnv("SLACK_BOT_TOKEN", "test-token");
 		vi.spyOn(admissionsSlack, "ensureAdmissionsChannel").mockResolvedValue("C-admissions");
@@ -164,6 +148,7 @@ it.each([false, true])(
 				idempotencyKey: "cancel-notice",
 				dueAt: Date.now(),
 				notifyApplicant,
+				recipient: "applicant@uio.no",
 			},
 		});
 		expect(notice).toHaveBeenCalledExactlyOnceWith(

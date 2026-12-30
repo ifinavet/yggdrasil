@@ -1,22 +1,43 @@
-import type { FeedbackField } from "@workspace/shared/feedback";
+import {
+	type FeedbackField,
+	MAX_FEEDBACK_OPTIONS,
+	MAX_FEEDBACK_QUESTIONS,
+	validateFeedbackFields,
+} from "@workspace/shared/feedback";
 import { describe, expect, it } from "vitest";
 import {
 	addOption,
 	changeQuestionType,
 	createQuestion,
 	duplicateQuestion,
-	maxOptions,
-	maxQuestions,
 	minOptions,
 	moveQuestion,
 	removeOption,
 } from "./question-edits";
 
-function question(key: string, change: Partial<FeedbackField> = {}): FeedbackField {
+function createField(key: string, change: Partial<FeedbackField> = {}): FeedbackField {
 	return { key, type: "text", label: key, required: true, placeholder: "", ...change };
 }
 
-const keys = (fields: FeedbackField[]) => fields.map((field) => field.key);
+const buildNumberedKeys = (length: number) => Array.from({ length }, (_, index) => `q${index}`);
+
+it("stops adding questions and options where the shared validation does", () => {
+	const fields = buildNumberedKeys(40).map((key) => createField(key));
+	expect(validateFeedbackFields(fields)).toBeNull();
+	expect(duplicateQuestion(fields, 0)).toHaveLength(40);
+	expect(validateFeedbackFields([...fields, createField("extra")])).toBe(
+		"Skjemaet må ha mellom 1 og 40 spørsmål.",
+	);
+
+	const choice = createField("choice", { type: "options", options: buildNumberedKeys(30) });
+	expect(validateFeedbackFields([choice])).toBeNull();
+	expect(addOption(choice).options).toHaveLength(30);
+	expect(validateFeedbackFields([{ ...choice, options: buildNumberedKeys(31) }])).toBe(
+		"Flervalgsspørsmål må ha 1 til 30 forskjellige, utfylte alternativer på maks 200 tegn.",
+	);
+});
+
+const collectKeys = (fields: FeedbackField[]) => fields.map((field) => field.key);
 
 describe("createQuestion", () => {
 	it("creates a required text question with a unique key", () => {
@@ -30,7 +51,7 @@ describe("createQuestion", () => {
 
 describe("duplicateQuestion", () => {
 	it("inserts a copy with a new key after the original", () => {
-		const fields = [question("a", { type: "options", options: ["x", "y"] }), question("b")];
+		const fields = [createField("a", { type: "options", options: ["x", "y"] }), createField("b")];
 		const result = duplicateQuestion(fields, 0);
 		expect(result).toHaveLength(3);
 		expect(result[1]).toMatchObject({ label: "a", options: ["x", "y"] });
@@ -40,25 +61,27 @@ describe("duplicateQuestion", () => {
 	});
 
 	it("leaves the fields unchanged at the question limit", () => {
-		const fields = Array.from({ length: maxQuestions }, (_, index) => question(`q${index}`));
+		const fields = Array.from({ length: MAX_FEEDBACK_QUESTIONS }, (_, index) =>
+			createField(`q${index}`),
+		);
 		expect(duplicateQuestion(fields, 0)).toBe(fields);
 	});
 
 	it("leaves the fields unchanged for an unknown index", () => {
-		const fields = [question("a")];
+		const fields = [createField("a")];
 		expect(duplicateQuestion(fields, 5)).toBe(fields);
 	});
 });
 
 describe("moveQuestion", () => {
-	const fields = [question("a"), question("b"), question("c")];
+	const fields = [createField("a"), createField("b"), createField("c")];
 
 	it("moves a question down", () => {
-		expect(keys(moveQuestion(fields, 0, 2))).toEqual(["b", "c", "a"]);
+		expect(collectKeys(moveQuestion(fields, 0, 2))).toEqual(["b", "c", "a"]);
 	});
 
 	it("moves a question up", () => {
-		expect(keys(moveQuestion(fields, 2, 0))).toEqual(["c", "a", "b"]);
+		expect(collectKeys(moveQuestion(fields, 2, 0))).toEqual(["c", "a", "b"]);
 	});
 
 	it.each([
@@ -74,14 +97,14 @@ describe("moveQuestion", () => {
 describe("changeQuestionType", () => {
 	it("drops fields that the new type does not use", () => {
 		const changed = changeQuestionType(
-			question("a", { type: "options", options: ["x", "y"], allowOther: true }),
+			createField("a", { type: "options", options: ["x", "y"], allowOther: true }),
 			"yesNo",
 		);
 		expect(changed).toEqual({ key: "a", type: "yesNo", label: "a", required: true });
 	});
 
 	it("gives a new options question two default options", () => {
-		expect(changeQuestionType(question("a"), "options")).toMatchObject({
+		expect(changeQuestionType(createField("a"), "options")).toMatchObject({
 			type: "options",
 			options: ["Alternativ 1", "Alternativ 2"],
 			allowOther: false,
@@ -89,32 +112,32 @@ describe("changeQuestionType", () => {
 	});
 
 	it("keeps existing values when the type stays the same", () => {
-		const rating = question("a", { type: "rating", low: "Dårlig", high: "Bra" });
+		const rating = createField("a", { type: "rating", low: "Dårlig", high: "Bra" });
 		expect(changeQuestionType(rating, "rating")).toMatchObject({ low: "Dårlig", high: "Bra" });
 	});
 
 	it("gives rating and text questions empty texts", () => {
-		expect(changeQuestionType(question("a", { type: "yesNo" }), "rating")).toMatchObject({
+		expect(changeQuestionType(createField("a", { type: "yesNo" }), "rating")).toMatchObject({
 			low: "",
 			high: "",
 		});
-		expect(changeQuestionType(question("a", { type: "yesNo" }), "text")).toMatchObject({
+		expect(changeQuestionType(createField("a", { type: "yesNo" }), "text")).toMatchObject({
 			placeholder: "",
 		});
 	});
 });
 
 describe("options", () => {
-	const options = question("a", { type: "options", options: ["x", "y", "z"] });
+	const options = createField("a", { type: "options", options: ["x", "y", "z"] });
 
 	it("adds a numbered option", () => {
 		expect(addOption(options).options).toEqual(["x", "y", "z", "Alternativ 4"]);
 	});
 
 	it("stops adding at the option limit", () => {
-		const full = question("a", {
+		const full = createField("a", {
 			type: "options",
-			options: Array.from({ length: maxOptions }, (_, index) => `o${index}`),
+			options: Array.from({ length: MAX_FEEDBACK_OPTIONS }, (_, index) => `o${index}`),
 		});
 		expect(addOption(full)).toBe(full);
 	});
@@ -124,7 +147,7 @@ describe("options", () => {
 	});
 
 	it("keeps the minimum number of options", () => {
-		const minimal = question("a", {
+		const minimal = createField("a", {
 			type: "options",
 			options: Array.from({ length: minOptions }, (_, index) => `o${index}`),
 		});

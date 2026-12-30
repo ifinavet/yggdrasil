@@ -1,39 +1,32 @@
 import { TZDate } from "@date-fns/tz";
 import { addMonths } from "date-fns";
-import { DAY_MS } from "./constants";
+import { DATE_PATTERNS } from "./constants";
 import { formatOsloDate } from "./formatting";
-import { osloDateTimeToEpoch, osloToday } from "./semester";
-
-function calendarDayAfter(timestamp: number, days: number) {
-	return new Date(Date.parse(osloToday(timestamp)) + days * DAY_MS).toISOString().slice(0, 10);
-}
+import { addOsloDays, convertOsloDateTime } from "./semester";
 
 export const REMINDER_DAYS = [3, 7, 11] as const;
 
-/** Next calendar day at 08:00 in Oslo, including daylight-saving transitions. */
-export function feedbackOpensAt(eventStart: number): number {
-	return osloDateTimeToEpoch(calendarDayAfter(eventStart, 1), "08:00");
+export function getFeedbackOpening(eventStart: number): number {
+	return convertOsloDateTime(addOsloDays(eventStart, 1), "08:00");
 }
 
-/** Eighteen UTC calendar months, clamped to the last day of the target month. */
-export function feedbackRetentionAt(closedAt: number): number {
+export function calculateFeedbackRetention(closedAt: number): number {
 	return addMonths(new TZDate(closedAt, "UTC"), 18).getTime();
 }
 
-/** Keeps reminders and closure at the same Oslo time when daylight saving changes. */
-export function feedbackRoundAt(opensAt: number, days: number): number {
+export function getFeedbackRoundTime(opensAt: number, days: number): number {
 	return (
-		osloDateTimeToEpoch(calendarDayAfter(opensAt, days), formatOsloDate(opensAt, "HH:mm")) +
+		convertOsloDateTime(addOsloDays(opensAt, days), formatOsloDate(opensAt, DATE_PATTERNS.time)) +
 		(opensAt % 60_000)
 	);
 }
 
-export function remindersAfterLateInvitation(opensAt: number, now: number) {
-	const roundsAhead = [0, ...REMINDER_DAYS].filter(
-		(round) => feedbackRoundAt(opensAt, round) > now,
+export function listLateInvitationReminders(opensAt: number, now: number) {
+	const remainingRoundCount = [0, ...REMINDER_DAYS].filter(
+		(round) => getFeedbackRoundTime(opensAt, round) > now,
 	).length;
-	const roundsReplacedByInvitation = 1;
+	const replacedRoundCount = 1;
 	return REMINDER_DAYS.slice(
-		REMINDER_DAYS.length - Math.max(roundsAhead - roundsReplacedByInvitation, 0),
+		REMINDER_DAYS.length - Math.max(remainingRoundCount - replacedRoundCount, 0),
 	);
 }

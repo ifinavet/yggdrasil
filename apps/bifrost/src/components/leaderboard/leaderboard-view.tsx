@@ -1,35 +1,29 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { getEventSemester } from "@workspace/shared/time";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
-import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/products/panel";
+import { OptionSelect } from "@workspace/ui/components/option-select";
+import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { ShareBar } from "@workspace/ui/components/products/share-bar";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { HammerIcon, type LucideIcon, PartyPopperIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
-import { tinted } from "@/components/common/chart-colors";
-import { startedSemesters } from "@/components/engagement/engagement-format";
+import { buildTintColor, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { listStartedSemesters } from "@/components/insight/common/engagement-format";
 import { useMinute } from "@/hooks/use-minute";
 import { useStableQuery } from "@/hooks/use-stable-query";
 import {
+	buildScopeArgs,
+	formatScopeLabel,
+	formatScopeValue,
 	type LeaderboardScope,
 	LIFETIME,
-	scopeArgs,
-	scopeLabel,
-	scopeValue,
 } from "./leaderboard-scope";
 
-const ATTENDED_COLOR = "var(--leaderboard-navet)";
+const ATTENDED_COLOR = PRIMARY_SERIES_COLOR;
 const ORGANIZED_COLOR = "var(--series-external)";
 
 type Board = FunctionReturnType<typeof api.leaderboard.queries.internals>["attended"];
@@ -45,29 +39,26 @@ function ScopeSelect({
 }>) {
 	const semesters = useQuery(api.events.queries.getPossibleSemesters);
 	const options: LeaderboardScope[] = [
-		...(semesters ? startedSemesters(semesters, now) : [eventSemesterOf(now)]),
+		...(semesters ? listStartedSemesters(semesters, now) : [getEventSemester(now)]),
 		LIFETIME,
 	];
 
 	return (
-		<Select
-			value={scopeValue(scope)}
-			onValueChange={(value) => {
-				const option = options.find((candidate) => scopeValue(candidate) === value);
+		<OptionSelect
+			value={formatScopeValue(scope)}
+			onChange={(value) => {
+				const option = options.find((candidate) => formatScopeValue(candidate) === value);
 				if (option) onChange(option);
 			}}
-		>
-			<SelectTrigger size="sm" aria-label="Periode">
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent>
-				{options.map((option) => (
-					<SelectItem key={scopeValue(option)} value={scopeValue(option)}>
-						{scopeLabel(option)}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+			options={options.map(formatScopeValue)}
+			optionLabel={(value) => {
+				const option = options.find((candidate) => formatScopeValue(candidate) === value);
+				return option && formatScopeLabel(option);
+			}}
+			size="sm"
+			aria-label="Periode"
+			className="w-fit"
+		/>
 	);
 }
 
@@ -79,7 +70,7 @@ const MEDALS = [
 const MEDAL_TEXT = "oklch(0.26 0.03 60)";
 const PODIUM_ORDER = [1, 0, 2];
 
-const ink = (color: string) => `color-mix(in oklch, ${color} 55%, var(--foreground))`;
+const buildInkColor = (color: string) => `color-mix(in oklch, ${color} 55%, var(--foreground))`;
 
 type Entry = Board[number];
 
@@ -109,12 +100,12 @@ function Podium({ entries }: Readonly<{ entries: Entry[] }>) {
 							<AvatarImage src={entry.image} alt="" />
 							<AvatarFallback className="font-semibold">{entry.name.slice(0, 1)}</AvatarFallback>
 						</Avatar>
-						<span className="w-full truncate font-medium text-sm">{entry.name}</span>
+						<span className="w-full truncate text-sm font-medium">{entry.name}</span>
 						<div
 							className={`flex w-full flex-col items-center justify-center rounded-t-md ${medal.height}`}
 							style={{ background: medal.color, color: MEDAL_TEXT }}
 						>
-							<span className="font-bold text-2xl tabular-nums leading-none">{entry.count}</span>
+							<span className="text-2xl leading-none font-bold tabular-nums">{entry.count}</span>
 							<span
 								className="mt-1 text-2xl leading-none"
 								role="img"
@@ -143,8 +134,8 @@ function Chasers({
 					className="grid grid-cols-[1.75rem_1fr_auto] items-center gap-x-3 rounded-md px-2 py-1.5 hover:bg-muted/60"
 				>
 					<span
-						className="flex size-7 items-center justify-center rounded-full font-semibold text-xs tabular-nums"
-						style={{ background: tinted(color, 22), color: ink(color) }}
+						className="flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
+						style={{ background: buildTintColor(color, 22), color: buildInkColor(color) }}
 					>
 						{entry.rank}
 					</span>
@@ -152,7 +143,7 @@ function Chasers({
 						<span className="truncate text-sm">{entry.name}</span>
 						<ShareBar share={(entry.count / top) * 100} color={color} />
 					</div>
-					<span className="font-semibold text-sm tabular-nums">{entry.count}</span>
+					<span className="text-sm font-semibold tabular-nums">{entry.count}</span>
 				</li>
 			))}
 		</ol>
@@ -178,7 +169,7 @@ function BoardBody({ board, color }: Readonly<{ board: Board | undefined; color:
 	const rest = board.slice(3);
 	return (
 		<PanelBody className="grid gap-5">
-			<div className="rounded-lg px-3 pt-4" style={{ background: tinted(color, 10) }}>
+			<div className="rounded-lg px-3 pt-4" style={{ background: buildTintColor(color, 10) }}>
 				<Podium entries={board.slice(0, 3)} />
 			</div>
 			{rest.length > 0 && <Chasers entries={rest} top={top} color={color} />}
@@ -195,7 +186,7 @@ function BoardTitle({
 		<span className="flex items-center gap-2.5">
 			<span
 				className="flex size-8 items-center justify-center rounded-md"
-				style={{ background: tinted(color, 22), color: ink(color) }}
+				style={{ background: buildTintColor(color, 22), color: buildInkColor(color) }}
 			>
 				<Icon className="size-4" aria-hidden />
 			</span>
@@ -206,15 +197,15 @@ function BoardTitle({
 
 export function LeaderboardView() {
 	const now = useMinute();
-	const [scope, setScope] = useState<LeaderboardScope>(() => eventSemesterOf(now));
+	const [scope, setScope] = useState<LeaderboardScope>(() => getEventSemester(now));
 	const boards = useStableQuery(
 		api.leaderboard.queries.internals,
-		{ now, ...scopeArgs(scope) },
-		scopeValue(scope),
+		{ now, ...buildScopeArgs(scope) },
+		formatScopeValue(scope),
 	);
 
 	return (
-		<div className="grid gap-4 [--leaderboard-navet:var(--primary)] dark:[--leaderboard-navet:oklch(0.72_0.11_265)]">
+		<div className="grid gap-4">
 			<div className="flex justify-end">
 				<ScopeSelect now={now} scope={scope} onChange={setScope} />
 			</div>

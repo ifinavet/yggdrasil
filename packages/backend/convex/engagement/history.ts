@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
-import { type LogEntry, seatDelta } from "./metrics";
+import type { QueryCtx } from "../functions";
+import { calculateSeatDelta, type LogEntry } from "./metrics";
 
 export type AnalyticsRegistration = Pick<
 	Doc<"registrations">,
@@ -25,9 +25,7 @@ export const statusOfChange: Partial<Record<LogEntry["change"], AnalyticsRegistr
 
 const HISTORY_LIMIT = 4000;
 
-// Logs preserve cancellations and seat replacements. Unlogged surviving rows are
-// the only recoverable history for events predating the registration-log backfill.
-export async function registrationHistory(ctx: QueryCtx, eventId: Id<"events">) {
+export async function loadRegistrationHistory(ctx: QueryCtx, eventId: Id<"events">) {
 	const registrations = await ctx.db
 		.query("registrations")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
@@ -50,11 +48,11 @@ export async function registrationHistory(ctx: QueryCtx, eventId: Id<"events">) 
 				change: changeOfStatus[row.status],
 			})),
 	].sort((a, b) => a.at - b.at);
-	return { entries, registrations };
+	return { entries, registrations, loggedUsers };
 }
 
-export function registrationsAt(
-	history: Awaited<ReturnType<typeof registrationHistory>>,
+export function replayRegistrations(
+	history: Awaited<ReturnType<typeof loadRegistrationHistory>>,
 	cutoff: number,
 ): AnalyticsRegistration[] {
 	const current = new Map(history.registrations.map((row) => [row.userId, row]));
@@ -76,11 +74,11 @@ export function registrationsAt(
 	return [...rows.values()];
 }
 
-export function firstFilledAt(entries: readonly LogEntry[], limit: number) {
+export function findFillTime(entries: readonly LogEntry[], limit: number) {
 	if (limit <= 0) return null;
 	let seats = 0;
 	for (const entry of entries) {
-		seats += seatDelta([entry]);
+		seats += calculateSeatDelta([entry]);
 		if (seats >= limit) return entry.at;
 	}
 	return null;

@@ -1,9 +1,6 @@
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
 
-/**
- * Registers the scheduled Convex jobs used by the backend.
- */
 const crons = cronJobs();
 
 crons.interval(
@@ -23,12 +20,13 @@ crons.interval(
 	"Check and update pending registrations",
 	{ hours: 2 },
 	internal.events.waitlist.mutations.checkPendingRegistrations,
+	{},
 );
 
 crons.interval(
 	"Check if any points should be deleted",
 	{ hours: 2 },
-	internal.points.mutations.checkIfAnyPointsShouldBeRemoved,
+	internal.points.mutations.removeExpiredPoints,
 );
 
 crons.interval(
@@ -41,13 +39,6 @@ crons.interval(
 	"Backfill and verify event stats",
 	{ minutes: 5 },
 	internal.engagement.statsSweep.sweepStats,
-	{},
-);
-
-crons.interval(
-	"Build baseline checkpoints for the insight page",
-	{ minutes: 5 },
-	internal.engagement.checkpoints.buildCheckpoints,
 	{},
 );
 
@@ -80,7 +71,7 @@ crons.interval(
 crons.cron(
 	"Free for all on today's event",
 	"0 12 * * 2,4",
-	internal.events.waitlist.mutations.clearWaitlistAndPending,
+	internal.events.waitlist.mutations.clearUnseatedRegistrations,
 );
 
 crons.cron(
@@ -89,7 +80,6 @@ crons.cron(
 	internal.users.students.mutations.updateYear,
 );
 
-// Convex runs crons in UTC: 03:00 UTC is 04:00 or 05:00 in Oslo.
 crons.cron(
 	"Roll over semesters",
 	"0 3 * * *",
@@ -97,11 +87,29 @@ crons.cron(
 	{},
 );
 
+crons.cron(
+	"Snapshot students for open semesters",
+	"15 3 * * *",
+	internal.semesterPlanning.semesters.studentSnapshots.startSnapshots,
+	{},
+);
+
+crons.cron(
+	"Vacate board positions whose term has ended",
+	"0 4 * * *",
+	internal.users.organization.mutations.vacateEndedTerms,
+	{},
+);
+
+crons.cron(
+	"Erase former members after the retention period",
+	"45 3 * * *",
+	internal.users.organization.former.purgeExpiredMembers,
+	{},
+);
+
 crons.cron("Reconcile workspace accounts", "30 3 * * *", internal.iam.actions.reconcile, {});
 
-/**
- * Exports the configured cron job collection.
- */
 crons.interval(
 	"Create company Slack channels, reconcile access, send event updates and archive finished work",
 	{ minutes: 5 },
@@ -113,6 +121,48 @@ crons.interval(
 	"Retry pending system Slack messages",
 	{ minutes: 5 },
 	internal.iam.notifications.retryPending,
+	{},
+);
+
+crons.interval(
+	"Recover admissions email delivery",
+	{ minutes: 5 },
+	internal.admissions.delivery.tracking.recover,
+	{},
+);
+
+crons.interval(
+	"Check admissions deadlines",
+	{ minutes: 5 },
+	internal.admissions.internal.notifyDeadline,
+	{},
+);
+
+crons.interval(
+	"Send board meeting notices",
+	{ minutes: 15 },
+	internal.boardMeetings.notices.startDueNotices,
+	{},
+);
+
+crons.cron(
+	"Read new and changed documents for the assistant",
+	"30 2 * * *",
+	internal.assistant.sync.start,
+	{},
+);
+
+crons.cron(
+	"Write search words for new and changed documents",
+	"0 3 * * *",
+	internal.assistant.searchWords.fill,
+	{},
+);
+
+crons.cron(
+	"Erase old conversations with the assistant",
+	"15 4 * * *",
+	internal.assistant.conversations.eraseExpired,
 	{},
 );
 

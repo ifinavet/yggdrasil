@@ -2,11 +2,12 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { Panel } from "@workspace/ui/components/products/panel";
+import { Panel } from "@workspace/ui/components/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
 import { Hand } from "lucide-react";
 import { useMemo } from "react";
+import { getRequestedDates } from "./application/model";
 import { DistributionBanners } from "./distribution/distribution-banners";
 import { DistributionEmpty } from "./distribution/distribution-empty";
 import { DistributionMatrix } from "./distribution/distribution-matrix";
@@ -15,10 +16,6 @@ import { SendOffersButton } from "./distribution/send-offers-button";
 import { sortForMatrix, summarizeDistribution } from "./distribution/summary";
 import { SemesterActions } from "./semester-actions";
 
-/**
- * The Fordeling tab: every application against every semester date, where the editor assigns
- * dates, sends the offers and finally marks the plan as finished. A closed semester is read-only.
- */
 export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const details = useQuery(api.semesterPlanning.semesters.queries.get, {
 		semesterId: semester._id,
@@ -29,12 +26,10 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 	const requestedDates = useMemo(
 		() =>
 			new Map<Id<"companyApplications">, string[]>(
-				(applications ?? []).flatMap((application) =>
-					application.status === "new_date_requested" &&
-					application.latestOffer?.status === "new_date_requested"
-						? [[application._id, application.latestOffer.requestedDates ?? []]]
-						: [],
-				),
+				(applications ?? []).map((application) => [
+					application._id,
+					getRequestedDates(application, application.latestOffer),
+				]),
 			),
 		[applications],
 	);
@@ -59,11 +54,12 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 	return (
 		<div className="grid min-w-0 gap-4">
 			<SemesterActions>
-				{/* A closed semester refuses offers, so the bulk button is left out, as it is with none to make. */}
-				{!closed && summary.readyForOffer.length > 0 && (
-					<SendOffersButton applications={summary.readyForOffer} />
-				)}
-				<FinalizePlanButton semester={details.semester} waiting={summary.waiting} />
+				{!closed && <SendOffersButton applications={summary.readyForOffer} />}
+				<FinalizePlanButton
+					semester={details.semester}
+					waiting={summary.waiting}
+					eventlessApplications={summary.eventlessApplications}
+				/>
 			</SemesterActions>
 
 			<DistributionBanners
@@ -76,7 +72,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 			<section aria-label="Fordeling av datoer" className="min-w-0">
 				<Panel className="pt-4 pb-1">
 					{!closed && (
-						<p className="flex items-center gap-2 px-4 pb-3.5 text-[12.5px] text-muted-foreground">
+						<p className="flex items-center gap-2 px-4 pb-3.5 text-caption text-muted-foreground">
 							<Hand className="size-3.5 shrink-0" aria-hidden />
 							Klikk en dato for å velge den for bedriften. Med mus kan du også dra den valgte datoen
 							til en annen.
@@ -88,11 +84,11 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 							dates={details.dates}
 							holders={summary.holders}
 							requestedDates={requestedDates}
-							semesterClosed={closed}
+							isSemesterClosed={closed}
 						/>
 					) : (
-						<p className="border-t px-4 py-10 text-center text-muted-foreground text-sm">
-							Semesteret har ingen datoer ennå. Sett første og siste dato under Innstillinger.
+						<p className="border-t px-4 py-10 text-center text-sm text-muted-foreground">
+							Semesteret har ingen datoer ennå.
 						</p>
 					)}
 				</Panel>

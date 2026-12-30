@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-	asUser,
-	grantRole,
-	insertUser,
-	refusalMessageFrom,
-	setup,
+	setupAdminAndEditor as fixture,
+	getRefusalMessage,
 	type TestBackend,
 } from "../../test/fixtures";
-import { api, internal } from "../_generated/api";
+import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { MAX_PRODUCTS } from "./helpers";
-import { SEED_PRODUCTS } from "./seed";
+import { SEED_PRODUCTS, seedMissingProducts } from "./seed";
 
 const newProduct = {
 	name: "Kurs",
@@ -22,22 +19,13 @@ const newProduct = {
 	maxStudents: 30,
 };
 
-async function fixture() {
-	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
-	const editor = await insertUser(t, "editor@example.test");
-	await grantRole(t, editor._id, "editor");
-	return { t, admin: asUser(t, admin), editor: asUser(t, editor) };
-}
-
 function expectDefined<T>(value: T | null | undefined): T {
 	expect(value).toBeDefined();
 	expect(value).not.toBeNull();
 	return value as T;
 }
 
-async function changesFor(t: TestBackend, productId: Id<"products">) {
+async function listChanges(t: TestBackend, productId: Id<"products">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("productChanges")
@@ -54,17 +42,17 @@ describe("products", () => {
 		);
 
 		const refusals = await Promise.all([
-			refusalMessageFrom(editor.mutation(api.products.mutations.create, newProduct)),
-			refusalMessageFrom(
+			getRefusalMessage(editor.mutation(api.products.mutations.create, newProduct)),
+			getRefusalMessage(
 				editor.mutation(api.products.mutations.update, { id: productId, ...newProduct }),
 			),
-			refusalMessageFrom(
+			getRefusalMessage(
 				editor.mutation(api.products.mutations.setActive, { id: productId, active: false }),
 			),
-			refusalMessageFrom(editor.mutation(api.products.mutations.reorder, { ids: [productId] })),
-			refusalMessageFrom(editor.mutation(api.products.mutations.setup, {})),
-			refusalMessageFrom(editor.query(api.products.queries.listAll, {})),
-			refusalMessageFrom(editor.query(api.products.queries.getWithChanges, { id: productId })),
+			getRefusalMessage(editor.mutation(api.products.mutations.reorder, { ids: [productId] })),
+			getRefusalMessage(editor.mutation(api.products.mutations.setup, {})),
+			getRefusalMessage(editor.query(api.products.queries.listAll, {})),
+			getRefusalMessage(editor.query(api.products.queries.getWithChanges, { id: productId })),
 		]);
 
 		for (const message of refusals) expect(message).toContain("Unauthorized");
@@ -97,12 +85,12 @@ describe("products", () => {
 		await admin.mutation(api.products.mutations.create, { ...newProduct, name: "Opptatt" });
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				admin.mutation(api.products.mutations.create, { ...newProduct, unitPriceOre: -5 }),
 			),
 		).toBe("Prisen må være et beløp mellom 0 og 1 000 000 kr.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				admin.mutation(api.products.mutations.update, {
 					id: productId,
 					...newProduct,
@@ -132,7 +120,7 @@ describe("products", () => {
 		expect(product).toMatchObject({ unitPriceOre: 1_200_000, name: "Kurs" });
 		expect(product?.maxStudents).toBeUndefined();
 
-		const updates = (await changesFor(t, productId)).filter(
+		const updates = (await listChanges(t, productId)).filter(
 			(change) => change.action === "updated",
 		);
 		expect(updates).toHaveLength(1);
@@ -153,7 +141,7 @@ describe("products", () => {
 		await admin.mutation(api.products.mutations.setActive, { id: productId, active: true });
 		expect(await t.query(api.products.queries.listActive, {})).toHaveLength(1);
 
-		const actions = (await changesFor(t, productId)).map((change) => change.action);
+		const actions = (await listChanges(t, productId)).map((change) => change.action);
 		expect(actions).toEqual(["created", "archived", "restored"]);
 	});
 
@@ -166,10 +154,10 @@ describe("products", () => {
 		});
 
 		expect(
-			await refusalMessageFrom(admin.mutation(api.products.mutations.reorder, { ids: [first] })),
+			await getRefusalMessage(admin.mutation(api.products.mutations.reorder, { ids: [first] })),
 		).toBe("Rekkefølgen må inneholde alle produktene nøyaktig én gang.");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				admin.mutation(api.products.mutations.reorder, { ids: [first, first] }),
 			),
 		).toBe("Rekkefølgen må inneholde alle produktene nøyaktig én gang.");
@@ -182,8 +170,8 @@ describe("products", () => {
 		await admin.mutation(api.products.mutations.reorder, { ids: [second, first, third] });
 		const products = await admin.query(api.products.queries.listAll, {});
 		expect(products.map((product) => product._id)).toEqual([second, first, third]);
-		expect((await changesFor(t, first)).map((change) => change.action)).toContain("reordered");
-		expect((await changesFor(t, third)).map((change) => change.action)).toEqual(["created"]);
+		expect((await listChanges(t, first)).map((change) => change.action)).toContain("reordered");
+		expect((await listChanges(t, third)).map((change) => change.action)).toEqual(["created"]);
 	});
 
 	it("reports a missing product", async () => {
@@ -196,7 +184,7 @@ describe("products", () => {
 
 		expect(await admin.query(api.products.queries.getWithChanges, { id: productId })).toBeNull();
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				admin.mutation(api.products.mutations.setActive, { id: productId, active: false }),
 			),
 		).toBe("Fant ikke produktet.");
@@ -215,43 +203,27 @@ describe("products", () => {
 			}
 		});
 
-		expect(
-			await refusalMessageFrom(admin.mutation(api.products.mutations.create, newProduct)),
-		).toBe("Maksimalt antall produkter er nådd.");
+		expect(await getRefusalMessage(admin.mutation(api.products.mutations.create, newProduct))).toBe(
+			"Maksimalt antall produkter er nådd.",
+		);
 	});
 
-	it("prices each application event type from its active product", async () => {
+	it("lists event products in their order, archived ones included", async () => {
 		const { t, admin } = await fixture();
-		expect(await t.query(api.products.queries.eventTypePrices, {})).toEqual({});
-
-		await t.mutation(internal.products.seed.seedProducts, {});
-		expect(await t.query(api.products.queries.eventTypePrices, {})).toEqual({
-			standard_presentation: 3_000_000,
-			large_presentation: 4_000_000,
-			workshop: 2_000_000,
+		await t.run((ctx) => seedMissingProducts(ctx));
+		const [large] = await t.query(api.products.queries.listEvent, {});
+		await admin.mutation(api.products.mutations.setActive, {
+			id: expectDefined(large)._id,
+			active: false,
 		});
 
-		const products = await t.query(api.products.queries.listActive, {});
-		const large = expectDefined(
-			products.find((product) => product.eventType === "large_presentation"),
-		);
-		await admin.mutation(api.products.mutations.update, {
-			id: large._id,
-			name: large.name,
-			shortDescription: large.shortDescription,
-			longDescription: large.longDescription,
-			category: large.category,
-			vatRate: large.vatRate,
-			unitPriceOre: 4_500_000,
-		});
-		expect(await t.query(api.products.queries.eventTypePrices, {})).toMatchObject({
-			large_presentation: 4_500_000,
-		});
-
-		await admin.mutation(api.products.mutations.setActive, { id: large._id, active: false });
-		expect(await t.query(api.products.queries.eventTypePrices, {})).not.toHaveProperty(
-			"large_presentation",
-		);
+		const products = await t.query(api.products.queries.listEvent, {});
+		expect(products.map((product) => [product.name, product.active])).toEqual([
+			["Stor bedriftspresentasjon", false],
+			["Ordinær bedriftspresentasjon", true],
+			["Bedriftspresentasjon med fokus på faglig innhold", true],
+			["Sosialt arrangement", true],
+		]);
 	});
 
 	it("lets an admin seed the products once from Bifrost", async () => {
@@ -263,14 +235,28 @@ describe("products", () => {
 		expect(await admin.mutation(api.products.mutations.setup, {})).toEqual([]);
 	});
 
+	it("does not seed again after the products were renamed and archived", async () => {
+		const { t, admin } = await fixture();
+		await admin.mutation(api.products.mutations.setup, {});
+		await t.run(async (ctx) => {
+			for (const product of await ctx.db.query("products").collect()) {
+				await ctx.db.patch(product._id, { name: `${product.name} (gammel)`, active: false });
+			}
+		});
+
+		expect(await admin.mutation(api.products.mutations.setup, {})).toEqual([]);
+		const products = await t.run((ctx) => ctx.db.query("products").collect());
+		expect(products).toHaveLength(SEED_PRODUCTS.length);
+	});
+
 	it("seeds the offer page products once", async () => {
 		const { t, admin } = await fixture();
 
-		const inserted = await t.mutation(internal.products.seed.seedProducts, {});
-		const again = await t.mutation(internal.products.seed.seedProducts, {});
+		const inserted = await t.run((ctx) => seedMissingProducts(ctx));
+		const reseededProducts = await t.run((ctx) => seedMissingProducts(ctx));
 
 		expect(inserted).toEqual(SEED_PRODUCTS.map((product) => product.name));
-		expect(again).toEqual([]);
+		expect(reseededProducts).toEqual([]);
 		const products = await t.query(api.products.queries.listActive, {});
 		expect(products.map((product) => [product.name, product.unitPriceOre])).toEqual([
 			["Stor bedriftspresentasjon", 4_000_000],

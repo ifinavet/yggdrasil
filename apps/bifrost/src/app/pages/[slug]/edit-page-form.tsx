@@ -26,7 +26,7 @@ export default function EditPageForm({
 	};
 
 	const updatePage = useMutation(api.pages.mutations.updateExternalPage);
-	const hanldeUpdatePage = (values: PageFormValues, published: boolean) => {
+	const handleUpdatePage = (values: PageFormValues, published: boolean) => {
 		return updatePage({
 			id: page._id,
 			title: values.title,
@@ -59,11 +59,11 @@ export default function EditPageForm({
 			});
 	};
 
-	const onSubmitAndPublish = (values: PageFormValues) => hanldeUpdatePage(values, true);
+	const onSubmitAndPublish = (values: PageFormValues) => handleUpdatePage(values, true);
 
-	const onSubmitAndSave = (values: PageFormValues) => hanldeUpdatePage(values, page.published);
+	const onSubmitAndSave = (values: PageFormValues) => handleUpdatePage(values, page.published);
 
-	const onSubmitAndUnpublish = () => hanldeUpdatePage(defaultValues, false);
+	const onSubmitAndUnpublish = () => handleUpdatePage(defaultValues, false);
 
 	return (
 		<PageForm

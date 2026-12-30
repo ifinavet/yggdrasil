@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
-import { type Infer, v } from "convex/values";
-import { companyBilling } from "../companies/schema";
+import { v } from "convex/values";
+import { companyChanges, newCompany, savedBilling } from "../companies/schema";
 
 export const orderStatus = v.union(
 	v.literal("awaiting_email"),
@@ -9,30 +9,11 @@ export const orderStatus = v.union(
 	v.literal("rejected"),
 );
 
-export type OrderStatus = Infer<typeof orderStatus>;
-
 export const orderContact = v.object({
 	name: v.string(),
 	email: v.string(),
 	phone: v.optional(v.string()),
 });
-
-export const newCompany = v.object({
-	orgNumber: v.string(),
-	registryName: v.string(),
-	displayName: v.string(),
-	description: v.string(),
-	logo: v.id("_storage"),
-});
-
-export const companyChanges = v.object({
-	displayName: v.optional(v.string()),
-	description: v.optional(v.string()),
-	logo: v.optional(v.id("_storage")),
-	billing: v.optional(companyBilling),
-});
-
-export type CompanyChangesDoc = Infer<typeof companyChanges>;
 
 export const orderItemFields = {
 	title: v.string(),
@@ -66,7 +47,7 @@ export const jobListingOrdersSchema = {
 		priceOre: v.number(),
 		vatRate: v.optional(v.number()),
 		contact: orderContact,
-		billing: v.optional(companyBilling),
+		billing: v.optional(savedBilling),
 		ehfInvoice: v.optional(v.boolean()),
 		note: v.optional(v.string()),
 		confirmedAt: v.optional(v.number()),
@@ -101,7 +82,8 @@ export const jobListingOrdersSchema = {
 
 	companyUpdateRequests: defineTable({
 		companyId: v.id("companies"),
-		orderId: v.id("jobListingOrders"),
+		orderId: v.optional(v.id("jobListingOrders")),
+		applicationId: v.optional(v.id("companyApplications")),
 		changes: companyChanges,
 		previous: companyChanges,
 		status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
@@ -109,6 +91,8 @@ export const jobListingOrdersSchema = {
 		decidedBy: v.optional(v.id("users")),
 	})
 		.index("by_orderId", ["orderId"])
+		.index("by_applicationId", ["applicationId"])
+		.index("by_changes_logo", ["changes.logo"])
 		.index("by_companyId_and_status", ["companyId", "status"]),
 
 	jobListingOrderCounters: defineTable({

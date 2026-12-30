@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 
 const WEBHOOK_PATH = "/clerk-users-webhook";
 
-function clerkUserPayload(externalId: string, email: string) {
+function buildClerkPayload(externalId: string, email: string) {
 	return JSON.stringify({
 		type: "user.created",
 		data: {
@@ -20,7 +20,7 @@ function clerkUserPayload(externalId: string, email: string) {
 	});
 }
 
-function signedHeaders(body: string) {
+function buildSignedHeaders(body: string) {
 	const id = "msg_test";
 	const timestamp = new Date();
 	const signature = new Webhook(process.env.CLERK_WEBHOOK_SECRET as string).sign(
@@ -49,7 +49,7 @@ describe("the application HTTP router", () => {
 		const response = await t.fetch(WEBHOOK_PATH, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: clerkUserPayload("user_unsigned", "usignert@example.com"),
+			body: buildClerkPayload("user_unsigned", "usignert@example.com"),
 		});
 
 		expect(response.status).toBe(400);
@@ -57,12 +57,12 @@ describe("the application HTTP router", () => {
 
 	it("refuses a signed request whose body was tampered with", async () => {
 		const { t } = await setup();
-		const headers = signedHeaders(clerkUserPayload("user_tampered", "ekte@example.com"));
+		const headers = buildSignedHeaders(buildClerkPayload("user_tampered", "ekte@example.com"));
 
 		const response = await t.fetch(WEBHOOK_PATH, {
 			method: "POST",
 			headers,
-			body: clerkUserPayload("user_tampered", "angriper@example.com"),
+			body: buildClerkPayload("user_tampered", "angriper@example.com"),
 		});
 
 		expect(response.status).toBe(400);
@@ -70,11 +70,11 @@ describe("the application HTTP router", () => {
 
 	it("upserts the user from a correctly signed request", async () => {
 		const { t } = await setup();
-		const body = clerkUserPayload("user_signed", "signert@example.com");
+		const body = buildClerkPayload("user_signed", "signert@example.com");
 
 		const response = await t.fetch(WEBHOOK_PATH, {
 			method: "POST",
-			headers: signedHeaders(body),
+			headers: buildSignedHeaders(body),
 			body,
 		});
 
@@ -93,14 +93,14 @@ describe("the application HTTP router", () => {
 		async (synced) => {
 			const { t } = await setup();
 			const externalId = "user_deleted";
-			const body = clerkUserPayload(externalId, "sletta@example.com");
+			const body = buildClerkPayload(externalId, "sletta@example.com");
 			if (synced) {
-				await t.fetch(WEBHOOK_PATH, { method: "POST", headers: signedHeaders(body), body });
+				await t.fetch(WEBHOOK_PATH, { method: "POST", headers: buildSignedHeaders(body), body });
 			}
 			const deletion = JSON.stringify({ type: "user.deleted", data: { id: externalId } });
 			const response = await t.fetch(WEBHOOK_PATH, {
 				method: "POST",
-				headers: signedHeaders(deletion),
+				headers: buildSignedHeaders(deletion),
 				body: deletion,
 			});
 			expect(response.status).toBe(200);
@@ -110,7 +110,7 @@ describe("the application HTTP router", () => {
 					(
 						await t.fetch(WEBHOOK_PATH, {
 							method: "POST",
-							headers: signedHeaders(stale),
+							headers: buildSignedHeaders(stale),
 							body: stale,
 						})
 					).status,

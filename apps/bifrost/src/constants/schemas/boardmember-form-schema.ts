@@ -1,13 +1,13 @@
 import { ACCESS_RIGHTS } from "@workspace/shared/constants";
-import z from "zod/v4";
+import { termEndSchema } from "@workspace/shared/organization/term";
+import z from "zod";
 
-export const formSchema = z.object({
-	internalId: z.string(),
-	userId: z.string(),
-	role: z.string().min(2).max(100),
-	group: z.string().min(2).max(100),
-	positionEmail: z.optional(z.email()),
-	accessRole: z.enum(ACCESS_RIGHTS).optional(),
+export const boardMemberSchema = z.object({
+	userId: z.string().min(1, "Velg et medlem."),
+	position: z.string().min(1, "Velg et verv."),
+	group: z.string().trim().min(2, "Skriv hvilken gruppe.").max(100, "Høyst 100 tegn."),
+	role: z.enum(ACCESS_RIGHTS),
+	termEndsOn: termEndSchema,
 });
 
-export type boardMemberSchema = z.infer<typeof formSchema>;
+export type BoardMemberFormValues = z.infer<typeof boardMemberSchema>;

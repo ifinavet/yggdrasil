@@ -1,39 +1,24 @@
 import { type EmailId, vOnEmailEventArgs } from "@convex-dev/resend";
 import { vResultValidator, vWorkflowId } from "@convex-dev/workflow";
-import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
-import { feedbackTokenSchema } from "@workspace/shared/feedback";
-import { feedbackRoundAt } from "@workspace/shared/time";
+import { getFeedbackRoundTime } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import {
-	internalMutation,
-	internalQuery,
-	type MutationCtx,
-	type QueryCtx,
-} from "../../_generated/server";
-import { isLocalDevelopment } from "../../auth/local";
-import { recordReminderSent } from "../../events/reminders/delivery";
-import { feedbackSentText, reportSentText } from "../../events/slack/messages";
+import { markReminderSent } from "../../events/reminders/delivery";
+import { formatFeedbackSentText, reportSentText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
-import { hashLinkToken } from "../../lib/tokens";
-import { trackedEmail as feedbackResend } from "../../lib/trackedEmail";
-import { feedbackEmailContext } from "./emailContext";
+import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../../functions";
+import { trackedEmail } from "../../lib/trackedEmail";
+import { loadFeedbackEmailContext } from "./emailContext";
+import { queueFeedbackEmail } from "./queue";
 
-export { feedbackResend };
-
-export const FEEDBACK_REPLY_TO = EVENT_CONTACT_EMAIL;
-export const feedbackSender = {
-	from: `Navet <${INFO_EMAIL}>`,
-	replyTo: [FEEDBACK_REPLY_TO],
-};
 export const deliveryArgs = {
 	inviteId: v.id("feedbackInvites"),
 	generation: v.number(),
 	round: v.union(v.literal(0), v.literal(3), v.literal(7), v.literal(11)),
 };
 
-async function deliveryContext(
+async function loadDeliveryContext(
 	ctx: QueryCtx,
 	inviteId: Id<"feedbackInvites">,
 	generation: number,
@@ -58,7 +43,7 @@ async function deliveryContext(
 		campaign.retainedAt !== undefined
 	)
 		return null;
-	if (now < feedbackRoundAt(campaign.opensAt, round) || now >= campaign.closesAt) return null;
+	if (now < getFeedbackRoundTime(campaign.opensAt, round) || now >= campaign.closesAt) return null;
 	const event = await ctx.db.get(campaign.eventId);
 	if (!event) return null;
 	const response = await ctx.db
@@ -74,8 +59,8 @@ async function deliveryContext(
 export const prepareEmail = internalQuery({
 	args: { ...deliveryArgs, now: v.number() },
 	handler: async (ctx, { inviteId, generation, round, now }) => {
-		const context = await deliveryContext(ctx, inviteId, generation, round, now);
-		return context ? feedbackEmailContext(ctx, context.event, context.user) : null;
+		const context = await loadDeliveryContext(ctx, inviteId, generation, round, now);
+		return context ? loadFeedbackEmailContext(ctx, context.event, context.user) : null;
 	},
 });
 
@@ -88,8 +73,7 @@ export const enqueueEmail = internalMutation({
 		html: v.string(),
 	},
 	handler: async (ctx, args): Promise<string | null> => {
-		// Rendering runs in an action. Recheck eligibility here so a response or flag change during rendering wins.
-		const context = await deliveryContext(
+		const context = await loadDeliveryContext(
 			ctx,
 			args.inviteId,
 			args.generation,
@@ -104,38 +88,14 @@ export const enqueueEmail = internalMutation({
 			)
 			.unique();
 		if (existing) return existing.emailId;
-		const token = feedbackTokenSchema.parse(args.token);
-		const key = `feedback:${args.inviteId}:${args.round}`;
-		const emailId = isLocalDevelopment()
-			? `local:${key}`
-			: await feedbackResend.sendEmail(ctx, {
-					...feedbackSender,
-					to: context.user.email,
-					subject: args.subject,
-					html: args.html,
-					idempotencyKey: key,
-				});
-		const deliveryId = await ctx.db.insert("feedbackDeliveries", {
-			campaignId: context.campaign._id,
+		return await queueFeedbackEmail(ctx, {
+			campaign: context.campaign,
 			inviteId: args.inviteId,
 			round: args.round,
-			emailId,
-			queuedAt: Date.now(),
+			to: context.user.email,
+			idempotencyKey: `feedback:${args.inviteId}:${args.round}`,
+			email: args,
 		});
-		await ctx.db.insert("feedbackTokens", {
-			inviteId: args.inviteId,
-			deliveryId,
-			tokenHash: await hashLinkToken(token),
-		});
-		if (isLocalDevelopment())
-			await ctx.db.insert("feedbackLocalEmails", {
-				deliveryId,
-				to: context.user.email,
-				subject: args.subject,
-				html: args.html,
-				url: args.url,
-			});
-		return emailId;
 	},
 });
 
@@ -147,9 +107,9 @@ export async function cancelInvitationEmails(ctx: MutationCtx, inviteId: Id<"fee
 	for (const delivery of deliveries) {
 		if (delivery.emailId.startsWith("local:")) continue;
 		const emailId = delivery.emailId as EmailId;
-		const status = await feedbackResend.status(ctx, emailId);
+		const status = await trackedEmail.status(ctx, emailId);
 		if (status && (status.status === "waiting" || status.status === "queued"))
-			await feedbackResend.cancelEmail(ctx, emailId);
+			await trackedEmail.cancelEmail(ctx, emailId);
 	}
 }
 
@@ -233,7 +193,7 @@ export const onEmailEvent = internalMutation({
 			})
 		)
 			return;
-		if (await recordReminderSent(ctx, id, event.type)) return;
+		if (await markReminderSent(ctx, id, event.type)) return;
 		const delivery = await ctx.db
 			.query("feedbackDeliveries")
 			.withIndex("by_emailId", (index) => index.eq("emailId", id))
@@ -250,7 +210,7 @@ export const onEmailEvent = internalMutation({
 					ctx,
 					campaign.eventId,
 					`feedback-sent:${campaign._id}:${delivery.round}`,
-					feedbackSentText(delivery.round),
+					formatFeedbackSentText(delivery.round),
 				);
 		}
 		const outcome = deliveryOutcomes[event.type as keyof typeof deliveryOutcomes];
@@ -268,7 +228,6 @@ export const onEmailEvent = internalMutation({
 		} as const;
 		const field = statusFields[event.type as keyof typeof statusFields];
 		if (!field || invite[field]) return;
-		// Delivery callbacks can be repeated or arrive out of order. These flags only move to true.
 		await ctx.db.patch(invite._id, { [field]: true });
 		if (field === "bounced" || field === "complained")
 			await cancelInvitationEmails(ctx, invite._id);

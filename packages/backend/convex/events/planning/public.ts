@@ -1,29 +1,30 @@
 import { HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { PLANNING_CONFIRM_PATH } from "@workspace/shared/events/planning";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
 import { ConvexError, v } from "convex/values";
 import { components } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
+import { type MutationCtx, mutation } from "../../functions";
 import {
-	confirmationFields,
-	confirmationState,
-	validEmailToken,
+	buildConfirmationFields,
+	getConfirmationState,
+	isValidEmailToken,
 } from "../../lib/emailConfirmation";
 import { generateLinkToken, hashLinkToken } from "../../lib/tokens";
+import { findProduct } from "../../products/helpers";
 import { queueEmail } from "./delivery";
 import {
-	capacityLimit,
-	companyView,
-	eventSnapshot,
+	buildCompanyView,
+	buildPublicUrl,
+	findPlanningByToken,
+	getCapacityLimit,
+	getSender,
 	parseAnswers,
-	planningByToken,
-	publicUrl,
-	senderFor,
+	serializeEventSnapshot,
 } from "./helpers";
-import { notifyPlanning, planningResponseSummary } from "./notifications";
+import { formatPlanningResponse, notifyPlanning } from "./notifications";
 import { answers } from "./schema";
 
 const limiter = new RateLimiter(components.rateLimiter, {
@@ -33,19 +34,19 @@ const limiter = new RateLimiter(components.rateLimiter, {
 export const get = mutation({
 	args: { token: v.string() },
 	handler: async (ctx, { token }) => {
-		const context = await planningByToken(ctx, token);
+		const context = await findPlanningByToken(ctx, token);
 		if (!context || context.event.eventStart <= Date.now()) return null;
 		const { planning, event } = context;
-		const sender = await senderFor(ctx, event._id);
+		const sender = await getSender(ctx, event._id);
 		const latest = planning.latestSubmissionId
 			? await ctx.db.get(planning.latestSubmissionId)
 			: null;
 		return {
-			...(await companyView(ctx, planning)),
-			eventDate: osloToday(event.eventStart),
+			...(await buildCompanyView(ctx, planning)),
+			eventDate: getOsloDay(event.eventStart),
 			eventStart: event.eventStart,
 			answers: latest?.status === "ready" ? latest.answers : planning.answers,
-			capacityLimit: await capacityLimit(ctx, planning, event),
+			capacityLimit: await getCapacityLimit(ctx, planning),
 			revision: planning.revision,
 			contactEmail: planning.contactEmail,
 			organizerEmail: sender.mainEmail,
@@ -63,7 +64,7 @@ async function sendConfirmation(
 	const token = generateLinkToken();
 	await ctx.db.insert("eventPlanningConfirmations", {
 		submissionId: submission._id,
-		...(await confirmationFields(token, Date.now())),
+		...(await buildConfirmationFields(token, Date.now())),
 	});
 	await queueEmail(ctx, {
 		planningId: planning._id,
@@ -79,7 +80,7 @@ async function sendConfirmation(
 			subject: "Bekreft opplysningene til arrangementet",
 			text: `Hei ${planning.contactName}!\n\nBekreft opplysningene dere nettopp sendte inn for arrangementet med Navet. Lenken er gyldig i 24 timer.\n\nHvis dere ikke sendte inn opplysningene, kan dere se bort fra denne e-posten.\n\nMed vennlig hilsen\nNavet`,
 		},
-		url: publicUrl(PLANNING_CONFIRM_PATH, token),
+		url: buildPublicUrl(PLANNING_CONFIRM_PATH, token),
 	});
 }
 export const submit = mutation({
@@ -87,7 +88,7 @@ export const submit = mutation({
 	handler: async (ctx, { token, submissionId, revision, answers: input }) => {
 		if (!SUBMISSION_ID_PATTERN.test(submissionId))
 			throw new ConvexError("Last siden på nytt og prøv igjen.");
-		const context = await planningByToken(ctx, token);
+		const context = await findPlanningByToken(ctx, token);
 		if (!context || context.event.eventStart <= Date.now())
 			throw new ConvexError("Lenken er ikke gyldig lenger. Kontakt Navet for hjelp.");
 		const { planning, event } = context;
@@ -112,10 +113,11 @@ export const submit = mutation({
 			draft: parsed,
 			revision: 0,
 			status: "awaiting_email",
-			baseEvent: eventSnapshot(event),
-			eventDate: osloToday(event.eventStart),
+			baseEvent: serializeEventSnapshot(event),
+			eventDate: getOsloDay(event.eventStart),
 		});
-		const submission = (await ctx.db.get(id))!;
+		const submission = await ctx.db.get(id);
+		if (!submission) throw new Error("The submission was not saved.");
 		await sendConfirmation(ctx, planning, submission, event);
 		return { email: planning.contactEmail };
 	},
@@ -123,7 +125,7 @@ export const submit = mutation({
 export const resend = mutation({
 	args: { token: v.string(), submissionId: v.string() },
 	handler: async (ctx, { token, submissionId }) => {
-		const context = await planningByToken(ctx, token);
+		const context = await findPlanningByToken(ctx, token);
 		if (!context || context.event.eventStart <= Date.now())
 			throw new ConvexError("Lenken er ikke gyldig lenger.");
 		const submission = await ctx.db
@@ -144,13 +146,13 @@ export const resend = mutation({
 export const confirm = mutation({
 	args: { token: v.string() },
 	handler: async (ctx, { token }): Promise<{ state: "invalid" | "expired" | "confirmed" }> => {
-		if (!validEmailToken(token)) return { state: "invalid" };
+		if (!isValidEmailToken(token)) return { state: "invalid" };
 		const hash = await hashLinkToken(token);
 		const confirmation = await ctx.db
 			.query("eventPlanningConfirmations")
 			.withIndex("by_tokenHash", (q) => q.eq("tokenHash", hash))
 			.unique();
-		const state = confirmationState(confirmation, Date.now());
+		const state = getConfirmationState(confirmation, Date.now());
 		if (state !== "valid" || !confirmation)
 			return { state: state === "expired" ? "expired" : "invalid" };
 		const submission = await ctx.db.get(confirmation.submissionId);
@@ -164,7 +166,7 @@ export const confirm = mutation({
 			event.externalEvent ||
 			event.hostingCompany !== planning.companyId ||
 			event.eventStart <= Date.now() ||
-			osloToday(event.eventStart) !== submission.eventDate
+			getOsloDay(event.eventStart) !== submission.eventDate
 		)
 			return { state: "invalid" };
 		if (confirmation.usedAt) return { state: "confirmed" };
@@ -191,7 +193,11 @@ export const confirm = mutation({
 			ctx,
 			event,
 			`review:${submission._id}`,
-			planningResponseSummary(company?.name ?? "Bedriften", submission.answers),
+			formatPlanningResponse(
+				company?.name ?? "Bedriften",
+				submission.answers,
+				(await findProduct(ctx, { productId: submission.answers.requestedProductId }))?.name,
+			),
 			"review",
 		);
 		return { state: "confirmed" };

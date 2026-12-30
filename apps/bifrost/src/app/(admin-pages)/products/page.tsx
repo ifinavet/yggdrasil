@@ -1,19 +1,23 @@
 import { Button } from "@workspace/ui/components/button";
-import { Plus, Tags } from "lucide-react";
+import { ChartColumn, Plus, Tags } from "lucide-react";
 import Link from "next/link";
 import { PRODUCT_ROUTES } from "@/components/products/product-routes";
 import { ProductsBreadcrumb } from "@/components/products/products-breadcrumb";
 import { ProductsTable } from "@/components/products/products-table";
-import { ProductStats } from "@/components/products/stats/product-stats";
 
 export default function Products() {
 	return (
 		<>
 			<ProductsBreadcrumb />
-			<div className="mb-4 flex justify-end gap-2">
+			<div className="mb-4 flex flex-wrap justify-end gap-2">
 				<Button asChild variant="outline">
 					<Link href={PRODUCT_ROUTES.tag}>
 						<Tags className="size-4" /> Merk arrangementer
+					</Link>
+				</Button>
+				<Button asChild variant="outline">
+					<Link href="/insight?tab=inntekter">
+						<ChartColumn className="size-4" /> Inntekter i Innsikt
 					</Link>
 				</Button>
 				<Button asChild>
@@ -23,9 +27,6 @@ export default function Products() {
 				</Button>
 			</div>
 			<ProductsTable />
-			<div className="mt-10">
-				<ProductStats />
-			</div>
 		</>
 	);
 }

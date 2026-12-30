@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
+import type { TooltipValueType } from "recharts";
 
 import { cn } from "@workspace/ui/lib/utils";
 
-// Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
+
+type TooltipNameType = number | string;
 
 export type ChartConfig = {
 	[k in string]: {
@@ -55,7 +57,7 @@ function ChartContainer({
 				data-slot="chart"
 				data-chart={chartId}
 				className={cn(
-					"[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+					"[&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground! [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
 					className,
 				)}
 				{...props}
@@ -115,6 +117,7 @@ function ChartTooltipContent({
 	labelFormatter,
 	labelClassName,
 	formatter,
+	formatValue = (value) => value.toLocaleString(),
 	color,
 	nameKey,
 	labelKey,
@@ -123,9 +126,16 @@ function ChartTooltipContent({
 		hideLabel?: boolean;
 		hideIndicator?: boolean;
 		indicator?: "line" | "dot" | "dashed";
+		formatValue?: (value: TooltipValueType) => string;
 		nameKey?: string;
 		labelKey?: string;
-	}) {
+	} & Omit<
+		RechartsPrimitive.DefaultTooltipContentProps<
+			TooltipValueType,
+			TooltipNameType
+		>,
+		"accessibilityLayer"
+	>) {
 	const { config } = useChart();
 
 	const tooltipLabel = React.useMemo(() => {
@@ -138,7 +148,7 @@ function ChartTooltipContent({
 		const itemConfig = getPayloadConfigFromPayload(config, item, key);
 		const value =
 			!labelKey && typeof label === "string"
-				? config[label as keyof typeof config]?.label || label
+				? config[label]?.label || label
 				: itemConfig?.label;
 
 		if (labelFormatter) {
@@ -188,7 +198,7 @@ function ChartTooltipContent({
 
 						return (
 							<div
-								key={item.dataKey}
+								key={index}
 								className={cn(
 									"[&>svg]:text-muted-foreground flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5",
 									indicator === "dot" && "items-center",
@@ -224,7 +234,7 @@ function ChartTooltipContent({
 										)}
 										<div
 											className={cn(
-												"flex flex-1 justify-between leading-none",
+												"flex flex-1 justify-between gap-2 leading-none",
 												nestLabel ? "items-end" : "items-center",
 											)}
 										>
@@ -234,9 +244,9 @@ function ChartTooltipContent({
 													{itemConfig?.label || item.name}
 												</span>
 											</div>
-											{item.value && (
+											{item.value !== undefined && item.value !== null && (
 												<span className="text-foreground font-mono font-medium tabular-nums">
-													{item.value.toLocaleString()}
+													{formatValue(item.value)}
 												</span>
 											)}
 										</div>
@@ -259,7 +269,8 @@ function ChartLegendContent({
 	verticalAlign = "bottom",
 	nameKey,
 }: React.ComponentProps<"div"> &
-	Pick<RechartsPrimitive.LegendProps, "payload" | "verticalAlign"> & {
+	Pick<RechartsPrimitive.DefaultLegendContentProps, "payload"> & {
+		verticalAlign?: "top" | "middle" | "bottom";
 		hideIcon?: boolean;
 		nameKey?: string;
 	}) {
@@ -308,7 +319,6 @@ function ChartLegendContent({
 	);
 }
 
-// Helper to extract item config from a payload.
 function getPayloadConfigFromPayload(
 	config: ChartConfig,
 	payload: unknown,
@@ -331,7 +341,7 @@ function getPayloadConfigFromPayload(
 		key in payload &&
 		typeof payload[key as keyof typeof payload] === "string"
 	) {
-		configLabelKey = payload[key as keyof typeof payload] as string;
+		configLabelKey = payload[key as keyof typeof payload];
 	} else if (
 		payloadPayload &&
 		key in payloadPayload &&
@@ -339,12 +349,12 @@ function getPayloadConfigFromPayload(
 	) {
 		configLabelKey = payloadPayload[
 			key as keyof typeof payloadPayload
-		] as string;
+		];
 	}
 
 	return configLabelKey in config
 		? config[configLabelKey]
-		: config[key as keyof typeof config];
+		: config[key];
 }
 
 export {

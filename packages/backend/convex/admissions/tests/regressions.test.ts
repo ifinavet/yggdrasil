@@ -1,19 +1,20 @@
-import { localWindow } from "@workspace/shared/time";
+import { buildLocalWindow, getDayTerm, getOsloDay } from "@workspace/shared/time";
 import { afterEach, expect, it, vi } from "vitest";
 import {
-	applicationFields,
-	firstAdmissionOperation,
+	buildApplicationFields,
+	buildInterviewFields,
+	buildPeriodFields,
+	findAdmissionOperation,
+	findApplicationInterview,
 	insertInternalGroup,
 	insertInterview,
-	interviewFields,
-	interviewForApplication,
-	periodFields,
 } from "../../../test/admissions-fixtures";
 import {
+	findFirstOperation,
+	findOperationByKey,
 	finishOperation,
-	firstOperation,
-	operationArgs,
-	operationByKey,
+	loadOperationArgs,
+	loadPeriodOperations,
 	stageOperation,
 } from "../../../test/admissions-workflow";
 import {
@@ -26,7 +27,7 @@ import {
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { listOperations } from "../delivery/workflow";
+import { listActiveOperations } from "../delivery/workflow";
 
 const DAY = 86400000;
 const MINUTE = 60000;
@@ -42,22 +43,22 @@ async function withFixedDate<T>(isoDate: string, run: () => Promise<T>) {
 	}
 }
 
-function osloAt(day: string, hour: number, minute: number) {
+function parseOsloTime(day: string, hour: number, minute: number) {
 	const utcNoon = Date.parse(`${day}T12:00:00Z`);
-	const localNoon = localWindow(utcNoon, 0, TIME_ZONE).start;
+	const localNoon = buildLocalWindow(utcNoon, 0, TIME_ZONE).start;
 	const offset = localNoon - 12 * 60;
 	return utcNoon + (hour * 60 + minute - 12 * 60 - offset) * MINUTE;
 }
 
-async function scheduleFixture(
+async function createScheduleFixture(
 	hour: number,
 	minute: number,
 	availability: { day: string; start: number; end: number }[],
 ) {
-	const value = await periodApplicationFixture();
+	const value = await createPeriodApplication();
 	const { now, periodId, applicationId } = value;
-	const day = localWindow(now + 4 * DAY, 0, TIME_ZONE).day;
-	const startAt = osloAt(day, hour, minute);
+	const day = buildLocalWindow(now + 4 * DAY, 0, TIME_ZONE).day;
+	const startAt = parseOsloTime(day, hour, minute);
 	await value.t.run((ctx) => ctx.db.patch(applicationId, { availability }));
 	const scheduleArgs = {
 		applicationId,
@@ -79,7 +80,7 @@ async function setAvailability(
 	);
 }
 
-async function insertCancelledInterview(value: Awaited<ReturnType<typeof scheduleFixture>>) {
+async function insertCancelledInterview(value: Awaited<ReturnType<typeof createScheduleFixture>>) {
 	return await insertInterview(value.t, value.periodId, value.applicationId, {
 		startAt: value.startAt,
 		endAt: value.startAt + 15 * MINUTE,
@@ -90,7 +91,7 @@ async function insertCancelledInterview(value: Awaited<ReturnType<typeof schedul
 }
 
 async function addInterviewerPair(
-	value: Awaited<ReturnType<typeof scheduleFixture>>,
+	value: Awaited<ReturnType<typeof createScheduleFixture>>,
 	thirdEmail: string,
 	fourthEmail: string,
 ) {
@@ -110,8 +111,8 @@ async function addInterviewerPair(
 	return { third, fourth };
 }
 
-async function periodApplicationFixture() {
-	const value = await fixture();
+async function createPeriodApplication() {
+	const value = await createAdmissionUsers();
 	const now = Date.now();
 	const periodId = await createPeriod(
 		value.admin,
@@ -120,7 +121,7 @@ async function periodApplicationFixture() {
 		value.otherInterviewer,
 	);
 	const applicationId = await value.t.run((ctx) =>
-		ctx.db.insert("admissionApplications", applicationFields(periodId, value.applicant._id)),
+		ctx.db.insert("admissionApplications", buildApplicationFields(periodId, value.applicant._id)),
 	);
 	return { ...value, now, periodId, applicationId };
 }
@@ -129,7 +130,7 @@ afterEach(() => {
 	delete process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL;
 });
 
-async function fixture() {
+async function createAdmissionUsers() {
 	const { t } = await setup();
 	const admin = await insertUser(t, "admin@ifinavet.no");
 	await grantRole(t, admin._id, "admin");
@@ -150,14 +151,15 @@ async function fixture() {
 }
 
 async function createPeriod(
-	admin: Awaited<ReturnType<typeof fixture>>["admin"],
+	admin: Awaited<ReturnType<typeof createAdmissionUsers>>["admin"],
 	start: number,
-	interviewers: Awaited<ReturnType<typeof fixture>>["interviewer"][],
-	otherInterviewer: Awaited<ReturnType<typeof fixture>>["otherInterviewer"],
+	interviewers: Awaited<ReturnType<typeof createAdmissionUsers>>["interviewer"][],
+	otherInterviewer: Awaited<ReturnType<typeof createAdmissionUsers>>["otherInterviewer"],
 ) {
 	return await admin.mutation(api.admissions.mutations.createPeriod, {
+		semester: getDayTerm(getOsloDay(Date.now())),
 		applicationStartAt: start,
-		applicationEndAt: start + DAY,
+		applicationEndAt: start + DAY + 60 * 60 * 1000,
 		interviewStartAt: start + 2 * DAY,
 		interviewEndAt: start + 9 * DAY,
 		interviewers: [
@@ -168,7 +170,7 @@ async function createPeriod(
 }
 
 it("opens a future period when its application window starts", async () => {
-	const { admin, interviewer, otherInterviewer } = await fixture();
+	const { admin, interviewer, otherInterviewer } = await createAdmissionUsers();
 	const now = Date.now();
 	const periodId = await createPeriod(admin, now + DAY, [interviewer], otherInterviewer);
 	expect(await admin.query(api.admissions.queries.adminOverview, { periodId })).toMatchObject({
@@ -178,7 +180,7 @@ it("opens a future period when its application window starts", async () => {
 
 it("keeps a published interview reminder current after unrelated period settings change", async () => {
 	const { t, admin, interviewer, otherInterviewer, now, periodId, applicationId } =
-		await periodApplicationFixture();
+		await createPeriodApplication();
 	const interviewId = await insertInterview(t, periodId, applicationId, {
 		startAt: now + 5 * DAY,
 		endAt: now + 5 * DAY + 15 * 60000,
@@ -206,20 +208,22 @@ it("keeps a published interview reminder current after unrelated period settings
 		settings: { room: "Alfa" },
 	});
 	await expect(
-		t.query(internal.admissions.internal.operationIsCurrent, {
-			operation: await operationArgs(t, "reminder-current"),
+		t.query(internal.admissions.internal.isOperationCurrent, {
+			operation: await loadOperationArgs(t, "reminder-current"),
 		}),
 	).resolves.toBe(true);
 });
 
 it("cleans future and past calendar events on close without sending cancellation mail for past interviews", async () => {
-	const { t, admin, applicant, interviewer, otherInterviewer } = await fixture();
+	const { t, admin, applicant, interviewer, otherInterviewer } = await createAdmissionUsers();
 	const now = Date.now();
 	const periodId = await createPeriod(admin, now - DAY, [interviewer], otherInterviewer);
 	const applicationIds = await t.run(async (ctx) => {
 		const ids = [];
 		for (const userId of [applicant._id, applicant._id]) {
-			ids.push(await ctx.db.insert("admissionApplications", applicationFields(periodId, userId)));
+			ids.push(
+				await ctx.db.insert("admissionApplications", buildApplicationFields(periodId, userId)),
+			);
 		}
 		return ids;
 	});
@@ -228,7 +232,7 @@ it("cleans future and past calendar events on close without sending cancellation
 			const startAt = now + (index === 0 ? DAY : -DAY);
 			await ctx.db.insert(
 				"admissionInterviews",
-				interviewFields(periodId, applicationId, {
+				buildInterviewFields(periodId, applicationId, {
 					startAt: startAt,
 					endAt: startAt + 15 * 60000,
 					interviewerIds: [interviewer._id, otherInterviewer._id],
@@ -242,8 +246,11 @@ it("cleans future and past calendar events on close without sending cancellation
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
+		expectedCounts: { undecided: 2, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
-	const cancellations = await t.run((ctx) => listOperations(ctx, periodId));
+	const cancellations = await t.run((ctx) => loadPeriodOperations(ctx, periodId));
 	expect(cancellations.filter((job) => job.kind === "cancel_interview")).toHaveLength(2);
 	const cancellationNotices = cancellations
 		.filter((job) => job.kind === "cancel_interview")
@@ -254,7 +261,7 @@ it("cleans future and past calendar events on close without sending cancellation
 
 it("closes an in-flight publish with calendar cleanup without notifying the applicant", async () => {
 	const { t, admin, interviewer, otherInterviewer, now, periodId, applicationId } =
-		await periodApplicationFixture();
+		await createPeriodApplication();
 	const interviewId = await insertInterview(t, periodId, applicationId, {
 		startAt: now + DAY,
 		endAt: now + DAY + 15 * MINUTE,
@@ -275,28 +282,31 @@ it("closes an in-flight publish with calendar cleanup without notifying the appl
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
+		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cleanup = await t.run((ctx) =>
-		operationByKey(ctx, `close:${periodId}:cancel:${interviewId}`),
+		findOperationByKey(ctx, `close:${periodId}:cancel:${interviewId}`),
 	);
 	expect(cleanup).toMatchObject({ kind: "cancel_interview", notifyApplicant: false });
 
 	await finishOperation(t, cleanup?.idempotencyKey ?? "");
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
 	await finishOperation(t, "publish-in-flight-close");
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
 		kind: "archive_channel",
 		state: "inProgress",
 	});
 });
 
 it("retention cleanup cancels an in-flight publish even before an event id is saved", async () => {
-	const { t, applicant, interviewer, otherInterviewer } = await fixture();
+	const { t, applicant, interviewer, otherInterviewer } = await createAdmissionUsers();
 	const now = Date.now();
 	const periodId = await t.run(async (ctx) => {
 		const id = await ctx.db.insert(
 			"admissionPeriods",
-			periodFields(interviewer._id, {
+			buildPeriodFields(interviewer._id, {
 				title: "Retention test",
 				applicationStartAt: now - 2 * DAY,
 				applicationEndAt: now - DAY,
@@ -313,11 +323,11 @@ it("retention cleanup cancels an in-flight publish even before an event id is sa
 		);
 		const applicationId = await ctx.db.insert(
 			"admissionApplications",
-			applicationFields(id, applicant._id),
+			buildApplicationFields(id, applicant._id),
 		);
 		const interviewId = await ctx.db.insert(
 			"admissionInterviews",
-			interviewFields(id, applicationId, {
+			buildInterviewFields(id, applicationId, {
 				startAt: now + DAY,
 				endAt: now + DAY + 15 * MINUTE,
 				interviewerIds: [interviewer._id, otherInterviewer._id],
@@ -336,13 +346,13 @@ it("retention cleanup cancels an in-flight publish even before an event id is sa
 		return id;
 	});
 	await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId });
-	const cleanup = await t.run((ctx) => firstOperation(ctx, periodId, "cancel_interview"));
+	const cleanup = await t.run((ctx) => findFirstOperation(ctx, periodId, "cancel_interview"));
 	expect(cleanup).toMatchObject({ kind: "cancel_interview", notifyApplicant: false });
 });
 
 it("archives only after cancellation cleanup and purges only after archive succeeds", async () => {
 	const { t, admin, interviewer, otherInterviewer, now, periodId, applicationId } =
-		await periodApplicationFixture();
+		await createPeriodApplication();
 	const interviewId = await insertInterview(t, periodId, applicationId, {
 		startAt: now + DAY,
 		endAt: now + DAY + 15 * 60000,
@@ -354,25 +364,31 @@ it("archives only after cancellation cleanup and purges only after archive succe
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
+		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cancellationKey = `close:${periodId}:cancel:${interviewId}`;
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 
 	await finishOperation(t, cancellationKey);
-	const jobs = await t.run((ctx) => listOperations(ctx, periodId));
+	const jobs = await t.run((ctx) => loadPeriodOperations(ctx, periodId));
 	const archive = jobs.find((job) => job.kind === "archive_channel");
 	expect(archive).toBeDefined();
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 	if (!archive) throw new Error("Archive job was not queued");
 
 	await finishOperation(t, archive.idempotencyKey);
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 });
 
 it("finds pending cleanup beyond 200 completed workflows and purges in bounded batches", async () => {
 	const { t, admin, interviewer, otherInterviewer, now, periodId, applicationId } =
-		await periodApplicationFixture();
+		await createPeriodApplication();
 	const interviewId = await t.run(async (ctx) => {
 		for (let index = 0; index < 205; index++)
 			await stageOperation(ctx, {
@@ -385,7 +401,7 @@ it("finds pending cleanup beyond 200 completed workflows and purges in bounded b
 			});
 		const id = await ctx.db.insert(
 			"admissionInterviews",
-			interviewFields(periodId, applicationId, {
+			buildInterviewFields(periodId, applicationId, {
 				startAt: now + DAY,
 				endAt: now + DAY + 15 * 60000,
 				interviewerIds: [interviewer._id, otherInterviewer._id],
@@ -396,38 +412,52 @@ it("finds pending cleanup beyond 200 completed workflows and purges in bounded b
 		);
 		return id;
 	});
-	expect(await t.run((ctx) => listOperations(ctx, periodId, true))).toEqual([]);
+	expect(await t.run((ctx) => listActiveOperations(ctx, periodId))).toEqual([]);
 
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
+		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cancellationKey = `close:${periodId}:cancel:${interviewId}`;
-	const archiveBeforeCancellation = await t.run((ctx) =>
-		operationByKey(ctx, `close-archive:${periodId}`),
+	const earlyArchiveOperation = await t.run((ctx) =>
+		findOperationByKey(ctx, `close-archive:${periodId}`),
 	);
-	expect(archiveBeforeCancellation).toBeNull();
+	expect(earlyArchiveOperation).toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 
 	await finishOperation(t, cancellationKey);
-	const archive = await t.run((ctx) => operationByKey(ctx, `close-archive:${periodId}`));
+	const archive = await t.run((ctx) => findOperationByKey(ctx, `close-archive:${periodId}`));
 	expect(archive?.kind).toBe("archive_channel");
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 	if (!archive) throw new Error("Archive job was not queued");
 
 	await finishOperation(t, archive.idempotencyKey);
-	expect(await t.run((ctx) => ctx.db.get(periodId))).not.toBeNull();
+	expect((await t.run((ctx) => ctx.db.get(periodId)))?.deletedAt).toBeUndefined();
 	for (let batch = 0; batch < 5; batch++) {
-		if (!(await t.run((ctx) => ctx.db.get(periodId)))) break;
+		if ((await t.run((ctx) => ctx.db.get(periodId)))?.deletedAt !== undefined) break;
 		await t.mutation(internal.admissions.internal.purgeBatch, { periodId });
 	}
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 }, 20_000);
 
+it("leaves a period open when its retention job runs before retention", async () => {
+	const { t, periodId } = await createPeriodApplication();
+	expect(await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId })).toBe(
+		false,
+	);
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({ status: "open" });
+});
+
 it("waits for retention calendar cleanup before queueing the archive job", async () => {
 	const { t, interviewer, otherInterviewer, now, periodId, applicationId } =
-		await periodApplicationFixture();
+		await createPeriodApplication();
 	const interviewId = await insertInterview(t, periodId, applicationId, {
 		startAt: now + DAY,
 		endAt: now + DAY + 15 * 60000,
@@ -436,24 +466,25 @@ it("waits for retention calendar cleanup before queueing the archive job", async
 		publishedAt: now,
 		revision: 2,
 	});
+	await t.run((ctx) => ctx.db.patch(periodId, { retentionAt: now - 1 }));
 	await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId });
 	const archiveKey = `close-archive:${periodId}`;
-	const archiveBeforeCancel = await t.run((ctx) => operationByKey(ctx, archiveKey));
-	expect(archiveBeforeCancel).toBeNull();
-	const cancelJob = await t.run((ctx) => firstOperation(ctx, periodId, "cancel_interview"));
-	expect(cancelJob).toMatchObject({ interviewId, state: "inProgress", notifyApplicant: true });
+	const earlyArchiveOperation = await t.run((ctx) => findOperationByKey(ctx, archiveKey));
+	expect(earlyArchiveOperation).toBeNull();
+	const cancelJob = await t.run((ctx) => findFirstOperation(ctx, periodId, "cancel_interview"));
+	expect(cancelJob).toMatchObject({ interviewId, state: "inProgress", notifyApplicant: false });
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 	if (!cancelJob) throw new Error("Calendar cleanup job was not queued");
 
 	await finishOperation(t, cancelJob.idempotencyKey);
-	expect(await t.run((ctx) => operationByKey(ctx, archiveKey))).toMatchObject({
+	expect(await t.run((ctx) => findOperationByKey(ctx, archiveKey))).toMatchObject({
 		kind: "archive_channel",
 		state: "inProgress",
 	});
 });
 
 it("requires exactly two interviewers in both manual and generated schedules", async () => {
-	const value = await scheduleFixture(10, 0, [{ day: "2026-10-08", start: 590, end: 630 }]);
+	const value = await createScheduleFixture(10, 0, [{ day: "2026-10-08", start: 590, end: 630 }]);
 	const third = await insertUser(value.t, "third@ifinavet.no");
 	await grantRole(value.t, third._id, "internal");
 	await value.admin.mutation(api.admissions.board.updateSettings, {
@@ -466,12 +497,12 @@ it("requires exactly two interviewers in both manual and generated schedules", a
 			{ userId: third._id, selectedCalendarIds: [] },
 		],
 	});
-	const tooMany = [value.interviewer._id, value.otherInterviewer._id, third._id];
+	const excessInterviewerIds = [value.interviewer._id, value.otherInterviewer._id, third._id];
 	await expect(
 		value.admin.mutation(api.admissions.mutations.scheduleInterview, {
 			...value.scheduleArgs,
 			expectedPeriodRevision: 2,
-			interviewerIds: tooMany,
+			interviewerIds: excessInterviewerIds,
 		}),
 	).rejects.toThrow(/to ulike intervjuere/);
 	await expect(
@@ -482,7 +513,7 @@ it("requires exactly two interviewers in both manual and generated schedules", a
 				{
 					applicationId: value.applicationId,
 					startAt: value.startAt,
-					interviewerIds: tooMany,
+					interviewerIds: excessInterviewerIds,
 					room: "Beta",
 				},
 			],
@@ -491,9 +522,9 @@ it("requires exactly two interviewers in both manual and generated schedules", a
 });
 
 it("uses the same 12:00 to 12:30 lunch block as the shared scheduler", async () => {
-	const value = await scheduleFixture(12, 15, []);
+	const value = await createScheduleFixture(12, 15, []);
 	const day = value.day;
-	const startAt = osloAt(day, 12, 15);
+	const startAt = parseOsloTime(day, 12, 15);
 	const availability = [
 		{ day, start: 735, end: 750 },
 		{ day, start: 750, end: 770 },
@@ -508,13 +539,13 @@ it("uses the same 12:00 to 12:30 lunch block as the shared scheduler", async () 
 	await expect(
 		value.admin.mutation(api.admissions.mutations.scheduleInterview, {
 			...value.scheduleArgs,
-			startAt: osloAt(day, 12, 30),
+			startAt: parseOsloTime(day, 12, 30),
 		}),
 	).resolves.toMatchObject({ revision: 2 });
 });
 
 it("covers applicant availability across adjacent windows in manual and generated schedules", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const day = value.day;
 	const availability = [
 		{ day, start: 600, end: 605 },
@@ -524,11 +555,11 @@ it("covers applicant availability across adjacent windows in manual and generate
 	await expect(
 		value.admin.mutation(api.admissions.mutations.scheduleInterview, {
 			...value.scheduleArgs,
-			startAt: osloAt(day, 10, 0),
+			startAt: parseOsloTime(day, 10, 0),
 		}),
 	).resolves.toMatchObject({ revision: 2 });
 
-	const generated = await scheduleFixture(10, 0, availability);
+	const generated = await createScheduleFixture(10, 0, availability);
 	await expect(
 		generated.t.mutation(internal.admissions.interviews.schedule.saveSchedule, {
 			periodId: generated.periodId,
@@ -536,7 +567,7 @@ it("covers applicant availability across adjacent windows in manual and generate
 			assignments: [
 				{
 					applicationId: generated.applicationId,
-					startAt: osloAt(generated.day, 10, 0),
+					startAt: parseOsloTime(generated.day, 10, 0),
 					interviewerIds: [generated.interviewer._id, generated.otherInterviewer._id],
 					room: "Beta",
 				},
@@ -546,7 +577,7 @@ it("covers applicant availability across adjacent windows in manual and generate
 });
 
 it("requires explicit admin confirmation to manually schedule outside applicant availability", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const args = value.scheduleArgs;
 	await expect(
 		value.admin.mutation(api.admissions.mutations.scheduleInterview, args),
@@ -555,12 +586,12 @@ it("requires explicit admin confirmation to manually schedule outside applicant 
 		...args,
 		candidateConfirmedOutsideForm: true,
 	});
-	const interview = await interviewForApplication(value.t, value.applicationId);
+	const interview = await findApplicationInterview(value.t, value.applicationId);
 	expect(interview?.candidateConfirmedOutsideForm).toBe(true);
 });
 
 it("derives manual interview calendars from the period's interviewer selections", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	await setAvailability(value.t, value.applicationId, value.day);
 	await value.admin.mutation(api.admissions.board.updateSettings, {
 		settings: {},
@@ -587,15 +618,15 @@ it("derives manual interview calendars from the period's interviewer selections"
 		expectedPeriodRevision: 2,
 		...args,
 	});
-	const interview = await interviewForApplication(value.t, value.applicationId);
+	const interview = await findApplicationInterview(value.t, value.applicationId);
 	expect(interview?.selectedCalendarIds).toEqual(["primary"]);
 });
 
 it("keeps a published interview unchanged during generated replanning", async () => {
 	await withFixedDate("2026-01-05T07:00:00.000Z", async () => {
-		const value = await scheduleFixture(10, 0, []);
-		const nearDay = localWindow(Date.now() + DAY, 0, TIME_ZONE).day;
-		const startAt = osloAt(nearDay, 10, 0);
+		const value = await createScheduleFixture(10, 0, []);
+		const nearDay = buildLocalWindow(Date.now() + DAY, 0, TIME_ZONE).day;
+		const startAt = parseOsloTime(nearDay, 10, 0);
 		await setAvailability(value.t, value.applicationId, nearDay);
 		const endAt = startAt + 15 * MINUTE;
 		await insertInterview(value.t, value.periodId, value.applicationId, {
@@ -622,7 +653,7 @@ it("keeps a published interview unchanged during generated replanning", async ()
 				},
 			],
 		});
-		const saved = await interviewForApplication(value.t, value.applicationId);
+		const saved = await findApplicationInterview(value.t, value.applicationId);
 		expect(saved).toMatchObject({
 			publishedAt: expect.any(Number),
 			calendarEventId: "published-event",
@@ -631,7 +662,7 @@ it("keeps a published interview unchanged during generated replanning", async ()
 });
 
 it("allows admins to cancel published applicant interviews and preserves notice intent", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const interviewId = await insertInterview(value.t, value.periodId, value.applicationId, {
 		startAt: value.startAt,
 		endAt: value.startAt + 15 * MINUTE,
@@ -643,6 +674,7 @@ it("allows admins to cancel published applicant interviews and preserves notice 
 		applicationId: value.applicationId,
 		expectedRevision: 1,
 		idempotencyKey: "board-cancel-test",
+		recipient: "candidate@uio.no",
 	};
 	await expect(
 		value.t.mutation(api.admissions.mutations.cancelInterviewByBoard, args),
@@ -650,14 +682,14 @@ it("allows admins to cancel published applicant interviews and preserves notice 
 	await value.admin.mutation(api.admissions.mutations.cancelInterviewByBoard, args);
 	const result = await value.t.run(async (ctx) => ({
 		interview: await ctx.db.get(interviewId),
-		job: await operationByKey(ctx, args.idempotencyKey),
+		job: await findOperationByKey(ctx, args.idempotencyKey),
 	}));
 	expect(result.interview?.status).toBe("cancelled");
 	expect(result.job?.notifyApplicant).toBe(true);
 });
 
 it("rejects overlapping interviews that use the same room even with different interviewers", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const { third, fourth } = await addInterviewerPair(
 		value,
 		"third@ifinavet.no",
@@ -668,7 +700,7 @@ it("rejects overlapping interviews that use the same room even with different in
 	const secondApplicationId = await value.t.run((ctx) =>
 		ctx.db.insert(
 			"admissionApplications",
-			applicationFields(value.periodId, secondApplicant._id, {
+			buildApplicationFields(value.periodId, secondApplicant._id, {
 				availability: [{ day: value.day, start: 600, end: 620 }],
 			}),
 		),
@@ -697,7 +729,7 @@ it("rejects overlapping interviews that use the same room even with different in
 });
 
 it("rejects generated assignments that double-book a room", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const { third, fourth } = await addInterviewerPair(
 		value,
 		"third-plan@ifinavet.no",
@@ -708,7 +740,7 @@ it("rejects generated assignments that double-book a room", async () => {
 	const secondApplicationId = await value.t.run((ctx) =>
 		ctx.db.insert(
 			"admissionApplications",
-			applicationFields(value.periodId, secondApplicant._id, {
+			buildApplicationFields(value.periodId, secondApplicant._id, {
 				availability: [{ day: value.day, start: 600, end: 620 }],
 			}),
 		),
@@ -738,7 +770,7 @@ it("rejects generated assignments that double-book a room", async () => {
 });
 
 it("requires explicit candidate agreement before manually rebooking a cancelled interview", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	await setAvailability(value.t, value.applicationId, value.day);
 	await insertCancelledInterview(value);
 	const args = value.scheduleArgs;
@@ -749,12 +781,12 @@ it("requires explicit candidate agreement before manually rebooking a cancelled 
 		...args,
 		candidateConfirmedOutsideForm: true,
 	});
-	const interview = await interviewForApplication(value.t, value.applicationId);
+	const interview = await findApplicationInterview(value.t, value.applicationId);
 	expect(interview).toMatchObject({ status: "scheduled", candidateConfirmedOutsideForm: true });
 });
 
 it("does not let generated plans resurrect a cancelled interview", async () => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	await setAvailability(value.t, value.applicationId, value.day);
 	await insertCancelledInterview(value);
 	await expect(
@@ -775,9 +807,9 @@ it("does not let generated plans resurrect a cancelled interview", async () => {
 
 it("requires two days of notice for a new manual interview", async () => {
 	await withFixedDate("2026-01-05T07:00:00.000Z", async () => {
-		const value = await scheduleFixture(10, 0, []);
-		const nearDay = localWindow(Date.now() + DAY, 0, TIME_ZONE).day;
-		const startAt = osloAt(nearDay, 10, 0);
+		const value = await createScheduleFixture(10, 0, []);
+		const nearDay = buildLocalWindow(Date.now() + DAY, 0, TIME_ZONE).day;
+		const startAt = parseOsloTime(nearDay, 10, 0);
 		await setAvailability(value.t, value.applicationId, nearDay);
 		await expect(
 			value.admin.mutation(api.admissions.mutations.scheduleInterview, {
@@ -789,9 +821,9 @@ it("requires two days of notice for a new manual interview", async () => {
 });
 
 it("requires two days of notice for generated assignments", async () => {
-	const value = await scheduleFixture(10, 0, []);
-	const nearDay = localWindow(Date.now() + DAY, 0, TIME_ZONE).day;
-	const startAt = osloAt(nearDay, 10, 0);
+	const value = await createScheduleFixture(10, 0, []);
+	const nearDay = buildLocalWindow(Date.now() + DAY, 0, TIME_ZONE).day;
+	const startAt = parseOsloTime(nearDay, 10, 0);
 	await setAvailability(value.t, value.applicationId, nearDay);
 	await expect(
 		value.t.mutation(internal.admissions.interviews.schedule.saveSchedule, {
@@ -811,11 +843,11 @@ it("requires two days of notice for generated assignments", async () => {
 
 it("rejects invalid reviewed account details before sending an accepted offer", async () => {
 	process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL = "admin@ifinavet.no";
-	const { t, admin, applicant, interviewer, otherInterviewer } = await fixture();
+	const { t, admin, applicant, interviewer, otherInterviewer } = await createAdmissionUsers();
 	const periodId = await createPeriod(admin, Date.now() - DAY, [interviewer], otherInterviewer);
 	const reviewedGroupId = await insertInternalGroup(t, "Bedrift");
 	const applicationId = await t.run((ctx) =>
-		ctx.db.insert("admissionApplications", applicationFields(periodId, applicant._id)),
+		ctx.db.insert("admissionApplications", buildApplicationFields(periodId, applicant._id)),
 	);
 	await expect(
 		admin.mutation(api.admissions.mutations.setDecision, {
@@ -829,7 +861,7 @@ it("rejects invalid reviewed account details before sending an accepted offer", 
 });
 
 it("persists expired offer status instead of rolling it back when a candidate responds late", async () => {
-	const value = await fixture();
+	const value = await createAdmissionUsers();
 	const periodId = await createPeriod(
 		value.admin,
 		Date.now() - DAY,
@@ -840,7 +872,7 @@ it("persists expired offer status instead of rolling it back when a candidate re
 	const applicationId = await value.t.run((ctx) =>
 		ctx.db.insert(
 			"admissionApplications",
-			applicationFields(periodId, value.applicant._id, {
+			buildApplicationFields(periodId, value.applicant._id, {
 				decisionRevision: 2,
 				decision: "accepted",
 				decisionSentAt: now - DAY,
@@ -875,11 +907,11 @@ it("schedules offer expiration when an accepted decision email is delivered", as
 	try {
 		const now = Date.now();
 		vi.setSystemTime(now);
-		const value = await fixture();
+		const value = await createAdmissionUsers();
 		const periodId = await value.t.run((ctx) =>
 			ctx.db.insert(
 				"admissionPeriods",
-				periodFields(value.adminId, {
+				buildPeriodFields(value.adminId, {
 					title: "Offer expiry test",
 					applicationStartAt: now - 2 * DAY,
 					applicationEndAt: now - DAY,
@@ -897,7 +929,7 @@ it("schedules offer expiration when an accepted decision email is delivered", as
 		const applicationId = await value.t.run((ctx) =>
 			ctx.db.insert(
 				"admissionApplications",
-				applicationFields(periodId, value.applicant._id, {
+				buildApplicationFields(periodId, value.applicant._id, {
 					decisionRevision: 3,
 					decision: "accepted",
 					decisionQueuedAt: now,
@@ -921,7 +953,8 @@ it("schedules offer expiration when an accepted decision email is delivered", as
 			offerStatus: "pending",
 			offerDeadline: now + 1_000,
 		});
-		await value.t.finishAllScheduledFunctions(vi.runAllTimers);
+		vi.advanceTimersByTime(1_000);
+		await value.t.finishInProgressScheduledFunctions();
 		expect(await value.t.run((ctx) => ctx.db.get(applicationId))).toMatchObject({
 			offerStatus: "expired",
 		});
@@ -932,12 +965,12 @@ it("schedules offer expiration when an accepted decision email is delivered", as
 
 it("cleans a failed calendar publish before archiving even without a saved event id", async () => {
 	const { t, admin, interviewer, otherInterviewer, now, periodId, applicationId } =
-		await periodApplicationFixture();
+		await createPeriodApplication();
 	const interviewId = await t.run(async (ctx) => {
 		await ctx.db.patch(periodId, { status: "published" });
 		const id = await ctx.db.insert(
 			"admissionInterviews",
-			interviewFields(periodId, applicationId, {
+			buildInterviewFields(periodId, applicationId, {
 				startAt: now + DAY,
 				endAt: now + DAY + 15 * MINUTE,
 				interviewerIds: [interviewer._id, otherInterviewer._id],
@@ -959,14 +992,17 @@ it("cleans a failed calendar publish before archiving even without a saved event
 	expect(interview?.calendarEventId).toBeUndefined();
 	expect(interview?.publishedAt).toBeUndefined();
 	expect(
-		await t.run((ctx) => operationByKey(ctx, "publish-failed-before-recording")),
+		await t.run((ctx) => findOperationByKey(ctx, "publish-failed-before-recording")),
 	).toMatchObject({ state: "failed" });
 	await admin.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
 		force: true,
+		expectedReview: (await admin.query(api.admissions.queries.adminOverview, { periodId }))
+			?.closeReview,
+		expectedCounts: { undecided: 1, pendingOffers: 0, futureInterviews: 1, unsentDecisions: 0 },
 	});
 	const cleanup = await t.run((ctx) =>
-		operationByKey(ctx, `close:${periodId}:cancel:${interviewId}`),
+		findOperationByKey(ctx, `close:${periodId}:cancel:${interviewId}`),
 	);
 	expect(cleanup).toMatchObject({
 		kind: "cancel_interview",
@@ -974,16 +1010,16 @@ it("cleans a failed calendar publish before archiving even without a saved event
 		notifyApplicant: false,
 		state: "inProgress",
 	});
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(interviewId))).not.toBeNull();
 	await finishOperation(t, `close:${periodId}:cancel:${interviewId}`);
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
 		state: "inProgress",
 	});
 });
 
 async function saveScheduleProposal(
-	value: Awaited<ReturnType<typeof scheduleFixture>>,
+	value: Awaited<ReturnType<typeof createScheduleFixture>>,
 	trigger: "manual" | "generated",
 	expectedPeriodRevision = 1,
 ) {
@@ -1009,28 +1045,31 @@ async function saveScheduleProposal(
 it.each(["manual", "generated"] as const)(
 	"%s scheduling preserves omitted drafts and rejects their conflicts",
 	async (trigger) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		await setAvailability(value.t, value.applicationId, value.day);
-		const other = await insertUser(value.t, "omitted@uio.no");
+		const omittedApplicant = await insertUser(value.t, "omitted@uio.no");
 		const otherId = await value.t.run((ctx) =>
-			ctx.db.insert("admissionApplications", applicationFields(value.periodId, other._id)),
+			ctx.db.insert(
+				"admissionApplications",
+				buildApplicationFields(value.periodId, omittedApplicant._id),
+			),
 		);
 		const interviewId = await insertInterview(value.t, value.periodId, otherId, {
 			startAt: value.startAt,
 			endAt: value.startAt + 15 * MINUTE,
 			interviewerIds: value.scheduleArgs.interviewerIds,
 		});
-		const before = await value.t.run((ctx) => ctx.db.get(interviewId));
+		const originalInterview = await value.t.run((ctx) => ctx.db.get(interviewId));
 		await expect(saveScheduleProposal(value, trigger)).rejects.toThrow(/allerede opptatt/);
-		expect(await value.t.run((ctx) => ctx.db.get(interviewId))).toEqual(before);
-		expect(await interviewForApplication(value.t, value.applicationId)).toBeNull();
+		expect(await value.t.run((ctx) => ctx.db.get(interviewId))).toEqual(originalInterview);
+		expect(await findApplicationInterview(value.t, value.applicationId)).toBeNull();
 	},
 );
 
 it.each(["manual", "generated"] as const)(
 	"%s scheduling rejects stale calendar selections even for unchanged interviews",
 	async (trigger) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		await value.t.run((ctx) =>
 			ctx.db.patch(value.periodId, {
 				revision: 2,
@@ -1046,9 +1085,9 @@ it.each(["manual", "generated"] as const)(
 			interviewerIds: value.scheduleArgs.interviewerIds,
 			selectedCalendarIds: ["old-calendar"],
 		});
-		const before = await value.t.run((ctx) => ctx.db.get(interviewId));
+		const originalInterview = await value.t.run((ctx) => ctx.db.get(interviewId));
 		await expect(saveScheduleProposal(value, trigger)).rejects.toThrow(/Opptaket er endret/);
-		expect(await value.t.run((ctx) => ctx.db.get(interviewId))).toEqual(before);
+		expect(await value.t.run((ctx) => ctx.db.get(interviewId))).toEqual(originalInterview);
 	},
 );
 
@@ -1060,7 +1099,7 @@ it.each([
 ] as const)(
 	"%s scheduling leaves unchanged %s interviews and applications intact",
 	async (trigger, state) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		const interviewId = await insertInterview(value.t, value.periodId, value.applicationId, {
 			startAt: value.startAt,
 			endAt: value.startAt + 15 * MINUTE,
@@ -1083,16 +1122,16 @@ it.each([
 					dueAt: Date.now() + DAY,
 				});
 		});
-		const before = await value.t.run(async (ctx) => ({
+		const originalRecords = await value.t.run(async (ctx) => ({
 			interview: await ctx.db.get(interviewId),
 			application: await ctx.db.get(value.applicationId),
 		}));
 		await saveScheduleProposal(value, trigger);
-		const after = await value.t.run(async (ctx) => ({
+		const storedRecords = await value.t.run(async (ctx) => ({
 			interview: await ctx.db.get(interviewId),
 			application: await ctx.db.get(value.applicationId),
 		}));
-		expect(after).toEqual(before);
+		expect(storedRecords).toEqual(originalRecords);
 		expect(await value.t.run((ctx) => ctx.db.get(value.periodId))).toMatchObject({
 			status: "published",
 			revision: 2,
@@ -1103,7 +1142,7 @@ it.each([
 it.each(["manual", "generated"] as const)(
 	"%s scheduling derives duration and calendars from the current period",
 	async (trigger) => {
-		const value = await scheduleFixture(10, 0, []);
+		const value = await createScheduleFixture(10, 0, []);
 		await value.t.run((ctx) =>
 			ctx.db.patch(value.applicationId, {
 				availability: [{ day: value.day, start: 600, end: 660 }],
@@ -1119,9 +1158,9 @@ it.each(["manual", "generated"] as const)(
 			})),
 		});
 		await expect(saveScheduleProposal(value, trigger)).rejects.toThrow(/Opptaket er endret/);
-		expect(await interviewForApplication(value.t, value.applicationId)).toBeNull();
+		expect(await findApplicationInterview(value.t, value.applicationId)).toBeNull();
 		await saveScheduleProposal(value, trigger, 2);
-		expect(await interviewForApplication(value.t, value.applicationId)).toMatchObject({
+		expect(await findApplicationInterview(value.t, value.applicationId)).toMatchObject({
 			startAt: value.startAt,
 			endAt: value.startAt + 30 * MINUTE,
 			selectedCalendarIds: ["primary"],
@@ -1135,7 +1174,7 @@ it.each([
 	["manual", "selectedCalendarIds"],
 	["generated", "selectedCalendarIds"],
 ] as const)("%s scheduling rejects client-supplied %s", async (trigger, field) => {
-	const value = await scheduleFixture(10, 0, []);
+	const value = await createScheduleFixture(10, 0, []);
 	const assignment = {
 		applicationId: value.applicationId,
 		startAt: value.startAt,
@@ -1156,5 +1195,5 @@ it.each([
 					assignments: [assignment],
 				});
 	await expect(attempt).rejects.toThrow(/Unexpected field/);
-	expect(await interviewForApplication(value.t, value.applicationId)).toBeNull();
+	expect(await findApplicationInterview(value.t, value.applicationId)).toBeNull();
 });

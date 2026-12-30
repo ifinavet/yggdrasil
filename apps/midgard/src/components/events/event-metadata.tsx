@@ -1,13 +1,16 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
-import { humanReadableDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, MINUTE_MS } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import { CalendarDays, Globe, IdCard, MapPin, Users, Utensils } from "lucide-react";
 import { useEffect, useState } from "react";
-import { countdownLabel, spotsLabel } from "@/utils/event-availability";
+import { actionClass } from "@/components/common/action-class";
+import { useHasPassed } from "@/hooks/use-has-passed";
+import { formatCountdownLabel, formatSpotsLabel } from "@/utils/event-availability";
+import type { PublishedEvent } from "@/utils/published-event";
+import { formatClosedRegistrationLabel } from "@/utils/registration-closed";
 import QRCode from "./registration/qr-code";
 import RegistrationButton from "./registration/registration-button";
 import type { EventRegistrationSummary } from "./registration/registration-summary";
@@ -32,20 +35,21 @@ export function EventMetadata({
 	const event = usePreloadedQuery(preloadedEvent);
 	const registrationSummary = usePreloadedQuery(preloadedRegistrationSummary);
 	const hasMounted = useHasMounted();
+	const hasStarted = useHasPassed(event.eventStart);
 
 	const availableSpots = Math.max(
 		0,
 		event.participationLimit - registrationSummary.registeredCount,
 	);
-	const countdown = hasMounted ? countdownLabel(event.eventStart, Date.now()) : null;
+	const countdown = hasMounted ? formatCountdownLabel(event.eventStart, Date.now()) : null;
 
 	return (
 		<div>
-			<div className="grid h-80 grid-cols-2 grid-rows-3 items-center justify-start gap-4 hyphens-auto rounded-xl bg-primary px-10 py-6 text-primary-foreground md:px-16 md:py-8 dark:text-primary-foreground">
-				<p className="flex items-center gap-2 text-pretty font-semibold md:text-lg">
+			<div className="grid h-80 grid-cols-2 grid-rows-3 items-center justify-start gap-4 rounded-xl bg-primary px-10 py-6 hyphens-auto text-primary-foreground md:px-16 md:py-8">
+				<p className="flex items-center gap-2 font-semibold text-pretty md:text-lg">
 					<CalendarDays className="size-6 min-w-6 md:size-8" />{" "}
 					<span suppressHydrationWarning>
-						{[humanReadableDateTime(new Date(event.eventStart)), countdown]
+						{[formatOsloDate(event.eventStart, DATE_PATTERNS.weekdayDateTime), countdown]
 							.filter(Boolean)
 							.join(", ")}
 					</span>
@@ -54,21 +58,16 @@ export function EventMetadata({
 					<MapPin className="size-6 min-w-6 md:size-8" /> {event.location}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
-					<Utensils className="size-6 min-w-6 md:size-8" />{" "}
-					{event.foodName ?? (event.food || "Mer info kommer")}
+					<Utensils className="size-6 min-w-6 md:size-8" /> {event.foodName ?? "Mer info kommer"}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
 					<Users className="size-6 min-w-6 md:size-8" />{" "}
-					<span suppressHydrationWarning>
-						{hasMounted && event.eventStart <= Date.now()
-							? "Påmelding stengt"
-							: spotsLabel(availableSpots)}
-					</span>
+					{hasStarted ? "Påmelding stengt" : formatSpotsLabel(availableSpots)}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
 					<Globe className="size-6 min-w-6 md:size-8" /> {event.language}
 				</p>
-				<p className="wrap-break-word flex items-center gap-2 font-semibold md:text-lg">
+				<p className="flex items-center gap-2 font-semibold wrap-break-word md:text-lg">
 					<IdCard className="size-6 min-w-6 md:size-8" /> {event.ageRestriction}
 				</p>
 			</div>
@@ -94,10 +93,12 @@ export function EventActionButton({
 	event,
 	registrationSummary,
 }: Readonly<{
-	event: Doc<"events">;
+	event: PublishedEvent;
 	registrationSummary: EventRegistrationSummary;
 }>) {
 	const hasMounted = useHasMounted();
+	const hasStarted = useHasPassed(event.eventStart);
+	const isEditingClosed = useHasPassed(event.eventStart + 30 * MINUTE_MS);
 	const availableSpots = Math.max(
 		0,
 		event.participationLimit - registrationSummary.registeredCount,
@@ -105,11 +106,7 @@ export function EventActionButton({
 
 	if (event.externalUrl && event.externalUrl.length > 0) {
 		return (
-			<Button
-				type="button"
-				className="min-h-fit w-4/5 whitespace-normal text-balance rounded-xl bg-orange-500 py-4 text-center text-lg text-primary-foreground hover:cursor-pointer hover:bg-orange-600 sm:w-3/5 sm:py-6 dark:bg-orange-400"
-				asChild
-			>
+			<Button type="button" className={actionClass.external} asChild>
 				<a href={event.externalUrl} target="_blank" rel="noopener noreferrer">
 					Gå til arrangementets nettsted
 				</a>
@@ -117,25 +114,33 @@ export function EventActionButton({
 		);
 	}
 
-	if (hasMounted && event.registrationOpens > Date.now()) {
+	const closedLabel = formatClosedRegistrationLabel(
+		event,
+		registrationSummary.ownRegistration?.status,
+		hasStarted,
+	);
+	if (closedLabel) {
 		return (
-			<Button
-				type="button"
-				className="min-h-fit w-3/4 whitespace-normal text-balance rounded-xl bg-zinc-500 text-lg text-primary-foreground hover:cursor-pointer hover:bg-zinc-500 sm:py-6 md:py-8 dark:bg-zinc-700"
-			>
-				Påmelding åpner {humanReadableDateTime(new Date(event.registrationOpens))}
+			<Button type="button" disabled className={actionClass.idle}>
+				{closedLabel}
 			</Button>
 		);
 	}
 
-	const HALF_HOUR = 30 * 60 * 1000;
-	const disabledButtons = hasMounted && Date.now() - event.eventStart >= HALF_HOUR;
+	if (hasMounted && event.registrationOpens > Date.now()) {
+		return (
+			<Button type="button" className={actionClass.idle}>
+				Påmelding åpner {formatOsloDate(event.registrationOpens, DATE_PATTERNS.weekdayDateTime)}
+			</Button>
+		);
+	}
 
 	return (
 		<RegistrationButton
 			registrationSummary={registrationSummary}
 			availableSpots={availableSpots}
-			disabled={disabledButtons}
+			canUnregister={!hasStarted}
+			isEditingClosed={isEditingClosed}
 			event={event}
 		/>
 	);

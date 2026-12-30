@@ -5,5 +5,6 @@ export default defineConfig({
 	resolve: {
 		alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
 	},
-	test: { include: ["src/**/*.test.ts"] },
+	oxc: { jsx: { runtime: "automatic" } },
+	test: { include: ["src/**/*.test.{ts,tsx}"] },
 });

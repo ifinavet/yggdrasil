@@ -1,13 +1,14 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import type { PlanningAnswers } from "@workspace/shared/events/planning";
-import type { EventType } from "@workspace/shared/semester/labels";
-import { EVENT_SEMESTER_LABELS, eventSemesterOf, formatSemesterDay } from "@workspace/shared/time";
+import { EVENT_SEMESTER_LABELS, formatDay, getEventSemester } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
-import { useAction, useMutation } from "convex/react";
+import { Heading } from "@workspace/ui/components/title";
+import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
 import { EmailCheckScreen } from "@/components/email-check-screen";
@@ -52,10 +53,10 @@ function Planning({ token }: Readonly<{ token: string }>) {
 		);
 	if (data === undefined) return <output>Henter arrangementet …</output>;
 	if (!data) return <Unavailable />;
-	const { semester, year } = eventSemesterOf(data.eventStart);
+	const { semester, year } = getEventSemester(data.eventStart);
 	const organizerEmail = data.organizerEmail || COMPANY_CONTACT_EMAIL;
 	const contact = (
-		<p className="text-muted-foreground text-sm">
+		<p className="text-sm text-muted-foreground">
 			Spørsmål?{" "}
 			<a className="break-words underline underline-offset-4" href={`mailto:${organizerEmail}`}>
 				Kontakt {organizerEmail}
@@ -67,16 +68,20 @@ function Planning({ token }: Readonly<{ token: string }>) {
 			<header className="mb-8 space-y-5">
 				<div className="flex items-center gap-4">
 					<CompanyLogo name={data.companyName} url={data.logoUrl} size="xl" />
-					<p className="min-w-0 break-words font-semibold text-xl">{data.companyName}</p>
+					<p className="min-w-0 text-xl font-semibold break-words">{data.companyName}</p>
 				</div>
-				{!sent && <h1 className="font-bold text-3xl">Planlegg bedriftspresentasjon</h1>}
+				{!sent && (
+					<Heading as="h1" size="3xl">
+						Planlegg bedriftspresentasjon
+					</Heading>
+				)}
 				<div className="flex flex-wrap gap-3">
-					<div className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
+					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
-							<time dateTime={data.eventDate}>{formatSemesterDay(data.eventDate, "long")}</time>
+							<time dateTime={data.eventDate}>{formatDay(data.eventDate, "long")}</time>
 						</p>
 					</div>
-					<div className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950 dark:bg-blue-950 dark:text-blue-100">
+					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
 							{EVENT_SEMESTER_LABELS[semester]} {year}
 						</p>
@@ -84,7 +89,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				</div>
 				{contact}
 				{!sent && (
-					<p className="rounded-lg bg-muted p-4 text-base text-foreground leading-7">
+					<p className="rounded-lg bg-muted p-4 text-base leading-7 text-foreground">
 						Send inn det dere vet nå. Etter at dere har bekreftet via e-post, kan dere bruke samme
 						lenke for å endre og utfylle svarene senere.
 					</p>
@@ -93,7 +98,6 @@ function Planning({ token }: Readonly<{ token: string }>) {
 			{sent ? (
 				<>
 					<EmailCheckScreen
-						email={data.contactEmail}
 						body={`Vi har sendt en lenke til ${data.contactEmail}. Bekreft e-posten for å sende opplysningene til Navet.`}
 						onResend={() => resend({ token, submissionId })}
 					/>
@@ -114,7 +118,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 					revision={data.revision}
 					initial={lastAnswers ?? data.answers}
 					capacityLimit={data.capacityLimit}
-					eventType={data.eventType}
+					productId={data.productId}
 					onSent={(answers) => {
 						setLastAnswers(answers);
 						setSent(true);
@@ -123,9 +127,9 @@ function Planning({ token }: Readonly<{ token: string }>) {
 			)}
 			{data.organizers.length > 0 && (
 				<section className="mt-12 space-y-5" aria-labelledby="organizers-heading">
-					<h2 id="organizers-heading" className="font-semibold text-lg">
+					<Heading size="lg" id="organizers-heading">
 						Kontaktpersoner fra Navet
-					</h2>
+					</Heading>
 					<ul className="grid gap-6 sm:grid-cols-2">
 						{[...data.organizers]
 							.sort(
@@ -133,13 +137,13 @@ function Planning({ token }: Readonly<{ token: string }>) {
 							)
 							.map((organizer) => (
 								<li key={`${organizer.role}-${organizer.email}`} className="min-w-0 space-y-1">
-									<p className="text-muted-foreground text-sm">
+									<p className="text-sm text-muted-foreground">
 										{organizer.role === "hovedansvarlig" ? "Hovedansvarlig" : "Medhjelper"}
 									</p>
 									<p className="font-semibold">{organizer.name}</p>
 									{organizer.email && (
 										<a
-											className="break-words text-sm underline underline-offset-4"
+											className="text-sm break-words underline underline-offset-4"
 											href={`mailto:${organizer.email}`}
 										>
 											{organizer.email}
@@ -160,7 +164,7 @@ function CompanyAnswers({
 	revision,
 	initial,
 	capacityLimit,
-	eventType,
+	productId,
 	onSent,
 }: Readonly<{
 	token: string;
@@ -168,7 +172,7 @@ function CompanyAnswers({
 	revision: number;
 	initial: PlanningAnswers;
 	capacityLimit: number;
-	eventType?: EventType;
+	productId?: Id<"products">;
 	onSent: (answers: PlanningAnswers) => void;
 }>) {
 	const searchAddresses = useAction(api.jobListingOrders.addressSearch.searchAddresses);
@@ -179,7 +183,8 @@ function CompanyAnswers({
 			searchAddresses={searchAddresses}
 			initial={initial}
 			capacityLimit={capacityLimit}
-			eventType={eventType}
+			productId={productId}
+			products={useQuery(api.products.queries.listEvent) ?? []}
 			onSubmit={async (answers) => {
 				await submit({ token, submissionId, revision: openedRevision, answers });
 				onSent(answers);
@@ -222,23 +227,21 @@ export function ConfirmPlanning() {
 				body="Åpne skjemaet fra invitasjonen igjen. Send inn svarene, eller be om en ny bekreftelseslenke."
 			/>
 		);
+	const submit = async () => {
+		setState("pending");
+		try {
+			setState((await confirm({ token })).state);
+		} catch {
+			setState("error");
+		}
+	};
+
 	return (
 		<FormStatePanel
 			title="Bekreft opplysningene"
 			body="Klikk nedenfor for å bekrefte opplysningene dere sendte inn til Navet."
 			action={
-				<Button
-					size="lg"
-					disabled={state === "pending"}
-					onClick={async () => {
-						setState("pending");
-						try {
-							setState((await confirm({ token })).state);
-						} catch {
-							setState("error");
-						}
-					}}
-				>
+				<Button size="lg" disabled={state === "pending"} onClick={() => void submit()}>
 					{state === "pending" ? "Bekrefter …" : "Bekreft opplysningene"}
 				</Button>
 			}

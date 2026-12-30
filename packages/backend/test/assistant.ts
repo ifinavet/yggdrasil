@@ -1,0 +1,56 @@
+import { strToU8, zipSync } from "fflate";
+import type { Doc } from "../convex/_generated/dataModel";
+import { asUser, grantRole, insertUser, setup, type TestBackend } from "./fixtures";
+
+export async function insertDocument(
+	t: TestBackend,
+	title: string,
+	text: string,
+	overrides: Partial<Doc<"assistantDocuments">> = {},
+) {
+	await t.run(async (ctx) => {
+		const fields = {
+			driveId: title,
+			area: "boardMeetings" as const,
+			title,
+			path: "Styremøter/2026",
+			url: `https://docs.google.com/document/d/${title}/edit`,
+			mimeType: "application/vnd.google-apps.document",
+			modifiedAt: Date.parse("2026-11-24T12:00:00Z"),
+			hasText: true,
+			...overrides,
+		};
+		const documentId = await ctx.db.insert("assistantDocuments", fields);
+		await ctx.db.insert("assistantTexts", { documentId, area: fields.area, content: text });
+	});
+}
+
+export const buildCodeArchive = (files: Readonly<Record<string, string>>) =>
+	zipSync(
+		Object.fromEntries(
+			Object.entries(files).map(([path, text]) => [`yggdrasil-main/${path}`, strToU8(text)]),
+		),
+	);
+
+export async function setupIntern() {
+	const { t, companyId } = await setup();
+	const user = await insertUser(t, "intern@ifinavet.no");
+	await grantRole(t, user._id, "internal");
+	return { t, companyId, user, intern: asUser(t, user) };
+}
+
+export const insertArticle = (t: TestBackend, overrides: Partial<Doc<"resources">> = {}) =>
+	t.run((ctx) =>
+		ctx.db.insert("resources", {
+			title: "Bedpres",
+			excerpt: "Slik gjør du",
+			content:
+				'<h2>Før</h2><p>Bestill mat til 40.</p><h2>Etter</h2><p>Se <a href="https://ifinavet.no/mat">listen</a>.</p>',
+			tag: "Guider",
+			icon: "book",
+			gradient: "blue",
+			published: true,
+			updatedAt: 1,
+			...overrides,
+		}),
+	);

@@ -2,52 +2,24 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { OrganizerRole } from "@workspace/shared/constants";
+import { ORGANIZER_ROLE_LABELS, type OrganizerRole } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { type FormField, LabeledField } from "@workspace/ui/components/form-fields";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { useQuery } from "convex/react";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import InternalMemberSelect from "@/components/common/forms/internal-member-select";
+import BaseDataTable from "@/components/common/tables/data-table";
 import { createColumns } from "./columns";
-import OrganizersTable from "./data-table";
 
-type OrganizerField = {
-	name: string;
-	state: {
-		value: Array<{
-			userId: Id<"users">;
-			role: OrganizerRole;
-		}>;
-		meta: {
-			isTouched: boolean;
-			isValid: boolean;
-			errors: Array<{ message?: string } | undefined>;
-		};
-	};
-	handleChange: (
-		value: Array<{
-			userId: Id<"users">;
-			role: OrganizerRole;
-		}>,
-	) => void;
-	handleBlur: () => void;
-};
+type Organizer = { userId: Id<"users">; role: OrganizerRole };
 
 export default function Organizers({
 	field,
 }: Readonly<{
-	field: OrganizerField;
+	field: FormField<Organizer[]>;
 }>) {
 	const internalMembers = useQuery(api.users.organization.queries.getAll);
-
-	const labelId = useId();
 	const [pendingMemberId, setPendingMemberId] = useState<Id<"users"> | null>(null);
 
 	const [selectedOrganizerType, setSelectedOrganizerType] = useState<OrganizerRole>("medhjelper");
@@ -83,57 +55,54 @@ export default function Organizers({
 
 	const columns = createColumns(handleRoleChange, handleDeleteOrganizer);
 
-	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
 	return (
-		<Field className="flex flex-col">
-			<FieldLabel id={labelId}>Ansvarlige</FieldLabel>
-			<div className="flex flex-col gap-4">
-				<div className="flex flex-col gap-4 sm:flex-row">
-					<InternalMemberSelect
-						labelId={labelId}
-						value={pendingMemberId}
-						onChange={setPendingMemberId}
+		<LabeledField field={field} label="Ansvarlige">
+			{(control) => (
+				<div className="flex flex-col gap-4">
+					<div className="flex flex-col gap-4 sm:flex-row">
+						<InternalMemberSelect
+							{...control}
+							value={pendingMemberId}
+							onChange={setPendingMemberId}
+						/>
+						<OptionSelect
+							value={selectedOrganizerType}
+							onChange={setSelectedOrganizerType}
+							options={Object.keys(ORGANIZER_ROLE_LABELS) as OrganizerRole[]}
+							optionLabel={(role) => ORGANIZER_ROLE_LABELS[role]}
+							aria-label="Ansvarlig type"
+							className="sm:w-[180px]"
+						/>
+						<Button
+							type="button"
+							onClick={() => {
+								if (!pendingMemberId) return;
+
+								const isAlreadyAdded = field.state.value.some(
+									(organizer) => organizer.userId === pendingMemberId,
+								);
+								if (!isAlreadyAdded) {
+									field.handleChange([
+										...field.state.value,
+										{ userId: pendingMemberId, role: selectedOrganizerType },
+									]);
+								}
+
+								setPendingMemberId(null);
+								setSelectedOrganizerType("medhjelper");
+							}}
+						>
+							Legg til ansvarlig
+						</Button>
+					</div>
+					<BaseDataTable
+						columns={columns}
+						data={selectedOrganizers}
+						emptyMessage="Ingen ansvarlige er lagt til."
+						styles={{ emptyCell: "h-24" }}
 					/>
-					<Select
-						onValueChange={(value: string) => {
-							setSelectedOrganizerType(value as OrganizerRole);
-						}}
-						value={selectedOrganizerType}
-					>
-						<SelectTrigger className="w-full sm:w-[180px]">
-							<SelectValue placeholder="Ansvarlig type" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="medhjelper">Medhjelper</SelectItem>
-							<SelectItem value="hovedansvarlig">Hovedansvarlig</SelectItem>
-						</SelectContent>
-					</Select>
-					<Button
-						type="button"
-						onClick={() => {
-							if (!pendingMemberId) return;
-
-							const isAlreadyAdded = field.state.value.some(
-								(organizer) => organizer.userId === pendingMemberId,
-							);
-							if (!isAlreadyAdded) {
-								field.handleChange([
-									...field.state.value,
-									{ userId: pendingMemberId, role: selectedOrganizerType },
-								]);
-							}
-
-							setPendingMemberId(null);
-							setSelectedOrganizerType("medhjelper");
-						}}
-					>
-						Legg til ansvarlig
-					</Button>
 				</div>
-				<OrganizersTable columns={columns} data={selectedOrganizers} />
-			</div>
-			{isInvalid && <FieldError errors={field.state.meta.errors} />}
-		</Field>
+			)}
+		</LabeledField>
 	);
 }

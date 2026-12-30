@@ -1,58 +1,59 @@
-import { BIFROST_URL } from "@workspace/shared/constants";
+import { maskEmail } from "@workspace/shared/companies/billing-address";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
+	getStudentCapIssue,
+	MISSING_PRODUCT,
 } from "@workspace/shared/semester/application";
-import { confirmEmailFor } from "@workspace/shared/semester/confirm-email";
-import { EVENT_TITLE_PREFIX } from "@workspace/shared/semester/labels";
+import { createConfirmEmail } from "@workspace/shared/semester/confirm-email";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { ConvexError, type Infer, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
+	linkBilling,
+	requireBillingAddress,
+	resolveBilling,
+	resolvedBilling,
+} from "../../companies/billingAddresses";
+import { deleteUnreferencedLogo } from "../../companies/logos";
+import { requireCompanyProfile } from "../../companies/newCompany";
+import { openUpdateRequest, sanitizeCompanyChanges } from "../../companies/updateRequests";
+import { purge, withDeleted } from "../../deletions/database";
+import {
+	type DatabaseReader,
 	internalMutation,
 	type MutationCtx,
 	mutation,
 	type QueryCtx,
 	query,
-} from "../../_generated/server";
+} from "../../functions";
 import {
-	closedLinkStates,
-	confirmationFields,
-	confirmationState,
-	validEmailToken,
+	buildClosedLinkStates,
+	buildConfirmationFields,
+	getConfirmationState,
+	isValidEmailToken,
 } from "../../lib/emailConfirmation";
+import { getBifrostOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
+import { parseOrThrow } from "../../lib/validators";
+import { getProductOrThrow } from "../../products/helpers";
 import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
-import {
-	applicationForm,
-	brregSnapshotAtSubmission,
-	presentationEventType,
-	venue,
-	wantsToUseEscape,
-} from "../schema";
+import { applicationForm, brregSnapshotAtSubmission, venue, wantsToUseEscape } from "../schema";
 import { acceptsApplications, listSemesterDates } from "../semesters/helper";
+import { findCompanyProfile } from "./helper";
 
-// An application from Hugin is only received once the contact person confirms it from the email:
-// submit stores it as pending and emails a link, and the link turns it into a `companyApplications`
-// row. Until then Navet sees nothing, and an unconfirmed one is deleted when its last link expires.
+const MISSING_COMPANY_PROFILE =
+	"Bedriften mangler visningsnavn, beskrivelse eller logo. Last inn siden på nytt, og velg bedriften igjen.";
 
 export function parseApplicationForm(form: unknown): ApplicationForm {
-	const result = applicationFormSchema.safeParse(form);
-	if (!result.success) {
-		throw new ConvexError(result.error.issues[0]?.message ?? "Søknaden er ugyldig.");
-	}
-	return result.data;
+	return parseOrThrow(applicationFormSchema, form, "Søknaden er ugyldig.");
 }
 
-/**
- * The reason the semester does not take this application on `day`, or null when it does: it must
- * be open, its hard deadline not passed, and every date one of its open dates.
- */
-async function refusal(
+async function findRefusalReason(
 	ctx: QueryCtx,
 	semester: Doc<"semesters"> | null,
 	dates: readonly string[],
@@ -71,22 +72,21 @@ async function refusal(
 	return null;
 }
 
-/** Stores a new emailed link and deletes the application if no link is used before it expires. */
 async function addConfirmation(
 	ctx: MutationCtx,
 	pendingId: Id<"pendingCompanyApplications">,
 	token: string,
 ) {
-	const fields = await confirmationFields(token, Date.now());
+	const fields = await buildConfirmationFields(token, Date.now());
 	await ctx.db.insert("companyApplicationConfirmations", { pendingId, ...fields });
 	await ctx.scheduler.runAt(
 		fields.expiresAt,
-		internal.semesterPlanning.applications.confirmation.purgeExpired,
+		internal.semesterPlanning.applications.confirmation.purgeExpiredConfirmations,
 		{ pendingId },
 	);
 }
 
-const emailTo = v.union(
+const emailRecipient = v.union(
 	v.null(),
 	v.object({
 		email: v.string(),
@@ -96,26 +96,25 @@ const emailTo = v.union(
 	}),
 );
 
-/** Who gets the confirm link, and the semester's text for it with the company's name filled in. */
-async function emailToOf(
+async function buildConfirmEmail(
 	ctx: MutationCtx,
 	semesterId: Id<"semesters">,
 	email: string,
 	companyName: string,
 ) {
 	const semester = await ctx.db.get(semesterId);
-	return { email, companyName, ...confirmEmailFor(semester, companyName) };
+	return { email, companyName, ...createConfirmEmail(semester, companyName) };
 }
 
-/**
- * Stores a checked application until it is confirmed by email. A repeated submission replaces the
- * answers and gets a new link while it is unconfirmed, and nothing once it is received. When the
- * retry has another contact email, the links sent to the old address stop working.
- *
- * @throws - A Norwegian error when the semester does not take applications or a date is not open.
- * @returns - Who to email the link to, or null when no email should go out.
- */
-export const savePending = internalMutation({
+async function deleteFormLogos(
+	ctx: MutationCtx,
+	{ form }: Pick<Doc<"pendingCompanyApplications">, "form">,
+) {
+	await deleteUnreferencedLogo(ctx, form.newCompany?.logo);
+	await deleteUnreferencedLogo(ctx, form.companyChanges?.logo);
+}
+
+export const savePendingApplication = internalMutation({
 	args: {
 		semesterId: v.id("semesters"),
 		form: applicationForm,
@@ -123,7 +122,7 @@ export const savePending = internalMutation({
 		registry: brregSnapshotAtSubmission,
 		token: v.string(),
 	},
-	returns: emailTo,
+	returns: emailRecipient,
 	handler: async (ctx, { semesterId, form, submissionId, registry, token }) => {
 		const received = await ctx.db
 			.query("companyApplications")
@@ -131,59 +130,89 @@ export const savePending = internalMutation({
 			.first();
 		if (received) return null;
 
-		const already = await ctx.db
+		const pendingSubmission = await ctx.db
 			.query("pendingCompanyApplications")
 			.withIndex("by_submissionId", (q) => q.eq("submissionId", submissionId))
 			.unique();
-		if (already?.applicationId) return null;
+		if (pendingSubmission?.applicationId) return null;
 
 		const parsed = parseApplicationForm(form);
 		const now = Date.now();
-		const reason = await refusal(
+		const reason = await findRefusalReason(
 			ctx,
 			await ctx.db.get(semesterId),
 			parsed.availableDates,
-			osloToday(now),
+			getOsloDay(now),
 		);
 		if (reason) throw new ConvexError(reason);
 
-		const answers = { semesterId, form: parsed, registry, submittedAt: now };
+		const product = form.productId ? await ctx.db.get(form.productId) : null;
+		if (!product?.active || product.category !== "event" || product.unitPriceOre === undefined) {
+			throw new ConvexError(MISSING_PRODUCT);
+		}
+		const capIssue = getStudentCapIssue(product, parsed.maxStudents);
+		if (capIssue) throw new ConvexError(capIssue);
+
+		const company = await findCompanyProfile(ctx, parsed);
+		if (!company && !parsed.newCompany) throw new ConvexError(MISSING_COMPANY_PROFILE);
+		const newCompany = parsed.newCompany && (await requireCompanyProfile(ctx, parsed.newCompany));
+		const companyChanges = await sanitizeCompanyChanges(ctx, parsed.companyChanges);
+
+		const { addressId } = form.billing;
+		if (addressId) await requireBillingAddress(ctx, company?._id, addressId);
+		const answers = {
+			semesterId,
+			form: {
+				...parsed,
+				newCompany,
+				companyChanges,
+				productId: product._id,
+				billing: { ...parsed.billing, addressId },
+			},
+			registry,
+			submittedAt: now,
+			productPriceOre: product.unitPriceOre,
+		};
 		let pendingId: Id<"pendingCompanyApplications">;
-		if (already) {
-			if (already.form.contact.email !== parsed.contact.email) {
-				await deleteConfirmations(ctx, already._id);
+		if (pendingSubmission) {
+			if (pendingSubmission.form.contact.email !== parsed.contact.email) {
+				await eraseConfirmations(ctx, pendingSubmission._id);
 			}
-			await ctx.db.patch(already._id, answers);
-			pendingId = already._id;
+			await ctx.db.patch(pendingSubmission._id, answers);
+			await deleteFormLogos(ctx, pendingSubmission);
+			pendingId = pendingSubmission._id;
 		} else {
 			pendingId = await ctx.db.insert("pendingCompanyApplications", { submissionId, ...answers });
 		}
 		await addConfirmation(ctx, pendingId, token);
-		return await emailToOf(ctx, semesterId, parsed.contact.email, registry.name);
+		return await buildConfirmEmail(ctx, semesterId, parsed.contact.email, registry.name);
 	},
 });
 
-async function deleteConfirmations(
-	ctx: MutationCtx,
-	pendingId: Id<"pendingCompanyApplications">,
-	keepUnexpired = false,
-): Promise<boolean> {
-	const now = Date.now();
-	const confirmations = await ctx.db
+export function listConfirmations(db: DatabaseReader, pendingId: Id<"pendingCompanyApplications">) {
+	return db
 		.query("companyApplicationConfirmations")
 		.withIndex("by_pendingId", (q) => q.eq("pendingId", pendingId))
 		.collect();
-	if (keepUnexpired && confirmations.some((confirmation) => confirmation.expiresAt > now)) {
+}
+
+async function eraseConfirmations(
+	ctx: MutationCtx,
+	pendingId: Id<"pendingCompanyApplications">,
+	shouldKeepUnexpired = false,
+): Promise<boolean> {
+	const now = Date.now();
+	const confirmations = await listConfirmations(withDeleted(ctx), pendingId);
+	if (shouldKeepUnexpired && confirmations.some((confirmation) => confirmation.expiresAt > now)) {
 		return false;
 	}
-	await Promise.all(confirmations.map((confirmation) => ctx.db.delete(confirmation._id)));
+	await Promise.all(confirmations.map((confirmation) => purge(ctx, confirmation._id)));
 	return true;
 }
 
-/** A new link for an unconfirmed application, or null when there is none to confirm. */
 export const addConfirmationToken = internalMutation({
 	args: { submissionId: v.string(), token: v.string() },
-	returns: emailTo,
+	returns: emailRecipient,
 	handler: async (ctx, { submissionId, token }) => {
 		const pending = await ctx.db
 			.query("pendingCompanyApplications")
@@ -191,7 +220,7 @@ export const addConfirmationToken = internalMutation({
 			.unique();
 		if (!pending || pending.applicationId) return null;
 		await addConfirmation(ctx, pending._id, token);
-		return await emailToOf(
+		return await buildConfirmEmail(
 			ctx,
 			pending.semesterId,
 			pending.form.contact.email,
@@ -201,7 +230,7 @@ export const addConfirmationToken = internalMutation({
 });
 
 async function openLink(ctx: QueryCtx, token: string, now: number) {
-	if (!validEmailToken(token)) return { state: "invalid" as const };
+	if (!isValidEmailToken(token)) return { state: "invalid" as const };
 	const tokenHash = await hashLinkToken(token);
 	const confirmation = await ctx.db
 		.query("companyApplicationConfirmations")
@@ -209,68 +238,65 @@ async function openLink(ctx: QueryCtx, token: string, now: number) {
 		.unique();
 	const pending = confirmation ? await ctx.db.get(confirmation.pendingId) : null;
 	if (!confirmation || !pending) return { state: "invalid" as const };
-	if (confirmationState(confirmation, now) === "expired") return { state: "expired" as const };
+	if (getConfirmationState(confirmation, now) === "expired") return { state: "expired" as const };
 	if (pending.applicationId) return { state: "confirmed" as const, pending };
 	return { state: "pending" as const, confirmation, pending };
 }
 
 const receipt = v.object({
 	company: v.object({ name: v.string(), orgNumber: v.string() }),
-	eventType: presentationEventType,
+	productId: v.id("products"),
 	minStudents: v.number(),
 	maxStudents: v.number(),
 	availableDates: v.array(v.string()),
 	venue,
 	wantsToUseEscape,
-	billing: v.object({ email: v.optional(v.string()), details: v.optional(v.string()) }),
+	billing: resolvedBilling,
 	applicationDeadline: v.optional(v.string()),
 	late: v.boolean(),
 });
 
 export type ApplicationReceipt = Infer<typeof receipt>;
 
-/** What the receipt shows: the answers, without contact details. */
-async function receiptFor(
+async function buildReceipt(
 	ctx: QueryCtx,
 	pending: Doc<"pendingCompanyApplications">,
 ): Promise<ApplicationReceipt> {
 	const { form } = pending;
 	const semester = await ctx.db.get(pending.semesterId);
 	const deadline = semester?.applicationDeadline;
+	const billing = await resolveBilling(ctx, form.billing);
 	return {
 		company: { name: pending.registry.name, orgNumber: form.orgNumber },
-		eventType: form.eventType,
+		productId: form.productId,
 		minStudents: form.minStudents,
 		maxStudents: form.maxStudents,
 		availableDates: form.availableDates,
 		venue: form.venue,
 		wantsToUseEscape: form.wantsToUseEscape,
-		billing: { email: form.billing.email, details: form.billing.details },
+		billing:
+			form.billing.addressId && billing.email
+				? { ...billing, email: maskEmail(billing.email) }
+				: billing,
 		applicationDeadline: deadline,
-		late: deadline !== undefined && osloToday(pending.submittedAt) > deadline,
+		late: deadline !== undefined && getOsloDay(pending.submittedAt) > deadline,
 	};
 }
 
-const closedLink = closedLinkStates(receipt);
+const closedLink = buildClosedLinkStates(receipt);
 
-/** What an emailed link leads to, before the company presses confirm. */
 export const link = query({
 	args: { token: v.string() },
 	returns: v.union(v.object({ state: v.literal("pending") }), ...closedLink),
 	handler: async (ctx, { token }) => {
 		const link = await openLink(ctx, token, Date.now());
 		if (link.state === "confirmed") {
-			return { state: link.state, receipt: await receiptFor(ctx, link.pending) };
+			return { state: link.state, receipt: await buildReceipt(ctx, link.pending) };
 		}
 		return { state: link.state };
 	},
 });
 
-/**
- * Confirms an application from its emailed link: saves it as received, records «received» in the
- * history and alerts Navet. The deadline is checked against the day it was sent, so confirming the
- * morning after still counts. Opening the link again shows the same receipt.
- */
 export const confirm = mutation({
 	args: { token: v.string() },
 	returns: v.union(...closedLink, v.object({ state: v.literal("refused"), message: v.string() })),
@@ -280,11 +306,11 @@ export const confirm = mutation({
 		if (link.state === "expired" || link.state === "invalid") return { state: link.state };
 		if (link.state === "pending") {
 			const { confirmation, pending } = link;
-			const reason = await refusal(
+			const reason = await findRefusalReason(
 				ctx,
 				await ctx.db.get(pending.semesterId),
 				pending.form.availableDates,
-				osloToday(pending.submittedAt),
+				getOsloDay(pending.submittedAt),
 			);
 			if (reason) return { state: "refused" as const, message: reason };
 
@@ -292,69 +318,76 @@ export const confirm = mutation({
 			await ctx.db.patch(confirmation._id, { usedAt: now });
 			await ctx.db.patch(pending._id, { applicationId });
 		}
-		return { state: "confirmed" as const, receipt: await receiptFor(ctx, link.pending) };
+		return { state: "confirmed" as const, receipt: await buildReceipt(ctx, link.pending) };
 	},
 });
 
-/**
- * Saves a confirmed application, records it in the history, alerts Navet in Slack and adds it to
- * the Google Sheet copy.
- */
 async function receiveApplication(
 	ctx: MutationCtx,
 	pending: Doc<"pendingCompanyApplications">,
 	now: number,
 ): Promise<Id<"companyApplications">> {
-	const { consent: _consent, billing, ...answers } = pending.form;
+	const { consent, billing, companyChanges, ...answers } = pending.form;
+	const product = await getProductOrThrow(ctx, answers.productId);
+	const company = await findCompanyProfile(ctx, answers);
 	const applicationId = await ctx.db.insert("companyApplications", {
 		...answers,
+		newCompany: company ? undefined : answers.newCompany,
+		companyId: company?._id,
 		semesterId: pending.semesterId,
 		submissionId: pending.submissionId,
 		formVersion: FORM_VERSION,
 		registry: pending.registry,
-		billing,
+		billing: await linkBilling(ctx, company?._id, billing, billing.addressId),
 		consent: { version: CONSENT_VERSION, consentedAt: now },
+		submittedAt: pending.submittedAt,
+		productPriceOre: pending.productPriceOre,
 		status: "applied",
 	});
 
+	if (company && companyChanges) {
+		await openUpdateRequest(ctx, { applicationId }, company._id, companyChanges);
+	}
 	await logApplicationActivity(ctx, applicationId, "submitted", { type: "company" });
-	const product = await ctx.db
-		.query("products")
-		.withIndex("by_eventType_and_active", (q) =>
-			q.eq("eventType", answers.eventType).eq("active", true),
-		)
-		.first();
 	const companyName = pending.registry.name;
 	await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 		channel: SYSTEM_ALERTS_CHANNEL,
 		clientMsgId: `bedpres-order-${applicationId}`,
 		text: formatOrderAlert({
 			company: companyName,
-			type: "Bedriftspresentasjon",
-			title: `${EVENT_TITLE_PREFIX[answers.eventType]} ${companyName}`,
+			type: product.name,
+			title: `${product.name} med ${companyName}`,
 			additionalNotes: [answers.description.trim(), answers.additionalInfo?.trim()]
 				.filter(Boolean)
 				.join("\n"),
-			estimatedRevenueOre: product?.unitPriceOre,
-			url: `${BIFROST_URL}/semesterplan/soknad/${applicationId}`,
+			estimatedRevenueOre: pending.productPriceOre,
+			url: `${getBifrostOrigin()}/semesterplan/soknad/${applicationId}`,
 		}),
-	});
-	await ctx.scheduler.runAfter(0, internal.semesterPlanning.applications.sheet.appendApplication, {
-		applicationId,
 	});
 	return applicationId;
 }
 
-/**
- * Deletes a pending application and its links once the last link has expired. A received application
- * lives on in `companyApplications`; an unconfirmed one was never sent to Navet.
- */
-export const purgeExpired = internalMutation({
+async function countUnconfirmedApplication(ctx: MutationCtx, semesterId: Id<"semesters">) {
+	const semester = await ctx.db.get(semesterId);
+	if (!semester) return;
+	await ctx.db.patch(semesterId, {
+		unconfirmedApplicationCount: (semester.unconfirmedApplicationCount ?? 0) + 1,
+	});
+}
+
+export const purgeExpiredConfirmations = internalMutation({
 	args: { pendingId: v.id("pendingCompanyApplications") },
 	returns: v.null(),
 	handler: async (ctx, { pendingId }) => {
-		const deleted = await deleteConfirmations(ctx, pendingId, true);
-		if (deleted && (await ctx.db.get(pendingId))) await ctx.db.delete(pendingId);
+		const isErased = await eraseConfirmations(ctx, pendingId, true);
+		const pending = isErased ? await withDeleted(ctx).get(pendingId) : null;
+		if (pending) {
+			if (!pending.applicationId) await countUnconfirmedApplication(ctx, pending.semesterId);
+			await purge(ctx, pendingId);
+			await deleteFormLogos(ctx, pending);
+		}
 		return null;
 	},
 });
+
+export { purgeExpiredConfirmations as purgeExpired, savePendingApplication as savePending };

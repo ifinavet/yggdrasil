@@ -2,7 +2,9 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -19,31 +21,31 @@ export function CompanyHistory({ companyId }: Readonly<{ companyId: Id<"companie
 
 	if (history === undefined) {
 		body = (
-			<div className="space-y-3 rounded-lg border bg-card p-4">
+			<Box className="space-y-3 p-4">
 				<Skeleton className="h-5 w-2/3" />
 				<Skeleton className="h-5 w-1/2" />
 				<Skeleton className="h-5 w-3/5" />
-			</div>
+			</Box>
 		);
 	} else if (history.length === 0) {
 		body = (
-			<p className="rounded-lg border bg-card p-4 text-muted-foreground">
+			<Box as="p" className="p-4 text-muted-foreground">
 				Ingen historikk er registrert ennå.
-			</p>
+			</Box>
 		);
 	} else {
 		body = (
-			<ol className="divide-y rounded-lg border bg-card">
+			<Box as="ol" divided>
 				{history.map((item) => {
 					const content = (
 						<div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
 							<div>
 								<p className="font-medium">{item.label}</p>
-								{item.detail && <p className="text-muted-foreground text-sm">{item.detail}</p>}
+								{item.detail && <p className="text-sm text-muted-foreground">{item.detail}</p>}
 							</div>
 							<time
 								dateTime={new Date(item.at).toISOString()}
-								className="shrink-0 text-muted-foreground text-sm tabular-nums"
+								className="shrink-0 text-sm text-muted-foreground tabular-nums"
 							>
 								{item.dateLabel ? `${item.dateLabel} · ` : ""}
 								{dateTime.format(item.at)}
@@ -62,16 +64,16 @@ export function CompanyHistory({ companyId }: Readonly<{ companyId: Id<"companie
 						</li>
 					);
 				})}
-			</ol>
+			</Box>
 		);
 	}
 
 	return (
 		<section aria-labelledby="company-history-heading" className="mt-8">
-			<h2 id="company-history-heading" className="mb-3 font-semibold text-xl">
+			<Heading size="xl" id="company-history-heading" className="mb-3">
 				Historikk
-			</h2>
-			<p className="mb-3 text-muted-foreground text-sm">Viser inntil 200 registrerte hendelser.</p>
+			</Heading>
+			<p className="mb-3 text-sm text-muted-foreground">Viser inntil 200 registrerte hendelser.</p>
 			{body}
 		</section>
 	);

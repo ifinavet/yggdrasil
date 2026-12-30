@@ -1,6 +1,6 @@
 const LETTER_REPLACEMENTS: Record<string, string> = { æ: "ae", ø: "o", å: "a", ß: "ss" };
 
-export function asciiSlug(name: string, separator = "-") {
+export function buildAsciiSlug(name: string, separator = "-") {
 	return name
 		.toLowerCase()
 		.replaceAll(/[æøåß]/g, (letter) => LETTER_REPLACEMENTS[letter] ?? letter)

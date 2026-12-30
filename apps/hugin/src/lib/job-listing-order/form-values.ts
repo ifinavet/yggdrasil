@@ -1,5 +1,7 @@
 import { MAX_LISTINGS_PER_ORDER } from "@workspace/shared/job-listing-orders";
+import { clamp } from "@workspace/shared/utils";
 import { z } from "zod";
+import { emptyCompanyReview } from "@/lib/company-changes";
 
 const listingValuesSchema = z.object({
 	title: z.string(),
@@ -29,8 +31,12 @@ export const orderFormValuesSchema = z.object({
 	startup: z.boolean(),
 	listings: z.array(listingValuesSchema).min(1).max(MAX_LISTINGS_PER_ORDER),
 	contact: z.object({ name: z.string(), email: z.string(), phone: z.string() }),
-	changeBilling: z.boolean(),
-	billing: z.object({ address: z.string(), email: z.string(), reference: z.string() }),
+	billing: z.object({
+		addressId: z.string().catch(""),
+		address: z.string(),
+		email: z.string(),
+		reference: z.string(),
+	}),
 	ehfInvoice: z.boolean().catch(false),
 	note: z.string(),
 	confirmAmount: z.boolean(),
@@ -41,7 +47,7 @@ export type OrderFormValues = z.infer<typeof orderFormValuesSchema>;
 export type ListingValues = z.infer<typeof listingValuesSchema>;
 export type CompanyValues = OrderFormValues["company"];
 
-export function emptyListing(): ListingValues {
+export function createEmptyListing(): ListingValues {
 	return { title: "", teaser: "", description: "", applicationUrl: "", deadline: "", type: "" };
 }
 
@@ -55,16 +61,14 @@ export const emptyCompany: CompanyValues = {
 	logo: "",
 };
 
-export function emptyOrderForm(): OrderFormValues {
+export function createEmptyOrderForm(): OrderFormValues {
 	return {
 		company: emptyCompany,
-		companyCorrect: "",
-		companyChanges: { displayName: "", description: "", logo: "" },
+		...emptyCompanyReview,
 		startup: false,
-		listings: [emptyListing()],
+		listings: [createEmptyListing()],
 		contact: { name: "", email: "", phone: "" },
-		changeBilling: false,
-		billing: { address: "", email: "", reference: "" },
+		billing: { addressId: "", address: "", email: "", reference: "" },
 		ehfInvoice: false,
 		note: "",
 		confirmAmount: false,
@@ -73,7 +77,10 @@ export function emptyOrderForm(): OrderFormValues {
 }
 
 export function resizeListings(listings: readonly ListingValues[], size: number): ListingValues[] {
-	const target = Math.min(Math.max(size, 1), MAX_LISTINGS_PER_ORDER);
+	const target = clamp(size, 1, MAX_LISTINGS_PER_ORDER);
 	if (target <= listings.length) return listings.slice(0, target);
-	return [...listings, ...Array.from({ length: target - listings.length }, () => emptyListing())];
+	return [
+		...listings,
+		...Array.from({ length: target - listings.length }, () => createEmptyListing()),
+	];
 }

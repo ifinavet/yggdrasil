@@ -1,26 +1,25 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import {
 	CONFIRM_EMAIL_COMPANY,
 	CONFIRM_EMAIL_DEFAULTS,
 	CONFIRM_EMAIL_LIMITS,
-	confirmEmailFor,
+	createConfirmEmail,
 } from "@workspace/shared/semester/confirm-email";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import { Textarea } from "@workspace/ui/components/textarea";
+import { FieldError } from "@workspace/ui/components/field";
+import { TextareaField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
-/** The company the preview is written for. */
 const PREVIEW_COMPANY = "FJORDKODE AS";
 
 const schema = z.object({
@@ -36,16 +35,10 @@ const schema = z.object({
 		.max(CONFIRM_EMAIL_LIMITS.text, `Teksten kan ha høyst ${CONFIRM_EMAIL_LIMITS.text} tegn.`),
 });
 
-/** A value equal to the default is stored as empty, so the semester follows later default changes. */
-function stored(value: string, fallback: string): string {
+function getOverrideValue(value: string, fallback: string): string {
 	return value.trim() === fallback ? "" : value.trim();
 }
 
-/**
- * The email a company gets after sending the bedpres form: its subject and text, with a preview.
- * The confirm button and the line with the link are always added under the text, so they cannot
- * be removed by mistake.
- */
 export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const updateSettings = useMutation(api.semesterPlanning.semesters.mutations.updateSettings);
 	const [saveError, setSaveError] = useState<string>();
@@ -63,20 +56,20 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 			try {
 				await updateSettings({
 					semesterId: semester._id,
-					confirmEmailSubject: stored(value.subject, CONFIRM_EMAIL_DEFAULTS.subject),
-					confirmEmailText: stored(value.text, CONFIRM_EMAIL_DEFAULTS.text),
+					confirmEmailSubject: getOverrideValue(value.subject, CONFIRM_EMAIL_DEFAULTS.subject),
+					confirmEmailText: getOverrideValue(value.text, CONFIRM_EMAIL_DEFAULTS.text),
 				});
 				formApi.reset(value);
 				toast.success("Bekreftelses-e-posten er lagret.");
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke lagre e-posten. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke lagre e-posten. Prøv igjen."));
 			}
 		},
 	});
-	const values = useStore(form.store, (state) => state.values);
-	const isDirty = useStore(form.store, (state) => state.isDirty);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
-	const preview = confirmEmailFor(
+	const values = useSelector(form.store, (state) => state.values);
+	const isDirty = useSelector(form.store, (state) => state.isDirty);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+	const preview = createConfirmEmail(
 		{ confirmEmailSubject: values.subject, confirmEmailText: values.text },
 		PREVIEW_COMPANY,
 	);
@@ -92,54 +85,25 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 			<fieldset disabled={locked} className="grid min-w-0 content-start gap-3.5">
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge variant="secondary">{custom ? "Egen tekst" : "Standardtekst"}</Badge>
-					<p className="text-muted-foreground text-xs">
+					<p className="text-xs text-muted-foreground">
 						Skriv {CONFIRM_EMAIL_COMPANY} der bedriftens navn skal stå. Knappen og lenken legges til
 						under teksten.
 					</p>
 				</div>
 				<form.Field name="subject">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="confirm-email-subject">Emne</FieldLabel>
-								<Input
-									id="confirm-email-subject"
-									value={field.state.value}
-									aria-invalid={isInvalid}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => <TextField field={field} label="Emne" />}
 				</form.Field>
 				<form.Field name="text">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="confirm-email-text">Tekst</FieldLabel>
-								<Textarea
-									id="confirm-email-text"
-									rows={9}
-									value={field.state.value}
-									aria-invalid={isInvalid}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-								/>
-								<FieldDescription>Tom linje gir nytt avsnitt.</FieldDescription>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextareaField
+							field={field}
+							label="Tekst"
+							description="Tom linje gir nytt avsnitt."
+							rows={9}
+						/>
+					)}
 				</form.Field>
-				{saveError && (
-					<p role="alert" className="text-destructive text-sm">
-						{saveError}
-					</p>
-				)}
+				<FieldError>{saveError}</FieldError>
 				<div className="flex flex-wrap gap-2">
 					<Button type="submit" disabled={!isDirty || isSubmitting}>
 						{isSubmitting ? "Lagrer …" : "Lagre e-posten"}
@@ -157,9 +121,9 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 				</div>
 			</fieldset>
 
-			<section aria-label="Forhåndsvisning" className="min-w-0 rounded-lg border bg-muted/40 p-4">
-				<p className="text-muted-foreground text-xs">Forhåndsvisning for {PREVIEW_COMPANY}</p>
-				<p className="mt-1 font-semibold text-sm">{preview.subject}</p>
+			<Box as="section" tone="muted" aria-label="Forhåndsvisning" className="min-w-0 p-4">
+				<p className="text-xs text-muted-foreground">Forhåndsvisning for {PREVIEW_COMPANY}</p>
+				<p className="mt-1 text-sm font-semibold">{preview.subject}</p>
 				<div className="mt-3 grid gap-3 rounded-md bg-background p-4 text-sm">
 					{preview.paragraphs.map((paragraph, index) => (
 						<p key={`${index}-${paragraph.slice(0, 20)}`} className="whitespace-pre-line">
@@ -174,7 +138,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 						nettleseren: …
 					</p>
 				</div>
-			</section>
+			</Box>
 		</form>
 	);
 }

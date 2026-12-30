@@ -3,25 +3,18 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { semesterName, TERM_LABELS } from "@workspace/shared/semester/labels";
+import { formatSemesterName, TERM_LABELS } from "@workspace/shared/semester/labels";
 import { MAX_SEMESTER_YEAR, MIN_SEMESTER_YEAR } from "@workspace/shared/semester/limits";
 import {
-	firstMissingTerm,
-	osloToday,
+	findFirstMissingTerm,
+	getOsloDay,
 	SEMESTER_TERMS,
 	type SemesterRef,
 } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { FieldError } from "@workspace/ui/components/field";
+import { NumberField, SelectField } from "@workspace/ui/components/form-fields";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,11 +29,6 @@ const createSchema = z.object({
 	term: z.enum(SEMESTER_TERMS),
 });
 
-/**
- * Picks the year and term of a new semester and creates it as a draft. It suggests the first
- * semester from today's that does not exist yet, so it never clashes with the ones the rollover
- * job made; any term and year can be chosen. Dates and the deadline are set afterwards by a human.
- */
 export function CreateSemesterForm({
 	existing,
 	onCreated,
@@ -52,19 +40,19 @@ export function CreateSemesterForm({
 }>) {
 	const create = useMutation(api.semesterPlanning.semesters.mutations.create);
 	const [saveError, setSaveError] = useState<string>();
-	const [suggested] = useState(() => firstMissingTerm(osloToday(Date.now()), existing));
+	const [suggested] = useState(() => findFirstMissingTerm(getOsloDay(Date.now()), existing));
 
 	const form = useForm({
-		defaultValues: { year: suggested.year, term: suggested.term } as z.input<typeof createSchema>,
+		defaultValues: { year: suggested.year, term: suggested.term },
 		validators: { onSubmit: createSchema },
 		onSubmit: async ({ value }) => {
 			setSaveError(undefined);
 			try {
 				const semesterId = await create({ year: value.year, term: value.term });
-				toast.success(`${semesterName(value.term, value.year)} er opprettet som utkast.`);
+				toast.success(`${formatSemesterName(value.term, value.year)} er opprettet som utkast.`);
 				onCreated(semesterId);
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke opprette semesteret. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke opprette semesteret. Prøv igjen."));
 			}
 		},
 	});
@@ -80,61 +68,34 @@ export function CreateSemesterForm({
 			<div className="grid grid-cols-2 gap-3">
 				<form.Field name="term">
 					{(field) => (
-						<Field>
-							<FieldLabel htmlFor="new-semester-term">Semester</FieldLabel>
-							<Select
-								value={field.state.value}
-								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
-							>
-								<SelectTrigger id="new-semester-term" className="w-full">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{SEMESTER_TERMS.map((term) => (
-										<SelectItem key={term} value={term}>
-											{TERM_LABELS[term]}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</Field>
+						<SelectField
+							field={field}
+							label="Semester"
+							options={SEMESTER_TERMS}
+							optionLabel={(term) => TERM_LABELS[term]}
+						/>
 					)}
 				</form.Field>
 				<form.Field name="year">
-					{(field) => {
-						const isInvalid = !field.state.meta.isValid;
-						return (
-							<Field data-invalid={isInvalid}>
-								<FieldLabel htmlFor="new-semester-year">År</FieldLabel>
-								<Input
-									id="new-semester-year"
-									type="number"
-									inputMode="numeric"
-									min={MIN_SEMESTER_YEAR}
-									max={MAX_SEMESTER_YEAR}
-									className="tabular-nums"
-									value={Number.isNaN(field.state.value) ? "" : field.state.value}
-									onChange={(event) => field.handleChange(event.target.valueAsNumber)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<NumberField
+							field={field}
+							label="År"
+							inputMode="numeric"
+							min={MIN_SEMESTER_YEAR}
+							max={MAX_SEMESTER_YEAR}
+							className="tabular-nums"
+						/>
+					)}
 				</form.Field>
 			</div>
 
-			<p className="text-muted-foreground text-sm">
+			<p className="text-sm text-muted-foreground">
 				Forslaget er det første semesteret som ikke finnes ennå. Tekst, vilkår og starttid kopieres
 				fra forrige semester.
 			</p>
 
-			{saveError && (
-				<p role="alert" className="font-medium text-destructive text-sm">
-					{saveError}
-				</p>
-			)}
+			<FieldError>{saveError}</FieldError>
 
 			<div className="flex flex-wrap justify-end gap-2">
 				{onCancel && (

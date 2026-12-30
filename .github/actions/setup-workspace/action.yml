@@ -1,11 +1,17 @@
 name: Set up workspace
 description: Install Node, pnpm and the workspace dependencies. Requires the repository to be checked out.
 
+outputs:
+  node-version:
+    description: The exact Node version that was installed.
+    value: ${{ steps.node.outputs.node-version }}
+
 runs:
   using: composite
   steps:
     - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      id: node
       with:
         node-version: 22
         cache: pnpm

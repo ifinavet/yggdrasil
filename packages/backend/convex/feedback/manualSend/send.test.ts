@@ -1,20 +1,21 @@
 import type { SendEmailOptions } from "@convex-dev/resend";
 import { HUGIN_URL } from "@workspace/shared/constants";
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
+	insertOrganizer,
 	insertRegistration,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { defaultFeedbackFields } from "../defaultFields";
+import { trackedEmail } from "../../lib/trackedEmail";
 import { syncFeedbackCampaign } from "../delivery/campaigns";
-import { feedbackResend } from "../delivery/messages";
 
 const sendForm = api.feedback.manualSend.send.send;
 const listRegistrants = api.feedback.manualSend.eligibility.listRegistrants;
@@ -31,7 +32,7 @@ const answers = {
 	other: "",
 };
 
-async function fixture() {
+async function createManualSendFixture() {
 	const { t, companyId } = await setup();
 	const admin = await insertUser(t, "super@ifinavet.no");
 	await grantRole(t, admin._id, "super-admin");
@@ -71,15 +72,15 @@ async function fixture() {
 	};
 }
 
-type Fixture = Awaited<ReturnType<typeof fixture>>;
+type Fixture = Awaited<ReturnType<typeof createManualSendFixture>>;
 
 function spySentEmails() {
-	const sendEmail = vi.spyOn(feedbackResend, "sendEmail");
+	const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
 	return () =>
 		sendEmail.mock.calls.map((call) => (call as unknown as [unknown, SendEmailOptions])[1]);
 }
 
-function feedbackTokenFrom(html: string | undefined) {
+function extractFeedbackToken(html: string | undefined) {
 	const token = html?.match(/\/feedback\?[^#"]*#token=([\w-]+)/)?.[1];
 	if (!token) throw new Error("No feedback link in the email");
 	return token;
@@ -88,10 +89,10 @@ function feedbackTokenFrom(html: string | undefined) {
 async function sendAndReadToken(f: Fixture) {
 	const sentEmails = spySentEmails();
 	await f.client.action(sendForm, f.args);
-	return feedbackTokenFrom(sentEmails()[0]?.html);
+	return extractFeedbackToken(sentEmails()[0]?.html);
 }
 
-async function invitesOf(f: Fixture) {
+async function listInvites(f: Fixture) {
 	return f.t.run((ctx) =>
 		ctx.db
 			.query("feedbackInvites")
@@ -103,7 +104,7 @@ async function invitesOf(f: Fixture) {
 describe("manual feedback form send", () => {
 	beforeEach(() => {
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "re_test";
+		trackedEmail.config.apiKey = "re_test";
 	});
 	afterEach(() => {
 		vi.unstubAllEnvs();
@@ -112,13 +113,16 @@ describe("manual feedback form send", () => {
 	});
 
 	it("emails the registrant a real form link before the automatic round opens", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
+		const organizer = await insertUser(f.t, "lead@example.test");
+		await insertOrganizer(f.t, f.args.eventId, organizer._id);
 		const sentEmails = spySentEmails();
 
 		expect(await f.client.action(sendForm, f.args)).toBe("Kari Nordmann");
 
 		const [email] = sentEmails();
 		expect(sentEmails()).toHaveLength(1);
+		expect(email?.bcc).toBeUndefined();
 		expect(email).toMatchObject({
 			to: "student@example.test",
 			subject: "Tilbakemelding: Bedpres med Testbedrift",
@@ -129,18 +133,18 @@ describe("manual feedback form send", () => {
 			`${HUGIN_URL}/feedback?utm_source=email&amp;utm_medium=email&amp;utm_campaign=feedback_reminder&amp;utm_content=round_0#token=`,
 		);
 		expect(f.campaign.status).toBe("scheduled");
-		expect(await f.t.action(resolveToken, { token: feedbackTokenFrom(email?.html) })).toMatchObject(
-			{
-				status: "open",
-				event: { title: "Bedpres med Testbedrift" },
-				form: { name: "Feedback" },
-				closesAt: f.campaign.closesAt,
-			},
-		);
+		expect(
+			await f.t.action(resolveToken, { token: extractFeedbackToken(email?.html) }),
+		).toMatchObject({
+			status: "open",
+			event: { title: "Bedpres med Testbedrift" },
+			form: { name: "Feedback" },
+			closesAt: f.campaign.closesAt,
+		});
 	});
 
 	it("stores the answers on the event's campaign so they reach its report", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const token = await sendAndReadToken(f);
 
 		expect(await f.t.mutation(submitResponse, { token, answers })).toEqual({
@@ -153,18 +157,18 @@ describe("manual feedback form send", () => {
 		expect(responses).toMatchObject([
 			{ campaignId: f.campaign._id, formVersionId: f.formVersionId, data: answers },
 		]);
-		expect(await invitesOf(f)).toMatchObject([{ responded: true }]);
+		expect(await listInvites(f)).toMatchObject([{ responded: true }]);
 	});
 
 	it("records who sent the invite and keeps the automatic invitation from inviting twice", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		await f.client.action(sendForm, f.args);
-		const checkedIn = await insertUser(f.t, "checked-in@example.test");
+		const checkedInUser = await insertUser(f.t, "checked-in@example.test");
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.registrationId, { attendanceStatus: "confirmed" });
 			await ctx.db.insert("registrations", {
 				eventId: f.eventId,
-				userId: checkedIn._id,
+				userId: checkedInUser._id,
 				status: "registered",
 				registrationTime: Date.now(),
 				attendanceStatus: "confirmed",
@@ -182,24 +186,24 @@ describe("manual feedback form send", () => {
 			cursor: null,
 		});
 
-		const invites = await invitesOf(f);
+		const invites = await listInvites(f);
 		expect(invites).toHaveLength(2);
 		expect(invites.find(({ userId }) => userId === f.participant._id)).toMatchObject({
 			sentBy: expect.any(String),
 			formVersionId: f.formVersionId,
 		});
-		expect(invites.find(({ userId }) => userId === checkedIn._id)).toMatchObject({
+		expect(invites.find(({ userId }) => userId === checkedInUser._id)).toMatchObject({
 			workflowId: expect.any(String),
 		});
-		expect(invites.find(({ userId }) => userId === checkedIn._id)).not.toHaveProperty("sentBy");
+		expect(invites.find(({ userId }) => userId === checkedInUser._id)).not.toHaveProperty("sentBy");
 	});
 
 	it("keeps feedback on once a form has been sent manually", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const token = await sendAndReadToken(f);
 
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				f.client.mutation(api.feedback.events.updateEventFeedbackSettings, {
 					eventId: f.eventId,
 					enabled: false,
@@ -210,7 +214,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("keeps the manually sent form version for later sends and the opening round", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		await sendAndReadToken(f);
 		const admin = await insertUser(f.t, "other-admin@ifinavet.no");
 		await grantRole(f.t, admin._id, "super-admin");
@@ -224,7 +228,7 @@ describe("manual feedback form send", () => {
 		const secondStudent = await insertUser(f.t, "second@example.test");
 		await insertRegistration(f.t, f.eventId, secondStudent._id, "registered");
 		await f.client.action(sendForm, { eventId: f.eventId, userId: secondStudent._id });
-		expect((await invitesOf(f)).map(({ formVersionId }) => formVersionId)).toEqual([
+		expect((await listInvites(f)).map(({ formVersionId }) => formVersionId)).toEqual([
 			f.formVersionId,
 			f.formVersionId,
 		]);
@@ -243,7 +247,7 @@ describe("manual feedback form send", () => {
 	});
 
 	it("keeps the campaign when the event is moved after a form was sent manually", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		await sendAndReadToken(f);
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.eventId, { eventStart: 0 });
@@ -255,8 +259,18 @@ describe("manual feedback form send", () => {
 		});
 	});
 
+	it("identifies the email by its invite, apart from the automatic rounds", async () => {
+		const f = await createManualSendFixture();
+		const sentEmails = spySentEmails();
+
+		await f.client.action(sendForm, f.args);
+
+		const [invite] = await listInvites(f);
+		expect(sentEmails()[0]?.idempotencyKey).toBe(`feedback-manual:${invite?._id}`);
+	});
+
 	it("captures the email locally instead of sending it in local development", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		vi.stubEnv("APP_ENV", "local");
 		vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
 		const sentEmails = spySentEmails();
@@ -269,12 +283,12 @@ describe("manual feedback form send", () => {
 			{ to: "student@example.test", subject: "Tilbakemelding: Bedpres med Testbedrift" },
 		]);
 		expect(
-			await f.t.action(resolveToken, { token: feedbackTokenFrom(captured[0]?.url) }),
+			await f.t.action(resolveToken, { token: extractFeedbackToken(captured[0]?.url) }),
 		).toMatchObject({ status: "open" });
 	});
 
 	it("lists the event's registered participants for internal members", async () => {
-		const f = await fixture();
+		const f = await createManualSendFixture();
 		const waiting = await insertUser(f.t, "waiting@example.test");
 		await insertRegistration(f.t, f.eventId, waiting._id, "waitlist");
 		const deleted = await insertUser(f.t, "deleted@example.test");
@@ -288,7 +302,7 @@ describe("manual feedback form send", () => {
 			{ userId: f.participant._id, name: "Kari Nordmann", email: "student@example.test" },
 		]);
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(f.t, f.participant).query(listRegistrants, { eventId: f.eventId }),
 			),
 		).toContain("Unauthorized");
@@ -352,12 +366,12 @@ describe("manual feedback form send", () => {
 		];
 
 		it.each(refusals)("%s", async (name, arrange, message) => {
-			const f = await fixture();
+			const f = await createManualSendFixture();
 			await arrange(f);
 			const client = name.startsWith("for callers") ? asUser(f.t, f.participant) : f.client;
 			const sentEmails = spySentEmails();
 
-			expect(await refusalMessageFrom(client.action(sendForm, f.args))).toContain(message);
+			expect(await getRefusalMessage(client.action(sendForm, f.args))).toContain(message);
 			expect(sentEmails()).toEqual([]);
 		});
 	});

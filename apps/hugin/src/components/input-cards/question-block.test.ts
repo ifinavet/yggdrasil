@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { errorText } from "./question-block";
+import { formatErrorText } from "./question-block";
 
-describe("errorText", () => {
+describe("formatErrorText", () => {
 	it("joins string and object messages and skips empty ones", () => {
-		expect(errorText([undefined, "", "Skriv navnet.", { message: "Annet" }])).toBe(
+		expect(formatErrorText([undefined, "", "Skriv navnet.", { message: "Annet" }])).toBe(
 			"Skriv navnet., Annet",
 		);
 	});
 
 	it("returns undefined when there is no message", () => {
-		expect(errorText([])).toBeUndefined();
-		expect(errorText([undefined, ""])).toBeUndefined();
+		expect(formatErrorText([])).toBeUndefined();
+		expect(formatErrorText([undefined, ""])).toBeUndefined();
 	});
 });

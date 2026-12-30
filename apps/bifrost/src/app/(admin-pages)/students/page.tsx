@@ -1,29 +1,12 @@
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import StudentsOverview from "@/components/students/students-overview";
 import StudentsWithPointsOverview from "@/components/students/students-with-points-overview";
 
 export default function StudentsPage() {
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Studenter</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb trail={[{ label: "Studenter" }]} />
 
 			<Tabs defaultValue="all">
 				<TabsList>

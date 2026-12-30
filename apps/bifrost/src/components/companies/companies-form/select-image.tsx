@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { Button } from "@workspace/ui/components//button";
+import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
 	DialogClose,
@@ -10,28 +10,15 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "@workspace/ui/components//dialog";
+} from "@workspace/ui/components/dialog";
+import type { FormField } from "@workspace/ui/components/form-fields";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { Check, Image as LImage, Upload, X } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import CompanyImageUploader from "./company-image-uploader";
 
-type ImageField = {
-	name: string;
-	state: {
-		value: string;
-		meta: {
-			isTouched: boolean;
-			isValid: boolean;
-			errors: Array<{ message?: string } | undefined>;
-		};
-	};
-	handleChange: (value: string) => void;
-	handleBlur: () => void;
-};
-
-export default function SelectImage({ field }: Readonly<{ field: ImageField }>) {
+export default function SelectImage({ field }: Readonly<{ field: FormField<string> }>) {
 	const { results, isLoading, status, loadMore } = usePaginatedQuery(
 		api.companies.queries.getCompanyLogosPaged,
 		{},
@@ -93,7 +80,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 							<DialogDescription>Velg et bilde som skal vises på nettsiden.</DialogDescription>
 						</DialogHeader>
 						<div className="flex flex-col">
-							<div className="grid max-h-96 flex-1 grid-cols-4 items-center gap-4 overflow-scroll rounded-md bg-zinc-300 p-4">
+							<div className="grid max-h-96 flex-1 grid-cols-4 items-center gap-4 overflow-scroll rounded-md bg-white p-4 text-black">
 								{results.map((image) => (
 									<button
 										key={image._id}
@@ -114,7 +101,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 								))}
 							</div>
 						</div>
-						<DialogFooter className="justify-between! w-full">
+						<DialogFooter className="w-full justify-between!">
 							<Button
 								variant="outline"
 								onClick={() => loadMore(25)}
@@ -154,10 +141,7 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 							</DialogDescription>
 						</DialogHeader>
 						<CompanyImageUploader
-							onImageUploadedAction={(id, name) => {
-								console.log("Callback received:", id, name);
-								handleImageUploaded(id, name);
-							}}
+							onImageUploadedAction={handleImageUploaded}
 							onDismissAction={() => setIsUploadDialogOpen(false)}
 						/>
 					</DialogContent>
@@ -171,8 +155,8 @@ export default function SelectImage({ field }: Readonly<{ field: ImageField }>) 
 						alt={selectedImageName.current}
 						width={400}
 						height={400}
-						className="h-[200px] justify-center rounded-md bg-zinc-300 object-contain p-6"
-						priority
+						className="h-[200px] justify-center rounded-md bg-white object-contain p-6"
+						preload
 					/>
 				)}
 			</div>

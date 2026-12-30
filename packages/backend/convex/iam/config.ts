@@ -1,4 +1,4 @@
-import { domainOf, normalizeEmail } from "@workspace/shared/iam";
+import { getEmailDomain, normalizeEmail } from "@workspace/shared/iam";
 import { isLocalDevelopment } from "../auth/local";
 
 export type GoogleConfig = Readonly<{
@@ -10,7 +10,7 @@ export type GoogleConfig = Readonly<{
 
 export type SlackConfig = Readonly<{ botToken: string }>;
 
-export function googleConfig(): GoogleConfig | null {
+export function readGoogleConfig(): GoogleConfig | null {
 	const serviceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
 	const privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY;
 	const adminEmail = process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL;
@@ -19,43 +19,43 @@ export function googleConfig(): GoogleConfig | null {
 		serviceAccountEmail,
 		privateKey: privateKey.replaceAll(String.raw`\n`, "\n"),
 		adminEmail: normalizeEmail(adminEmail),
-		domain: domainOf(adminEmail),
+		domain: getEmailDomain(adminEmail),
 	};
 }
 
-export function workspaceDomain() {
+export function getWorkspaceDomain() {
 	const adminEmail = process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL;
-	return adminEmail ? domainOf(adminEmail) : null;
+	return adminEmail ? getEmailDomain(adminEmail) : null;
 }
 
-export function slackConfig(): SlackConfig | null {
+export function readSlackConfig(): SlackConfig | null {
 	const botToken = process.env.SLACK_BOT_TOKEN;
 	return botToken ? { botToken } : null;
 }
 
-export function slackInviteLink() {
+export function readSlackInviteLink() {
 	return process.env.SLACK_INVITE_LINK || undefined;
 }
 
 export function isWorkspaceEmail(email: string, domain: string | null) {
-	return domain !== null && domainOf(email) === domain;
+	return domain !== null && getEmailDomain(email) === domain;
 }
 
-function fakeDirectoryUrl() {
+function getFakeDirectoryUrl() {
 	return isLocalDevelopment() ? process.env.IAM_FAKE_DIRECTORY_URL || null : null;
 }
 
-export function directoryUrl(url: string) {
-	const fake = fakeDirectoryUrl();
+export function buildDirectoryUrl(url: string) {
+	const fake = getFakeDirectoryUrl();
 	if (!fake) return url;
 	const { pathname, search } = new URL(url);
 	return `${fake}${pathname}${search}`;
 }
 
-export function usesFakeDirectory() {
-	return fakeDirectoryUrl() !== null;
+export function isFakeDirectory() {
+	return getFakeDirectoryUrl() !== null;
 }
 
-export function directoriesDisabled() {
-	return isLocalDevelopment() && !fakeDirectoryUrl();
+export function isDirectoryDisabled() {
+	return isLocalDevelopment() && !getFakeDirectoryUrl();
 }

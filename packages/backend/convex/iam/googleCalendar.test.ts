@@ -2,9 +2,9 @@ import { ConvexError } from "convex/values";
 import { exportPKCS8, generateKeyPair } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-	calendarEventId,
-	externalBusyIntervals,
-	googleCalendarClient,
+	buildCalendarEventId,
+	createCalendarClient,
+	findExternalBusyIntervals,
 	overlapsBusy,
 	readExternalBusy,
 } from "./googleCalendar";
@@ -41,7 +41,7 @@ describe("delegated Google Calendar client", () => {
 		(settings, subject) => {
 			const fetch = vi.fn();
 			vi.stubGlobal("fetch", fetch);
-			expect(() => googleCalendarClient(settings, subject)).toThrow(/Workspace/);
+			expect(() => createCalendarClient(settings, subject)).toThrow(/Workspace/);
 			expect(fetch).not.toHaveBeenCalled();
 		},
 	);
@@ -70,7 +70,7 @@ describe("delegated Google Calendar client", () => {
 		);
 
 		await expect(
-			googleCalendarClient(config, "interviewer@example.test").listCalendars(),
+			createCalendarClient(config, "interviewer@example.test").listCalendars(),
 		).resolves.toEqual([{ id: "primary", summary: "Primary" }]);
 		expect(calls.at(-1)?.url).toContain("calendar/v3/users/me/calendarList");
 		expect(calls.every(({ url }) => url.startsWith("https://calendar.test/"))).toBe(true);
@@ -86,10 +86,14 @@ describe("delegated Google Calendar client", () => {
 				}),
 			);
 		vi.stubGlobal("fetch", fetch);
-		const client = googleCalendarClient(config, "interviewer@example.test");
+		const client = createCalendarClient(config, "interviewer@example.test");
 
 		await expect(
-			client.freeBusy(["private", "timetable"], "2026-10-12T08:00:00Z", "2026-10-12T16:00:00Z"),
+			client.queryBusyTimes(
+				["private", "timetable"],
+				"2026-10-12T08:00:00Z",
+				"2026-10-12T16:00:00Z",
+			),
 		).rejects.toThrow("En valgt Google-kalender kan ikke leses. Kontroller kalenderens tilgang.");
 		const body = JSON.parse(String(fetch.mock.calls[1][1]?.body));
 		expect(body.items.map((item: { id: string }) => item.id)).toEqual(["private", "timetable"]);
@@ -102,9 +106,10 @@ describe("delegated Google Calendar client", () => {
 			.mockResolvedValueOnce(new Response(null, { status: 404 }))
 			.mockResolvedValueOnce(Response.json({ id: "0123456789abcdef0123456789abcdef" }))
 			.mockResolvedValueOnce(Response.json({ id: "0123456789abcdef0123456789abcdef" }))
+			.mockResolvedValueOnce(new Response(null, { status: 204 }))
 			.mockResolvedValueOnce(new Response(null, { status: 204 }));
 		vi.stubGlobal("fetch", fetch);
-		const client = googleCalendarClient(config, "interviewer@example.test");
+		const client = createCalendarClient(config, "interviewer@example.test");
 		const event = {
 			summary: "Opptaksintervju",
 			start: { dateTime: "2026-10-12T08:00:00Z", timeZone: "Europe/Oslo" },
@@ -114,12 +119,16 @@ describe("delegated Google Calendar client", () => {
 		await client.upsertEvent("primary", "0123456789abcdef0123456789abcdef", event);
 		await client.upsertEvent("primary", "0123456789abcdef0123456789abcdef", event);
 		await client.cancelEvent("primary", "0123456789abcdef0123456789abcdef");
+		await client.cancelEvent("primary", "0123456789abcdef0123456789abcdef", "none");
 		expect(fetch.mock.calls.slice(1).map(([, init]) => init?.method)).toEqual([
 			"PUT",
 			"POST",
 			"PUT",
 			"DELETE",
+			"DELETE",
 		]);
+		expect(String(fetch.mock.calls[4][0])).toContain("sendUpdates=all");
+		expect(String(fetch.mock.calls[5][0])).toContain("sendUpdates=none");
 		expect(String(fetch.mock.calls[1][0])).toContain("events/0123456789abcdef0123456789abcdef");
 		expect(String(fetch.mock.calls[3][0])).toContain("events/0123456789abcdef0123456789abcdef");
 	});
@@ -134,7 +143,7 @@ describe("delegated Google Calendar client", () => {
 		const eventId = "0123456789abcdef0123456789abcdef";
 
 		await expect(
-			googleCalendarClient(config, "interviewer@example.test").upsertEvent("primary", eventId, {}),
+			createCalendarClient(config, "interviewer@example.test").upsertEvent("primary", eventId, {}),
 		).resolves.toBe(eventId);
 		expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "PUT", "POST"]);
 	});
@@ -150,7 +159,7 @@ describe("delegated Google Calendar client", () => {
 				),
 		);
 		await expect(
-			googleCalendarClient(config, "interviewer@example.test").listCalendars(),
+			createCalendarClient(config, "interviewer@example.test").listCalendars(),
 		).rejects.toThrow("Google Calendar svarte 403 da vi skulle lese kalenderlisten.");
 	});
 
@@ -165,7 +174,7 @@ describe("delegated Google Calendar client", () => {
 				}),
 		);
 		await expect(
-			googleCalendarClient(config, "interviewer@example.test").listCalendars(),
+			createCalendarClient(config, "interviewer@example.test").listCalendars(),
 		).rejects.toThrow("Fikk ikke kontakt med Google Calendar da vi skulle lese kalenderlisten.");
 	});
 
@@ -177,7 +186,7 @@ describe("delegated Google Calendar client", () => {
 				.mockResolvedValueOnce(Response.json({ access_token: "secret-token", expires_in: 3600 }))
 				.mockImplementation(async () => Response.json({ error: "down" }, { status: 503 })),
 		);
-		const error = await googleCalendarClient(config, "interviewer@example.test")
+		const error = await createCalendarClient(config, "interviewer@example.test")
 			.listCalendars()
 			.catch((caught: unknown) => caught);
 		expect(error).toBeInstanceOf(ConvexError);
@@ -236,7 +245,7 @@ it.each([
 				throw new Error(`Unexpected Calendar request: ${pathname}`);
 			}),
 		);
-		const client = googleCalendarClient(config, "interviewer@example.test");
+		const client = createCalendarClient(config, "interviewer@example.test");
 
 		await expect(
 			readExternalBusy(client, ["primary"], busyStart, busyEnd, new Map()),
@@ -247,7 +256,7 @@ it.each([
 
 describe("admissions event conflict filtering", () => {
 	it("ignores only the matching owned event id and preserves metadata spoofing as busy", () => {
-		const own = {
+		const ownedCopy = {
 			id: "own-copy",
 			start: { dateTime: "2026-10-12T08:00:00Z" },
 			end: { dateTime: "2026-10-12T08:15:00Z" },
@@ -269,8 +278,8 @@ describe("admissions event conflict filtering", () => {
 				},
 			},
 		};
-		const wrongPeriod = {
-			...own,
+		const mismatchedPeriodEvent = {
+			...ownedCopy,
 			id: "wrong-period",
 			extendedProperties: {
 				shared: {
@@ -279,7 +288,7 @@ describe("admissions event conflict filtering", () => {
 				},
 			},
 		};
-		const spoofedId = { ...own, id: "candidate-controlled-event" };
+		const spoofedEvent = { ...ownedCopy, id: "candidate-controlled-event" };
 		const ownedEvents = new Map([
 			[
 				"interview-server-id",
@@ -290,9 +299,14 @@ describe("admissions event conflict filtering", () => {
 				},
 			],
 		]);
-		const busy = externalBusyIntervals([own, external, wrongPeriod, spoofedId], ownedEvents);
+		const busy = findExternalBusyIntervals(
+			[ownedCopy, external, mismatchedPeriodEvent, spoofedEvent],
+			ownedEvents,
+		);
 		expect(busy).toHaveLength(3);
-		expect(externalBusyIntervals([own, external, wrongPeriod, spoofedId])).toHaveLength(4);
+		expect(
+			findExternalBusyIntervals([ownedCopy, external, mismatchedPeriodEvent, spoofedEvent]),
+		).toHaveLength(4);
 		const overlap = busy[0];
 		if (!overlap) throw new Error("Expected an external busy interval");
 		expect(
@@ -302,17 +316,17 @@ describe("admissions event conflict filtering", () => {
 
 	it("ignores cancelled and transparent events while failing closed on malformed busy data", () => {
 		expect(
-			externalBusyIntervals([
+			findExternalBusyIntervals([
 				{ id: "cancelled", status: "cancelled" },
 				{ id: "free", transparency: "transparent" },
 			]),
 		).toEqual([]);
-		expect(() => externalBusyIntervals([{ id: "unreadable" }])).toThrow("ugyldig hendelsestid");
+		expect(() => findExternalBusyIntervals([{ id: "unreadable" }])).toThrow("ugyldig hendelsestid");
 	});
 });
 
 it("preserves stable calendar identities across retries", async () => {
-	expect(await calendarEventId("navet-admissions:interview-id")).toBe(
+	expect(await buildCalendarEventId("navet-admissions:interview-id")).toBe(
 		"42f3def0525c8dae93a2c9e26ccccd9675aeef59e2065c4febe2e87124c33692",
 	);
 });
@@ -321,28 +335,41 @@ it("reconciles owned and external busy intervals without treating adjacent owned
 	const owned = new Map([
 		["interview", { eventId: "owned", interviewId: "interview", periodId: "period" }],
 	]);
-	const at = (minutes: number) => new Date(Date.UTC(2026, 9, 12, 10, minutes)).toISOString();
+	const formatIsoTime = (minutes: number) =>
+		new Date(Date.UTC(2026, 9, 12, 10, minutes)).toISOString();
 	const provider = {
-		freeBusy: vi.fn().mockResolvedValue({ primary: { busy: [{ start: at(0), end: at(30) }] } }),
+		queryBusyTimes: vi.fn().mockResolvedValue({
+			primary: { busy: [{ start: formatIsoTime(0), end: formatIsoTime(30) }] },
+		}),
 		listEvents: vi.fn().mockResolvedValue([
 			{
 				id: "owned",
-				start: { dateTime: at(0) },
-				end: { dateTime: at(15) },
+				start: { dateTime: formatIsoTime(0) },
+				end: { dateTime: formatIsoTime(15) },
 				extendedProperties: {
 					shared: { navetAdmissionsInterviewId: "interview", navetAdmissionsPeriodId: "period" },
 				},
 			},
-			{ id: "external", start: { dateTime: at(15) }, end: { dateTime: at(30) } },
+			{
+				id: "external",
+				start: { dateTime: formatIsoTime(15) },
+				end: { dateTime: formatIsoTime(30) },
+			},
 		]),
 	};
-	await expect(readExternalBusy(provider, ["primary"], at(0), at(30), owned)).resolves.toEqual([
-		[{ start: Date.parse(at(15)), end: Date.parse(at(30)) }],
+	await expect(
+		readExternalBusy(provider, ["primary"], formatIsoTime(0), formatIsoTime(30), owned),
+	).resolves.toEqual([
+		[{ start: Date.parse(formatIsoTime(15)), end: Date.parse(formatIsoTime(30)) }],
 	]);
 	provider.listEvents.mockResolvedValue([
-		{ id: "external", start: { dateTime: at(15) }, end: { dateTime: at(30) } },
+		{
+			id: "external",
+			start: { dateTime: formatIsoTime(15) },
+			end: { dateTime: formatIsoTime(30) },
+		},
 	]);
-	await expect(readExternalBusy(provider, ["primary"], at(0), at(30), owned)).rejects.toThrow(
-		"opptattstatus som ikke kan kontrolleres",
-	);
+	await expect(
+		readExternalBusy(provider, ["primary"], formatIsoTime(0), formatIsoTime(30), owned),
+	).rejects.toThrow("opptattstatus som ikke kan kontrolleres");
 });

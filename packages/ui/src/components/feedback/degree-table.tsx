@@ -1,6 +1,6 @@
 "use client";
 
-import { degreeName } from "@workspace/shared/constants";
+import { getDegreeName } from "@workspace/shared/constants";
 import { fromBase64 } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -29,7 +29,7 @@ export default function DegreeTables({ data, onExport }: Readonly<DegreeTablesPr
 					<TabsList>
 						{Object.keys(data).map((degree) => (
 							<TabsTrigger value={degree} key={degree}>
-								{degreeName(degree)}
+								{getDegreeName(degree)}
 							</TabsTrigger>
 						))}
 					</TabsList>
@@ -49,7 +49,7 @@ export default function DegreeTables({ data, onExport }: Readonly<DegreeTablesPr
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{Object.entries(data[selectedDegree] || {}).map(([program, semesters]) => (
+							{Object.entries(data[selectedDegree] ?? {}).map(([program, semesters]) => (
 								<React.Fragment key={program}>
 									<TableRow>
 										<TableCell colSpan={3}>{fromBase64(program)}</TableCell>

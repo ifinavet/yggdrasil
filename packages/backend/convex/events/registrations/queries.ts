@@ -1,21 +1,23 @@
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
-import { currentUserHasRole, internalRoles, requireRole } from "../../auth/accessRights";
+import {
+	adminRoles,
+	hasCurrentUserRole,
+	internalRoles,
+	requireRole,
+} from "../../auth/accessRights";
 import {
 	getCurrentUser as getCurrentUserOrNull,
 	getCurrentUserOrThrow,
 } from "../../auth/currentUser";
+import { query } from "../../functions";
+import { isOnBoard } from "../../users/organization/heldPosition";
+import { findCallerInternal } from "../../users/organization/helper";
+import { findStudentByUser } from "../../users/students/helper";
 import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
+import { attendanceStatusValidator, registrationStatusValidator } from "../schema";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 import { getRegistrantStatistics } from "./statistics";
 
-/**
- * Fetches registrations for an event grouped into registered and waitlist buckets.
- *
- * @param {Id<"events">} eventId - The id of the event to inspect.
- *
- * @returns {{ registered: Array<Doc<"registrations"> & { userName: string, userEmail: string }>, waitlist: Array<Doc<"registrations"> & { userName: string, userEmail: string }> }} - Registrations grouped by status bucket.
- */
 export const getByEventId = query({
 	args: {
 		eventIdentifier: v.string(),
@@ -33,11 +35,16 @@ export const getByEventId = query({
 			.withIndex("by_eventIdAndRegistrationTime", (q) => q.eq("eventId", event._id))
 			.collect();
 
+		const canViewStudentProfiles = await hasCurrentUserRole(ctx, adminRoles);
 		const registrationsWithUsers = await Promise.all(
 			registrations.map(async (registration) => {
 				const user = await ctx.db.get(registration.userId);
+				const student = canViewStudentProfiles
+					? await findStudentByUser(ctx, registration.userId)
+					: null;
 				return {
 					...registration,
+					studentId: student?._id,
 					userName: user ? `${user.firstName} ${user.lastName}` : "Ukjent bruker",
 					userEmail: user ? user.email : "Ukjent e-post",
 				};
@@ -56,13 +63,44 @@ export const getByEventId = query({
 	},
 });
 
-/**
- * Fetches the registration counts for an event plus the current user's own registration.
- *
- * @param {string} eventIdentifier - The event id or slug to inspect.
- *
- * @returns {{ registeredCount: number, waitlistCount: number, ownRegistration: Doc<"registrations"> | null, ownWaitlistPosition: number | null }} - The publicly visible registration summary.
- */
+export const getByStudentId = query({
+	args: { studentId: v.id("students") },
+	returns: v.union(
+		v.null(),
+		v.array(
+			v.object({
+				eventId: v.id("events"),
+				title: v.string(),
+				eventStart: v.number(),
+				status: registrationStatusValidator,
+				attendanceStatus: v.optional(attendanceStatusValidator),
+			}),
+		),
+	),
+	handler: async (ctx, { studentId }) => {
+		const viewer = await requireRole(ctx, adminRoles);
+		const internal = await findCallerInternal(ctx, viewer._id);
+		if (!internal || !isOnBoard(internal)) return null;
+
+		const student = await ctx.db.get(studentId);
+		if (!student) return null;
+
+		const registrations = await ctx.db
+			.query("registrations")
+			.withIndex("by_userId", (q) => q.eq("userId", student.userId))
+			.collect();
+		const events = await Promise.all(
+			registrations.map(async ({ eventId, status, attendanceStatus }) => {
+				const event = await ctx.db.get(eventId);
+				if (!event) return [];
+				const { title, eventStart } = event;
+				return [{ eventId, title, eventStart, status, attendanceStatus }];
+			}),
+		);
+		return events.flat().sort((a, b) => b.eventStart - a.eventStart);
+	},
+});
+
 export const getEventRegistrationSummary = query({
 	args: {
 		eventIdentifier: v.string(),
@@ -70,7 +108,7 @@ export const getEventRegistrationSummary = query({
 	handler: async (ctx, { eventIdentifier }) => {
 		const event = await getEventByIdentifier(ctx, eventIdentifier);
 
-		if (!event.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		if (!event.published && !(await hasCurrentUserRole(ctx, internalRoles))) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
@@ -101,24 +139,17 @@ export const getEventRegistrationSummary = query({
 	},
 });
 
-/**
- * Fetches a registration by id.
- *
- * @param {Id<"registrations">} id - The id of the registration to fetch.
- *
- * @throws - An error if the registration does not exist.
- * @returns {Doc<"registrations">} - The matching registration document.
- */
 export const getById = query({
 	args: {
-		id: v.id("registrations"),
+		id: v.string(),
 	},
-	handler: async (ctx, { id }) => {
+	handler: async (ctx, args) => {
 		const user = await getCurrentUserOrThrow(ctx);
 
-		const registration = await ctx.db.get(id);
+		const id = ctx.db.normalizeId("registrations", args.id);
+		const registration = id ? await ctx.db.get(id) : null;
 		if (!registration) {
-			throw new ConvexError(`Registrering med ID ${id} ikke funnet.`);
+			throw new ConvexError(`Registrering med ID ${args.id} ikke funnet.`);
 		}
 
 		const isOwner = registration.userId === user._id;
@@ -131,12 +162,6 @@ export const getById = query({
 	},
 });
 
-/**
- * Fetches all registrations for the current user with event metadata.
- *
- * @throws - An error if the current user or any linked event cannot be resolved.
- * @returns {Array<Doc<"registrations"> & { eventTitle: string, eventStart: number }>} - The current user's registrations with event details.
- */
 export const getCurrentUser = query({
 	handler: async (ctx) => {
 		const user = await getCurrentUserOrThrow(ctx);
@@ -167,14 +192,6 @@ export const getCurrentUser = query({
 	},
 });
 
-/**
- * Fetches the name of the user attached to a registration.
- *
- * @param {Id<"registrations">} id - The id of the registration to inspect.
- *
- * @throws - An error if the caller may not see the registration.
- * @returns {{ firstName: string, lastName: string } | null} - The registrant's name, or null if either record is missing.
- */
 export const getUserByRegistrationId = query({
 	args: {
 		id: v.id("registrations"),
@@ -197,13 +214,6 @@ export const getUserByRegistrationId = query({
 	},
 });
 
-/**
- * Aggregates registered attendees by degree, program, and year for an event.
- *
- * @param {Id<"events">} eventId - The id of the event to inspect.
- *
- * @returns {Record<string, Record<string, Record<number, number>>>} - Counts grouped by degree, study program, and year.
- */
 export const getRegistrantsInfo = query({
 	args: {
 		eventIdentifier: v.string(),
@@ -217,7 +227,7 @@ export const getRegistrantsInfo = query({
 	},
 });
 
-export const myPendingOffers = query({
+export const listPendingOffers = query({
 	args: {},
 	handler: async (ctx) => {
 		const user = await getCurrentUserOrNull(ctx);
@@ -244,3 +254,5 @@ export const myPendingOffers = query({
 		return offers.filter((offer) => offer !== null);
 	},
 });
+
+export { listPendingOffers as myPendingOffers };

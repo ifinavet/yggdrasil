@@ -1,29 +1,30 @@
 import {
-	compactSemesterLabel,
-	companyActivity,
-	companyHistories,
-	countedSales,
+	buildCompanyActivity,
+	buildCompanyHistories,
+	buildSalesOverview,
+	buildSemesterKey,
+	calculateJobListingSales,
+	calculatePercentChange,
+	calculateProductMix,
+	calculateRevenueSources,
+	calculateSalesTotals,
+	calculateSemesterRevenue,
+	filterSemesterSales,
+	filterWindowSales,
+	formatCompactSemesterLabel,
+	formatSemesterAbbreviation,
+	formatSemesterLabel,
+	getLastYearSemester,
 	isJobListingSale,
-	jobListingSales,
-	lapsedCompanies,
-	percentChange,
-	previousSemesters,
-	productMix,
-	productSalesSummary,
-	revenuePerSemester,
-	revenueSources,
+	listCountedSales,
+	listDatedListingSales,
+	listLapsedCompanies,
+	listPreviousSemesters,
+	listStatsWindow,
+	parseSemesterKey,
 	type Sale,
 	type SemesterRef,
-	salesInSemester,
-	salesInWindow,
-	salesOverview,
-	salesTotals,
-	sameSemesterLastYear,
-	semesterAbbreviation,
-	semesterFromKey,
-	semesterKey,
-	semesterLabel,
-	statsWindow,
+	summarizeProductSales,
 } from "@workspace/shared/products";
 import { describe, expect, it } from "vitest";
 
@@ -45,26 +46,26 @@ const baseSale: Sale = {
 	soldAt: Date.parse("2027-03-01T10:00:00Z"),
 };
 
-const sale = (overrides: Partial<Sale>): Sale => ({ ...baseSale, ...overrides });
+const buildSale = (overrides: Partial<Sale>): Sale => ({ ...baseSale, ...overrides });
 
 describe("semester helpers", () => {
 	it("combines year and semester index into a key", () => {
-		expect(semesterKey(VAR_2027)).toBe("2027-0");
-		expect(semesterKey(HOST_2027)).toBe("2027-1");
+		expect(buildSemesterKey(VAR_2027)).toBe("2027-0");
+		expect(buildSemesterKey(HOST_2027)).toBe("2027-1");
 	});
 
 	it("formats full, abbreviated and compact labels", () => {
-		expect(semesterLabel(HOST_2027)).toBe("Høst 2027");
-		expect(semesterAbbreviation(VAR_2027)).toBe("V27");
-		expect(compactSemesterLabel(HOST_2027)).toBe("Høst 27");
+		expect(formatSemesterLabel(HOST_2027)).toBe("Høst 2027");
+		expect(formatSemesterAbbreviation(VAR_2027)).toBe("V27");
+		expect(formatCompactSemesterLabel(HOST_2027)).toBe("Høst 27");
 	});
 
 	it("round trips a key", () => {
-		expect(semesterFromKey(semesterKey(VAR_2027))).toEqual(VAR_2027);
+		expect(parseSemesterKey(buildSemesterKey(VAR_2027))).toEqual(VAR_2027);
 	});
 
 	it("walks backwards across a year boundary", () => {
-		expect(previousSemesters(VAR_2027, 3)).toEqual([
+		expect(listPreviousSemesters(VAR_2027, 3)).toEqual([
 			VAR_2027,
 			{ semester: "høst", year: 2026 },
 			{ semester: "vår", year: 2026 },
@@ -72,18 +73,18 @@ describe("semester helpers", () => {
 	});
 
 	it("builds a ten semester window ending in the current one, oldest first", () => {
-		const window = statsWindow(HOST_2027);
+		const window = listStatsWindow(HOST_2027);
 		expect(window).toHaveLength(10);
 		expect(window[0]).toEqual({ semester: "vår", year: 2023 });
 		expect(window.at(-1)).toEqual(HOST_2027);
 	});
 
 	it("finds the same semester last year", () => {
-		expect(sameSemesterLastYear(HOST_2027)).toEqual({ semester: "høst", year: 2026 });
+		expect(getLastYearSemester(HOST_2027)).toEqual({ semester: "høst", year: 2026 });
 	});
 });
 
-describe("jobListingSales", () => {
+describe("calculateJobListingSales", () => {
 	const product = {
 		productId: "p1",
 		productName: "Stillingsannonse",
@@ -98,11 +99,12 @@ describe("jobListingSales", () => {
 		companyId: "c1",
 		companyName: "Bedrift",
 		excluded: false,
+		sponsored: false,
 		guessed: false,
 	};
 
 	it("groups listings per company and semester, pricing by quantity", () => {
-		const sales = jobListingSales(
+		const sales = calculateJobListingSales(
 			[
 				{ ...listing, soldAt: 2000 },
 				{ ...listing, soldAt: 1000, guessed: true },
@@ -140,30 +142,60 @@ describe("jobListingSales", () => {
 		]);
 	});
 
+	it("keeps each listing's own date and the volume price it added", () => {
+		const sales = listDatedListingSales(
+			[
+				{ ...listing, soldAt: 2000 },
+				{ ...listing, soldAt: 1000 },
+			],
+			product,
+		);
+		expect(
+			sales.map(({ soldAt, quantity, revenueOre }) => ({ soldAt, quantity, revenueOre })),
+		).toEqual([
+			{ soldAt: 1000, quantity: 1, revenueOre: 300_000 },
+			{ soldAt: 2000, quantity: 1, revenueOre: 250_000 },
+		]);
+	});
+
+	it("prices only the listings sold outside a sponsorship", () => {
+		const [total] = calculateJobListingSales(
+			[
+				{ ...listing, soldAt: 1000 },
+				{ ...listing, soldAt: 2000, sponsored: true },
+			],
+			product,
+		);
+		expect(total).toMatchObject({ quantity: 2, revenueOre: 300_000 });
+	});
+
 	it("prices at zero without any volume tiers", () => {
-		const sales = jobListingSales([{ ...listing, soldAt: 1 }], { ...product, volumeTiers: [] });
+		const sales = calculateJobListingSales([{ ...listing, soldAt: 1 }], {
+			...product,
+			volumeTiers: [],
+		});
 		expect(sales[0]?.revenueOre).toBe(0);
 	});
 });
 
 describe("sale filters", () => {
-	const sales = [baseSale, sale({ ...HOST_2027, companyId: "c2" }), sale({ year: 2020 })];
+	const sales = [baseSale, buildSale({ ...HOST_2027, companyId: "c2" }), buildSale({ year: 2020 })];
 
 	it("returns everything for a null semester key", () => {
-		expect(salesInSemester(sales, null)).toEqual(sales);
+		expect(filterSemesterSales(sales, null)).toEqual(sales);
 	});
 
 	it("filters by semester key", () => {
-		expect(salesInSemester(sales, "2027-1")).toEqual([sales[1]]);
+		expect(filterSemesterSales(sales, "2027-1")).toEqual([sales[1]]);
 	});
 
 	it("keeps only sales inside the window", () => {
-		expect(salesInWindow(sales, [VAR_2027, HOST_2027])).toEqual([sales[0], sales[1]]);
+		expect(filterWindowSales(sales, [VAR_2027, HOST_2027])).toEqual([sales[0], sales[1]]);
 	});
 
 	it("leaves out sales from excluded companies", () => {
-		const excluded = sale({ companyId: "c2", excluded: true });
-		expect(countedSales([baseSale, excluded])).toEqual([baseSale]);
+		const excluded = buildSale({ companyId: "c2", excluded: true });
+		expect(listCountedSales([baseSale, excluded])).toEqual([baseSale]);
 	});
 
 	it("recognises job listing sales", () => {
@@ -172,14 +204,14 @@ describe("sale filters", () => {
 	});
 });
 
-describe("salesTotals", () => {
+describe("calculateSalesTotals", () => {
 	it("splits events from job listings", () => {
-		const totals = salesTotals([
-			sale({ revenueOre: 2000 }),
-			sale({ revenueOre: 4000, companyId: "c2", guessed: true }),
-			sale({ category: "external_event", revenueOre: 1000, companyId: "c3" }),
-			sale({ category: "other", revenueOre: 0, companyId: "c4" }),
-			sale({ category: "job_listing", quantity: 3, revenueOre: 900 }),
+		const totals = calculateSalesTotals([
+			buildSale({ revenueOre: 2000 }),
+			buildSale({ revenueOre: 4000, companyId: "c2", guessed: true }),
+			buildSale({ category: "external_event", revenueOre: 1000, companyId: "c3" }),
+			buildSale({ category: "other", revenueOre: 0, companyId: "c4" }),
+			buildSale({ category: "job_listing", quantity: 3, revenueOre: 900 }),
 		]);
 		expect(totals).toEqual({
 			revenueOre: 7900,
@@ -194,36 +226,36 @@ describe("salesTotals", () => {
 	});
 
 	it("has no averages without priced sales", () => {
-		const totals = salesTotals([sale({ revenueOre: 0 })]);
+		const totals = calculateSalesTotals([buildSale({ revenueOre: 0 })]);
 		expect(totals.averagePresentationPriceOre).toBeNull();
 		expect(totals.averageJobListingPriceOre).toBeNull();
 		expect(totals.payingCompanies).toBe(0);
 	});
 });
 
-describe("percentChange", () => {
+describe("calculatePercentChange", () => {
 	it("computes the relative change", () => {
-		expect(percentChange(150, 100)).toBe(50);
-		expect(percentChange(50, 100)).toBe(-50);
+		expect(calculatePercentChange(150, 100)).toBe(50);
+		expect(calculatePercentChange(50, 100)).toBe(-50);
 	});
 
 	it("has no change without a previous value", () => {
-		expect(percentChange(100, null)).toBeNull();
-		expect(percentChange(100, 0)).toBeNull();
+		expect(calculatePercentChange(100, null)).toBeNull();
+		expect(calculatePercentChange(100, 0)).toBeNull();
 	});
 });
 
-describe("salesOverview", () => {
+describe("buildSalesOverview", () => {
 	const window = [{ semester: "høst", year: 2026 } as const, VAR_2027, HOST_2027];
 
 	it("sums the whole window and counts companies buying in several semesters", () => {
 		const sales = [
-			sale({ semester: "høst", year: 2026 }),
-			sale({}),
-			sale({ companyId: "c2" }),
-			sale({ year: 2020, companyId: "c2" }),
+			buildSale({ semester: "høst", year: 2026 }),
+			buildSale({}),
+			buildSale({ companyId: "c2" }),
+			buildSale({ year: 2020, companyId: "c2" }),
 		];
-		const overview = salesOverview(sales, window, null);
+		const overview = buildSalesOverview(sales, window, null);
 		expect(overview.totals.revenueOre).toBe(300);
 		expect(overview.previous).toBeNull();
 		expect(overview.comparedWith).toBeNull();
@@ -232,11 +264,11 @@ describe("salesOverview", () => {
 
 	it("compares a finished semester with the whole same semester last year", () => {
 		const sales = [
-			sale({ revenueOre: 300 }),
-			sale({ year: 2026, revenueOre: 100, soldAt: Date.parse("2026-06-01T00:00:00Z") }),
-			sale({ companyId: "c2", revenueOre: 50 }),
+			buildSale({ revenueOre: 300 }),
+			buildSale({ year: 2026, revenueOre: 100, soldAt: Date.parse("2026-06-01T00:00:00Z") }),
+			buildSale({ companyId: "c2", revenueOre: 50 }),
 		];
-		const overview = salesOverview(sales, window, "2027-0");
+		const overview = buildSalesOverview(sales, window, "2027-0");
 		expect(overview.totals.revenueOre).toBe(350);
 		expect(overview.previous?.revenueOre).toBe(100);
 		expect(overview.comparedWith).toEqual({ semester: "vår", year: 2026 });
@@ -245,35 +277,35 @@ describe("salesOverview", () => {
 
 	it("compares the running semester with the whole same semester last year", () => {
 		const sales = [
-			sale({ ...HOST_2027, revenueOre: 300 }),
-			sale({ semester: "høst", year: 2026, soldAt: Date.parse("2026-09-01T00:00:00Z") }),
-			sale({
+			buildSale({ ...HOST_2027, revenueOre: 300 }),
+			buildSale({ semester: "høst", year: 2026, soldAt: Date.parse("2026-09-01T00:00:00Z") }),
+			buildSale({
 				semester: "høst",
 				year: 2026,
 				revenueOre: 900,
 				soldAt: Date.parse("2026-11-01T00:00:00Z"),
 			}),
 		];
-		const overview = salesOverview(sales, window, "2027-1");
+		const overview = buildSalesOverview(sales, window, "2027-1");
 		expect(overview.previous?.revenueOre).toBe(1000);
 	});
 
 	it("has no comparison when last year sold nothing", () => {
-		const overview = salesOverview([sale(HOST_2027)], window, "2027-1");
+		const overview = buildSalesOverview([buildSale(HOST_2027)], window, "2027-1");
 		expect(overview.previous).toBeNull();
 		expect(overview.comparedWith).toBeNull();
 		expect(overview.returningCompanies).toBe(0);
 	});
 });
 
-describe("revenuePerSemester", () => {
+describe("calculateSemesterRevenue", () => {
 	it("splits revenue by series with a four semester rolling average", () => {
-		const window = statsWindow(HOST_2027).slice(-5);
+		const window = listStatsWindow(HOST_2027).slice(-5);
 		const sales = window.map((semester, index) =>
-			sale({ ...semester, revenueOre: (index + 1) * 100 }),
+			buildSale({ ...semester, revenueOre: (index + 1) * 100 }),
 		);
-		sales.push(sale({ ...HOST_2027, category: "job_listing", revenueOre: 500 }));
-		const rows = revenuePerSemester(sales, window);
+		sales.push(buildSale({ ...HOST_2027, category: "job_listing", revenueOre: 500 }));
+		const rows = calculateSemesterRevenue(sales, window);
 		expect(rows.map((row) => row.rollingAverageOre)).toEqual([null, null, null, 250, 475]);
 		expect(rows.at(-1)).toMatchObject({
 			key: "2027-1",
@@ -284,13 +316,13 @@ describe("revenuePerSemester", () => {
 	});
 });
 
-describe("productMix", () => {
+describe("calculateProductMix", () => {
 	it("sums per product, sorted by revenue then name", () => {
-		const rows = productMix([
-			sale({ productId: "p1", productName: "B", revenueOre: 100 }),
-			sale({ productId: "p2", productName: "A", revenueOre: 100 }),
-			sale({ productId: "p3", productName: "C", revenueOre: 150 }),
-			sale({ productId: "p3", productName: "C", revenueOre: 150 }),
+		const rows = calculateProductMix([
+			buildSale({ productId: "p1", productName: "B", revenueOre: 100 }),
+			buildSale({ productId: "p2", productName: "A", revenueOre: 100 }),
+			buildSale({ productId: "p3", productName: "C", revenueOre: 150 }),
+			buildSale({ productId: "p3", productName: "C", revenueOre: 150 }),
 		]);
 		expect(rows.map((row) => [row.productName, row.quantity, row.revenueOre])).toEqual([
 			["C", 2, 300],
@@ -300,31 +332,31 @@ describe("productMix", () => {
 	});
 });
 
-describe("companyActivity", () => {
+describe("buildCompanyActivity", () => {
 	it("splits paying companies into new and returning per semester", () => {
 		const sales = [
-			sale({ companyId: "c1", year: 2026 }),
-			sale({ companyId: "c1" }),
-			sale({ companyId: "c2" }),
-			sale({ companyId: "c3", revenueOre: 0 }),
+			buildSale({ companyId: "c1", year: 2026 }),
+			buildSale({ companyId: "c1" }),
+			buildSale({ companyId: "c2" }),
+			buildSale({ companyId: "c3", revenueOre: 0 }),
 		];
-		expect(companyActivity(sales, [{ semester: "vår", year: 2026 }, VAR_2027])).toEqual([
+		expect(buildCompanyActivity(sales, [{ semester: "vår", year: 2026 }, VAR_2027])).toEqual([
 			{ semester: "vår", year: 2026, key: "2026-0", returning: 0, new: 1 },
 			{ ...VAR_2027, key: "2027-0", returning: 1, new: 1 },
 		]);
 	});
 });
 
-describe("revenueSources", () => {
+describe("calculateRevenueSources", () => {
 	it("splits revenue into new and returning and sums the top companies", () => {
 		const sales = [
-			sale({ companyId: "c1", year: 2026, revenueOre: 500 }),
-			sale({ companyId: "c1", revenueOre: 700 }),
+			buildSale({ companyId: "c1", year: 2026, revenueOre: 500 }),
+			buildSale({ companyId: "c1", revenueOre: 700 }),
 			...["c2", "c3", "c4", "c5", "c6"].map((companyId, index) =>
-				sale({ companyId, revenueOre: 100 * (index + 1) }),
+				buildSale({ companyId, revenueOre: 100 * (index + 1) }),
 			),
 		];
-		expect(revenueSources(sales, [{ semester: "vår", year: 2026 }, VAR_2027])).toEqual([
+		expect(calculateRevenueSources(sales, [{ semester: "vår", year: 2026 }, VAR_2027])).toEqual([
 			{
 				semester: "vår",
 				year: 2026,
@@ -346,24 +378,24 @@ describe("revenueSources", () => {
 	});
 
 	it("reports zero for a semester without sales", () => {
-		expect(revenueSources([], [VAR_2027])).toEqual([
+		expect(calculateRevenueSources([], [VAR_2027])).toEqual([
 			{ ...VAR_2027, key: "2027-0", newOre: 0, returningOre: 0, topOre: 0, totalOre: 0 },
 		]);
 	});
 });
 
-describe("companyHistories", () => {
+describe("buildCompanyHistories", () => {
 	const window = [{ semester: "høst", year: 2026 } as const, VAR_2027, HOST_2027];
 
 	it("builds per company revenue, activity and first purchase", () => {
-		const histories = companyHistories(
+		const histories = buildCompanyHistories(
 			[
-				sale({ companyId: "c1", companyName: "Bedrift A", year: 2020, revenueOre: 999 }),
-				sale({ companyId: "c1", companyName: "Bedrift A", revenueOre: 100 }),
-				sale({ companyId: "c1", companyName: "Bedrift A", ...HOST_2027, revenueOre: 200 }),
-				sale({ companyId: "c2", companyName: "Bedrift B", revenueOre: 300 }),
-				sale({ companyId: "c3", companyName: "Bedrift C", revenueOre: 300 }),
-				sale({ companyId: "c4", companyName: "Bedrift D", revenueOre: 0 }),
+				buildSale({ companyId: "c1", companyName: "Bedrift A", year: 2020, revenueOre: 999 }),
+				buildSale({ companyId: "c1", companyName: "Bedrift A", revenueOre: 100 }),
+				buildSale({ companyId: "c1", companyName: "Bedrift A", ...HOST_2027, revenueOre: 200 }),
+				buildSale({ companyId: "c2", companyName: "Bedrift B", revenueOre: 300 }),
+				buildSale({ companyId: "c3", companyName: "Bedrift C", revenueOre: 300 }),
+				buildSale({ companyId: "c4", companyName: "Bedrift D", revenueOre: 0 }),
 			],
 			window,
 		);
@@ -385,35 +417,38 @@ describe("companyHistories", () => {
 	});
 
 	it("keeps excluded companies and marks them", () => {
-		const histories = companyHistories([sale({ companyId: "c2", excluded: true })], window);
+		const histories = buildCompanyHistories(
+			[buildSale({ companyId: "c2", excluded: true })],
+			window,
+		);
 		expect(histories).toEqual([expect.objectContaining({ companyId: "c2", excluded: true })]);
 	});
 
 	it("flags companies that have not bought in the last two semesters", () => {
-		const longWindow = statsWindow(HOST_2027);
-		const histories = companyHistories(
+		const longWindow = listStatsWindow(HOST_2027);
+		const histories = buildCompanyHistories(
 			[
-				sale({ companyId: "c1", semester: "vår", year: 2026 }),
-				sale({ companyId: "c2", semester: "høst", year: 2026 }),
+				buildSale({ companyId: "c1", semester: "vår", year: 2026 }),
+				buildSale({ companyId: "c2", semester: "høst", year: 2026 }),
 			],
 			longWindow,
 		);
-		expect(lapsedCompanies(histories, longWindow).map((history) => history.companyId)).toEqual([
+		expect(listLapsedCompanies(histories, longWindow).map((history) => history.companyId)).toEqual([
 			"c1",
 		]);
 	});
 });
 
-describe("productSalesSummary", () => {
+describe("summarizeProductSales", () => {
 	const window = [VAR_2027, HOST_2027];
 
 	it("counts one product per semester and its share of revenue", () => {
-		const summary = productSalesSummary(
+		const summary = summarizeProductSales(
 			[
-				sale({ productId: "p1", quantity: 2, revenueOre: 300 }),
-				sale({ productId: "p1", ...HOST_2027, revenueOre: 100 }),
-				sale({ productId: "p2", revenueOre: 600 }),
-				sale({ productId: "p1", year: 2020, revenueOre: 5000 }),
+				buildSale({ productId: "p1", quantity: 2, revenueOre: 300 }),
+				buildSale({ productId: "p1", ...HOST_2027, revenueOre: 100 }),
+				buildSale({ productId: "p2", revenueOre: 600 }),
+				buildSale({ productId: "p1", year: 2020, revenueOre: 5000 }),
 			],
 			window,
 			"p1",
@@ -430,6 +465,6 @@ describe("productSalesSummary", () => {
 	});
 
 	it("has no share without any revenue", () => {
-		expect(productSalesSummary([], window, "p1").shareOfRevenue).toBeNull();
+		expect(summarizeProductSales([], window, "p1").shareOfRevenue).toBeNull();
 	});
 });

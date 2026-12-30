@@ -1,14 +1,17 @@
 import Papa from "papaparse";
-import { degreeName } from "../constants";
+import { getDegreeName } from "../constants";
 import { fromBase64 } from "../utils/base";
 import type { FeedbackReport, ReportTextAnswer } from "./report";
 
-export function feedbackReportCsv(report: FeedbackReport, answers: ReportTextAnswer[]): string {
+export function buildFeedbackReportCsv(
+	report: FeedbackReport,
+	answers: ReportTextAnswer[],
+): string {
 	const rows: (string | number)[][] = [];
 	for (const [degree, programs] of Object.entries(report.registrants ?? {})) {
 		for (const [program, years] of Object.entries(programs)) {
 			for (const [year, count] of Object.entries(years)) {
-				rows.push([`Grad: ${degreeName(degree)}`, `${fromBase64(program)}, år ${year}`, count]);
+				rows.push([`Grad: ${getDegreeName(degree)}`, `${fromBase64(program)}, år ${year}`, count]);
 			}
 		}
 	}

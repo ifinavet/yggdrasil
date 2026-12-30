@@ -4,15 +4,15 @@ import { HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
+import { internalMutation, internalQuery, type MutationCtx } from "../../functions";
 import {
 	canUpdateEmailDeliveryStatus,
 	EMAIL_DELIVERY_ERRORS,
 	EMAIL_DELIVERY_EVENT_STATUSES,
 } from "../../lib/emailDelivery";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { envelopeFingerprint, invitationPreview } from "./helpers";
+import { buildInvitationPreview, sendEventEmail, serializeEnvelope } from "./helpers";
 import { notifyInvitationSent, notifyPlanning } from "./notifications";
 
 export type EmailDraft = Omit<
@@ -55,10 +55,10 @@ export const enqueueRendered = internalMutation({
 			return;
 		}
 		if (email.kind === "invitation") {
-			const preview = await invitationPreview(ctx, planning, event);
+			const preview = await buildInvitationPreview(ctx, planning, event);
 			if (
 				preview.blockers.length ||
-				envelopeFingerprint(preview.envelope) !== envelopeFingerprint(email.envelope)
+				serializeEnvelope(preview.envelope) !== serializeEnvelope(email.envelope)
 			) {
 				const error = "Mottaker eller arrangør er endret. Kontroller invitasjonen og send på nytt.";
 				await ctx.db.patch(id, { status: "cancelled", error, url: undefined });
@@ -82,7 +82,8 @@ export const enqueueRendered = internalMutation({
 		const { body, signature } = splitPlanningEmail(email.envelope.text);
 		const emailId = isLocalDevelopment()
 			? `local:${id}`
-			: await trackedEmail.sendEmail(ctx, {
+			: await sendEventEmail(ctx, event._id, {
+					sendToOrganizers: email.kind === "confirmation",
 					...email.envelope,
 					html,
 					text: [body, email.url, signature].filter(Boolean).join("\n\n"),

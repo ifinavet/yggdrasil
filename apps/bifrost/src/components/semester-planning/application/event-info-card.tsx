@@ -1,25 +1,22 @@
 import {
 	ESCAPE_LABELS,
-	EVENT_TYPE_LABELS,
 	FOOD_PURCHASER_LABELS,
+	formatStudentRange,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import type { ReactNode } from "react";
-import { studentRange } from "../format";
+import { ProductName } from "@/components/products/product-name";
+import { EditEventInfo } from "./edit-details";
 import type { Application } from "./model";
 import { DetailList } from "./section";
 
-/**
- * «Søknaden»: what the company asked for in the Hugin form, led by their own description. This is
- * what the editor reads first.
- */
 export function EventInfoCard({ application }: Readonly<{ application: Application }>) {
 	const audience = [...application.targetDegrees, ...application.targetStudyPrograms];
 
 	const items: [string, ReactNode][] = [
-		["Type", EVENT_TYPE_LABELS[application.eventType]],
-		["Studenter", studentRange(application.minStudents, application.maxStudents)],
+		["Type", <ProductName key="type" row={application} />],
+		["Studenter", formatStudentRange(application.minStudents, application.maxStudents)],
 		["Sted", VENUE_LABELS[application.venue]],
 		["Escape", ESCAPE_LABELS[application.wantsToUseEscape]],
 		["Mat og drikke", application.foodAndDrinks ? "Ja" : "Nei"],
@@ -31,18 +28,18 @@ export function EventInfoCard({ application }: Readonly<{ application: Applicati
 	if (audience.length > 0) items.push(["Målgruppe", audience.join(", ")]);
 
 	return (
-		<Panel title="Søknaden">
+		<Panel title="Søknaden" aside={<EditEventInfo application={application} />}>
 			<PanelBody>
-				<p className="whitespace-pre-line break-words text-[15px] leading-relaxed">
+				<p className="text-base leading-relaxed break-words whitespace-pre-line">
 					{application.description}
 				</p>
 				<div className="mt-4 border-t pt-4">
 					<DetailList columns={2} items={items} />
 				</div>
 				{application.additionalInfo && (
-					<div className="mt-3 text-[13.5px]">
+					<div className="mt-3 text-caption">
 						<p className="font-medium">Annet fra bedriften</p>
-						<p className="mt-1 whitespace-pre-line break-words text-muted-foreground">
+						<p className="mt-1 break-words whitespace-pre-line text-muted-foreground">
 							{application.additionalInfo}
 						</p>
 					</div>

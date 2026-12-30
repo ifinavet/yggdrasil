@@ -1,0 +1,910 @@
+// @vitest-environment jsdom
+import { featureFlags } from "@workspace/shared/feature-flags";
+import { getFunctionName } from "convex/server";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Answer, renderAnswerText } from "./answer";
+import { AssistantPage } from "./assistant-page";
+import { AssistantProvider } from "./assistant-provider";
+import { CORNER_KEY } from "./corner";
+import { AssistantLauncher } from "./launcher";
+
+const { ask, open, mutate, data } = vi.hoisted(() => ({
+	ask: vi.fn(),
+	open: vi.fn(),
+	mutate: vi.fn(),
+	data: {
+		progress: null as object | null,
+		saved: [] as object[],
+		reports: [] as object[],
+		path: "/events",
+		isAdmin: false,
+	},
+}));
+vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
+vi.mock("convex/react", () => ({
+	useAction: () => ask,
+	useConvex: () => ({ query: open }),
+	useMutation: (reference: never) => (args: object) =>
+		mutate(getFunctionName(reference).split(":")[1], args),
+	useQuery: (reference: never) => {
+		const [module, name] = getFunctionName(reference).split(":");
+		if (name === "listByConversation") return data.reports;
+		if (name === "countLookups") return { answers: 0, lookups: [] };
+		if (module === "assistant/reports") return { reports: [], hasMore: false };
+		return name === "current" ? data.progress : data.saved;
+	},
+}));
+
+const answer = {
+	text: "Straffepils er **vedtatt** [1].",
+	sources: [
+		{ title: "24.11", url: "https://docs.google.com/document/d/a/edit", detail: "Styremøter" },
+	],
+};
+
+const released = featureFlags.assistant.uiEnabled;
+const conversationId = "c1";
+const reply = (given: object = answer) => ({ conversationId, turnId: "t1", answer: given });
+
+const container = document.body;
+let page: HTMLDivElement;
+let root: Root;
+
+const findButton = (name: string) => {
+	const button = [...document.querySelectorAll("button")].find(
+		(candidate) => candidate.textContent === name || candidate.ariaLabel === name,
+	);
+	if (!button) throw new Error(`No button ${name}`);
+	return button;
+};
+const click = (name: string) => act(async () => findButton(name).click());
+const findDialog = () => document.querySelector<HTMLElement>("dialog, [role=dialog]");
+const findTextarea = () => container.querySelector("textarea") as HTMLTextAreaElement;
+
+async function write(text: string, textarea = findTextarea()) {
+	await act(async () => {
+		const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+		setter?.call(textarea, text);
+		textarea.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+}
+
+const press = (init: KeyboardEventInit) =>
+	act(async () => {
+		findTextarea().dispatchEvent(
+			new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }),
+		);
+	});
+
+const show = () =>
+	act(async () =>
+		root.render(
+			<AssistantProvider isAdmin={data.isAdmin}>
+				<AssistantLauncher />
+				{data.path === "/assistant" && <AssistantPage />}
+			</AssistantProvider>,
+		),
+	);
+
+async function render() {
+	await show();
+	await click("Spør Navet");
+}
+
+beforeEach(() => {
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+		},
+	);
+	vi.stubGlobal("matchMedia", () => ({
+		matches: false,
+		addEventListener() {},
+		removeEventListener() {},
+	}));
+	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+	Element.prototype.scrollTo = vi.fn() as never;
+	featureFlags.assistant.uiEnabled = true;
+	data.progress = null;
+	data.saved = [];
+	data.reports = [];
+	data.isAdmin = false;
+	data.path = "/events";
+	localStorage.clear();
+	ask.mockReset().mockResolvedValue(reply());
+	open.mockReset();
+	mutate.mockReset().mockResolvedValue(null);
+	page = document.body.appendChild(document.createElement("div"));
+	root = createRoot(page);
+});
+afterEach(() => {
+	act(() => root.unmount());
+	page.remove();
+	featureFlags.assistant.uiEnabled = released;
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+describe("assistant", () => {
+	it("asks an example and shows the answer with its source", async () => {
+		await render();
+		await click("Hvordan holder jeg en bedpres?");
+		expect(ask).toHaveBeenCalledWith({
+			conversationId: undefined,
+			question: "Hvordan holder jeg en bedpres?",
+			questionId: expect.any(String),
+		});
+		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
+		expect([...container.querySelectorAll("sup a")].map(({ textContent }) => textContent)).toEqual([
+			"1",
+		]);
+		expect(document.body.textContent).not.toContain("24.11");
+		await act(async () => {
+			findButton("1 kilde").dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+			);
+		});
+		const source = document.querySelector<HTMLAnchorElement>("[role=menuitem]");
+		expect(source?.textContent).toBe("124.11Styremøter");
+		expect(source?.href).toBe(answer.sources[0]?.url);
+	});
+
+	it("sends with Enter, but not with Shift+Enter or an empty question", async () => {
+		await render();
+		await press({});
+		await write("Hva er FIF?");
+		await press({ shiftKey: true });
+		expect(ask).not.toHaveBeenCalled();
+		await press({});
+		expect(ask).toHaveBeenCalledTimes(1);
+		expect(findTextarea().value).toBe("");
+	});
+
+	it("continues the same conversation, and leaves it in a new one", async () => {
+		await render();
+		await write("Første");
+		await click("Send");
+		await write("Andre");
+		await click("Send");
+		expect(ask).toHaveBeenLastCalledWith({
+			conversationId,
+			question: "Andre",
+			questionId: expect.any(String),
+		});
+		await click("Ny samtale");
+		expect(container.textContent).toContain("Hva lurer du på?");
+		await write("Tredje");
+		await click("Send");
+		expect(ask).toHaveBeenLastCalledWith({
+			conversationId: undefined,
+			question: "Tredje",
+			questionId: expect.any(String),
+		});
+	});
+
+	it("waits for the answer before the next question, and drops it in a new conversation", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		expect(container.textContent).toContain("Tenker");
+		await write("Andre");
+		await press({});
+		expect(ask).toHaveBeenCalledTimes(1);
+		expect(findTextarea().value).toBe("Andre");
+		await click("Ny samtale");
+		await act(async () => finish(reply()));
+		expect(container.textContent).not.toContain("Straffepils");
+	});
+
+	it("stops the answer at once, and can ask again", async () => {
+		let refuse: (error: Error) => void = () => undefined;
+		ask.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await write("Andre");
+		await click("Stopp svaret");
+		expect(mutate).toHaveBeenCalledWith("stop", { questionId: ask.mock.lastCall?.[0].questionId });
+		expect(container.textContent).toContain("Du stoppet svaret.");
+		expect(container.textContent).not.toContain("Tenker");
+		expect(findTextarea().value).toBe("Andre");
+		await act(async () => refuse(new Error("Stopped")));
+		expect(container.textContent).toContain("Du stoppet svaret.");
+		expect(container.textContent).not.toContain("Noe gikk galt");
+		await click("Prøv igjen");
+		expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ question: "Første" }));
+		expect(container.textContent).toContain("Straffepils");
+		expect(container.textContent).not.toContain("Du stoppet svaret.");
+	});
+
+	it("keeps waiting for the answer when it cannot be stopped", async () => {
+		ask.mockReturnValueOnce(new Promise(() => undefined));
+		mutate.mockRejectedValueOnce(new Error("Server Error"));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Stopp svaret");
+		expect(container.textContent).not.toContain("Du stoppet svaret.");
+		expect(findButton("Stopp svaret")).toBeDefined();
+	});
+
+	it("shows an answer that was saved just before it was stopped", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Stopp svaret");
+		await act(async () => finish(reply()));
+		expect(container.textContent).toContain("Straffepils");
+		expect(container.textContent).not.toContain("Du stoppet svaret.");
+	});
+
+	it("tells what it is doing, and shows afterwards what it did", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		const createLink = (title: string) => ({ title, url: `https://ifinavet.no/${title}` });
+		const toolCalls = [
+			{
+				id: "1",
+				name: "search_documents",
+				detail: "bedpres",
+				links: [createLink("Bedpresguide"), createLink("Matguide")],
+				hiddenLinks: 3,
+			},
+			{
+				id: "2",
+				name: "read_document",
+				detail: "Bedpresguide",
+				links: [createLink("Bedpresguide")],
+			},
+			{ id: "3", name: "search_web", detail: "Bekk", outcome: "empty" as const },
+			{ id: "4", name: "propose_action", detail: "Fjelltopp", outcome: "failed" as const },
+		];
+		for (const [count, label] of [
+			[1, "Søker i dokumentene: bedpres"],
+			[2, "Leser Bedpresguide"],
+			[4, "Lager et forslag: Fjelltopp"],
+		] as const) {
+			data.progress = { draft: { text: "", sources: [], toolCalls: toolCalls.slice(0, count) } };
+			await show();
+			expect(container.querySelector(".shimmer-text")?.textContent).toBe(label);
+		}
+		const { answer: finished, ...rest } = reply();
+		await act(async () => finish({ ...rest, answer: { ...finished, toolCalls } }));
+		expect(container.querySelector(".shimmer-text")).toBeNull();
+		expect(container.querySelector("summary")?.textContent).toBe("4 steg");
+		const steps = [...container.querySelectorAll("details ol > li")];
+		expect(steps.map(({ textContent }) => textContent)).toEqual([
+			"Søkte i dokumentene: bedpresBedpresguideMatguideog 3 til",
+			"Leste Bedpresguide",
+			"Søkte på nettet: BekkFant ingenting",
+			"Klarte ikke å lage et forslag: Fjelltopp",
+		]);
+		expect(steps.map((step) => step.querySelectorAll("a").length)).toEqual([2, 1, 0, 0]);
+	});
+
+	it("shows the answer while it is written, and its sources when it is finished", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		data.progress = { draft: { ...answer, text: "Straffepils er **ved**" } };
+		await show();
+		expect(container.querySelector("strong")?.textContent).toBe("ved");
+		expect(container.textContent).not.toMatch(/Tenker|1 kilde/);
+		data.progress = null;
+		await show();
+		expect(container.querySelector("strong")?.textContent).toBe("ved");
+		await act(async () => finish(reply()));
+		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
+		expect(container.textContent).toContain("1 kilde");
+	});
+
+	it("shows an email with its own copy buttons and marks what to fill in", async () => {
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+		const mail = {
+			text: "Send denne:\n\n```\nEmne: Bedpres\n\nHei!\n\nDere kommer [DATO].\n```\n\nHusk kopi [1].",
+			sources: answer.sources,
+		};
+		ask.mockResolvedValue(reply(mail));
+		await render();
+		await write("Hvilken mail?");
+		await click("Send");
+		expect(container.querySelector("pre")).toBeNull();
+		expect(container.querySelector("mark")?.textContent).toBe("[DATO]");
+		await click("Kopier emne");
+		await click("Kopier mail");
+		expect(writeText.mock.calls).toEqual([["Bedpres"], ["Hei!\n\nDere kommer [DATO]."]]);
+		expect(container.textContent).toContain("Husk kopi");
+	});
+
+	it("shows what went wrong and can try again", async () => {
+		ask.mockRejectedValueOnce(new Error("Server Error"));
+		await render();
+		await write("Hva er FIF?");
+		await click("Send");
+		expect(container.querySelector("[role=alert]")?.textContent).toContain("Noe gikk galt.");
+		await click("Prøv igjen");
+		expect(ask).toHaveBeenCalledTimes(2);
+		expect(container.querySelector("[role=alert]")).toBeNull();
+		expect(container.textContent).toContain("Straffepils");
+	});
+
+	it("shows on the button that an answer is on its way and ready after the panel is closed", async () => {
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Lukk");
+		expect(findDialog()).toBeNull();
+		const working = findButton("Spør NavetJobber med svaret");
+		expect(document.activeElement).toBe(working);
+		expect(working.querySelector("canvas")).not.toBeNull();
+		await act(async () => finish(reply()));
+		expect(findButton("Spør NavetSvaret er klart").querySelector("canvas")).toBeNull();
+		await click("Spør NavetSvaret er klart");
+		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
+		await click("Lukk");
+		expect(findButton("Spør Navet")).toBeDefined();
+	});
+
+	it("shows the same conversation on its own page, without the button and the panel", async () => {
+		await render();
+		await write("Første");
+		await click("Send");
+		data.path = "/assistant";
+		await show();
+		expect(findDialog()).toBeNull();
+		expect(container.textContent).toContain("Straffepils");
+		expect(() => findButton("Spør Navet")).toThrow();
+		data.path = "/companies";
+		await show();
+		expect(findDialog()?.textContent).toContain("Straffepils");
+	});
+
+	it.each(["/events", "/assistant"])("shows reported answers to admins on %s", async (path) => {
+		data.path = path;
+		data.isAdmin = true;
+		await show();
+		if (path === "/events") await click("Spør Navet");
+		await click("Meldte feil");
+		expect(container.textContent).toContain("Ingen åpne meldinger.");
+		expect(findTextarea()).toBeNull();
+		expect(findButton("Meldte feil").ariaPressed).toBe("true");
+		await click("Tidligere samtaler");
+		expect(container.textContent).not.toContain("Ingen åpne meldinger.");
+		await click("Meldte feil");
+		await click("Meldte feil");
+		expect(findTextarea()).not.toBeNull();
+		await click("Meldte feil");
+		await click("Ny samtale");
+		expect(findTextarea()).not.toBeNull();
+	});
+
+	it("hides reported answers from others", async () => {
+		await render();
+		expect(findButton("Tidligere samtaler")).toBeDefined();
+		expect(() => findButton("Meldte feil")).toThrow();
+	});
+
+	it("closes with Escape only from inside the panel", async () => {
+		await render();
+		expect(document.activeElement).toBe(findTextarea());
+		const pressEscape = (target: Element) =>
+			act(async () => {
+				target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+			});
+		await pressEscape(document.body);
+		expect(findDialog()).not.toBeNull();
+		await pressEscape(findTextarea());
+		expect(findDialog()).toBeNull();
+		expect(document.activeElement).toBe(findButton("Spør Navet"));
+	});
+
+	it("is hidden until the feature is released", async () => {
+		featureFlags.assistant.uiEnabled = false;
+		await show();
+		expect(document.querySelector("button")).toBeNull();
+	});
+});
+
+describe("moving the panel", () => {
+	const findDialogCorner = () =>
+		findDialog()?.className.match(/(?:top|left)-(?:4|\[calc\(100%-26rem\)\])/g);
+	const findHeader = () => findDialog()?.querySelector("header") as HTMLElement;
+	const dispatchPointer = (
+		type: string,
+		clientX: number,
+		clientY: number,
+		target: Element = findHeader(),
+	) =>
+		act(async () => {
+			target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY }));
+		});
+
+	beforeEach(() => {
+		HTMLElement.prototype.setPointerCapture = vi.fn();
+		vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body);
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: Element,
+		) {
+			return this === document.body
+				? new DOMRect(200, 0, 800, 700)
+				: new DOMRect(584, 104, 400, 580);
+		});
+	});
+
+	it("follows the pointer inside the window, and lands in the nearest corner", async () => {
+		await render();
+		expect(findDialogCorner()).toEqual(["left-[calc(100%-26rem)]"]);
+		await dispatchPointer("pointerdown", 700, 110);
+		await dispatchPointer("pointermove", 100, -900);
+		expect(findDialog()?.style.translate).toBe("-584px -104px");
+		await dispatchPointer("pointermove", 400, 10);
+		await dispatchPointer("pointerup", 400, 10);
+		expect(findDialogCorner()).toEqual(["top-4", "left-4"]);
+		expect(findDialog()?.style.translate).toBe("0px");
+		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
+	});
+
+	it("does not move from a button in the header, or when the drag is cancelled", async () => {
+		await render();
+		await dispatchPointer("pointerdown", 700, 110, findButton("Lukk"));
+		await dispatchPointer("pointermove", 100, 10);
+		expect(findDialog()?.style.translate).toBe("0px");
+		await dispatchPointer("pointerdown", 700, 110);
+		await dispatchPointer("pointermove", 100, 10);
+		await dispatchPointer("pointercancel", 100, 10);
+		expect(findDialogCorner()).toEqual(["left-[calc(100%-26rem)]"]);
+	});
+
+	it("moves by dragging the button while it is closed, and still opens on a click", async () => {
+		await show();
+		const opener = findButton("Spør Navet");
+		await dispatchPointer("pointerdown", 700, 110, opener);
+		await dispatchPointer("pointermove", 400, 10, opener);
+		await dispatchPointer("pointerup", 400, 10, opener);
+		await act(async () => opener.click());
+		expect(findDialog()).toBeNull();
+		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
+		await dispatchPointer("pointerdown", 700, 110, opener);
+		await dispatchPointer("pointermove", 702, 111, opener);
+		await dispatchPointer("pointerup", 702, 111, opener);
+		await act(async () => opener.click());
+		expect(findDialogCorner()).toEqual(["top-4", "left-4"]);
+	});
+
+	it("opens on the first click after a drag that was cancelled", async () => {
+		await show();
+		const opener = findButton("Spør Navet");
+		await dispatchPointer("pointerdown", 700, 110, opener);
+		await dispatchPointer("pointermove", 400, 10, opener);
+		await dispatchPointer("pointercancel", 400, 10, opener);
+		await act(async () => opener.click());
+		expect(findDialog()).not.toBeNull();
+	});
+
+	it("can be moved from a menu", async () => {
+		await render();
+		await act(async () => {
+			findButton("Flytt panelet").dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+			);
+		});
+		const choices = [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
+		expect(choices.map(({ ariaChecked, textContent }) => [textContent, ariaChecked])).toEqual([
+			["Øverst til venstre", "false"],
+			["Øverst til høyre", "false"],
+			["Nederst til venstre", "false"],
+			["Nederst til høyre", "true"],
+		]);
+		await act(async () => choices[0]?.click());
+		expect(findDialogCorner()).toEqual(["top-4", "left-4"]);
+		expect(localStorage.getItem(CORNER_KEY)).toBe("top-left");
+	});
+
+	it.each([
+		["top-left", ["top-4", "left-4"]],
+		["tull", ["left-[calc(100%-26rem)]"]],
+	])("remembers the corner, and handles %s in storage", async (stored, expected) => {
+		localStorage.setItem(CORNER_KEY, stored);
+		await render();
+		expect(findDialogCorner()).toEqual(expected);
+	});
+});
+
+describe("on phones", () => {
+	it("opens as a sheet that cannot be moved", async () => {
+		vi.stubGlobal("innerWidth", 390);
+		await render();
+		expect(findDialog()?.dataset.slot).toBe("sheet-content");
+		expect(() => findButton("Flytt panelet")).toThrow();
+		await write("Første");
+		await click("Send");
+		await click("Lukk");
+		await click("Spør Navet");
+		expect(container.textContent).toContain("Straffepils");
+	});
+});
+
+describe("earlier conversations", () => {
+	const buildConversation = (_id: string, title: string) => ({
+		_id,
+		title,
+		updatedAt: Date.parse("2026-12-28T11:00:00Z"),
+	});
+	const formatTitle = (title: string) => `${title}28. desember kl. 12.00`;
+
+	it("opens one and continues it", async () => {
+		data.saved = [buildConversation("c2", "Hva er FIF?")];
+		open.mockResolvedValue([{ question: "Hva er FIF?", answer }]);
+		await render();
+		await click("Tidligere samtaler");
+		await click(formatTitle("Hva er FIF?"));
+		expect(open).toHaveBeenCalledWith(expect.anything(), { conversationId: "c2" });
+		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");
+		await write("Hvem leder det?");
+		await click("Send");
+		expect(ask).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "c2" }));
+	});
+
+	it("keeps the question that is being answered when its conversation is opened again", async () => {
+		data.saved = [buildConversation(conversationId, "Første")];
+		await render();
+		await write("Første");
+		await click("Send");
+		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
+		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await write("Andre");
+		await click("Send");
+		await click("Tidligere samtaler");
+		await click(formatTitle("Første"));
+		expect(container.textContent).toContain("Tenker");
+		await act(async () => finish(reply({ text: "Svar to.", sources: [] })));
+		expect(container.textContent).toContain("Svar to.");
+	});
+
+	it("does not let a slow conversation replace a new one", async () => {
+		data.saved = [buildConversation("c2", "Treg")];
+		let load: (turns: object[]) => void = () => undefined;
+		open.mockReturnValue(new Promise((resolve) => (load = resolve)));
+		await render();
+		await click("Tidligere samtaler");
+		await click(formatTitle("Treg"));
+		await click("Ny samtale");
+		await write("Ny");
+		await click("Send");
+		await act(async () => load([{ question: "Treg", answer: { text: "Gammelt.", sources: [] } }]));
+		expect(container.textContent).toContain("Straffepils");
+		expect(container.textContent).not.toContain("Gammelt.");
+	});
+
+	it("does not clear a new conversation when a deletion finishes", async () => {
+		data.saved = [buildConversation(conversationId, "Første")];
+		let finish: (value: null) => void = () => undefined;
+		mutate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Tidligere samtaler");
+		await click("Slett Første");
+		await click("Slett");
+		await click("Ny samtale");
+		await write("Ny");
+		await click("Send");
+		await act(async () => finish(null));
+		expect(container.textContent).toContain("Straffepils");
+	});
+
+	it("keeps the conversation when it cannot be deleted", async () => {
+		data.saved = [buildConversation(conversationId, "Første")];
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Tidligere samtaler");
+		mutate.mockRejectedValueOnce(new Error("Server Error"));
+		await click("Slett Første");
+		await click("Slett");
+		await click("Tidligere samtaler");
+		expect(container.textContent).toContain("Straffepils");
+	});
+
+	it("asks before it deletes, and leaves the conversation that is open", async () => {
+		data.saved = [buildConversation(conversationId, "Første"), buildConversation("c2", "Andre")];
+		await render();
+		await write("Første");
+		await click("Send");
+		await click("Tidligere samtaler");
+		await click("Slett Andre");
+		expect(mutate).not.toHaveBeenCalled();
+		await click("Slett");
+		expect(mutate).toHaveBeenLastCalledWith("remove", { conversationId: "c2" });
+		await click("Tidligere samtaler");
+		expect(container.textContent).toContain("Straffepils");
+		await click("Tidligere samtaler");
+		await click("Slett Første");
+		await click("Slett");
+		await click("Tidligere samtaler");
+		expect(container.textContent).toContain("Hva lurer du på?");
+	});
+
+	it("deletes all of them", async () => {
+		data.saved = [buildConversation("c2", "Andre")];
+		await render();
+		await click("Tidligere samtaler");
+		await click("Slett alle samtaler");
+		await click("Slett alle");
+		expect(mutate).toHaveBeenCalledWith("removeAll", {});
+	});
+});
+
+describe("reporting an answer", () => {
+	const buildReport = (overrides: object = {}) => ({
+		turnId: "t1",
+		isReportable: true,
+		isReported: false,
+		...overrides,
+	});
+	const listReportForms = () => [
+		...document.querySelectorAll<HTMLFormElement>("form[aria-label='Meld feil i svaret']"),
+	];
+	const findReportForm = () => listReportForms()[0];
+	const findComment = () => findReportForm()?.querySelector("textarea") as HTMLTextAreaElement;
+	const findComposer = () =>
+		document.querySelector<HTMLTextAreaElement>("[aria-label='Spørsmål']") as HTMLTextAreaElement;
+	const readExpanded = () => findButton("Meld feil").getAttribute("aria-expanded");
+
+	async function showAnswer(...reports: object[]) {
+		data.reports = reports;
+		await render();
+		await write("Første");
+		await click("Send");
+	}
+
+	async function submitReport() {
+		await act(async () => findReportForm()?.requestSubmit());
+	}
+
+	const pressEscape = (element: HTMLElement) =>
+		act(async () => {
+			element.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+			);
+		});
+
+	it("tells what the admins see before anything is sent", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		const text = findReportForm()?.textContent;
+		expect(text).toContain("får se spørsmålet ditt og dette svaret med kilder");
+		expect(text).toContain("også navn som står i teksten");
+		expect(text).toContain(
+			"Listen viser ikke hvem som meldte fra, men de kan skjønne det av teksten",
+		);
+		expect(mutate).not.toHaveBeenCalled();
+		await click("Avbryt");
+		expect(findReportForm()).toBeUndefined();
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("sends the turn with the comment and closes", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await submitReport();
+		expect(mutate.mock.calls).toEqual([["submit", { turnId: "t1", comment: "Prisen er gammel." }]]);
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("report form: empty comment", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await submitReport();
+		expect(mutate.mock.calls).toEqual([["submit", { turnId: "t1", comment: "" }]]);
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("report form: pending submission", async () => {
+		let finish: (value: null) => void = () => undefined;
+		mutate.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await submitReport();
+		const sendButton = findReportForm()?.querySelector<HTMLButtonElement>("[type=submit]");
+		expect(sendButton?.disabled).toBe(true);
+		await submitReport();
+		expect(mutate).toHaveBeenCalledTimes(1);
+		await act(async () => finish(null));
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("keeps the comment when it could not be sent, and when the form is closed", async () => {
+		mutate.mockRejectedValueOnce(new Error("Server Error"));
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await submitReport();
+		expect(findReportForm()?.querySelector("[role=alert]")?.textContent).toContain(
+			"Fikk ikke sendt meldingen.",
+		);
+		await click("Avbryt");
+		await click("Meld feil");
+		expect(findComment().value).toBe("Prisen er gammel.");
+		expect(findReportForm()?.querySelector("[role=alert]")).toBeNull();
+		await submitReport();
+		expect(mutate).toHaveBeenCalledTimes(2);
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("refuses a comment that is too long", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("a".repeat(501), findComment());
+		await submitReport();
+		expect(findReportForm()?.textContent).toContain("høyst 500 tegn");
+		expect(mutate).not.toHaveBeenCalled();
+	});
+
+	it("shows a reported answer and can take the report back", async () => {
+		await showAnswer(buildReport({ isReported: true }));
+		expect(container.textContent).toContain("Du har meldt feil i dette svaret.");
+		expect(() => findButton("Meld feil")).toThrow();
+		await click("Trekk tilbake");
+		expect(mutate).toHaveBeenCalledWith("withdraw", { turnId: "t1" });
+	});
+
+	it("report form: focus", async () => {
+		await showAnswer(buildReport());
+		expect(readExpanded()).toBe("false");
+		await click("Meld feil");
+		expect(readExpanded()).toBe("true");
+		expect(findDialog()?.contains(findComment())).toBe(true);
+		expect(document.querySelector("[data-slot=dialog-overlay]")).toBeNull();
+		expect(document.activeElement).toBe(findComment());
+		await click("Avbryt");
+		expect(readExpanded()).toBe("false");
+		expect(document.activeElement).toBe(findButton("Meld feil"));
+	});
+
+	it.each([
+		["window", 1280],
+		["sheet", 390],
+	])("report form Escape: %s", async (_, width) => {
+		vi.stubGlobal("innerWidth", width);
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await pressEscape(findComment());
+		expect(findReportForm()).toBeUndefined();
+		expect(findDialog()).not.toBeNull();
+		expect(document.activeElement).toBe(findButton("Meld feil"));
+		await click("Meld feil");
+		expect(findComment().value).toBe("Prisen er gammel.");
+		await pressEscape(findComposer());
+		expect(findDialog()).toBeNull();
+	});
+
+	it.each([
+		["removed form", () => undefined, "Du har meldt feil i dette svaret.Trekk tilbake"],
+		["composer", () => findComposer().focus(), ""],
+	])("report receipt focus: %s", async (_, moveFocus, focusedText) => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		mutate.mockImplementation(async (name: string) => {
+			moveFocus();
+			data.reports = [buildReport({ isReported: name === "submit" })];
+			root.render(
+				<AssistantProvider isAdmin={false}>
+					<AssistantLauncher />
+				</AssistantProvider>,
+			);
+			return null;
+		});
+		await submitReport();
+		expect(findReportForm()).toBeUndefined();
+		expect(document.activeElement?.textContent).toBe(focusedText);
+		if (focusedText) {
+			await click("Trekk tilbake");
+			expect(document.activeElement).toBe(findButton("Meld feil"));
+		}
+	});
+
+	it("report form: ongoing conversation", async () => {
+		let finish: (value: object) => void = () => undefined;
+		await showAnswer(buildReport(), buildReport({ turnId: "t2" }));
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		ask.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await write("Andre", findComposer());
+		await act(async () => findComposer().form?.requestSubmit());
+		expect(ask).toHaveBeenCalledTimes(2);
+		data.progress = { draft: { ...answer, text: "Straffepils er" } };
+		await show();
+		await act(async () => finish({ ...reply(), turnId: "t2" }));
+		const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+		const reportButtons = buttons.filter(({ textContent }) => textContent === "Meld feil");
+		await act(async () => reportButtons.at(-1)?.click());
+		expect(listReportForms().map((form) => form.querySelector("textarea")?.value)).toEqual([
+			"Prisen er gammel.",
+			"",
+		]);
+		expect(document.activeElement).toBe(listReportForms()[1]?.querySelector("textarea"));
+	});
+
+	it("report form: scroll position", async () => {
+		await showAnswer(buildReport());
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		) {
+			const isReportItem = this.firstElementChild === findReportForm();
+			return isReportItem ? new DOMRect(0, 600, 360, 300) : new DOMRect();
+		});
+		await click("Meld feil");
+		expect(Element.prototype.scrollTo).toHaveBeenLastCalledWith({ top: 900, behavior: "auto" });
+	});
+
+	it("explains once why answers cannot be reported", async () => {
+		data.saved = [{ _id: "c2", title: "Styret", updatedAt: Date.parse("2026-12-28T11:00:00Z") }];
+		data.reports = ["t1", "t2", "t3"].map((turnId) =>
+			buildReport({ turnId, isReportable: turnId === "t1" }),
+		);
+		open.mockResolvedValue(
+			["t1", "t2", "t3"].map((turnId) => ({ turnId, question: turnId, answer })),
+		);
+		await render();
+		await click("Tidligere samtaler");
+		await click("Styret28. desember kl. 12.00");
+		expect(container.textContent?.match(/Du kan ikke melde feil/g)).toHaveLength(1);
+		const buttons = [...container.querySelectorAll("button")];
+		expect(buttons.filter(({ textContent }) => textContent === "Meld feil")).toHaveLength(1);
+	});
+
+	it("offers nothing while the status is unknown", async () => {
+		await showAnswer();
+		expect(() => findButton("Meld feil")).toThrow();
+		expect(container.textContent).not.toContain("Du kan ikke melde feil");
+	});
+});
+
+describe("answer text", () => {
+	it("leaves numbers without a source alone", () => {
+		const html = renderAnswerText("Se [1] og [2].", answer.sources);
+		expect(html).toContain(">1</a></sup> og [2].");
+		expect(html).toContain(`href="${answer.sources[0]?.url}"`);
+	});
+
+	it("does not put a source inside the address of a link", () => {
+		const html = renderAnswerText(
+			"[Skjema](https://nettskjema.no/a?side[1]=a) [1]",
+			answer.sources,
+		);
+		expect(html.match(/<sup>/g)).toHaveLength(1);
+		expect(html).toMatch(/href="https:\/\/nettskjema\.no\/a\?side(?:\[1\]|%5B1%5D)=a"/);
+	});
+
+	it("only takes a code block with a subject for an email, also before it is finished", async () => {
+		const show = (text: string) =>
+			act(async () => root.render(<Answer answer={{ text, sources: [] }} isDraft />));
+		await show("```\n1234 56 78901\n```");
+		expect(container.querySelector("[aria-label=Mail]")).toBeNull();
+		expect(container.querySelector("pre")?.textContent).toContain("1234 56 78901");
+		await show("Send:\n\n```\nEmne: Hei\n\nKjære");
+		expect(container.querySelector("[aria-label=Mail]")?.textContent).toContain("Kjære");
+	});
+});

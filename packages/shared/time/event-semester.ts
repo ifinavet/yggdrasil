@@ -1,14 +1,27 @@
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { nb } from "date-fns/locale";
-import { DATE_PATTERNS, OSLO_TIME_ZONE } from "./constants";
-import { osloToday } from "./semester";
-
-// The event calendar starts autumn in August, when events start; semester planning uses July.
-const AUTUMN_FIRST_MONTH = 7;
+import {
+	AUTUMN_FIRST_MONTH,
+	AUTUMN_SEMESTER_LAST_DAY,
+	DATE_PATTERNS,
+	OSLO_TIME_ZONE,
+	SPRING_SEMESTER_FIRST_DAY,
+} from "./constants";
+import { getOsloDay, getSemesterPeriod, type SemesterRef, type SemesterTerm } from "./semester";
 
 export const EVENT_SEMESTERS = ["vår", "høst"] as const;
 export type EventSemester = (typeof EVENT_SEMESTERS)[number];
+
+export const TERM_BY_SEMESTER: Record<EventSemester, SemesterTerm> = {
+	vår: "spring",
+	høst: "autumn",
+};
+
+export const SEMESTER_BY_TERM: Record<SemesterTerm, EventSemester> = {
+	spring: "vår",
+	autumn: "høst",
+};
 
 export const EVENT_SEMESTER_LABELS: Record<EventSemester, string> = {
 	vår: "Vår",
@@ -23,21 +36,37 @@ export function isEventSemester(value: string | null | undefined): value is Even
 	return EVENT_SEMESTERS.includes(value as EventSemester);
 }
 
-function osloYearAndMonth(timestamp: number) {
-	const [year, month] = osloToday(timestamp).split("-").map(Number) as [number, number];
+function getOsloYearMonth(timestamp: number) {
+	const [year, month] = getOsloDay(timestamp).split("-").map(Number) as [number, number];
 	return { year, monthIndex: month - 1 };
 }
 
-export function osloMonthName(timestamp: number): string {
-	return MONTH_NAMES[osloYearAndMonth(timestamp).monthIndex] as string;
+export function formatOsloMonthName(timestamp: number): string {
+	return MONTH_NAMES[getOsloYearMonth(timestamp).monthIndex] as string;
 }
 
-export function eventSemesterOf(timestamp: number): { semester: EventSemester; year: number } {
-	const { year, monthIndex } = osloYearAndMonth(timestamp);
+export function getEventSemester(timestamp: number): { semester: EventSemester; year: number } {
+	const { year, monthIndex } = getOsloYearMonth(timestamp);
 	return { semester: monthIndex < AUTUMN_FIRST_MONTH ? "vår" : "høst", year };
 }
 
-export function eventSemesterRange(
+export function isSemesterRunning(now: number) {
+	const day = getOsloDay(now).slice(5);
+	return day >= SPRING_SEMESTER_FIRST_DAY && day <= AUTUMN_SEMESTER_LAST_DAY;
+}
+
+export function getLatestSemester(now: number): { semester: EventSemester; year: number } {
+	const { semester, year } = getEventSemester(now);
+	return semester === "vår" && !isSemesterRunning(now)
+		? { semester: "høst", year: year - 1 }
+		: { semester, year };
+}
+
+export function hasSemesterEnded(semester: SemesterRef, now: number): boolean {
+	return getSemesterPeriod(semester).lastDate < getOsloDay(now);
+}
+
+export function getEventSemesterRange(
 	semester: EventSemester,
 	year: number,
 ): { start: number; end: number } {

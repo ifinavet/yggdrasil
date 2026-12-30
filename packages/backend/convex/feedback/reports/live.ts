@@ -1,9 +1,9 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
-import { latestCampaign } from "../delivery/campaigns";
+import { query } from "../../functions";
+import { findLatestCampaign } from "../delivery/campaigns";
 import { canViewReport } from "./access";
 
 export const maxLiveResponses = 500;
@@ -13,7 +13,7 @@ export const getLiveReport = query({
 	handler: async (ctx, { eventId }) => {
 		if (!(await canViewReport(ctx))) return null;
 		const event = await ctx.db.get(eventId);
-		const campaign = await latestCampaign(ctx, eventId);
+		const campaign = await findLatestCampaign(ctx, eventId);
 		const formVersionId = campaign?.formVersionId;
 		if (!event || !campaign || !formVersionId || campaign.retainedAt !== undefined) return null;
 		const [company, storedFields, responses] = await Promise.all([

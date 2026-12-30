@@ -17,7 +17,7 @@ import {
 	type LucideIcon,
 	Underline,
 } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 
 type RichTextEditorProps = Readonly<{
 	id?: string;
@@ -206,7 +206,7 @@ function LinkTool({
 		setOpen(next);
 	};
 
-	const save = (event: FormEvent) => {
+	const save = (event: SubmitEvent) => {
 		event.preventDefault();
 		const chain = editor.chain().focus().extendMarkRange("link");
 		if (url.trim()) chain.setLink({ href: url.trim() }).run();

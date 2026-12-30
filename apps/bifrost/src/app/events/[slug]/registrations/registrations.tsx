@@ -2,10 +2,13 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components//tabs";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
+import { Heading } from "@workspace/ui/components/title";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
+import { copyText } from "@workspace/ui/lib/copy-text";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { Copy, Mails } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
@@ -25,17 +28,19 @@ export function Registrations({
 	const postHog = usePostHog();
 
 	const deleteRegistration = useMutation(api.events.registrations.mutations.unregister);
+	const undoableDelete = useUndoableDelete();
 	const handleDeleteRegistration = (registrationId: Id<"registrations">) => {
-		return deleteRegistration({
-			id: registrationId,
-		})
-			.then(({ deletedRegistration }) => {
-				toast.success("Registreringen ble slettet", {
-					description: humanReadableFullDateTime(new Date()),
-				});
-
+		const name = [...registrations.registered, ...registrations.waitlist].find(
+			({ _id }) => _id === registrationId,
+		)?.userName;
+		return undoableDelete(`${name ?? "Deltakeren"} er meldt av`, () =>
+			deleteRegistration({ id: registrationId }),
+		)
+			.then((removed) => {
 				postHog.capture("bifrost-registration_deleted", {
-					...deletedRegistration,
+					eventId: removed.eventId,
+					registrationId: removed.registrationId,
+					status: removed.status,
 				});
 			})
 			.catch((error) => {
@@ -65,7 +70,7 @@ export function Registrations({
 				});
 
 				toast.success("Registreringen ble oppdatert", {
-					description: humanReadableFullDateTime(new Date()),
+					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
 				});
 			})
 			.catch((error) => {
@@ -82,19 +87,18 @@ export function Registrations({
 			});
 	};
 
-	const handleSendEmail = async (registered: boolean, copy: boolean) => {
-		const registrationsToUse = registered ? registrations.registered : registrations.waitlist;
-		const emails = registrationsToUse
+	const handleSendEmail = (registered: boolean, copy: boolean) => {
+		const recipientRegistrations = registered ? registrations.registered : registrations.waitlist;
+		const emails = recipientRegistrations
 			.filter((reg) => reg.status !== "pending" && reg.userEmail !== "")
 			.map((reg) => reg.userEmail);
 
 		if (copy) {
-			try {
-				await navigator.clipboard.writeText(emails.join("\n"));
-				toast.success("E-postlisten er kopiert til utklippstavlen");
-			} catch {
-				toast.error("Kunne ikke kopiere e-postlisten. Prøv igjen.");
-			}
+			copyText(
+				emails.join("\n"),
+				"E-postlisten er kopiert til utklippstavlen",
+				"Kunne ikke kopiere e-postlisten. Prøv igjen.",
+			);
 			return;
 		}
 
@@ -107,51 +111,40 @@ export function Registrations({
 		window.open(mailto, "_blank", "noopener,noreferrer");
 	};
 
-	const handleCopyParticipantList = async () => {
+	const handleCopyParticipantList = () => {
 		const participantList = registrations.registered
 			.map((registration) => {
 				return `${registration.userName}\t${registration.userEmail.split("@")[0]}`;
 			})
 			.join("\n");
 
-		try {
-			await navigator.clipboard.writeText(participantList);
-			toast.success("Deltaker liste kopiert");
-		} catch {
-			toast.error("Kunne ikke kopiere deltakerlisten. Prøv igjen.");
-		}
+		copyText(
+			participantList,
+			"Deltaker liste kopiert",
+			"Kunne ikke kopiere deltakerlisten. Prøv igjen.",
+		);
 	};
 
 	const columns = createColumns(
-		(registrationId) => handleDeleteRegistration(registrationId),
-		(registrationId, newStatus) => handleUpdateRegistration(registrationId, newStatus),
+		(registrationId) => void handleDeleteRegistration(registrationId),
+		(registrationId, newStatus) => void handleUpdateRegistration(registrationId, newStatus),
 	);
 
-	const registeredData =
-		registrations?.registered?.map(
+	const toRows = (list: NonNullable<typeof registrations>["registered"] = []) =>
+		list.map(
 			(registration) =>
 				({
 					registrationId: registration._id,
 					userName: registration.userName,
+					studentId: registration.studentId,
 					note: registration.note,
 					status: registration.status,
 					registrationTime: new Date(registration.registrationTime),
 					attendanceStatus: registration.attendanceStatus,
 				}) as Registration,
-		) ?? [];
-
-	const waitlistData =
-		registrations.waitlist?.map(
-			(registration) =>
-				({
-					registrationId: registration._id,
-					userName: registration.userName,
-					note: registration.note,
-					status: registration.status,
-					registrationTime: new Date(registration.registrationTime),
-					attendanceStatus: registration.attendanceStatus,
-				}) as Registration,
-		) ?? [];
+		);
+	const registeredData = toRows(registrations?.registered);
+	const waitlistData = toRows(registrations.waitlist);
 
 	return (
 		<Tabs defaultValue="registered">
@@ -166,7 +159,7 @@ export function Registrations({
 			</div>
 			<TabsContent value="registered">
 				<div className="my-2 flex flex-wrap items-center justify-between border-b">
-					<h2 className="scroll-m-20 font-semibold text-2xl tracking-tight first:mt-0">Påmeldte</h2>
+					<Heading>Påmeldte</Heading>
 
 					<div className="flex flex-wrap gap-2 md:gap-4">
 						<EventGuideHint step="email">
@@ -199,26 +192,14 @@ export function Registrations({
 						</Button>
 					</div>
 				</div>
-				<DataTable
-					columns={columns}
-					data={registeredData}
-					empty_message="Fant ingen påmeldte"
-					className="overflow-clip rounded-lg"
-				/>
+				<DataTable columns={columns} data={registeredData} empty_message="Fant ingen påmeldte" />
 			</TabsContent>
 
 			<TabsContent value="waitlist">
 				<div className="mt-4 mb-2">
-					<h2 className="scroll-m-20 border-b pb-2 font-semibold text-2xl tracking-tight first:mt-0">
-						Venteliste
-					</h2>
+					<Heading underline>Venteliste</Heading>
 				</div>
-				<DataTable
-					columns={columns}
-					data={waitlistData}
-					empty_message="Ingen på venteliste"
-					className="overflow-clip rounded-lg"
-				/>
+				<DataTable columns={columns} data={waitlistData} empty_message="Ingen på venteliste" />
 			</TabsContent>
 		</Tabs>
 	);

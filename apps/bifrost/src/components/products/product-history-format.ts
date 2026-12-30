@@ -41,7 +41,7 @@ const FIELD_NAMES: Record<string, string> = {
 	maxStudents: "maks studenter",
 };
 
-const FIELDS_WITHOUT_DIFF = new Set(["shortDescription", "longDescription"]);
+const UNDIFFED_FIELDS = new Set(["shortDescription", "longDescription"]);
 
 function formatParsed(field: string, value: unknown): string {
 	switch (field) {
@@ -69,19 +69,19 @@ export function formatChangeValue(field: string, raw: string | undefined) {
 	return formatted === "" ? EMPTY_VALUE : formatted;
 }
 
-function diffOf({ field, before, after }: FieldChange) {
+function toDiff({ field, before, after }: FieldChange) {
 	return {
 		before: before === undefined ? undefined : formatChangeValue(field, before),
 		after: formatChangeValue(field, after),
 	};
 }
 
-function assignedCount(changes: readonly FieldChange[]) {
-	const after = changes.find((change) => change.field === "assignedEvents")?.after;
-	return after === undefined ? 0 : (JSON.parse(after) as number);
+function countAssignedEvents(changes: readonly FieldChange[]) {
+	const assignedValue = changes.find((change) => change.field === "assignedEvents")?.after;
+	return assignedValue === undefined ? 0 : (JSON.parse(assignedValue) as number);
 }
 
-export function productChangeEntries(
+export function buildProductChangeEntries(
 	action: ProductChangeAction,
 	changes: readonly FieldChange[],
 ): ProductChangeEntry[] {
@@ -90,10 +90,10 @@ export function productChangeEntries(
 			return changes.map((change) => ({
 				key: change.field,
 				description: `endret ${FIELD_NAMES[change.field] ?? change.field}`,
-				diff: FIELDS_WITHOUT_DIFF.has(change.field) ? undefined : diffOf(change),
+				diff: UNDIFFED_FIELDS.has(change.field) ? undefined : toDiff(change),
 			}));
 		case "assigned": {
-			const count = assignedCount(changes);
+			const count = countAssignedEvents(changes);
 			return [
 				{
 					key: action,
@@ -107,7 +107,7 @@ export function productChangeEntries(
 				{
 					key: action,
 					description: ACTION_DESCRIPTIONS.reordered,
-					diff: sortOrder && diffOf(sortOrder),
+					diff: sortOrder && toDiff(sortOrder),
 				},
 			];
 		}
@@ -116,11 +116,11 @@ export function productChangeEntries(
 	}
 }
 
-export function changeAuthor(name: string | null) {
+export function formatAuthor(name: string | null) {
 	return name ?? SYSTEM_AUTHOR;
 }
 
-export function changeInitials(name: string | null) {
+export function formatAuthorInitials(name: string | null) {
 	if (name === null) return SYSTEM_INITIALS;
 	const words = name.trim().split(/\s+/);
 	const first = words[0]?.[0] ?? "";
@@ -128,13 +128,6 @@ export function changeInitials(name: string | null) {
 	return `${first}${last}`.toUpperCase();
 }
 
-export function changeTimestamp(time: number) {
+export function formatChangeTime(time: number) {
 	return `${formatOsloDate(time, DATE_PATTERNS.numericDate)} kl. ${formatOsloDate(time, DATE_PATTERNS.time)}`;
-}
-
-export function moveProductId<T>(ids: readonly T[], index: number, offset: number) {
-	const next = [...ids];
-	const [id] = next.splice(index, 1);
-	if (id !== undefined) next.splice(index + offset, 0, id);
-	return next;
 }

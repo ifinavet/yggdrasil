@@ -4,7 +4,7 @@ import {
 	geonorgeAddressesSchema,
 } from "@workspace/shared/job-listing-orders";
 import { ConvexError, v } from "convex/values";
-import { action } from "../_generated/server";
+import { action } from "../functions";
 import { orderRateLimiter } from "./rateLimits";
 
 const MAX_SUGGESTIONS = 8;

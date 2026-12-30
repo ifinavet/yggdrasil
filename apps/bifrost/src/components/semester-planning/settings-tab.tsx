@@ -12,25 +12,21 @@ import { useState } from "react";
 import { SemesterActions } from "./semester-actions";
 import { ConfirmEmailForm } from "./settings/confirm-email-form";
 import { CreateSemesterForm } from "./settings/create-semester-form";
+import { DeleteSemesterButton } from "./settings/delete-semester-button";
+import { PlanAccessCard } from "./settings/plan-access-card";
 import { SemesterDates } from "./settings/semester-dates";
 import { SemesterSettingsForm } from "./settings/semester-settings-form";
 import { StatusControl } from "./settings/status-control";
 
-// The two cards sit side by side, so they keep the same tighter padding.
 const CARD = "gap-4 py-4 sm:py-4.5";
 const CARD_PART = "px-4 sm:px-5";
 
-/**
- * The Innstillinger tab: the semester's status, dates, deadline and texts, the list of presentation
- * days, and the email companies get to confirm their application.
- */
 export function SettingsTab({
 	semester,
 	existing,
 	onCreated,
 }: Readonly<{
 	semester: Doc<"semesters">;
-	/** Every semester, so a new one is suggested that does not exist yet. */
 	existing: readonly Doc<"semesters">[];
 	onCreated: (semester: Id<"semesters">) => void;
 }>) {
@@ -47,6 +43,7 @@ export function SettingsTab({
 					<CardContent className={cn(CARD_PART, "grid gap-3.5")}>
 						<StatusControl semester={semester} />
 						<SemesterSettingsForm key={semester._id} semester={semester} />
+						<DeleteSemesterButton semester={semester} />
 					</CardContent>
 				</Card>
 				<DatesCard semester={semester} />
@@ -59,6 +56,7 @@ export function SettingsTab({
 					<ConfirmEmailForm key={semester._id} semester={semester} />
 				</CardContent>
 			</Card>
+			<PlanAccessCard className="mt-4" />
 		</>
 	);
 }
@@ -78,23 +76,12 @@ function DatesCard({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	);
 }
 
-/** The dates, a loading line while they come, or what to do while there are none. */
 function DatesCardBody({
 	dates,
 	locked,
 }: Readonly<{ dates: Doc<"semesterDates">[] | undefined; locked: boolean }>) {
 	if (dates === undefined) {
-		return <output className="text-muted-foreground text-sm">Henter datoer …</output>;
-	}
-	if (dates.length === 0) {
-		return (
-			<div className="rounded-lg border border-dashed px-4 py-10 text-center">
-				<p className="font-medium text-sm">Ingen datoer ennå</p>
-				<p className="mt-1 text-muted-foreground text-sm">
-					Velg første og siste dato og lagre, så lages tirsdagene og torsdagene her.
-				</p>
-			</div>
-		);
+		return <output className="text-sm text-muted-foreground">Henter datoer …</output>;
 	}
 	return <SemesterDates dates={dates} locked={locked} />;
 }
@@ -130,7 +117,6 @@ function NewSemesterButton({
 	);
 }
 
-/** Shown to editors while there is no semester at all: the form for creating the first one. */
 export function FirstSemester({
 	existing,
 	onCreated,

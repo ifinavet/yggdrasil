@@ -1,5 +1,4 @@
 import type { api } from "@workspace/backend/convex/api";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 
 export type ReviewOrder = NonNullable<
@@ -7,7 +6,6 @@ export type ReviewOrder = NonNullable<
 >;
 export type CompanyUpdate = NonNullable<ReviewOrder["update"]>;
 type CompanyChanges = Partial<CompanyUpdate["changes"]>;
-type Billing = NonNullable<CompanyChanges["billing"]>;
 
 export const APPROVE_BLOCKED_MESSAGE =
 	"Godkjenn eller avvis endringen i bedriftsinformasjonen først.";
@@ -16,7 +14,6 @@ const CHANGE_LABELS = {
 	displayName: "Visningsnavn",
 	description: "Beskrivelse",
 	logoUrl: "Logo",
-	billing: "Fakturainformasjon",
 } satisfies Record<keyof CompanyChanges, string>;
 
 type ChangeKey = keyof typeof CHANGE_LABELS;
@@ -34,7 +31,7 @@ export function approveBlocker(update: Pick<CompanyUpdate, "status"> | null): st
 	return update?.status === "pending" ? APPROVE_BLOCKED_MESSAGE : undefined;
 }
 
-export function companyChangeRows(update: {
+export function buildCompanyChangeRows(update: {
 	changes: CompanyChanges;
 	previous: CompanyChanges;
 }): CompanyChangeRow[] {
@@ -46,11 +43,6 @@ export function companyChangeRows(update: {
 	}));
 }
 
-export function formatBilling(billing: Billing | undefined): string {
-	if (!billing) return "";
-	return [billing.address, billing.email, billing.reference].filter(Boolean).join(", ");
-}
-
-export function formatDeadline(deadline: string): string {
-	return formatOsloDate(osloDateTimeToEpoch(deadline, "23:59"), "d. MMMM yyyy");
+export function formatBilling({ address, email, reference }: ReviewOrder["billing"]): string {
+	return [address, email, reference].filter(Boolean).join(", ");
 }

@@ -1,30 +1,26 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { feedbackRetentionAt } from "@workspace/shared/time";
+import { calculateFeedbackRetention } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../../_generated/server";
-import { isLocalDevelopment } from "../../auth/local";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
-import { reportReadyText } from "../../events/slack/messages";
+import { formatReportReadyMessage, formatReportReadyText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
+import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { requireReportAccess } from "./access";
+import { findCampaignReport } from "./helpers";
 
 export async function prepareReport(ctx: MutationCtx, campaignId: Id<"feedbackCampaigns">) {
-	const existing = await ctx.db
-		.query("feedbackReports")
-		.withIndex("by_campaignId", (index) => index.eq("campaignId", campaignId))
-		.unique();
+	const existing = await findCampaignReport(ctx, campaignId);
 	if (existing) return existing._id;
 	const campaign = await ctx.db.get(campaignId);
 	if (campaign?.status !== "closed" || !campaign.formVersionId || campaign.retainedAt !== undefined)
 		throw new ConvexError("Rapporten blir tilgjengelig når innsamlingen er avsluttet.");
 	const formVersionId = campaign.formVersionId;
 	const retentionAt =
-		campaign.retentionAt ?? feedbackRetentionAt(campaign.closedAt ?? campaign.closesAt);
+		campaign.retentionAt ?? calculateFeedbackRetention(campaign.closedAt ?? campaign.closesAt);
 	if (Date.now() >= retentionAt) throw new ConvexError("Lagringstiden for rapporten er utløpt.");
 	const event = await ctx.db.get(campaign.eventId);
 	if (!event) throw new ConvexError("Arrangementet finnes ikke.");
@@ -88,23 +84,16 @@ async function notifyReportReady(
 		ctx,
 		report.eventId,
 		`report-ready:${report._id}`,
-		reportReadyText(totalResponses),
+		formatReportReadyText(totalResponses),
 	);
 	if (totalResponses > 0) {
-		const event = await ctx.db.get(report.eventId);
-		const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
-		const title = report.eventTitle
-			.replaceAll("&", "&amp;")
-			.replaceAll("<", "&lt;")
-			.replaceAll(">", "&gt;");
 		await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 			channel: SYSTEM_ALERTS_CHANNEL,
 			clientMsgId: `feedback-report-${report._id}`,
-			text: [
-				"📊 *Feedbackrapporten er klar til gjennomgang*",
-				`*Arrangement:* ${title}`,
-				`<${origin}/events/${event?.slug ?? report.eventId}/report|Åpne rapporten>`,
-			].join("\n"),
+			text: formatReportReadyMessage({
+				_id: report.eventId,
+				title: report.eventTitle,
+			}),
 		});
 	}
 }
@@ -113,7 +102,6 @@ export const buildReportBatch = internalMutation({
 	args: { reportId: v.id("feedbackReports"), cursor: v.union(v.string(), v.null()) },
 	handler: async (ctx, { reportId, cursor }) => {
 		const report = await ctx.db.get(reportId);
-		// A retried or duplicated job must not count the same page twice.
 		if (report?.status !== "building" || report.buildCursor !== cursor) return;
 		if (Date.now() >= report.retentionAt) return;
 		const responses = await ctx.db

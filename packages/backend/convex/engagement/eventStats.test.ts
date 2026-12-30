@@ -1,24 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { DAY_MS, HOUR_MS } from "@workspace/shared/time";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
-	HOUR_IN_MS,
+	endUndoWindow,
 	insertEvent,
 	insertOrganizer,
 	insertRegistration,
 	insertStudent,
 	insertUser,
+	runLive,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
+import { eventFactFields } from "./schema";
 import { computeEventStats, refreshEventStats } from "./stats";
 
 const registrationMutations = api.events.registrations.mutations;
 const waitlistMutations = internal.events.waitlist.mutations;
 
-async function expectStatsMatchRaw(t: TestBackend, eventId: Id<"events">) {
-	const { stored, recomputed, rows } = await t.run(async (ctx) => {
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+async function expectMatchingStats(t: TestBackend, eventId: Id<"events">) {
+	const { stored, recomputed, rows } = await runLive(t, async (ctx) => {
 		const event = (await ctx.db.get(eventId)) as Doc<"events">;
 		return {
 			stored: await ctx.db
@@ -33,7 +40,10 @@ async function expectStatsMatchRaw(t: TestBackend, eventId: Id<"events">) {
 		};
 	});
 	expect(stored).toHaveLength(1);
-	const { _id, _creationTime, ...row } = stored[0] as Doc<"eventStats">;
+	const { _id, _creationTime, ...stats } = stored[0] as Doc<"eventStats">;
+	const row = Object.fromEntries(
+		Object.entries(stats).filter(([key]) => !(key in eventFactFields)),
+	) as typeof recomputed;
 	expect(row).toEqual(recomputed);
 	const registered = rows.filter((registration) => registration.status === "registered");
 	expect(row.registered).toBe(registered.length);
@@ -55,17 +65,18 @@ describe("eventStats write-through", () => {
 		const second = await insertUser(t, "andre@example.com");
 
 		await asUser(t, first).mutation(registrationMutations.register, { eventId });
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({
 			registered: 1,
 			waitlist: 0,
 			filledAt: expect.any(Number),
 		});
 
 		await asUser(t, second).mutation(registrationMutations.register, { eventId });
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({ registered: 1, waitlist: 1 });
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({ registered: 1, waitlist: 1 });
 	});
 
 	it("tracks an unregistration that offers the seat onwards, and its acceptance", async () => {
+		vi.useFakeTimers();
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const first = await insertUser(t, "forst@example.com");
@@ -81,13 +92,15 @@ describe("eventStats write-through", () => {
 		const firstRow = seated.find((row) => row.userId === first._id) as Doc<"registrations">;
 
 		await asUser(t, first).mutation(registrationMutations.unregister, { id: firstRow._id });
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({ registered: 0, waitlist: 1 });
+		await endUndoWindow(t);
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({
 			registered: 0,
 			waitlist: 0,
 			pending: 1,
 		});
 
-		const offered = await t.run((ctx) =>
+		const offered = await runLive(t, (ctx) =>
 			ctx.db
 				.query("registrations")
 				.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
@@ -96,7 +109,7 @@ describe("eventStats write-through", () => {
 		await asUser(t, second).mutation(registrationMutations.acceptPendingRegistration, {
 			id: (offered as Doc<"registrations">)._id,
 		});
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({
 			registered: 1,
 			pending: 0,
 		});
@@ -107,19 +120,23 @@ describe("eventStats write-through", () => {
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const expiredUser = await insertUser(t, "utlopt@example.com");
-		await insertRegistration(t, eventId, expiredUser._id, "pending", now - 30 * HOUR_IN_MS);
+		await insertRegistration(t, eventId, expiredUser._id, "pending", now - 30 * HOUR_MS);
 		const waitingUser = await insertUser(t, "venter@example.com");
-		await insertRegistration(t, eventId, waitingUser._id, "waitlist", now - 10 * HOUR_IN_MS);
+		await insertRegistration(t, eventId, waitingUser._id, "waitlist", now - 10 * HOUR_MS);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({ pending: 1, waitlist: 1 });
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({ pending: 1, waitlist: 1 });
 	});
 
 	it("tracks a cleared waitlist", async () => {
+		const now = new Date().setHours(12, 0, 0, 0);
+		vi.useFakeTimers({ toFake: ["Date"], now });
 		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { participationLimit: 10, eventStart: now });
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 10,
+			eventStart: now + HOUR_MS,
+		});
 		const seated = await insertUser(t, "sitter@example.com");
 		await insertRegistration(t, eventId, seated._id, "registered", now);
 		const offered = await insertUser(t, "tilbudt@example.com");
@@ -127,9 +144,9 @@ describe("eventStats write-through", () => {
 		const waiting = await insertUser(t, "venter@example.com");
 		await insertRegistration(t, eventId, waiting._id, "waitlist", now + 2);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({
 			registered: 1,
 			waitlist: 0,
 			pending: 0,
@@ -162,7 +179,7 @@ describe("eventStats write-through", () => {
 			newStatus: "no_show",
 		});
 
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({
 			attendanceRecorded: true,
 			showedUp: 2,
 			noShows: 1,
@@ -173,7 +190,7 @@ describe("eventStats write-through", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 5,
-			eventStart: Date.now() + 5 * 24 * HOUR_IN_MS,
+			eventStart: Date.now() + 5 * DAY_MS,
 		});
 		const leaving = await insertUser(t, "borte@example.com");
 		const staying = await insertUser(t, "blir@example.com");
@@ -184,14 +201,14 @@ describe("eventStats write-through", () => {
 			clerkUserId: leaving.externalId,
 		});
 
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({ registered: 1 });
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({ registered: 1 });
 	});
 
 	it("counts a late unregistration", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 2,
-			eventStart: Date.now() + 2 * HOUR_IN_MS,
+			eventStart: Date.now() + 2 * HOUR_MS,
 		});
 		const user = await insertUser(t, "sen@example.com");
 		await asUser(t, user).mutation(registrationMutations.register, { eventId });
@@ -206,7 +223,7 @@ describe("eventStats write-through", () => {
 			id: (row as Doc<"registrations">)._id,
 		});
 
-		expect(await expectStatsMatchRaw(t, eventId)).toMatchObject({
+		expect(await expectMatchingStats(t, eventId)).toMatchObject({
 			registered: 0,
 			lateUnregistrations: 1,
 		});

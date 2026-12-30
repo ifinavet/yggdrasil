@@ -1,16 +1,24 @@
+import { POINT_LIMIT, sumPoints } from "@workspace/shared/constants";
 import { v } from "convex/values";
-import { query } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { getCurrentUser } from "../users/clerk/queries";
+import { getCurrentUser } from "../auth/currentUser";
+import { withDeleted } from "../deletions/database";
+import { type QueryCtx, query } from "../functions";
+import { findStudentByUser } from "../users/students/helper";
 import { POINT_LIFETIME_MS } from "./lifetime";
 
-/**
- * Fetches all points records for a student.
- *
- * @param {Id<"students">} id - The id of the student to inspect.
- *
- * @returns {Doc<"points">[]} - The points records for the student.
- */
+export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">) {
+	const points = await ctx.db
+		.query("points")
+		.withIndex("by_studentId_removedAt", (q) =>
+			q.eq("studentId", studentId).eq("removedAt", undefined),
+		)
+		.take(100);
+
+	return sumPoints(points) >= POINT_LIMIT;
+}
+
 export const getByStudentId = query({
 	args: { id: v.id("students") },
 	handler: async (ctx, { id }) => {
@@ -18,32 +26,33 @@ export const getByStudentId = query({
 
 		const points = await ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", id))
+			.withIndex("by_studentId_removedAt", (q) => q.eq("studentId", id).eq("removedAt", undefined))
 			.collect();
-		return points;
+		return await Promise.all(
+			points.map(async (point) => {
+				const registration =
+					point.registrationId && (await withDeleted(ctx).get(point.registrationId));
+				const event = registration && (await ctx.db.get(registration.eventId));
+				return { ...point, eventId: event?._id };
+			}),
+		);
 	},
 });
 
-/**
- * Fetches all points records for the current student.
- *
- * @returns {Doc<"points">[] | null} - The points records, or null when the user has no user record or student profile.
- */
 export const getCurrentStudentsPoints = query({
 	handler: async (ctx) => {
 		const user = await getCurrentUser(ctx);
 		if (!user) return null;
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", user._id))
-			.first();
+		const student = await findStudentByUser(ctx, user._id);
 
 		if (!student) return null;
 
 		const points = await ctx.db
 			.query("points")
-			.withIndex("by_studentId", (q) => q.eq("studentId", student._id))
+			.withIndex("by_studentId_removedAt", (q) =>
+				q.eq("studentId", student._id).eq("removedAt", undefined),
+			)
 			.order("desc")
 			.collect();
 

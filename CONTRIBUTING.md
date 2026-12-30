@@ -18,7 +18,7 @@ When opening a pull request, please ensure:
 
 1. **Documentation**  
    - Every PR must include proper documentation for any new feature, bug fix, or update.  
-   - If a feature affects user or developer usage, update the relevant `README.md` or docs folder.  
+   - If a feature affects user or developer usage, update `README.md`.  
 
 2. **Testing**  
    - All code must be tested.  

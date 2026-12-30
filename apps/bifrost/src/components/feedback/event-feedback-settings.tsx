@@ -3,11 +3,17 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
+import {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@workspace/ui/components/field";
 import {
 	Select,
 	SelectContent,
@@ -55,7 +61,7 @@ function SettingsForm({
 				});
 				toast.success("Innstillinger lagret");
 			} catch (error) {
-				setSaveError(convexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen."));
+				setSaveError(getConvexErrorMessage(error, "Kunne ikke lagre innstillingene. Prøv igjen."));
 			}
 		},
 	});
@@ -142,11 +148,7 @@ function SettingsForm({
 							Hent flere skjemaer
 						</Button>
 					)}
-					{saveError && (
-						<p role="alert" className="text-destructive text-sm">
-							{saveError}
-						</p>
-					)}
+					<FieldError>{saveError}</FieldError>
 					<form.Subscribe selector={(state) => state.isSubmitting}>
 						{(isSubmitting) => (
 							<Button type="submit" disabled={isSubmitting}>

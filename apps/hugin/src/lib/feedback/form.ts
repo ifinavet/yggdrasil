@@ -1,13 +1,13 @@
 import {
+	collectFeedbackErrors,
 	type FeedbackAnswers,
 	type FeedbackField,
-	feedbackErrors,
 	feedbackTokenSchema,
 } from "@workspace/shared/feedback";
 
-export function tokenFeedbackValidator(fields: FeedbackField[]) {
+export function buildFeedbackValidator(fields: FeedbackField[]) {
 	return ({ value }: { value: FeedbackAnswers }) => {
-		const errors = feedbackErrors(fields, value);
+		const errors = collectFeedbackErrors(fields, value);
 		return Object.keys(errors).length > 0 ? { fields: errors } : undefined;
 	};
 }
@@ -18,8 +18,8 @@ export function readFeedbackToken(fragment: string) {
 	return result.success ? result.data : null;
 }
 
-export function feedbackProgress(fields: FeedbackField[], answers: FeedbackAnswers) {
-	const errors = feedbackErrors(fields, answers);
+export function countFeedbackProgress(fields: FeedbackField[], answers: FeedbackAnswers) {
+	const errors = collectFeedbackErrors(fields, answers);
 	const required = fields.filter((field) => field.required);
 	return {
 		total: required.length,

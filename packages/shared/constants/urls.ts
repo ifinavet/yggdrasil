@@ -1,7 +1,7 @@
 export const MIDGARD_URL = "https://ifinavet.no";
 export const BIFROST_URL = "https://bifrost.ifinavet.no";
-/** Hugin, the site companies use to apply for and answer semester planning offers. */
 export const HUGIN_URL = "https://hugin.ifinavet.no";
+export const REPOSITORY_URL = "https://github.com/ifinavet/yggdrasil";
 
 export const MIDGARD_LOCAL_URL = "http://localhost:3000";
 export const BIFROST_LOCAL_URL = "http://localhost:3001";
@@ -15,17 +15,26 @@ export const GOOGLE_CALENDAR_DEFAULT_SCOPES = [
 	"https://www.googleapis.com/auth/calendar.freebusy",
 ].join(" ");
 
+export const GOOGLE_DRIVE_API_URL = "https://www.googleapis.com/drive/v3/files";
+export const GOOGLE_DOCS_API_URL = "https://docs.googleapis.com/v1/documents";
+export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+export const GOOGLE_DRIVE_READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+export const BOARD_MEETINGS_FOLDER_ID = "1LzhUSleaceYwF4rP8tYUskEL9FZrQH0F";
+
 export const SLACK_CHANNEL_URL = "https://slack.com/app_redirect?channel=";
 export const SLACK_API_URL = "https://slack.com/api";
-// Resources → Hvordan holde bedpress → Førstegangskontakt med bedrift.
 export const COMPANY_FIRST_CONTACT_TEMPLATE_URL =
 	"https://docs.google.com/document/d/1_uVBRa9qv0UJrnRwHTA689D_ZqOJqKeVFmvnki-pCIY/edit#heading=h.4irkmok4gxqa";
 
-export const EVENT_EXPENSE_TEMPLATE_URL =
-	"https://docs.google.com/document/d/145cmreHoMfoTP42c8-NKPad-QEshoL7JOMRHdUnBqnM/edit";
-export const UIO_STAND_GUIDELINES_URL =
-	"https://www.uio.no/om/regelverk/eiendom/praktiske-retningslinjer/regler-for-reklame-og-profilering/arrangementer-og-stands/";
+export const EVENT_EXPENSE_GUIDE_URL = `${BIFROST_URL}/resources/kn7b9jtmm9r9y1zh6dzy2cyx8x8h3ctn`;
 
-export function roomUrl(room: string) {
+export function buildDocUrl(docId: string) {
+	return `https://docs.google.com/document/d/${docId}/edit`;
+}
+
+export function buildRoomUrl(room: string) {
 	return `https://ifirom.no/${encodeURIComponent(room.trim().toLocaleLowerCase("nb"))}`;
 }
+
+export const IFI_ADDRESS = "Gaustadalléen 23B, Oslo";
+export const IFI_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(IFI_ADDRESS)}`;

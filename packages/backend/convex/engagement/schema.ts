@@ -1,6 +1,7 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { registrationStatusValidator } from "../events/schema";
+import { attendanceStatusValidator, registrationStatusValidator } from "../events/schema";
+import { buildLiteralUnion } from "../lib/validators";
 
 export const REGISTRATION_CHANGES = [
 	"registered",
@@ -15,13 +16,9 @@ export const REGISTRATION_CHANGES = [
 export const ALERT_RULES = ["unregisterWave", "noRegistrations"] as const;
 export const RETIRED_ALERT_RULES = ["behindPace"] as const;
 
-export const registrationChange = v.union(
-	...REGISTRATION_CHANGES.map((change) => v.literal(change)),
-);
-export const alertRule = v.union(...ALERT_RULES.map((rule) => v.literal(rule)));
-const storedAlertRule = v.union(
-	...[...ALERT_RULES, ...RETIRED_ALERT_RULES].map((rule) => v.literal(rule)),
-);
+export const registrationChange = buildLiteralUnion(REGISTRATION_CHANGES);
+export const alertRule = buildLiteralUnion(ALERT_RULES);
+const storedAlertRule = buildLiteralUnion([...ALERT_RULES, ...RETIRED_ALERT_RULES]);
 
 export type RegistrationChange = Infer<typeof registrationChange>;
 export type AlertRule = Infer<typeof alertRule>;
@@ -46,6 +43,22 @@ export const eventNumberFields = {
 	registrants: v.array(v.id("users")),
 };
 
+export const eventFactFields = {
+	leadTimeBuckets: v.optional(v.array(v.number())),
+	seatPathBuckets: v.optional(v.array(v.number())),
+	reminderTally: v.optional(
+		v.object({
+			group: v.number(),
+			held: v.number(),
+			kept: v.number(),
+			attended: v.number(),
+		}),
+	),
+	lateArrivals: v.optional(v.number()),
+	offerOutcomes: v.optional(v.array(v.number())),
+	noShowUsers: v.optional(v.array(v.id("users"))),
+};
+
 export const engagementSchema = {
 	registrationLog: defineTable({
 		eventId: v.id("events"),
@@ -59,13 +72,21 @@ export const engagementSchema = {
 		.index("by_userId_and_at", ["userId", "at"])
 		.index("by_at", ["at"]),
 
-	eventStats: defineTable(eventNumberFields)
+	attendanceLog: defineTable({
+		eventId: v.id("events"),
+		registrationId: v.id("registrations"),
+		userId: v.id("users"),
+		fromStatus: v.optional(attendanceStatusValidator),
+		toStatus: attendanceStatusValidator,
+		markedBy: v.optional(v.id("users")),
+		at: v.number(),
+	})
+		.index("by_eventId_and_at", ["eventId", "at"])
+		.index("by_registrationId_and_at", ["registrationId", "at"]),
+
+	eventStats: defineTable({ ...eventNumberFields, ...eventFactFields })
 		.index("by_eventId", ["eventId"])
 		.index("by_eventStart", ["eventStart"]),
-
-	eventCheckpoints: defineTable({ ...eventNumberFields, cutoff: v.number() })
-		.index("by_eventId_and_cutoff", ["eventId", "cutoff"])
-		.index("by_cutoff", ["cutoff"]),
 
 	eventCurves: defineTable({
 		eventId: v.id("events"),
@@ -83,14 +104,6 @@ export const engagementSchema = {
 
 	statsSweep: defineTable({
 		cursor: v.union(v.string(), v.null()),
-	}),
-
-	unregistrationImports: defineTable({
-		state: v.union(v.literal("running"), v.literal("done"), v.literal("failed")),
-		attempts: v.number(),
-		revision: v.optional(v.number()),
-		imported: v.optional(v.number()),
-		error: v.optional(v.string()),
 	}),
 
 	engagementAlerts: defineTable({

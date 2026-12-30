@@ -9,18 +9,18 @@ import {
 } from "../../test/fixtures";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { CURVE_BACKFILL_STALE_MS, curveOf, refreshEventCurve } from "./curves";
+import { CURVE_BACKFILL_STALE_MS, loadCurves, refreshEventCurve } from "./curves";
 import { logRegistrationChange } from "./log";
 
 const OPENS = Date.UTC(2026, 1, 1, 10);
 const START = OPENS + 10 * DAY_MS;
-const AFTER = START + DAY_MS;
+const REFRESH_TIME = START + DAY_MS;
 
 afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function pastEventWithSeats(t: TestBackend, companyId: Id<"companies">, seats: number) {
+async function insertPastEvent(t: TestBackend, companyId: Id<"companies">, seats: number) {
 	const eventId = await insertEvent(t, companyId, {
 		eventStart: START,
 		registrationOpens: OPENS,
@@ -38,7 +38,14 @@ async function pastEventWithSeats(t: TestBackend, companyId: Id<"companies">, se
 	return eventId;
 }
 
-async function storedCurves(t: TestBackend) {
+async function loadServedCurve(t: TestBackend, eventId: Id<"events">) {
+	return await t.run(async (ctx) => {
+		const event = await ctx.db.get(eventId);
+		return event && (await loadCurves(ctx, [event]))[0];
+	});
+}
+
+async function loadStoredCurves(t: TestBackend) {
 	return await t.run((ctx) => ctx.db.query("eventCurves").collect());
 }
 
@@ -52,33 +59,24 @@ async function refresh(t: TestBackend, eventId: Id<"events">, now: number) {
 describe("refreshEventCurve", () => {
 	it("stores the curve of a past event and serves it unchanged", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventWithSeats(t, companyId, 4);
+		const eventId = await insertPastEvent(t, companyId, 4);
 
-		const computed = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
-		});
-		await refresh(t, eventId, AFTER);
-		const stored = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
-		});
+		const computed = await loadServedCurve(t, eventId);
+		await refresh(t, eventId, REFRESH_TIME);
+		const stored = await loadServedCurve(t, eventId);
 
-		expect(await storedCurves(t)).toHaveLength(1);
+		expect(await loadStoredCurves(t)).toHaveLength(1);
 		expect(stored).toEqual(computed);
 		expect(stored?.curve.at(-1)).toBeCloseTo(0.4);
 	});
 
 	it("ignores a stored curve after the event changes", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventWithSeats(t, companyId, 4);
-		await refresh(t, eventId, AFTER);
+		const eventId = await insertPastEvent(t, companyId, 4);
+		await refresh(t, eventId, REFRESH_TIME);
 		await t.run((ctx) => ctx.db.patch(eventId, { participationLimit: 4 }));
 
-		const curve = await t.run(async (ctx) => {
-			const event = await ctx.db.get(eventId);
-			return event && (await curveOf(ctx, event));
-		});
+		const curve = await loadServedCurve(t, eventId);
 
 		expect(curve?.limit).toBe(4);
 		expect(curve?.curve.at(-1)).toBeCloseTo(1);
@@ -86,22 +84,22 @@ describe("refreshEventCurve", () => {
 
 	it("keeps no curve for events that have not started", async () => {
 		const { t, companyId } = await setup();
-		const eventId = await pastEventWithSeats(t, companyId, 2);
-		await refresh(t, eventId, AFTER);
+		const eventId = await insertPastEvent(t, companyId, 2);
+		await refresh(t, eventId, REFRESH_TIME);
 		await refresh(t, eventId, START - DAY_MS);
 
-		expect(await storedCurves(t)).toHaveLength(0);
+		expect(await loadStoredCurves(t)).toHaveLength(0);
 	});
 });
 
 describe("backfillCurves", () => {
 	it("stores curves for past events once and then stops", async () => {
 		const { t, companyId } = await setup();
-		await pastEventWithSeats(t, companyId, 3);
+		await insertPastEvent(t, companyId, 3);
 
 		await t.mutation(internal.engagement.curves.backfillCurves, {});
 		await t.finishAllScheduledFunctions(() => {});
-		const first = await storedCurves(t);
+		const first = await loadStoredCurves(t);
 		await t.run(async (ctx) => {
 			for (const row of first) await ctx.db.delete(row._id);
 		});
@@ -109,30 +107,52 @@ describe("backfillCurves", () => {
 
 		expect(first).toHaveLength(1);
 		expect(second).toEqual({ finished: true });
-		expect(await storedCurves(t)).toHaveLength(0);
+		expect(await loadStoredCurves(t)).toHaveLength(0);
 	});
 
 	it("does not start a second run while one is in progress", async () => {
 		const { t, companyId } = await setup();
-		await pastEventWithSeats(t, companyId, 3);
+		await insertPastEvent(t, companyId, 3);
 		await t.run((ctx) => ctx.db.insert("curveBackfill", { done: false }));
 
 		const result = await t.mutation(internal.engagement.curves.backfillCurves, {});
 
 		expect(result).toEqual({ finished: false });
-		expect(await storedCurves(t)).toHaveLength(0);
+		expect(await loadStoredCurves(t)).toHaveLength(0);
 	});
 
 	it("restarts a run that stopped without finishing", async () => {
 		const { t, companyId } = await setup();
-		await pastEventWithSeats(t, companyId, 3);
-		await t.run((ctx) => ctx.db.insert("curveBackfill", { done: false }));
+		await insertPastEvent(t, companyId, 3);
+		const started = await t.run(async (ctx) => {
+			const id = await ctx.db.insert("curveBackfill", { done: false });
+			return (await ctx.db.get(id))?._creationTime ?? 0;
+		});
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(Date.now() + CURVE_BACKFILL_STALE_MS + 1);
+		vi.setSystemTime(started + CURVE_BACKFILL_STALE_MS + 1);
 
 		const result = await t.mutation(internal.engagement.curves.backfillCurves, {});
 
 		expect(result).toEqual({ finished: true });
-		expect(await storedCurves(t)).toHaveLength(1);
+		expect(await loadStoredCurves(t)).toHaveLength(1);
+	});
+});
+
+describe("events logged while registering", () => {
+	it("get their curve and stats from the stats sweep once they have ended", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(START - DAY_MS);
+		const { t, companyId } = await setup();
+		await insertPastEvent(t, companyId, 4);
+		expect(await loadStoredCurves(t)).toHaveLength(0);
+
+		vi.setSystemTime(REFRESH_TIME);
+		await t.mutation(internal.engagement.statsSweep.sweepStats, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const [curve] = await loadStoredCurves(t);
+		expect(curve?.curve?.at(-1)).toBeCloseTo(0.4);
+		const [stats] = await t.run((ctx) => ctx.db.query("eventStats").collect());
+		expect(stats).toMatchObject({ registered: 4 });
 	});
 });

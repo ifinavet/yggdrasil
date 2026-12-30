@@ -1,12 +1,4 @@
-import { placeholderKeys } from "@workspace/shared/utils";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
@@ -19,21 +11,12 @@ import {
 } from "@workspace/ui/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { Plus } from "lucide-react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 
 export default function JobListingsLoading() {
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Stillingsannonser</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb trail={[{ label: "Stillingsannonser" }]} />
 
 			<div className="flex justify-end">
 				<Button asChild>
@@ -54,110 +37,58 @@ export default function JobListingsLoading() {
 				</TabsList>
 
 				<TabsContent value="published" className="mt-6">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>
-									<Skeleton className="h-4 w-16" />
-								</TableHead>
-								<TableHead>
-									<Skeleton className="h-4 w-20" />
-								</TableHead>
-								<TableHead>
-									<Skeleton className="h-4 w-12" />
-								</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{placeholderKeys("published-listing-row", 3).map((key) => (
-								<TableRow key={key}>
-									<TableCell>
-										<Skeleton className="h-4 w-48" />
-									</TableCell>
-									<TableCell>
-										<Skeleton className="h-4 w-24" />
-									</TableCell>
-									<TableCell>
-										<Skeleton className="h-8 w-16 rounded-md" />
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
+					<ListingTableSkeleton rows={3} name="published-listing-row" />
 				</TabsContent>
 
 				<TabsContent value="unpublished" className="mt-6">
 					<div className="space-y-8">
 						<div>
 							<Skeleton className="mb-4 h-6 w-64" />
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>
-											<Skeleton className="h-4 w-16" />
-										</TableHead>
-										<TableHead>
-											<Skeleton className="h-4 w-20" />
-										</TableHead>
-										<TableHead>
-											<Skeleton className="h-4 w-12" />
-										</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{placeholderKeys("active-listing-row", 2).map((key) => (
-										<TableRow key={key}>
-											<TableCell>
-												<Skeleton className="h-4 w-48" />
-											</TableCell>
-											<TableCell>
-												<Skeleton className="h-4 w-24" />
-											</TableCell>
-											<TableCell>
-												<Skeleton className="h-8 w-16 rounded-md" />
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
+							<ListingTableSkeleton rows={2} name="active-listing-row" />
 						</div>
 
 						<div>
 							<Skeleton className="mb-4 h-6 w-72" />
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>
-											<Skeleton className="h-4 w-16" />
-										</TableHead>
-										<TableHead>
-											<Skeleton className="h-4 w-20" />
-										</TableHead>
-										<TableHead>
-											<Skeleton className="h-4 w-12" />
-										</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{placeholderKeys("expired-listing-row", 1).map((key) => (
-										<TableRow key={key}>
-											<TableCell>
-												<Skeleton className="h-4 w-48" />
-											</TableCell>
-											<TableCell>
-												<Skeleton className="h-4 w-24" />
-											</TableCell>
-											<TableCell>
-												<Skeleton className="h-8 w-16 rounded-md" />
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
+							<ListingTableSkeleton rows={1} name="expired-listing-row" />
 						</div>
 					</div>
 				</TabsContent>
 			</Tabs>
 		</>
+	);
+}
+
+function ListingTableSkeleton({ rows, name }: Readonly<{ rows: number; name: string }>) {
+	return (
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<TableHead>
+						<Skeleton className="h-4 w-16" />
+					</TableHead>
+					<TableHead>
+						<Skeleton className="h-4 w-20" />
+					</TableHead>
+					<TableHead>
+						<Skeleton className="h-4 w-12" />
+					</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{buildPlaceholderKeys(name, rows).map((key) => (
+					<TableRow key={key}>
+						<TableCell>
+							<Skeleton className="h-4 w-48" />
+						</TableCell>
+						<TableCell>
+							<Skeleton className="h-4 w-24" />
+						</TableCell>
+						<TableCell>
+							<Skeleton className="h-8 w-16 rounded-md" />
+						</TableCell>
+					</TableRow>
+				))}
+			</TableBody>
+		</Table>
 	);
 }

@@ -6,7 +6,7 @@ export function JobTypeLabel({ type }: Readonly<{ type: string }>) {
 		<>
 			<span
 				aria-hidden="true"
-				className={cn("size-4 shrink-0 rounded-full", LISTING_COLORS[type] ?? "bg-gray-400")}
+				className={cn("size-4 shrink-0 rounded-full bg-status-applied", LISTING_COLORS[type])}
 			/>
 			{type}
 		</>

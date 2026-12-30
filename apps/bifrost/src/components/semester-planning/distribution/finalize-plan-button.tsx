@@ -2,8 +2,8 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { semesterName } from "@workspace/shared/semester/labels";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import {
 	AlertDialog,
 	AlertDialogCancel,
@@ -14,37 +14,99 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
+	DialogClose,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	DialogTrigger,
 } from "@workspace/ui/components/dialog";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { formatShortDayTitle } from "../format";
+import { StatusBadge } from "../status-badge";
+import { ApplicationDates } from "./application-dates";
 
 type FinalizeResult = FunctionReturnType<
 	typeof api.semesterPlanning.semesters.mutations.finalizePlan
 >;
 
-/**
- * «Ferdigstill plan»: marks the semester plan as finished after a confirmation, and makes an
- * unpublished event for every confirmed application. While applications still wait for an offer or
- * an answer the button is quieter and says how many; the backend then refuses, and its message is
- * shown. Afterwards it says how many events were made, and which companies need a profile first.
- */
+function formatEventCount(count: number): string {
+	return count === 1 ? "1 arrangement" : `${count} arrangementer`;
+}
+
+function formatUnpublishedCount(count: number): string {
+	return count === 1 ? "1 upublisert arrangement" : `${count} upubliserte arrangementer`;
+}
+
+function formatPendingCount(count: number): string {
+	return count === 1 ? "1 søknad er ikke avklart" : `${count} søknader er ikke avklart`;
+}
+
+function WaitingApplicationsButton({
+	applications,
+}: Readonly<{ applications: readonly Doc<"companyApplications">[] }>) {
+	return (
+		<Dialog>
+			<DialogTrigger asChild>
+				<Button variant="outline">{applications.length} venter på svar</Button>
+			</DialogTrigger>
+			<DialogContent>
+				<DialogHeader>
+					<DialogTitle>{formatPendingCount(applications.length)}</DialogTitle>
+					<DialogDescription>
+						Planen ferdigstilles når alle søknadene under har fått dato og svart på tilbudet.
+					</DialogDescription>
+				</DialogHeader>
+				<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
+					{applications.map((application) => (
+						<li key={application._id} className="flex items-center justify-between gap-3 px-3 py-2">
+							<Link
+								href={`/semesterplan/soknad/${application._id}`}
+								className="truncate font-medium underline-offset-2 hover:underline"
+							>
+								{application.registry.name}
+							</Link>
+							<span className="flex shrink-0 items-center gap-4">
+								<StatusBadge status={application.status} />
+								<span className="w-20 text-right text-muted-foreground tabular-nums">
+									{application.assignedDate
+										? formatShortDayTitle(application.assignedDate)
+										: "Ingen dato"}
+								</span>
+							</span>
+						</li>
+					))}
+				</Box>
+				<DialogFooter>
+					<DialogClose asChild>
+						<Button variant="outline">Lukk</Button>
+					</DialogClose>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 export function FinalizePlanButton({
 	semester,
 	waiting,
-}: Readonly<{ semester: Doc<"semesters">; waiting: number }>) {
+	eventlessApplications,
+}: Readonly<{
+	semester: Doc<"semesters">;
+	waiting: readonly Doc<"companyApplications">[];
+	eventlessApplications: readonly Doc<"companyApplications">[];
+}>) {
 	const finalized = semester.planFinalizedAt !== undefined;
 	const finalizePlan = useMutation(api.semesterPlanning.semesters.mutations.finalizePlan);
 	const [open, setOpen] = useState(false);
@@ -57,41 +119,47 @@ export function FinalizePlanButton({
 			setResult(await finalizePlan({ semesterId: semester._id }));
 			setOpen(false);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke ferdigstille planen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke ferdigstille planen. Prøv igjen."));
 		} finally {
 			setSaving(false);
 		}
 	};
 
-	const waitingText = waiting === 1 ? "1 søknad venter" : `${waiting} søknader venter`;
+	const count = eventlessApplications.length;
+	const hasWaitingApplications = waiting.length > 0;
+	const planConsequence = hasWaitingApplications
+		? "Planen ferdigstilles først når søknadene som venter er avklart."
+		: "Planen kan gjenåpnes, men arrangementene og fakturaene blir liggende.";
 	return (
 		<>
+			{hasWaitingApplications && <WaitingApplicationsButton applications={waiting} />}
 			<AlertDialog open={open} onOpenChange={setOpen}>
-				{/* Kept mounted once finished, so the result below stays open. */}
-				{!finalized && (
+				{(count > 0 || (!finalized && !hasWaitingApplications)) && (
 					<AlertDialogTrigger asChild>
-						<Button variant={waiting > 0 ? "outline" : "default"}>
-							Ferdigstill plan
-							{waiting > 0 && ` (${waiting} venter)`}
+						<Button>
+							Lag arrangementer
+							{count > 0 && ` (${count})`}
 						</Button>
 					</AlertDialogTrigger>
 				)}
 				<AlertDialogContent>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
-							Ferdigstille planen for{" "}
-							{semesterName(semester.term, semester.year, { inSentence: true })}?
+							{count > 0
+								? `Lage ${formatUnpublishedCount(count)}?`
+								: `Lage arrangementer for ${formatSemesterName(semester.term, semester.year, { inSentence: true })}?`}
 						</AlertDialogTitle>
 						<AlertDialogDescription>
-							{waiting > 0
-								? `${waitingText} fortsatt på tilbud eller svar. Planen kan ferdigstilles når alle er avklart.`
-								: "Hver bekreftet søknad får et upublisert arrangement på sin dato. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de."}
+							{count > 0
+								? `Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. Nye bedrifter får profil i Bifrost med informasjonen fra søknaden. Mangler den, hoppes bedriften over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Arrangementene publiseres ikke, og ingenting sendes nå. ${planConsequence}`
+								: "Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+					{count > 0 && <ApplicationDates applications={eventlessApplications} />}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={saving}>Avbryt</AlertDialogCancel>
-						<Button disabled={saving} onClick={finalize}>
-							Ferdigstill plan
+						<Button disabled={saving} onClick={() => void finalize()}>
+							{count > 0 ? `Lag ${formatEventCount(count)}` : "Ferdigstill plan"}
 						</Button>
 					</AlertDialogFooter>
 				</AlertDialogContent>
@@ -102,13 +170,12 @@ export function FinalizePlanButton({
 	);
 }
 
-function createdText(created: number): string {
+function formatCreatedSummary(created: number): string {
 	if (created === 0) return "Ingen nye arrangementer trengtes.";
 	if (created === 1) return "1 upublisert arrangement er laget.";
 	return `${created} upubliserte arrangementer er laget.`;
 }
 
-/** How many draft events the plan made, and the companies that need a profile in Bifrost first. */
 function FinalizeResultDialog({
 	result,
 	onClose,
@@ -120,9 +187,11 @@ function FinalizeResultDialog({
 		<Dialog open={result !== null} onOpenChange={(next) => !next && onClose()}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Planen er ferdigstilt</DialogTitle>
+					<DialogTitle>
+						{result && result.waiting > 0 ? "Planen er fortsatt åpen" : "Planen er ferdigstilt"}
+					</DialogTitle>
 					<DialogDescription>
-						{createdText(created)} Du finner dem under{" "}
+						{formatCreatedSummary(created)} Du finner dem under{" "}
 						<Link href="/events" className="underline underline-offset-3">
 							Arrangementer
 						</Link>
@@ -131,7 +200,7 @@ function FinalizeResultDialog({
 				</DialogHeader>
 
 				{missing.length > 0 && (
-					<Callout tone="warning">
+					<Note tone="warn">
 						<p className="font-medium">
 							{missing.length === 1
 								? "Denne bedriften har ingen profil i Bifrost, så arrangementet er ikke laget:"
@@ -143,7 +212,7 @@ function FinalizeResultDialog({
 							))}
 						</ul>
 						<p className="mt-1.5">Opprett profilen, og så arrangementet fra søknaden.</p>
-					</Callout>
+					</Note>
 				)}
 
 				<DialogFooter>
@@ -161,7 +230,6 @@ function FinalizeResultDialog({
 	);
 }
 
-/** «Angre ferdigstilling»: marks the plan as not finished, so it can be changed and finished again. */
 export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const unfinalizePlan = useMutation(api.semesterPlanning.semesters.mutations.unfinalizePlan);
 	const [saving, setSaving] = useState(false);
@@ -170,17 +238,17 @@ export function UnfinalizePlanButton({ semester }: Readonly<{ semester: Doc<"sem
 		setSaving(true);
 		try {
 			await unfinalizePlan({ semesterId: semester._id });
-			toast.success("Planen er ikke lenger ferdigstilt.");
+			toast.success("Planen er gjenåpnet.");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke angre ferdigstillingen. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke gjenåpne planen. Prøv igjen."));
 		} finally {
 			setSaving(false);
 		}
 	};
 
 	return (
-		<Button size="sm" variant="outline" disabled={saving} onClick={unfinalize}>
-			Angre ferdigstilling
+		<Button size="sm" variant="outline" disabled={saving} onClick={() => void unfinalize()}>
+			Gjenåpne planen
 		</Button>
 	);
 }

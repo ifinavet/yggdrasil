@@ -1,18 +1,25 @@
-import { MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
+import { isAwaitingInterview } from "@workspace/shared/admissions";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx } from "../../_generated/server";
-import { adminRoles, internalRoles, requireRole, userHasRole } from "../../auth/accessRights";
-import { workspaceEmail } from "../../iam/accounts";
+import { adminRoles, hasUserRole, internalRoles, requireRole } from "../../auth/accessRights";
+import { internalMutation, internalQuery, type MutationCtx } from "../../functions";
+import { findWorkspaceEmail } from "../../iam/accounts";
 import { startDelivery } from "../delivery/workflow";
-import { activePublishInterviewIds } from "../lifecycle";
-import { submittedApplications } from "../queries";
+import { listActivePublishInterviewIds } from "../lifecycle";
+import {
+	listApplicationInterviews,
+	listScheduledInterviews,
+	listSubmittedApplications,
+} from "../queries";
 import {
 	assertNoScheduleConflicts,
-	interviewCalendarIds,
+	isSameInterviewSchedule,
+	listInterviewCalendarIds,
 	MAX_APPLICATIONS,
-	sameInterviewSchedule,
+	requireInterviewNotice,
+	requireReconciledInterview,
 	validateInterviewWindow,
+	validateRoom,
 } from "../rules";
 
 export const scheduleContext = internalQuery({
@@ -22,19 +29,20 @@ export const scheduleContext = internalQuery({
 		const period = await ctx.db.get(periodId);
 		if (!period || period.status === "closing")
 			throw new ConvexError("Fant ikke en aktiv opptaksperiode.");
-		const applications = await submittedApplications(ctx, periodId, MAX_APPLICATIONS + 1);
+		const applications = await listSubmittedApplications(ctx, periodId, MAX_APPLICATIONS + 1);
 		if (applications.length > MAX_APPLICATIONS)
 			throw new ConvexError("For mange søknader til å lage en plan.");
-		const allInterviews = await ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_periodId_and_status", (q) => q.eq("periodId", periodId))
-			.take(MAX_APPLICATIONS + 1);
-		if (allInterviews.length > MAX_APPLICATIONS)
-			throw new ConvexError("For mange intervjuer i opptaket.");
-		const candidates = applications.map((application) => ({
+		const allInterviews = await listApplicationInterviews(
+			ctx,
+			applications.map((app) => app._id),
+		);
+		const candidates = applications.filter(isAwaitingInterview).map((application) => ({
 			applicationId: application._id,
 			availability: application.availability,
-			existingInterview: allInterviews.find((row) => row.applicationId === application._id) ?? null,
+			existingInterview:
+				allInterviews.find(
+					(row) => row.applicationId === application._id && row.status !== "discarded",
+				) ?? null,
 		}));
 		const interviewers = await Promise.all(
 			period.interviewers.map(async (selection) => {
@@ -42,7 +50,7 @@ export const scheduleContext = internalQuery({
 				return user
 					? {
 							userId: user._id,
-							email: await workspaceEmail(ctx, user),
+							email: await findWorkspaceEmail(ctx, user),
 							selectedCalendarIds: selection.selectedCalendarIds,
 						}
 					: null;
@@ -84,7 +92,7 @@ export const saveSchedule = internalMutation({
 			new Set(assignments.map((row) => row.applicationId)).size !== assignments.length
 		)
 			throw new ConvexError("Ugyldig plan.");
-		const applications = await submittedApplications(ctx, periodId, MAX_APPLICATIONS + 1);
+		const applications = await listSubmittedApplications(ctx, periodId, MAX_APPLICATIONS + 1);
 		if (applications.length > MAX_APPLICATIONS)
 			throw new ConvexError("For mange søknader til å lagre en plan.");
 
@@ -100,26 +108,27 @@ export async function commitSchedule(
 	assignments: ScheduleAssignment[],
 	updatedBy?: Id<"users">,
 ) {
-	const previous = await ctx.db
-		.query("admissionInterviews")
-		.withIndex("by_periodId_and_status", (q) => q.eq("periodId", period._id))
-		.take(MAX_APPLICATIONS + 1);
-	if (previous.length > MAX_APPLICATIONS) throw new ConvexError("For mange intervjuer i opptaket.");
-	const publishing = await activePublishInterviewIds(ctx, period._id);
+	const scheduled = await listScheduledInterviews(ctx, period._id, MAX_APPLICATIONS + 1);
+	if (scheduled.length > MAX_APPLICATIONS)
+		throw new ConvexError("For mange intervjuer i opptaket.");
+	const booked = new Set(scheduled.map((row) => row.applicationId));
+	const missing = assignments.map((row) => row.applicationId).filter((id) => !booked.has(id));
+	const previous = scheduled.concat(await listApplicationInterviews(ctx, missing));
+	const publishing = await listActivePublishInterviewIds(ctx, period._id);
 	const eligibility = await Promise.all(
 		period.interviewers.map(async ({ userId }) => ({
 			userId,
-			active: await userHasRole(ctx, userId, internalRoles),
+			active: await hasUserRole(ctx, userId, internalRoles),
 		})),
 	);
 	const active = new Set(eligibility.filter((item) => item.active).map((item) => item.userId));
 	const changes = assignments.flatMap((assignment) => {
-		const before = previous.find(
+		const previousInterview = previous.find(
 			(interview) => interview.applicationId === assignment.applicationId,
 		);
 
-		const calendarOwnerId = before?.calendarEventId
-			? (before.calendarOwnerId ?? before.interviewerIds[0])
+		const calendarOwnerId = previousInterview?.calendarEventId
+			? (previousInterview.calendarOwnerId ?? previousInterview.interviewerIds[0])
 			: undefined;
 		const interviewerIds =
 			calendarOwnerId && assignment.interviewerIds.includes(calendarOwnerId)
@@ -128,12 +137,16 @@ export async function commitSchedule(
 		const desired = {
 			...assignment,
 			interviewerIds,
-			selectedCalendarIds: interviewCalendarIds(period, interviewerIds),
+			selectedCalendarIds: listInterviewCalendarIds(period, interviewerIds),
 			endAt: assignment.startAt + period.duration * 60_000,
 			room: assignment.room.trim() || period.room,
 		};
-		if (before?.status === "scheduled" && sameInterviewSchedule(before, desired)) return [];
-		validateScheduleEdit(before, desired, publishing);
+		if (
+			previousInterview?.status === "scheduled" &&
+			isSameInterviewSchedule(previousInterview, desired)
+		)
+			return [];
+		validateScheduleEdit(previousInterview, desired, publishing);
 		const normalized = validateAssignment(
 			desired,
 			period,
@@ -144,10 +157,11 @@ export async function commitSchedule(
 		return [
 			{
 				...normalized,
+				manualRoom: Boolean(updatedBy),
 				periodId: period._id,
 				status: "scheduled" as const,
-				revision: (before?.revision ?? 0) + 1,
-				calendarEventId: before?.calendarEventId,
+				revision: (previousInterview?.revision ?? 0) + 1,
+				calendarEventId: previousInterview?.calendarEventId,
 				calendarOwnerId,
 				publishedAt: undefined,
 				candidateConfirmedOutsideForm: assignment.candidateConfirmedOutsideForm || undefined,
@@ -163,22 +177,29 @@ export async function commitSchedule(
 	const republished = new Set<Id<"admissionApplications">>();
 	await Promise.all(
 		changes.map(async (fields) => {
-			const before = previous.find((interview) => interview.applicationId === fields.applicationId);
-			if (before) await ctx.db.replace(before._id, fields);
+			const previousInterview = previous.find(
+				(interview) => interview.applicationId === fields.applicationId,
+			);
+			if (previousInterview) await ctx.db.replace(previousInterview._id, fields);
 			else await ctx.db.insert("admissionInterviews", fields);
 			const application = applications.find((item) => item._id === fields.applicationId);
 			if (application) await ctx.db.patch(application._id, { revision: application.revision + 1 });
-			if (before?.status !== "scheduled" || before.publishedAt === undefined) return;
+			if (previousInterview?.status !== "scheduled" || previousInterview.publishedAt === undefined)
+				return;
 			republished.add(fields.applicationId);
 			await startDelivery(ctx, {
 				kind: "publish",
 				periodId: period._id,
 				applicationId: fields.applicationId,
-				interviewId: before._id,
+				interviewId: previousInterview._id,
 				revision: fields.revision,
-				idempotencyKey: `publish:${before._id}:${fields.revision}`,
+				idempotencyKey: `publish:${previousInterview._id}:${fields.revision}`,
 				dueAt: Date.now(),
 				rescheduled: true,
+				roomChangedOnly:
+					previousInterview.room !== fields.room &&
+					previousInterview.startAt === fields.startAt &&
+					previousInterview.endAt === fields.endAt,
 			});
 		}),
 	);
@@ -200,12 +221,12 @@ function validateScheduleEdit(
 ) {
 	if (previous && publishing.has(previous._id))
 		throw new ConvexError("Intervjuet publiseres nå. Vent før du endrer planen.");
+	if (previous) requireReconciledInterview(previous);
 	if (previous?.status === "cancelled" && !desired.candidateConfirmedOutsideForm)
 		throw new ConvexError(
 			"Bekreft at søkeren har avtalt et nytt tidspunkt før et avlyst intervju bookes på nytt.",
 		);
-	if (desired.startAt < Date.now() + MIN_INTERVIEW_NOTICE_MS)
-		throw new ConvexError("Nye intervjuer må planlegges minst 48 timer fram i tid.");
+	requireInterviewNotice(desired.startAt);
 	if (previous?.publishedAt && !desired.confirmPublishedReschedule)
 		throw new ConvexError("Bekreft endring av det publiserte intervjuet før du lagrer.");
 }
@@ -220,18 +241,21 @@ function validateAssignment(
 	period: Doc<"admissionPeriods">,
 	applications: Doc<"admissionApplications">[],
 	active: Set<Id<"users">>,
-	confirmedOutsideForm = false,
+	isManuallyConfirmed = false,
 ) {
 	const application = applications.find((entry) => entry._id === assignment.applicationId);
 	if (!application || application.periodId !== period._id || application.status !== "submitted")
 		throw new ConvexError("En søknad i planen finnes ikke lenger.");
+	if (!isAwaitingInterview(application))
+		throw new ConvexError("Søkeren har allerede fått et vedtak.");
 	const interviewerIds = [...new Set(assignment.interviewerIds)];
 	if (interviewerIds.length !== 2 || interviewerIds.length !== assignment.interviewerIds.length)
 		throw new ConvexError("Velg nøyaktig to ulike intervjuere.");
 	if (interviewerIds.some((userId) => !active.has(userId)))
 		throw new ConvexError("En intervjuer er ikke lenger valgt eller aktiv.");
-	validateInterviewWindow(assignment.startAt, period, application, confirmedOutsideForm);
+	validateInterviewWindow(assignment.startAt, period, application, isManuallyConfirmed);
 	const room = assignment.room.trim() || period.room;
+	validateRoom(room);
 	return {
 		applicationId: assignment.applicationId,
 		startAt: assignment.startAt,

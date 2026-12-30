@@ -1,8 +1,12 @@
 import type { EmailEvent, EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { NAVET_LOGO_URL } from "@workspace/emails/constants";
-import { DEGREES, HUGIN_LOCAL_URL } from "@workspace/shared/constants";
-import { reportAccessDeniedMessage, reportHighlights } from "@workspace/shared/feedback/report";
-import { feedbackReportCsv } from "@workspace/shared/feedback/report-csv";
+import { BIFROST_LOCAL_URL, DEGREES, HUGIN_LOCAL_URL } from "@workspace/shared/constants";
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
+import {
+	buildReportHighlights,
+	reportAccessDeniedMessage,
+} from "@workspace/shared/feedback/report";
+import { buildFeedbackReportCsv } from "@workspace/shared/feedback/report-csv";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { toBase64 } from "@workspace/shared/utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,20 +21,21 @@ import {
 	insertSemester,
 	insertStudent,
 	insertUser,
+	present,
 	setup,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
+import { listRecoverableNotices } from "../../events/slack/recovery";
 import { hashLinkToken } from "../../lib/tokens";
-import { defaultFeedbackFields } from "../defaultFields";
-import { feedbackResend } from "../delivery/messages";
-import { followupFinishedAt } from "./lifecycle";
+import { trackedEmail } from "../../lib/trackedEmail";
+import { findFollowupEnd } from "./lifecycle";
 
 const reports = api.feedback.reports;
 const jobs = internal.feedback.reports;
 const now = Date.UTC(2026, 8, 23, 10);
 const token = "a".repeat(43);
 const paginationOpts = { cursor: null, numItems: 100 };
-async function fixture(count = 2) {
+async function createReportFixture(count = 2) {
 	const { t, companyId } = await setup();
 	const user = await insertUser(t, "admin@example.test");
 	await grantRole(t, user._id, "super-admin");
@@ -75,7 +80,7 @@ async function fixture(count = 2) {
 	}
 	return { t, client, user, eventId, campaignId, companyId, formId, formVersionId, prepare };
 }
-async function queued(f: Awaited<ReturnType<typeof fixture>>) {
+async function createQueuedReport(f: Awaited<ReturnType<typeof createReportFixture>>) {
 	const reportId = await f.prepare();
 	await f.client.mutation(reports.mutations.approve, {
 		reportId,
@@ -90,7 +95,7 @@ async function queued(f: Awaited<ReturnType<typeof fixture>>) {
 	});
 	return reportId;
 }
-const resendApiKey = feedbackResend.config.apiKey;
+const resendApiKey = trackedEmail.config.apiKey;
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(now);
@@ -100,12 +105,12 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
-	feedbackResend.config.apiKey = resendApiKey;
+	trackedEmail.config.apiKey = resendApiKey;
 });
 
 describe("company feedback reports", () => {
 	it("snapshots the dashboard's degree, program and year statistics without exposing participants", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const program = "Informatikk: programmering og systemarkitektur";
 		const studentId = await insertStudent(f.t, f.user._id, { studyProgram: program, year: 2 });
 		await insertRegistration(f.t, f.eventId, f.user._id, "registered");
@@ -130,7 +135,7 @@ describe("company feedback reports", () => {
 			bachelor: { [toBase64(program)]: { "2": 2 } },
 			aarsstudium: { [toBase64("Design")]: { "1": 1 } },
 		});
-		const reportId = await queued(f);
+		const reportId = await createQueuedReport(f);
 		await f.t.run((ctx) => ctx.db.patch(studentId, { year: 3 }));
 		const preview = await f.client.query(reports.queries.getEventReport, { eventId: f.eventId });
 		expect(preview?.enabled && preview.report?.registrants).toEqual(dashboard);
@@ -138,17 +143,17 @@ describe("company feedback reports", () => {
 		expect(page?.report.registrants).toEqual(dashboard);
 		expect(JSON.stringify(page)).not.toContain(f.user._id);
 		expect(JSON.stringify(page)).not.toContain("second@example.test");
-		expect(feedbackReportCsv(page!.report, page!.answers)).toContain(
+		expect(buildFeedbackReportCsv(present(page).report, present(page).answers)).toContain(
 			`Grad: Bachelor;${program}, år 2;2`,
 		);
-		expect(feedbackReportCsv(page!.report, page!.answers)).toContain(
+		expect(buildFeedbackReportCsv(present(page).report, present(page).answers)).toContain(
 			`Grad: ${DEGREES.aarsstudium};Design, år 1;1`,
 		);
 		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({ registrants: dashboard });
 	});
 
 	it("materializes all pages once with individual text entries and exact default questions", async () => {
-		const f = await fixture(28);
+		const f = await createReportFixture(28);
 		const reportId = await f.prepare();
 		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		const alerts = scheduled.filter(({ name }) => name.includes("notifications:sendMessage"));
@@ -173,7 +178,7 @@ describe("company feedback reports", () => {
 		expect(result.report.questions.map((q) => q.label)).toEqual(
 			defaultFeedbackFields.map((q) => q.label),
 		);
-		expect(reportHighlights(result.report)).toEqual({ rating: 4, employment: 0.5 });
+		expect(buildReportHighlights(result.report)).toEqual({ rating: 4, employment: 0.5 });
 		const answers = await f.client.query(reports.queries.getReportAnswers, {
 			reportId,
 			paginationOpts,
@@ -190,7 +195,7 @@ describe("company feedback reports", () => {
 		);
 	});
 	it("hides individual text answers and locks the exact preview and recipient on approval", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const reportId = await f.prepare();
 		const answers = await f.client.query(reports.queries.getReportAnswers, {
 			reportId,
@@ -231,13 +236,20 @@ describe("company feedback reports", () => {
 			html: "different",
 		});
 		const page = await f.t.action(reports.public.resolveReport, { token, paginationOpts });
-		expect(page?.answers).toHaveLength(5);
+		expect(page?.answers).toHaveLength(3);
 		expect(page?.answers.some((answer) => answer.id === hidden.id)).toBe(false);
+		expect(page?.answers.some((answer) => answer.fieldKey === "word_of_mouth")).toBe(false);
+		expect(page?.report.questions.some((question) => question.key === "word_of_mouth")).toBe(false);
+		expect(
+			(
+				await f.client.query(reports.queries.getReportAnswers, { reportId, paginationOpts })
+			).page.some((answer) => answer.fieldKey === "word_of_mouth"),
+		).toBe(true);
 		expect(page?.report).not.toHaveProperty("recipientEmail");
 		expect(page?.report).not.toHaveProperty("approvedBy");
 		expect(page?.report).not.toHaveProperty("campaignId");
 		if (!page) throw new Error("Missing public report");
-		expect(feedbackReportCsv(page.report, page.answers)).not.toContain(hidden.text);
+		expect(buildFeedbackReportCsv(page.report, page.answers)).not.toContain(hidden.text);
 		expect(
 			await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect()),
 		).toHaveLength(1);
@@ -247,8 +259,8 @@ describe("company feedback reports", () => {
 		});
 	});
 	it("denies revoked, expired, malformed and unknown links", async () => {
-		const f = await fixture();
-		const reportId = await queued(f);
+		const f = await createReportFixture();
+		const reportId = await createQueuedReport(f);
 		expect(
 			await f.t.action(reports.public.resolveReport, { token, paginationOpts }),
 		).not.toBeNull();
@@ -262,8 +274,70 @@ describe("company feedback reports", () => {
 		await f.client.mutation(reports.mutations.revoke, { reportId, revision: 1 });
 		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
 	});
+	it("sends a revoked report to a new recipient with a new link", async () => {
+		const f = await createReportFixture();
+		const reportId = await createQueuedReport(f);
+		await f.client.mutation(reports.mutations.revoke, { reportId, revision: 1 });
+		const hidden = (
+			await f.client.query(reports.queries.getReportAnswers, { reportId, paginationOpts })
+		).page.find((answer) => answer.fieldKey === "toughts");
+		if (!hidden) throw new Error("Missing text answer");
+		await f.client.mutation(reports.mutations.setAnswerVisibility, {
+			reportId,
+			revision: 2,
+			answerId: hidden.id,
+			visible: false,
+		});
+		await f.client.mutation(reports.mutations.approve, {
+			reportId,
+			revision: 3,
+			recipientEmail: "company@example.test",
+		});
+		const report = await f.t.run((ctx) => ctx.db.get(reportId));
+		expect(report).toMatchObject({
+			status: "approved",
+			recipientEmail: "company@example.test",
+			deliveryStatus: "pending",
+			deliveryAttempt: 1,
+		});
+		expect(report?.emailId).toBeUndefined();
+		expect(
+			await f.t.run(async (ctx) => {
+				const event = await ctx.db.get(f.eventId);
+				if (!event) throw new Error("Missing event");
+				return findFollowupEnd(ctx, event);
+			}),
+		).toBeNull();
+		const newToken = "b".repeat(43);
+		await f.t.mutation(jobs.messages.enqueue, {
+			reportId,
+			token: newToken,
+			url: "link",
+			html: "report",
+		});
+		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		const page = await f.t.action(reports.public.resolveReport, {
+			token: newToken,
+			paginationOpts,
+		});
+		expect(page?.answers.some((answer) => answer.id === hidden.id)).toBe(false);
+		const emails = await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect());
+		expect(emails.map((email) => email.to)).toEqual([
+			"contact@example.test",
+			"company@example.test",
+		]);
+		await f.client.mutation(reports.mutations.revoke, { reportId, revision: 4 });
+		vi.setSystemTime(now + 86400000);
+		await expect(
+			f.client.mutation(reports.mutations.approve, {
+				reportId,
+				revision: 5,
+				recipientEmail: "company@example.test",
+			}),
+		).rejects.toThrow("utløpt");
+	});
 	it("requires an internal role", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const reportId = await f.prepare();
 		await expect(
 			f.t.query(reports.queries.getEventReport, { eventId: f.eventId }),
@@ -291,7 +365,7 @@ describe("company feedback reports", () => {
 		).toMatchObject({ isDone: true });
 	});
 	it("refuses premature, retained and expired campaigns, empty reports, and invalid recipients", async () => {
-		const f = await fixture(0);
+		const f = await createReportFixture(0);
 		for (const status of ["open", "scheduled", "cancelled"] as const) {
 			await f.t.run((ctx) => ctx.db.patch(f.campaignId, { status }));
 			await expect(f.prepare()).rejects.toThrow("avsluttet");
@@ -309,18 +383,18 @@ describe("company feedback reports", () => {
 				recipientEmail: "contact@example.test",
 			}),
 		).rejects.toThrow("ingen svar");
-		const another = await fixture();
-		const anotherId = await another.prepare();
+		const another = await createReportFixture();
+		const siblingReportId = await another.prepare();
 		await expect(
 			another.client.mutation(reports.mutations.approve, {
-				reportId: anotherId,
+				reportId: siblingReportId,
 				revision: 0,
 				recipientEmail: "bad",
 			}),
 		).rejects.toThrow("gyldig");
 	});
 	it("retries a failed delivery with the same locked snapshot", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const reportId = await f.prepare();
 		await f.client.mutation(reports.mutations.approve, {
 			reportId,
@@ -345,8 +419,8 @@ describe("company feedback reports", () => {
 		).toHaveLength(1);
 	});
 	it("expires access at the exact retention boundary and removes text and captures in batches", async () => {
-		const f = await fixture(40);
-		const reportId = await queued(f);
+		const f = await createReportFixture(40);
+		const reportId = await createQueuedReport(f);
 		await f.t.mutation(jobs.build.expireReport, { reportId });
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackReportAnswers").collect())).toHaveLength(
 			120,
@@ -377,16 +451,16 @@ describe("company feedback reports", () => {
 
 describe("live internal report", () => {
 	it("aggregates responses while the campaign is open without materializing a report", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		await f.t.run((ctx) => ctx.db.patch(f.campaignId, { status: "open", closedAt: undefined }));
-		const before = await f.client.query(reports.live.getLiveReport, { eventId: f.eventId });
-		expect(before).toMatchObject({ campaignStatus: "open", report: { totalResponses: 2 } });
-		if (!before) throw new Error("Missing live report");
-		expect(before.report.questions.map((q) => q.label)).toEqual(
+		const initialReport = await f.client.query(reports.live.getLiveReport, { eventId: f.eventId });
+		expect(initialReport).toMatchObject({ campaignStatus: "open", report: { totalResponses: 2 } });
+		if (!initialReport) throw new Error("Missing live report");
+		expect(initialReport.report.questions.map((q) => q.label)).toEqual(
 			defaultFeedbackFields.map((q) => q.label),
 		);
-		expect(before.answers.every((answer) => answer.visible)).toBe(true);
-		expect(before.answers[0]).not.toHaveProperty("responseId");
+		expect(initialReport.answers.every((answer) => answer.visible)).toBe(true);
+		expect(initialReport.answers[0]).not.toHaveProperty("responseId");
 		await f.t.run((ctx) =>
 			insertFeedbackResponses(ctx, {
 				campaignId: f.campaignId,
@@ -396,14 +470,16 @@ describe("live internal report", () => {
 				submittedAt: now,
 			}),
 		);
-		const after = await f.client.query(reports.live.getLiveReport, { eventId: f.eventId });
-		expect(after?.report.totalResponses).toBe(3);
-		expect(after?.answers.length).toBe(before.answers.length + 3);
-		expect(reportHighlights(after?.report ?? before.report).rating).toBeCloseTo(13 / 3);
+		const updatedReport = await f.client.query(reports.live.getLiveReport, { eventId: f.eventId });
+		expect(updatedReport?.report.totalResponses).toBe(3);
+		expect(updatedReport?.answers.length).toBe(initialReport.answers.length + 3);
+		expect(buildReportHighlights(updatedReport?.report ?? initialReport.report).rating).toBeCloseTo(
+			13 / 3,
+		);
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackReports").collect())).toEqual([]);
 	});
 	it("is null without an internal role or a campaign", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const outsider = await insertUser(f.t, "outsider@example.test");
 		expect(
 			await asUser(f.t, outsider).query(reports.live.getLiveReport, { eventId: f.eventId }),
@@ -412,7 +488,7 @@ describe("live internal report", () => {
 		expect(await f.client.query(reports.live.getLiveReport, { eventId: otherEventId })).toBeNull();
 	});
 	it("tolerates a missing logo or company and rejects a corrupt form version", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		await f.t.run(async (ctx) => {
 			const company = await ctx.db.get(f.companyId);
 			if (company) await ctx.db.delete(company.logo);
@@ -436,7 +512,7 @@ describe("live internal report", () => {
 
 describe("report boundary cases", () => {
 	it("prefills the event contact and tolerates a missing logo and legacy retention dates", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const semesterId = await insertSemester(f.t);
 		await insertApplication(f.t, semesterId, { eventId: f.eventId });
 		await f.t.run(async (ctx) => {
@@ -463,7 +539,7 @@ describe("report boundary cases", () => {
 	});
 	it("handles missing records and invalid pinned fields without creating partial reports", async () => {
 		for (const missing of ["campaign", "version", "event", "company", "fields"] as const) {
-			const f = await fixture();
+			const f = await createReportFixture();
 			await f.t.run(async (ctx) => {
 				if (missing === "campaign") await ctx.db.delete(f.campaignId);
 				if (missing === "version") await ctx.db.patch(f.campaignId, { formVersionId: undefined });
@@ -480,14 +556,45 @@ describe("report boundary cases", () => {
 	});
 	it("links completed reports to the hosted Bifrost when not running locally", async () => {
 		vi.stubEnv("APP_ENV", "test");
-		const f = await fixture(1);
+		vi.stubEnv("CONVEX_CLOUD_URL", "https://example.convex.cloud");
+		const f = await createReportFixture(1);
 		await f.prepare();
 		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		const alert = scheduled.find(({ name }) => name.includes("notifications:sendMessage"));
 		expect(alert?.args[0].text).toContain("https://bifrost.ifinavet.no/events/");
 	});
+	it("posts the same report alert when it is sent and when it is recovered", async () => {
+		const f = await createReportFixture(1);
+		await f.t.run((ctx) =>
+			ctx.db.patch(f.eventId, { title: "<Kode> & kaffe", feedbackEnabled: true }),
+		);
+		const reportId = await f.prepare();
+		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+		const sent = scheduled.find(({ name }) => name.includes("notifications:sendMessage"))?.args[0];
+		await f.t.run(async (ctx) => {
+			await listRecoverableNotices(ctx, present(await ctx.db.get(f.eventId)), [], now);
+		});
+		const recovered = await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").unique());
+		const alert = {
+			channel: SYSTEM_ALERTS_CHANNEL,
+			clientMsgId: `feedback-report-${reportId}`,
+			text: `📊 *Feedbackrapporten er klar til gjennomgang*\n*Arrangement:* &lt;Kode&gt; &amp; kaffe\n<${BIFROST_LOCAL_URL}/events/${f.eventId}/report|Åpne rapporten>`,
+		};
+		expect(sent).toEqual(alert);
+		expect(recovered).toMatchObject(alert);
+	});
+	it("links the report alert by event id when the event is gone", async () => {
+		const f = await createReportFixture(1);
+		const reportId = await f.client.mutation(reports.build.prepare, { campaignId: f.campaignId });
+		await f.t.run((ctx) => ctx.db.delete(f.eventId));
+		await f.t.mutation(jobs.build.buildReportBatch, { reportId, cursor: null });
+		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+		const alert = scheduled.find(({ name }) => name.includes("notifications:sendMessage"));
+		expect(alert?.args[0].text).toContain("*Arrangement:* Testarrangement\n");
+		expect(alert?.args[0].text).toContain(`${BIFROST_LOCAL_URL}/events/${f.eventId}/report|`);
+	});
 	it("prepares closed reports and ignores stale or expired batch jobs", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		expect(
 			await f.client.query(reports.queries.getEventReport, { eventId: f.eventId }),
 		).toMatchObject({ report: null });
@@ -518,7 +625,7 @@ describe("report boundary cases", () => {
 		expect(await f.client.query(reports.queries.getEventReport, { eventId: f.eventId })).toBeNull();
 	});
 	it("enforces revision, state, expiry and answer ownership on every mutation", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const reportId = await f.prepare();
 		const answers = await f.client.query(reports.queries.getReportAnswers, {
 			reportId,
@@ -575,8 +682,8 @@ describe("report boundary cases", () => {
 		).rejects.toThrow("kan ikke");
 	});
 	it("rejects retained and removed campaigns and unapproved token records", async () => {
-		const f = await fixture();
-		const reportId = await queued(f);
+		const f = await createReportFixture();
+		const reportId = await createQueuedReport(f);
 		await f.t.run((ctx) => ctx.db.patch(reportId, { status: "draft" }));
 		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
 		await f.t.run((ctx) => ctx.db.patch(reportId, { status: "approved" }));
@@ -586,7 +693,7 @@ describe("report boundary cases", () => {
 		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
 	});
 	it("handles rendering/configuration failures without unlocking approved reports", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const reportId = await f.prepare();
 		await f.t.mutation(jobs.messages.enqueue, { reportId, token, url: "", html: "" });
 		await f.t.mutation(jobs.messages.failed, { reportId });
@@ -597,7 +704,7 @@ describe("report boundary cases", () => {
 			recipientEmail: "contact@example.test",
 		});
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "";
+		trackedEmail.config.apiKey = "";
 		await f.t.action(jobs.mail.sendReportEmail, { reportId });
 		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({
 			status: "approved",
@@ -612,7 +719,7 @@ describe("report boundary cases", () => {
 		});
 	});
 	it("queues a real provider message and handles repeated/out-of-order delivery callbacks", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const reportId = await f.prepare();
 		await f.client.mutation(reports.mutations.approve, {
 			reportId,
@@ -630,17 +737,19 @@ describe("report boundary cases", () => {
 				role: "hovedansvarlig",
 			}),
 		);
-		const sendEmail = vi.spyOn(feedbackResend, "sendEmail");
+		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
 		vi.stubEnv("APP_ENV", "test");
-		feedbackResend.config.apiKey = "re_test";
+		trackedEmail.config.apiKey = "re_test";
 		await f.t.action(jobs.mail.sendReportEmail, { reportId });
 		const report = await f.t.run((ctx) => ctx.db.get(reportId));
 		const emailId = report?.emailId as EmailId;
 		const sent = (sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions])[1];
 		expect(sent.replyTo).toEqual(["lead@example.test"]);
+		expect(sent.to).toBe("contact@example.test");
+		expect(sent.bcc).toEqual(["lead@example.test"]);
 		expect(sent.html).toContain("Ola Nordmann");
 		expect(sent.html).toContain("mailto:lead@example.test");
-		expect(await f.t.run((ctx) => feedbackResend.status(ctx, emailId))).toMatchObject({
+		expect(await f.t.run((ctx) => trackedEmail.status(ctx, emailId))).toMatchObject({
 			status: "waiting",
 		});
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect())).toEqual([]);
@@ -690,7 +799,7 @@ describe("report boundary cases", () => {
 		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({ status: "revoked" });
 	});
 	it("does not queue after expiry", async () => {
-		const f = await fixture();
+		const f = await createReportFixture();
 		const reportId = await f.prepare();
 		await f.client.mutation(reports.mutations.approve, {
 			reportId,
@@ -704,7 +813,7 @@ describe("report boundary cases", () => {
 });
 
 it("restarts the archive safety week only after a failed report retry is actually sent", async () => {
-	const f = await fixture();
+	const f = await createReportFixture();
 	const reportId = await f.prepare();
 	await f.t.run((ctx) =>
 		ctx.db.patch(reportId, {
@@ -715,7 +824,7 @@ it("restarts the archive safety week only after a failed report retry is actuall
 			revision: 1,
 		}),
 	);
-	const outcome = async (id: string, type: "email.sent" | "email.bounced") =>
+	const recordDeliveryEvent = async (id: string, type: "email.sent" | "email.bounced") =>
 		f.t.mutation(internal.feedback.delivery.messages.onEmailEvent, {
 			id: id as EmailId,
 			event: {
@@ -733,23 +842,25 @@ it("restarts the archive safety week only after a failed report retry is actuall
 				},
 			} as EmailEvent,
 		});
-	const completion = () =>
+	const findCompletionTime = () =>
 		f.t.run(async (ctx) => {
 			const event = await ctx.db.get(f.eventId);
 			if (!event) throw new Error("Missing event");
-			return followupFinishedAt(ctx, event);
+			return findFollowupEnd(ctx, event);
 		});
-	await outcome("first", "email.sent");
-	expect(await completion()).toBe(now);
+	vi.setSystemTime(now + 3600000);
+	await recordDeliveryEvent("first", "email.sent");
+	expect(await findCompletionTime()).toBe(now + 3600000);
 	vi.setSystemTime(now + 86400000);
-	await outcome("first", "email.bounced");
-	expect(await completion()).toBeNull();
+	await recordDeliveryEvent("first", "email.bounced");
+	expect(await findCompletionTime()).toBeNull();
 	vi.setSystemTime(now + 8 * 86400000);
 	await f.client.mutation(reports.mutations.retryDelivery, { reportId, revision: 1 });
-	expect(await completion()).toBeNull();
+	expect(await findCompletionTime()).toBeNull();
 	await f.t.run((ctx) => ctx.db.patch(reportId, { deliveryStatus: "queued", emailId: "second" }));
-	await outcome("first", "email.sent");
-	expect(await completion()).toBeNull();
-	await outcome("second", "email.sent");
-	expect(await completion()).toBe(now + 8 * 86400000);
+	await recordDeliveryEvent("first", "email.sent");
+	expect(await findCompletionTime()).toBeNull();
+	vi.setSystemTime(now + 9 * 86400000);
+	await recordDeliveryEvent("second", "email.sent");
+	expect(await findCompletionTime()).toBe(now + 9 * 86400000);
 });

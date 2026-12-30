@@ -9,16 +9,14 @@
 	},
 	"keywords": [],
 	"author": "",
-	"packageManager": "pnpm@10.14.0",
 	"dependencies": {
-		"@react-email/render": "catalog:",
 		"@workspace/shared": "workspace:*",
 		"react": "catalog:",
 		"react-dom": "catalog:",
-		"react-email": "^6.11.1"
+		"react-email": "^6.11.23"
 	},
 	"devDependencies": {
-		"@react-email/ui": "6.11.1",
+		"@react-email/ui": "6.11.23",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@workspace/typescript-config": "workspace:*",

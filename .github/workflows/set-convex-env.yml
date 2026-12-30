@@ -21,6 +21,7 @@ jobs:
 
       - name: Check secrets
         env:
+          ASSISTANT_SLACK_KEY: ${{ secrets.ASSISTANT_SLACK_KEY }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           GOOGLE_SERVICE_ACCOUNT_EMAIL: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_EMAIL }}
           GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY }}
@@ -28,7 +29,9 @@ jobs:
           POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_INVITE_LINK: ${{ vars.SLACK_INVITE_LINK }}
+          SLACK_SIGNING_SECRET: ${{ secrets.SLACK_SIGNING_SECRET }}
         run: |
+          : "${ASSISTANT_SLACK_KEY:?Set the ASSISTANT_SLACK_KEY secret}"
           : "${CONVEX_DEPLOY_KEY:?Set the production CONVEX_DEPLOY_KEY secret}"
           : "${GOOGLE_SERVICE_ACCOUNT_EMAIL:?Set the GOOGLE_SERVICE_ACCOUNT_EMAIL secret}"
           : "${GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY:?Set the GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY secret}"
@@ -36,9 +39,10 @@ jobs:
           : "${POSTHOG_PERSONAL_API_KEY:?Set the POSTHOG_PERSONAL_API_KEY secret}"
           : "${SLACK_BOT_TOKEN:?Set the SLACK_BOT_TOKEN secret}"
           : "${SLACK_INVITE_LINK:?Set the SLACK_INVITE_LINK variable}"
+          : "${SLACK_SIGNING_SECRET:?Set the SLACK_SIGNING_SECRET secret}"
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -46,6 +50,7 @@ jobs:
 
       - name: Set variables on the production deployment
         env:
+          ASSISTANT_SLACK_KEY: ${{ secrets.ASSISTANT_SLACK_KEY }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           GOOGLE_SERVICE_ACCOUNT_EMAIL: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_EMAIL }}
           GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY }}
@@ -53,8 +58,9 @@ jobs:
           POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_INVITE_LINK: ${{ vars.SLACK_INVITE_LINK }}
+          SLACK_SIGNING_SECRET: ${{ secrets.SLACK_SIGNING_SECRET }}
         run: |
-          for name in GOOGLE_SERVICE_ACCOUNT_EMAIL GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY GOOGLE_WORKSPACE_ADMIN_EMAIL POSTHOG_PERSONAL_API_KEY SLACK_BOT_TOKEN SLACK_INVITE_LINK; do
+          for name in ASSISTANT_SLACK_KEY GOOGLE_SERVICE_ACCOUNT_EMAIL GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY GOOGLE_WORKSPACE_ADMIN_EMAIL POSTHOG_PERSONAL_API_KEY SLACK_BOT_TOKEN SLACK_INVITE_LINK SLACK_SIGNING_SECRET; do
             printf '%s' "${!name}" \
               | pnpm --dir packages/backend exec convex env set "$name" --force
           done

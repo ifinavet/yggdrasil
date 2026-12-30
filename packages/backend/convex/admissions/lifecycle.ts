@@ -1,34 +1,56 @@
+import { closeCounts } from "@workspace/shared/admissions";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 import { workflow } from "../lib/workflow";
-import { listOperations, readOperation, startDelivery } from "./delivery/workflow";
-import { scheduledInterviews, submittedApplications } from "./queries";
+import { saveAdmissionCounts } from "./counts";
+import { listActiveOperations, readOperation, startDelivery } from "./delivery/workflow";
+import { notifyClosed, summarizeOffers } from "./notices";
+import {
+	buildReviewFingerprint,
+	listScheduledInterviews,
+	listSubmittedApplications,
+	loadCancellationRecipients,
+} from "./queries";
 
 export async function beginClose(
 	ctx: MutationCtx,
 	period: Doc<"admissionPeriods">,
 	force: boolean,
 	key: string,
+	expectedCounts?: ReturnType<typeof closeCounts>,
+	expectedReview?: string,
 ) {
-	const applications = await submittedApplications(ctx, period._id);
-	const interviews = await scheduledInterviews(ctx, period._id);
-	const pendingOffers = applications.filter((app) => app.offerStatus === "pending");
-	const unsentDecisions = applications.filter(
-		(app) => (app.decision === "accepted" || app.decision === "rejected") && !app.decisionSentAt,
-	);
+	const applications = await listSubmittedApplications(ctx, period._id);
+	const interviews = await listScheduledInterviews(ctx, period._id);
 	const now = Date.now();
+	const counts = closeCounts(applications, interviews, now);
+	const { undecided, futureInterviews, unsentDecisions } = counts;
+	const pendingOffers = applications.filter((app) => app.offerStatus === "pending");
 	if (
 		!force &&
-		(pendingOffers.length ||
-			interviews.some((interview) => interview.startAt > now) ||
-			unsentDecisions.length)
+		(undecided || pendingOffers.length || futureInterviews || unsentDecisions) &&
+		now < period.retentionAt
 	)
 		throw new ConvexError(
-			`Før du lukker, avklar ${pendingOffers.length} ventende tilbud, ${interviews.length} intervjuer og ${unsentDecisions.length} usendte beslutninger.`,
+			`Før du lukker, avklar ${undecided} uten vedtak, ${pendingOffers.length} ventende tilbud, ${futureInterviews} intervjuer og ${unsentDecisions} usendte beslutninger.`,
 		);
-	const publishing = await activePublishInterviewIds(ctx, period._id, true);
+	if (
+		now < period.retentionAt &&
+		Object.entries(counts).some(
+			([key, value]) => value !== (expectedCounts?.[key as keyof typeof counts] ?? 0),
+		)
+	)
+		throw new ConvexError(
+			"Antallet er endret. Last inn siden på nytt, kontroller kandidatene og bekreft på nytt.",
+		);
+	const recipients = await loadCancellationRecipients(ctx, interviews);
+	const isReviewConfirmed =
+		expectedReview === buildReviewFingerprint(applications, interviews, recipients);
+	if (now < period.retentionAt && !isReviewConfirmed)
+		throw new ConvexError("Opptaket er endret. Kontroller kandidatene og bekreft på nytt.");
+	const publishing = await listActivePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(
 		pendingOffers.map((app) =>
 			ctx.db.patch(app._id, { offerStatus: "expired", revision: app.revision + 1 }),
@@ -38,6 +60,10 @@ export async function beginClose(
 		interviews.map(async (interview) => {
 			const revision = interview.revision + 1;
 			await ctx.db.patch(interview._id, { status: "cancelled", revision, publishedAt: undefined });
+			const recipient =
+				isReviewConfirmed && interview.publishedAt && interview.startAt > now
+					? recipients.get(interview.applicationId)
+					: undefined;
 			if (interview.publishedAt || interview.calendarEventId || publishing.has(interview._id))
 				await startDelivery(ctx, {
 					kind: "cancel_interview",
@@ -47,12 +73,25 @@ export async function beginClose(
 					revision,
 					idempotencyKey: `${key}:cancel:${interview._id}`,
 					dueAt: now,
-					notifyApplicant: Boolean(interview.publishedAt && interview.startAt > now),
+					notifyApplicant: recipient !== undefined,
+					recipient,
+					silent: !isReviewConfirmed,
 				});
 		}),
 	);
-	const closing = { ...period, status: "closing" as const, revision: period.revision + 1 };
-	await ctx.db.patch(period._id, { status: closing.status, revision: closing.revision });
+	await saveAdmissionCounts(ctx, period, applications);
+	const closeSummary = await summarizeOffers(ctx, period._id, applications);
+	const closing = {
+		...period,
+		closeSummary,
+		status: "closing" as const,
+		revision: period.revision + 1,
+	};
+	await ctx.db.patch(period._id, {
+		status: closing.status,
+		revision: closing.revision,
+		closeSummary,
+	});
 	await finishClose(ctx, closing);
 }
 
@@ -84,12 +123,21 @@ export async function purgeBatch(ctx: MutationCtx, periodId: Id<"admissionPeriod
 			return false;
 		}
 	}
-	await ctx.db.delete(periodId);
+	const period = await ctx.db.get(periodId);
+	if (!period || period.deletedAt !== undefined) return true;
+	await ctx.db.patch(periodId, {
+		deletedAt: Date.now(),
+		hidden: true,
+		roundHistory: [],
+		slackManagedMemberIds: undefined,
+	});
+	await notifyClosed(ctx, period);
 	return true;
 }
 
 export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriods">) {
-	const jobs = await listOperations(ctx, period._id, true);
+	if (period.deletedAt !== undefined) return true;
+	const jobs = await listActiveOperations(ctx, period._id);
 	const expired = Date.now() >= period.retentionAt;
 	const cleanup = new Set(["cancel_interview", "publish", "offer_declined", "archive_channel"]);
 	const required = new Set(["cancel_interview", "archive_channel"]);
@@ -123,12 +171,12 @@ export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriod
 	return true;
 }
 
-export async function activePublishInterviewIds(
+export async function listActivePublishInterviewIds(
 	ctx: MutationCtx,
 	periodId: Id<"admissionPeriods">,
 	includeFailed = false,
 ) {
-	const jobs = await listOperations(ctx, periodId, true);
+	const jobs = await listActiveOperations(ctx, periodId);
 	return new Set(
 		jobs
 			.filter(

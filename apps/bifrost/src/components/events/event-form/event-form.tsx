@@ -2,32 +2,23 @@
 
 import { useForm } from "@tanstack/react-form";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
 import {
-	Field,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldSeparator,
-	FieldSet,
-} from "@workspace/ui/components/field";
+	LabeledField,
+	SelectField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { Textarea } from "@workspace/ui/components/textarea";
-import { EyeOff, Save, Send } from "lucide-react";
 import CompanySelectField from "@/components/common/forms/company-select-field";
 import DateTimePicker from "@/components/common/forms/date-time-picker";
-import FormSubmitActions, {
-	formSubmitOptions,
+import {
+	buildFormSubmitOptions,
+	PublishActions,
 } from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
 import { FoodItemSelect } from "@/components/events/food/food-item-select";
-import { type EventFormValues, eventFormSchema } from "@/constants/schemas/event-form-schema";
+import { buildEventFormSchema, type EventFormValues } from "@/constants/schemas/event-form-schema";
 import Organizers from "./organizers";
 import ProductSelectField from "./product-select-field";
 
@@ -49,9 +40,9 @@ export default function EventForm({
 	const form = useForm({
 		defaultValues,
 		validators: {
-			onSubmit: eventFormSchema(productRequired),
+			onSubmit: buildEventFormSchema(productRequired),
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onDefaultSubmitAction,
 			secondary: onSecondarySubmitAction,
 			tertiary: onTertiarySubmitAction,
@@ -63,25 +54,14 @@ export default function EventForm({
 			<FieldSet className="min-w-0">
 				<FieldGroup>
 					<form.Field name="title">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Tittel</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Bedriftspresentasjon med Navet"
-										className="truncate"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Tittel"
+								placeholder="Bedriftspresentasjon med Navet"
+								className="truncate"
+							/>
+						)}
 					</form.Field>
 				</FieldGroup>
 
@@ -89,128 +69,63 @@ export default function EventForm({
 
 				<FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<form.Field name="foodItem">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Mat</FieldLabel>
+						{(field) => (
+							<LabeledField field={field} label="Mat">
+								{({ id, "aria-invalid": invalid }) => (
 									<FoodItemSelect
 										allowCreate
-										id={field.name}
+										id={id}
 										value={field.state.value as Id<"foodItems"> | undefined}
 										onChange={field.handleChange}
-										invalid={isInvalid}
+										invalid={invalid}
 										className="w-full"
 									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+								)}
+							</LabeledField>
+						)}
 					</form.Field>
 
 					<form.Field name="location">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Sted</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Månen"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+						{(field) => <TextField field={field} label="Sted" placeholder="Månen" />}
 					</form.Field>
 
 					<form.Field name="participantsLimit">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Deltaker grense</FieldLabel>
+						{(field) => (
+							<LabeledField field={field} label="Deltaker grense">
+								{(control) => (
 									<Input
-										id={field.name}
+										{...control}
 										name={field.name}
 										type="number"
-										value={field.state.value === 0 ? "" : field.state.value}
-										onChange={(e) => {
-											const inputValue = e.target.value;
-											if (inputValue === "") {
-												field.handleChange(0);
-											} else {
-												const numValue = Number.parseInt(inputValue, 10);
-												field.handleChange(Number.isNaN(numValue) ? 0 : numValue);
-											}
-										}}
+										value={field.state.value || ""}
+										onChange={(event) =>
+											field.handleChange(Number.parseInt(event.target.value, 10) || 0)
+										}
 										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
 										placeholder="40"
 										min="0"
 									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+								)}
+							</LabeledField>
+						)}
 					</form.Field>
 
 					<form.Field name="ageRestrictions">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Aldersbegrensninger</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="18 års aldersgrense"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Aldersbegrensninger"
+								placeholder="18 års aldersgrense"
+							/>
+						)}
 					</form.Field>
 
 					<form.Field name="language">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Språk</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Norsk"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+						{(field) => <TextField field={field} label="Språk" placeholder="Norsk" />}
 					</form.Field>
 
 					<form.Field name="hostingCompany">
-						{(field) => (
-							<CompanySelectField
-								company={field.state.value}
-								onCompanyChange={(company) => field.handleChange(company)}
-								errors={field.state.meta.errors}
-								isInvalid={field.state.meta.isTouched && !field.state.meta.isValid}
-							/>
-						)}
+						{(field) => <CompanySelectField field={field} />}
 					</form.Field>
 				</FieldGroup>
 
@@ -229,26 +144,14 @@ export default function EventForm({
 				<FieldSeparator />
 
 				<form.Field name="teaser">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Teaser</FieldLabel>
-								<Textarea
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									className="truncate"
-									placeholder="Velkommen til en magisk aften med Navet"
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextareaField
+							field={field}
+							label="Teaser"
+							className="truncate"
+							placeholder="Velkommen til en magisk aften med Navet"
+						/>
+					)}
 				</form.Field>
 
 				<form.Field name="description">
@@ -262,72 +165,37 @@ export default function EventForm({
 				<FieldSeparator />
 
 				<form.Field name="productId">
+					{(field) => <ProductSelectField field={field} currentProduct={currentProduct} />}
+				</form.Field>
+
+				<form.Field name="externalEvent">
 					{(field) => (
-						<ProductSelectField
-							name={field.name}
-							value={field.state.value}
-							onChange={field.handleChange}
-							errors={field.state.meta.isValid ? undefined : field.state.meta.errors}
-							currentProduct={currentProduct}
+						<SelectField
+							field={field}
+							label="Arrangementtype"
+							options={[false, true]}
+							optionLabel={(external) => (external ? "Eksternt" : "Internt")}
 						/>
 					)}
 				</form.Field>
 
-				<form.Field name="externalEvent">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Arrangementtype</FieldLabel>
-								<Select
-									onValueChange={(value) => field.handleChange(value === "true")}
-									value={field.state.value ? "true" : "false"}
-								>
-									<SelectTrigger className="w-45">
-										<SelectValue placeholder="Velg arrangementtype" />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="false">Internt</SelectItem>
-										<SelectItem value="true">Eksternt</SelectItem>
-									</SelectContent>
-								</Select>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
-				</form.Field>
-
 				<form.Field name="externalUrl">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Link til ekstern påmelding</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value || ""}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									placeholder="f.eks. https://ifinavet.no/"
-									className="truncate"
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Link til ekstern påmelding"
+							placeholder="f.eks. https://ifinavet.no/"
+							className="truncate"
+						/>
+					)}
 				</form.Field>
 			</FieldSet>
 
-			<FormSubmitActions
-				className="mb-4 flex-wrap"
+			<PublishActions
+				className="mb-4"
 				isSubmitting={form.state.isSubmitting}
-				onSubmitAction={(submitAction) => form.handleSubmit({ submitAction })}
-				primary={{ label: "Lagre og publiser", icon: <Send /> }}
-				secondary={{ label: "Lagre", icon: <Save /> }}
-				tertiary={onTertiarySubmitAction && { label: "Lagre og avpubliser", icon: <EyeOff /> }}
+				onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
+				canUnpublish={Boolean(onTertiarySubmitAction)}
 			/>
 		</form>
 	);

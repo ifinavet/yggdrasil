@@ -1,19 +1,21 @@
 import { HUGIN_URL } from "@workspace/shared/constants";
 import { LOGO_MESSAGES } from "@workspace/shared/logo";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emailsFrom, sentEmails, tokenFrom } from "../../test/confirmationEmails";
+import { collectEmails, extractToken, mockEmailSending } from "../../test/confirmationEmails";
 import {
 	asUser,
+	BILLING_ADDRESS,
 	DAY_IN_MS,
+	getRefusalMessage,
 	grantRole,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
+	uploadLogo,
 } from "../../test/fixtures";
-import { brregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../test/registryFetch";
+import { buildBrregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../test/registryFetch";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
@@ -33,34 +35,30 @@ const LISTING_PRODUCT = {
 	active: true,
 };
 
-const billing = {
-	address: "Storgata 12, 0155 Oslo",
-	email: "faktura@fjordkode.no",
-	reference: "Ingrid",
-};
+const billing = { ...BILLING_ADDRESS, reference: "Ingrid" };
 
-function futureDate(days: number) {
-	return osloToday(Date.now() + days * DAY_IN_MS);
+function calculateFutureDate(days: number) {
+	return getOsloDay(Date.now() + days * DAY_IN_MS);
 }
 
-function listing(title: string) {
+function buildListing(title: string) {
 	return {
 		title,
 		teaser: "Bli med og bygg betalingsløsninger.",
 		description: "<p>Du jobber med backend.</p><script>alert(1)</script>",
 		applicationUrl: "https://fjordkode.no/jobb",
-		deadline: futureDate(30),
+		deadline: calculateFutureDate(30),
 		type: "Fulltid",
 	};
 }
 
 let submissionCounter = 0;
-function nextSubmissionId() {
+function generateSubmissionId() {
 	submissionCounter += 1;
 	return `order-${submissionCounter}-abcdef`;
 }
 
-async function fixture() {
+async function createOrderFixture() {
 	const { t, companyId } = await setup();
 	const productId = await t.run((ctx) => ctx.db.insert("products", LISTING_PRODUCT));
 	const admin = await insertUser(t, "admin@ifinavet.no");
@@ -68,14 +66,14 @@ async function fixture() {
 	return { t, companyId, productId, adminId: admin._id, adminClient: asUser(t, admin) };
 }
 
-type Fixture = Awaited<ReturnType<typeof fixture>>;
+type Fixture = Awaited<ReturnType<typeof createOrderFixture>>;
 
-function existingCompanyForm(f: Fixture, overrides: Record<string, unknown> = {}) {
+function buildExistingCompanyForm(f: Fixture, overrides: Record<string, unknown> = {}) {
 	return {
 		company: { kind: "existing" as const, companyId: f.companyId },
 		productId: f.productId,
 		startup: false,
-		listings: [listing("Backendutvikler"), listing("Frontendutvikler")],
+		listings: [buildListing("Backendutvikler"), buildListing("Frontendutvikler")],
 		contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+47 412 34 567" },
 		billing,
 		ehfInvoice: false,
@@ -84,40 +82,38 @@ function existingCompanyForm(f: Fixture, overrides: Record<string, unknown> = {}
 	};
 }
 
-async function uploadLogo(t: TestBackend, contentType = "image/png") {
-	return t.run(async (ctx) => {
-		const storageId = await ctx.storage.store(new Blob(["logo"]));
-		// biome-ignore lint/suspicious/noExplicitAny: convex-test drops the upload content type, which Convex records on real uploads.
-		await (ctx.db as any).patch(storageId, { contentType });
-		return storageId;
-	});
-}
-
 async function submitOrder(
 	t: TestBackend,
 	form: Record<string, unknown>,
-	submissionId = nextSubmissionId(),
+	submissionId = generateSubmissionId(),
 ) {
-	const spy = sentEmails();
+	const spy = mockEmailSending();
 	// biome-ignore lint/suspicious/noExplicitAny: tests send deliberately partial forms.
 	await t.action(api.jobListingOrders.submit.submit, { form: form as any, submissionId });
-	const emails = emailsFrom(spy);
+	const emails = collectEmails(spy);
 	spy.mockClear();
-	return { emails, token: emails.length ? tokenFrom(emails[0]?.html) : undefined, submissionId };
+	return { emails, token: emails.length ? extractToken(emails[0]?.html) : undefined, submissionId };
 }
 
-async function orders(t: TestBackend) {
+async function loadOrders(t: TestBackend) {
 	return t.run((ctx) => ctx.db.query("jobListingOrders").collect());
 }
 
-async function onlyOrder(t: TestBackend) {
-	const [order] = await orders(t);
+async function loadSingleOrder(t: TestBackend) {
+	const [order] = await loadOrders(t);
 	if (!order) throw new Error("No order");
 	return order;
 }
 
+async function listAddresses(t: TestBackend, companyId?: Id<"companies">) {
+	const rows = await t.run((ctx) => ctx.db.query("billingAddresses").collect());
+	return rows
+		.filter((row) => row.companyId === companyId)
+		.map(({ address, email }) => ({ address, email }));
+}
+
 beforeEach(() => {
-	stubRegistries({ unit: brregUnit() });
+	stubRegistries({ unit: buildBrregUnit() });
 });
 
 afterEach(() => {
@@ -129,17 +125,18 @@ afterEach(() => {
 
 describe("submit", () => {
 	it("stores the order unconfirmed and emails a confirmation link", async () => {
-		const f = await fixture();
-		const { emails } = await submitOrder(f.t, existingCompanyForm(f));
+		const f = await createOrderFixture();
+		const { emails } = await submitOrder(f.t, buildExistingCompanyForm(f));
 
-		const order = await onlyOrder(f.t);
+		const order = await loadSingleOrder(f.t);
 		expect(order).toMatchObject({
 			status: "awaiting_email",
 			quantity: 2,
 			priceOre: 550_000,
 			productName: "Stillingsannonse",
-			billing,
+			billing: { addressId: expect.any(String), reference: billing.reference },
 		});
+		expect(await listAddresses(f.t)).toEqual([BILLING_ADDRESS]);
 		expect(order.reference).toMatch(/^JL-\d{4}-0001$/);
 		expect(emails).toHaveLength(1);
 		expect(emails[0]?.to).toBe("ingrid@fjordkode.no");
@@ -147,32 +144,28 @@ describe("submit", () => {
 	});
 
 	it("treats an order without an EHF answer as no EHF", async () => {
-		const f = await fixture();
-		const { ehfInvoice: _ehfInvoice, ...form } = existingCompanyForm(f);
+		const f = await createOrderFixture();
+		const { ehfInvoice: _ehfInvoice, ...form } = buildExistingCompanyForm(f);
 		await submitOrder(f.t, form);
 
-		expect((await onlyOrder(f.t)).ehfInvoice).toBe(false);
+		expect((await loadSingleOrder(f.t)).ehfInvoice).toBe(false);
 	});
 
-	it("stores EHF on the order without touching the company billing", async () => {
-		const f = await fixture();
-		const before = await f.t.run((ctx) => ctx.db.get(f.companyId));
-		await submitOrder(f.t, existingCompanyForm(f, { ehfInvoice: true }));
-
-		expect((await onlyOrder(f.t)).ehfInvoice).toBe(true);
-		const after = await f.t.run((ctx) => ctx.db.get(f.companyId));
-		expect(after?.billing).toEqual(before?.billing);
+	it("stores EHF on the order", async () => {
+		const f = await createOrderFixture();
+		await submitOrder(f.t, buildExistingCompanyForm(f, { ehfInvoice: true }));
+		expect((await loadSingleOrder(f.t)).ehfInvoice).toBe(true);
 	});
 
 	it("prices a startup order per listing", async () => {
-		const f = await fixture();
-		await submitOrder(f.t, existingCompanyForm(f, { startup: true }));
-		expect((await onlyOrder(f.t)).priceOre).toBe(100_000);
+		const f = await createOrderFixture();
+		await submitOrder(f.t, buildExistingCompanyForm(f, { startup: true }));
+		expect((await loadSingleOrder(f.t)).priceOre).toBe(100_000);
 	});
 
 	it("strips scripts from listing descriptions", async () => {
-		const f = await fixture();
-		await submitOrder(f.t, existingCompanyForm(f));
+		const f = await createOrderFixture();
+		await submitOrder(f.t, buildExistingCompanyForm(f));
 		const items = await f.t.run((ctx) => ctx.db.query("jobListingOrderItems").collect());
 		expect(items.map((item) => item.description)).toEqual([
 			"<p>Du jobber med backend.</p>",
@@ -181,34 +174,78 @@ describe("submit", () => {
 	});
 
 	it("reuses the order when the same submission is sent twice", async () => {
-		const f = await fixture();
-		const first = await submitOrder(f.t, existingCompanyForm(f));
-		const second = await submitOrder(f.t, existingCompanyForm(f), first.submissionId);
+		const f = await createOrderFixture();
+		const first = await submitOrder(f.t, buildExistingCompanyForm(f));
+		const second = await submitOrder(f.t, buildExistingCompanyForm(f), first.submissionId);
 
-		expect(await orders(f.t)).toHaveLength(1);
+		expect(await loadOrders(f.t)).toHaveLength(1);
 		expect(second.token).not.toBe(first.token);
 	});
 
 	it("ignores a submission with the honeypot filled in", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		await f.t.action(api.jobListingOrders.submit.submit, {
-			form: existingCompanyForm(f),
-			submissionId: nextSubmissionId(),
+			form: buildExistingCompanyForm(f),
+			submissionId: generateSubmissionId(),
 			website: "https://spam.example",
 		});
-		expect(await orders(f.t)).toHaveLength(0);
+		expect(await loadOrders(f.t)).toHaveLength(0);
 	});
 
-	it("requires billing when the company has none on file", async () => {
-		const f = await fixture();
-		const message = await refusalMessageFrom(
-			submitOrder(f.t, existingCompanyForm(f, { billing: undefined })),
-		);
-		expect(message).toBe("Fyll inn fakturainformasjon.");
+	it.each([
+		[{ reference: "Ingrid" }, "Skriv fakturaadressen."],
+		[{ ...BILLING_ADDRESS, reference: "" }, "Skriv en referanseperson."],
+	])("refuses billing with only %o", async (given, message) => {
+		const f = await createOrderFixture();
+		expect(
+			await getRefusalMessage(submitOrder(f.t, buildExistingCompanyForm(f, { billing: given }))),
+		).toBe(message);
+	});
+
+	it("links a picked address, and refuses one of another company or a new company", async () => {
+		const f = await createOrderFixture();
+		const { ownId, otherId } = await f.t.run(async (ctx) => {
+			const company = await ctx.db.get(f.companyId);
+			if (!company) throw new Error("Expected the company.");
+			const { _id, _creationTime, ...fields } = company;
+			const companyId = await ctx.db.insert("companies", { ...fields, orgNumber: 987654321 });
+			return {
+				ownId: await ctx.db.insert("billingAddresses", {
+					companyId: f.companyId,
+					...BILLING_ADDRESS,
+				}),
+				otherId: await ctx.db.insert("billingAddresses", { companyId, ...BILLING_ADDRESS }),
+			};
+		});
+		const unclaimedId = await f.t.run((ctx) => ctx.db.insert("billingAddresses", BILLING_ADDRESS));
+		const newCompany = {
+			kind: "new" as const,
+			orgNumber: VALID_ORG_NUMBER,
+			displayName: "Fjordkode",
+			description: "<p>Vi lager programvare.</p>",
+			logo: await uploadLogo(f.t),
+		};
+		const pick = (addressId: string, overrides = {}) =>
+			submitOrder(
+				f.t,
+				buildExistingCompanyForm(f, { billing: { addressId, reference: "Ingrid" }, ...overrides }),
+			);
+		for (const refused of [
+			pick(otherId),
+			pick(unclaimedId),
+			pick(ownId, { company: newCompany }),
+			pick(unclaimedId, { company: newCompany }),
+		]) {
+			expect(await getRefusalMessage(refused)).toBe(
+				"Fakturaadressen finnes ikke lenger. Velg en annen.",
+			);
+		}
+		await pick(ownId);
+		expect((await loadSingleOrder(f.t)).billing).toEqual({ addressId: ownId, reference: "Ingrid" });
 	});
 
 	it("refuses orders while the form is closed", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		await f.t.run((ctx) =>
 			ctx.db.insert("jobListingOrderFormVersions", {
 				intro: "Stengt",
@@ -219,18 +256,18 @@ describe("submit", () => {
 				createdBy: f.adminId,
 			}),
 		);
-		const message = await refusalMessageFrom(submitOrder(f.t, existingCompanyForm(f)));
+		const message = await getRefusalMessage(submitOrder(f.t, buildExistingCompanyForm(f)));
 		expect(message).toBe("Bestillingsskjemaet er stengt.");
 	});
 
 	it("refuses a new company that is already registered", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		await f.t.run((ctx) => ctx.db.patch(f.companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
 		const logo = await uploadLogo(f.t);
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			submitOrder(
 				f.t,
-				existingCompanyForm(f, {
+				buildExistingCompanyForm(f, {
 					company: {
 						kind: "new",
 						orgNumber: VALID_ORG_NUMBER,
@@ -245,10 +282,10 @@ describe("submit", () => {
 	});
 
 	it("refuses a logo type the shared rules do not allow", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		const logo = await uploadLogo(f.t, "image/gif");
-		const message = await refusalMessageFrom(
-			submitOrder(f.t, existingCompanyForm(f, { companyChanges: { logo } })),
+		const message = await getRefusalMessage(
+			submitOrder(f.t, buildExistingCompanyForm(f, { companyChanges: { logo } })),
 		);
 		expect(message).toBe(LOGO_MESSAGES.wrongType);
 	});
@@ -256,10 +293,10 @@ describe("submit", () => {
 
 describe("confirm", () => {
 	it("alerts once in the central channel after email confirmation", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		const { token } = await submitOrder(
 			f.t,
-			existingCompanyForm(f, { note: "Gjerne kontakt oss først." }),
+			buildExistingCompanyForm(f, { note: "Gjerne kontakt oss først." }),
 		);
 
 		await f.t.mutation(api.jobListingOrders.orders.confirm, { token: token ?? "" });
@@ -280,9 +317,9 @@ describe("confirm", () => {
 
 	it("confirms the order, returns a receipt and sends receipt and admin notice", async () => {
 		vi.useFakeTimers();
-		const f = await fixture();
-		const { token } = await submitOrder(f.t, existingCompanyForm(f));
-		const spy = sentEmails();
+		const f = await createOrderFixture();
+		const { token } = await submitOrder(f.t, buildExistingCompanyForm(f));
+		const spy = mockEmailSending();
 
 		const result = await f.t.mutation(api.jobListingOrders.orders.confirm, { token: token ?? "" });
 		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -297,28 +334,30 @@ describe("confirm", () => {
 				updateRequested: false,
 			},
 		});
-		expect((await onlyOrder(f.t)).status).toBe("confirmed");
-		expect(emailsFrom(spy).map((email) => email.to)).toEqual([
+		expect((await loadSingleOrder(f.t)).status).toBe("confirmed");
+		expect(collectEmails(spy).map((email) => email.to)).toEqual([
 			"ingrid@fjordkode.no",
 			"annonse@ifinavet.no",
 		]);
 	});
 
 	it("shows the same receipt when the link is opened again", async () => {
-		const f = await fixture();
-		const { token } = await submitOrder(f.t, existingCompanyForm(f));
+		const f = await createOrderFixture();
+		const { token } = await submitOrder(f.t, buildExistingCompanyForm(f));
 		const first = await f.t.mutation(api.jobListingOrders.orders.confirm, { token: token ?? "" });
-		const again = await f.t.mutation(api.jobListingOrders.orders.confirm, { token: token ?? "" });
-		expect(again).toEqual(first);
+		const repeatedConfirmation = await f.t.mutation(api.jobListingOrders.orders.confirm, {
+			token: token ?? "",
+		});
+		expect(repeatedConfirmation).toEqual(first);
 	});
 
 	it("tells an unused link apart before it is confirmed", async () => {
-		const f = await fixture();
-		const { token = "" } = await submitOrder(f.t, existingCompanyForm(f));
+		const f = await createOrderFixture();
+		const { token = "" } = await submitOrder(f.t, buildExistingCompanyForm(f));
 		expect(await f.t.query(api.jobListingOrders.orders.link, { token })).toEqual({
 			state: "pending",
 		});
-		expect((await onlyOrder(f.t)).status).toBe("awaiting_email");
+		expect((await loadSingleOrder(f.t)).status).toBe("awaiting_email");
 		expect(await f.t.query(api.jobListingOrders.orders.link, { token: "x".repeat(43) })).toEqual({
 			state: "invalid",
 		});
@@ -326,8 +365,8 @@ describe("confirm", () => {
 
 	it("answers expired when a used link is opened after a day", async () => {
 		vi.useFakeTimers();
-		const f = await fixture();
-		const { token = "" } = await submitOrder(f.t, existingCompanyForm(f));
+		const f = await createOrderFixture();
+		const { token = "" } = await submitOrder(f.t, buildExistingCompanyForm(f));
 		await f.t.mutation(api.jobListingOrders.orders.confirm, { token });
 
 		const receipt = await f.t.query(api.jobListingOrders.orders.link, { token });
@@ -340,15 +379,15 @@ describe("confirm", () => {
 		expect(await f.t.mutation(api.jobListingOrders.orders.confirm, { token })).toEqual({
 			state: "expired",
 		});
-		const late = await refusalMessageFrom(
+		const late = await getRefusalMessage(
 			f.t.mutation(api.jobListingOrders.orders.saveFeedback, { token, feedback: "Fint" }),
 		);
 		expect(late).toBeTruthy();
-		expect((await onlyOrder(f.t)).feedback).toBeUndefined();
+		expect((await loadSingleOrder(f.t)).feedback).toBeUndefined();
 	});
 
 	it("answers invalid for an unknown token", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		const result = await f.t.mutation(api.jobListingOrders.orders.confirm, {
 			token: "x".repeat(43),
 		});
@@ -357,8 +396,8 @@ describe("confirm", () => {
 
 	it("answers expired after a day and purges the unconfirmed order", async () => {
 		vi.useFakeTimers();
-		const f = await fixture();
-		const { token } = await submitOrder(f.t, existingCompanyForm(f));
+		const f = await createOrderFixture();
+		const { token } = await submitOrder(f.t, buildExistingCompanyForm(f));
 
 		vi.advanceTimersByTime(DAY_IN_MS + 1);
 		expect(await f.t.mutation(api.jobListingOrders.orders.confirm, { token: token ?? "" })).toEqual(
@@ -366,16 +405,17 @@ describe("confirm", () => {
 		);
 
 		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
-		expect(await orders(f.t)).toHaveLength(0);
+		expect(await loadOrders(f.t)).toHaveLength(0);
 		const items = await f.t.run((ctx) => ctx.db.query("jobListingOrderItems").collect());
 		expect(items).toHaveLength(0);
+		expect(await listAddresses(f.t)).toEqual([]);
 	});
 
 	it("opens an update request when the company asked for changes", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		const { token } = await submitOrder(
 			f.t,
-			existingCompanyForm(f, { companyChanges: { displayName: "Testbedrift Norge" } }),
+			buildExistingCompanyForm(f, { companyChanges: { displayName: "Testbedrift Norge" } }),
 		);
 		await f.t.mutation(api.jobListingOrders.orders.confirm, { token: token ?? "" });
 
@@ -390,48 +430,51 @@ describe("confirm", () => {
 	});
 
 	it("saves feedback on the receipt only after confirming", async () => {
-		const f = await fixture();
-		const { token = "" } = await submitOrder(f.t, existingCompanyForm(f));
-		const early = await refusalMessageFrom(
+		const f = await createOrderFixture();
+		const { token = "" } = await submitOrder(f.t, buildExistingCompanyForm(f));
+		const early = await getRefusalMessage(
 			f.t.mutation(api.jobListingOrders.orders.saveFeedback, { token, feedback: "Fint" }),
 		);
 		expect(early).toBeTruthy();
 
 		await f.t.mutation(api.jobListingOrders.orders.confirm, { token });
 		await f.t.mutation(api.jobListingOrders.orders.saveFeedback, { token, feedback: "  Fint  " });
-		expect((await onlyOrder(f.t)).feedback).toBe("Fint");
+		expect((await loadSingleOrder(f.t)).feedback).toBe("Fint");
 	});
 });
 
-async function confirmedOrder(f: Fixture, form: Record<string, unknown> = existingCompanyForm(f)) {
+async function createConfirmedOrder(
+	f: Fixture,
+	form: Record<string, unknown> = buildExistingCompanyForm(f),
+) {
 	const { token } = await submitOrder(f.t, form);
 	vi.useFakeTimers();
-	const spy = sentEmails();
+	const spy = mockEmailSending();
 	await f.t.mutation(api.jobListingOrders.orders.confirm, { token: token ?? "" });
 	await f.t.finishAllScheduledFunctions(vi.runAllTimers);
 	spy.mockClear();
-	return (await onlyOrder(f.t))._id;
+	return (await loadSingleOrder(f.t))._id;
 }
 
 describe("admin review", () => {
 	it("lists confirmed orders for internal members only", async () => {
-		const f = await fixture();
-		await confirmedOrder(f);
+		const f = await createOrderFixture();
+		await createConfirmedOrder(f);
 
 		const pending = await f.adminClient.query(api.jobListingOrders.admin.listPending, {});
 		expect(pending).toMatchObject([
 			{ companyName: "Testbedrift", quantity: 2, updatePending: false },
 		]);
 		expect(
-			await refusalMessageFrom(f.t.query(api.jobListingOrders.admin.listPending, {})),
+			await getRefusalMessage(f.t.query(api.jobListingOrders.admin.listPending, {})),
 		).toBeTruthy();
 	});
 
 	it("publishes the listings, saves billing on the company and emails the contact", async () => {
 		vi.useFakeTimers();
-		const f = await fixture();
-		const orderId = await confirmedOrder(f);
-		const spy = sentEmails();
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(f);
+		const spy = mockEmailSending();
 
 		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
 		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -441,16 +484,38 @@ describe("admin review", () => {
 			["Backendutvikler", true, f.companyId],
 			["Frontendutvikler", true, f.companyId],
 		]);
-		const company = await f.t.run((ctx) => ctx.db.get(f.companyId));
-		expect(company?.billing).toEqual(billing);
-		expect((await onlyOrder(f.t)).status).toBe("published");
-		const [published] = emailsFrom(spy);
+		expect(await listAddresses(f.t, f.companyId)).toEqual([BILLING_ADDRESS]);
+		expect((await loadSingleOrder(f.t)).status).toBe("published");
+		const [published] = collectEmails(spy);
 		expect(published?.html).toContain(`/job-listings/${listings[0]?._id}`);
 	});
 
+	it("keeps the order and the billed price on each published listing", async () => {
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(f);
+
+		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
+
+		const listings = await f.t.run((ctx) => ctx.db.query("jobListings").collect());
+		expect(listings.map((row) => [row.orderId, row.orderTotalOre])).toEqual([
+			[orderId, 550_000],
+			[orderId, 550_000],
+		]);
+	});
+
+	it("keeps the billed price when the order was a startup order", async () => {
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(f, buildExistingCompanyForm(f, { startup: true }));
+
+		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
+
+		const listings = await f.t.run((ctx) => ctx.db.query("jobListings").collect());
+		expect(listings.map((row) => row.orderTotalOre)).toEqual([100_000, 100_000]);
+	});
+
 	it("tags the published listings with the ordered product so they count as sales", async () => {
-		const f = await fixture();
-		const orderId = await confirmedOrder(f);
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(f);
 
 		await f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId });
 
@@ -473,13 +538,13 @@ describe("admin review", () => {
 	});
 
 	it("blocks publishing until the update request is decided, then applies it", async () => {
-		const f = await fixture();
-		const orderId = await confirmedOrder(
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(
 			f,
-			existingCompanyForm(f, { companyChanges: { displayName: "Testbedrift Norge" } }),
+			buildExistingCompanyForm(f, { companyChanges: { displayName: "Testbedrift Norge" } }),
 		);
 
-		const blocked = await refusalMessageFrom(
+		const blocked = await getRefusalMessage(
 			f.adminClient.mutation(api.jobListingOrders.admin.approve, { orderId }),
 		);
 		expect(blocked).toContain("endringen");
@@ -496,11 +561,11 @@ describe("admin review", () => {
 	});
 
 	it("creates the company from brreg and the form when a new company is approved", async () => {
-		const f = await fixture();
+		const f = await createOrderFixture();
 		const logo = await uploadLogo(f.t);
-		const orderId = await confirmedOrder(
+		const orderId = await createConfirmedOrder(
 			f,
-			existingCompanyForm(f, {
+			buildExistingCompanyForm(f, {
 				company: {
 					kind: "new",
 					orgNumber: VALID_ORG_NUMBER,
@@ -523,18 +588,18 @@ describe("admin review", () => {
 			name: "Fjordkode",
 			registryName: "FJORDKODE AS",
 			description: "<p>Vi lager programvare.</p>",
-			billing,
 		});
+		expect(await listAddresses(f.t, created?._id)).toEqual([BILLING_ADDRESS]);
 	});
 
 	it("rejects with a reason, closes the update request and emails the contact", async () => {
 		vi.useFakeTimers();
-		const f = await fixture();
-		const orderId = await confirmedOrder(
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(
 			f,
-			existingCompanyForm(f, { companyChanges: { displayName: "Testbedrift Norge" } }),
+			buildExistingCompanyForm(f, { companyChanges: { displayName: "Testbedrift Norge" } }),
 		);
-		const spy = sentEmails();
+		const spy = mockEmailSending();
 
 		await f.adminClient.mutation(api.jobListingOrders.admin.reject, {
 			orderId,
@@ -542,18 +607,18 @@ describe("admin review", () => {
 		});
 		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
 
-		expect(await onlyOrder(f.t)).toMatchObject({
+		expect(await loadSingleOrder(f.t)).toMatchObject({
 			status: "rejected",
 			rejectionReason: "Lenken virker ikke.",
 		});
 		const requests = await f.t.run((ctx) => ctx.db.query("companyUpdateRequests").collect());
 		expect(requests.map((request) => request.status)).toEqual(["rejected"]);
-		expect(emailsFrom(spy)[0]?.html).toContain("Lenken virker ikke.");
+		expect(collectEmails(spy)[0]?.html).toContain("Lenken virker ikke.");
 	});
 
 	it("lets an admin fix a listing before publishing", async () => {
-		const f = await fixture();
-		const orderId = await confirmedOrder(f);
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(f);
 		const review = await f.adminClient.query(api.jobListingOrders.admin.getOrder, { orderId });
 		const item = review?.items[0];
 		if (!item) throw new Error("No item");
@@ -570,5 +635,17 @@ describe("admin review", () => {
 
 		const updated = await f.adminClient.query(api.jobListingOrders.admin.getOrder, { orderId });
 		expect(updated?.items[0]?.title).toBe("Backendutvikler i Oslo");
+	});
+});
+
+describe("uploadedLogoUrl", () => {
+	const logoUrl = api.jobListingOrders.form.uploadedLogoUrl;
+
+	it("returns a link to a logo, and nothing for other files", async () => {
+		const { t } = await setup();
+		const [logo, pdf] = [await uploadLogo(t), await uploadLogo(t, "application/pdf")];
+		expect(await t.query(logoUrl, { logo })).toMatch(/^https?:/);
+		for (const invalidLogo of [pdf, "unknown"])
+			expect(await t.query(logoUrl, { logo: invalidLogo })).toBeNull();
 	});
 });

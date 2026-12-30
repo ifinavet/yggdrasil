@@ -1,12 +1,10 @@
-import { localIdentity } from "@workspace/shared/local";
-import { mutation } from "../_generated/server";
+import { isLocalConvexUrl, localIdentity } from "@workspace/shared/local";
+import { mutation } from "../functions";
+import { findStudentByUser } from "../users/students/helper";
 
 // Convex supplies this deployment URL; never enable mock auth on a hosted backend.
 export function isLocalDevelopment() {
-	const localUrl = /^http:\/\/(127\.0\.0\.1|localhost):321[02468]$/.test(
-		process.env.CONVEX_CLOUD_URL ?? "",
-	);
-	return localUrl && process.env.APP_ENV === "local";
+	return isLocalConvexUrl(process.env.CONVEX_CLOUD_URL) && process.env.APP_ENV === "local";
 }
 
 export { localIdentity };
@@ -30,14 +28,10 @@ export const signIn = mutation({
 				locked: false,
 			}));
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", userId))
-			.first();
+		const student = await findStudentByUser(ctx, userId);
 		if (!student) {
 			await ctx.db.insert("students", {
 				userId,
-				name: "Local Developer",
 				studyProgram: "Informatikk: programmering og systemarkitektur",
 				year: 1,
 				degree: "Bachelor",

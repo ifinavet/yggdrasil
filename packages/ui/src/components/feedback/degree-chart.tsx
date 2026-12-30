@@ -55,11 +55,11 @@ export default function ProgramsChart({
 			<CardContent className="flex-1 pb-0">
 				<ChartContainer
 					config={chartConfig}
-					className="mx-auto aspect-square max-h-80 pb-0 [&_.recharts-pie-label-text]:fill-foreground"
+					className="mx-auto aspect-square max-h-80 pb-0 [&_.recharts-pie-label-text]:fill-foreground!"
 				>
 					<PieChart>
 						<ChartTooltip content={<ChartTooltipContent />} />
-						<ChartLegend content={<ChartLegendContent verticalAlign="top" />} />
+						<ChartLegend content={<ChartLegendContent nameKey="value" verticalAlign="top" />} />
 						<Pie data={chartData} dataKey="num" label nameKey="degree" />
 					</PieChart>
 				</ChartContainer>

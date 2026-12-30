@@ -1,11 +1,12 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
 import { Label } from "@workspace/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@workspace/ui/components/radio-group";
 import { cn } from "@workspace/ui/lib/utils";
-import { fieldErrorText, isFieldInvalid, QuestionBlock, questionIds } from "./question-block";
+import { buildQuestionIds, formatFieldError, QuestionBlock } from "./question-block";
 
 const CELL_CLASS =
-	"relative grid h-[54px] cursor-pointer place-items-center rounded-xl border bg-card font-semibold text-[15px] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)]";
+	"relative grid h-[54px] cursor-pointer place-items-center rounded-xl border bg-card font-semibold text-base transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color-mix(in_oklab,var(--ring)_55%,transparent)]";
 
 export function RatingCard({
 	field,
@@ -24,7 +25,7 @@ export function RatingCard({
 }>) {
 	const invalid = isFieldInvalid(field);
 	const value = Number(field.state.value);
-	const { promptId, errorId } = questionIds(field.name);
+	const { promptId, errorId } = buildQuestionIds(field.name);
 
 	return (
 		<QuestionBlock
@@ -32,7 +33,7 @@ export function RatingCard({
 			number={number}
 			label={label}
 			invalid={invalid}
-			error={fieldErrorText(field)}
+			error={formatFieldError(field)}
 		>
 			<RadioGroup
 				value={String(value)}
@@ -69,7 +70,7 @@ export function RatingCard({
 						);
 					})}
 				</div>
-				<div className="flex justify-between gap-3 text-[12.5px] text-muted-foreground">
+				<div className="flex justify-between gap-3 text-caption text-muted-foreground">
 					<span className="max-w-[46%]">{low}</span>
 					<span className="max-w-[46%] text-right">{high}</span>
 				</div>

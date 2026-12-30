@@ -1,9 +1,9 @@
-import { degreeKey } from "@workspace/shared/constants";
+import { findDegreeKey } from "@workspace/shared/constants";
 import { toBase64 } from "@workspace/shared/utils";
 import type { Id } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
+import type { QueryCtx } from "../../functions";
+import { findStudentByUser } from "../../users/students/helper";
 
-// Shared by the event dashboard and report snapshot so both count the same registered students.
 export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events">) {
 	const registrations = await ctx.db
 		.query("registrations")
@@ -12,19 +12,14 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 		.collect();
 
 	const students = await Promise.all(
-		registrations.map((registration) =>
-			ctx.db
-				.query("students")
-				.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-				.first(),
-		),
+		registrations.map((registration) => findStudentByUser(ctx, registration.userId)),
 	);
 	const studentsInfo = students
 		.filter((student) => student !== null)
 		.map((student) => ({
 			aar: student.year,
 			program: student.studyProgram,
-			degree: degreeKey(student.degree),
+			degree: findDegreeKey(student.degree),
 		}));
 
 	const result: {
@@ -37,14 +32,12 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 
 	for (const info of studentsInfo) {
 		const { degree, program, aar } = info;
-		const programBase = toBase64(program);
-		if (!result[degree]) result[degree] = {};
+		const encodedProgram = toBase64(program);
+		result[degree] ??= {};
+		result[degree][encodedProgram] ??= {};
+		result[degree][encodedProgram][aar] ??= 0;
 
-		if (!result[degree][programBase]) result[degree][programBase] = {};
-
-		result[degree][programBase][aar] ??= 0;
-
-		result[degree][programBase][aar]++;
+		result[degree][encodedProgram][aar]++;
 	}
 
 	return result;

@@ -1,4 +1,4 @@
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { toast } from "sonner";
 
 export async function notifyProductMutation(
@@ -11,7 +11,7 @@ export async function notifyProductMutation(
 		toast.success(successMessage);
 		return true;
 	} catch (error) {
-		toast.error(convexErrorMessage(error, fallbackError));
+		toast.error(getConvexErrorMessage(error, fallbackError));
 		return false;
 	}
 }

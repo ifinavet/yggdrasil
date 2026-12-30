@@ -1,8 +1,8 @@
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { Callout } from "@workspace/ui/components/products/callout";
+import { Note } from "@workspace/ui/components/note";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { daysList, formatMoment } from "../format";
+import { formatDayList, formatMoment } from "../format";
 import { StatusIcon } from "../status-badge";
 import { UnfinalizePlanButton } from "./finalize-plan-button";
 
@@ -17,19 +17,18 @@ function Banner({
 }>) {
 	return (
 		<output className="block">
-			<Callout
-				tone={status === "new_date_requested" ? "warning" : "info"}
+			<Note
+				tone={status === "new_date_requested" ? "warn" : "info"}
 				icon={<StatusIcon status={status} />}
 				action={action}
-				className="text-[13.5px]"
+				className="text-caption"
 			>
 				{children}
-			</Callout>
+			</Note>
 		</output>
 	);
 }
 
-/** Whether the plan is finished, and which companies want another date. */
 export function DistributionBanners({
 	semester,
 	finalizedByName,
@@ -37,10 +36,8 @@ export function DistributionBanners({
 	requestedDates,
 }: Readonly<{
 	semester: Doc<"semesters">;
-	/** Who finished the plan, if anyone. */
 	finalizedByName: string | null;
 	newDateRequests: readonly Doc<"companyApplications">[];
-	/** The dates each company asked for instead of its offer. */
 	requestedDates: ReadonlyMap<Id<"companyApplications">, string[]>;
 }>) {
 	return (
@@ -52,7 +49,9 @@ export function DistributionBanners({
 				>
 					Planen ble ferdigstilt {formatMoment(semester.planFinalizedAt, "longDay")}
 					{finalizedByName ? ` av ${finalizedByName}` : ""}.
-					{semester.status === "closed" && " Søknadene er stengt."}
+					{semester.status === "closed"
+						? " Søknadene er stengt."
+						: " Gjenåpner du planen, blir arrangementene og fakturaene liggende."}
 				</Banner>
 			)}
 			{newDateRequests.map((application) => {
@@ -67,7 +66,7 @@ export function DistributionBanners({
 						</Link>{" "}
 						ber om en annen dato
 						{requested.length > 0
-							? `: ${daysList(requested)}. Datoene er markert i raden.`
+							? `: ${formatDayList(requested)}. Datoene er markert i raden.`
 							: ". Velg en ny dato og send nytt tilbud."}
 					</Banner>
 				);

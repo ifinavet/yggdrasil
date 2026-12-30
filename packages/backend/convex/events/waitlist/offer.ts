@@ -1,1 +1,1 @@
-export const OFFER_ANSWER_WINDOW_MS = 24 * 60 * 60 * 1000;
+export { DAY_MS as OFFER_ANSWER_WINDOW_MS } from "@workspace/shared/time";

@@ -1,93 +1,145 @@
+import { UNRANKED } from "@workspace/shared/organization/position";
+import { getBoardTermEnd, termEndSchema } from "@workspace/shared/organization/term";
+import { getOsloDay } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
-import { mutation } from "../../_generated/server";
+import type { Doc, Id } from "../../_generated/dataModel";
 import {
 	accessRoles,
 	adminRoles,
 	assignAccessRole,
+	findRevocableAccessRight,
+	isLastSuperAdmin,
 	requireRightToManageRole,
 	requireRole,
-	revokeAccessRole,
 	superAdminRoles,
 } from "../../auth/accessRights";
-import { startOffboarding } from "../../iam/lifecycle";
+import { deletionReceipt, softDelete } from "../../deletions/softDelete";
+import { internalMutation, type MutationCtx, mutation } from "../../functions";
+import { parseOrThrow } from "../../lib/validators";
+import { choosePosition, isOnBoard, loadHeldPosition } from "./heldPosition";
+import { findInternalByUser } from "./helper";
+import { updateMember } from "./history";
+import { chooseGroup } from "./membership";
 
-/**
- * Updates a board member assignment and synchronizes access rights.
- *
- * @param {Id<"internals">} id - The id of the current board member record.
- * @param {Id<"users">} userId - The user that should hold the board position.
- * @param {string} position - The board position title.
- * @param {string} group - The internal group name.
- * @param {string | undefined} positionEmail - The optional role email.
- * @param {"super-admin" | "admin" | "editor" | "internal"} role - The access role to assign.
- *
- * @throws - An error if the current or replacement board member record cannot be found.
- * @returns {null} - Returns null when the board member has been updated successfully.
- */
+const MAX_ENDED_TERMS = 200;
+
+async function vacate(ctx: MutationCtx, member: Doc<"internals">, changedBy?: Id<"users">) {
+	await updateMember(
+		ctx,
+		member._id,
+		{
+			positionId: undefined,
+			groupId: undefined,
+			termStartsOn: undefined,
+			termEndsOn: undefined,
+		},
+		changedBy,
+	);
+}
+
+async function resignPosition(ctx: MutationCtx, caller: Doc<"users">, member: Doc<"internals">) {
+	await vacate(ctx, member, caller._id);
+	if (member.userId !== caller._id)
+		await assignAccessRole(ctx, member.userId, "internal", caller._id);
+}
+
+export const vacatePosition = mutation({
+	args: { id: v.id("internals") },
+	returns: v.null(),
+	handler: async (ctx, { id }) => {
+		const caller = await requireRole(ctx, superAdminRoles);
+		const member = await ctx.db.get(id);
+		if (!member) throw new ConvexError("Fant ikke styremedlemmet.");
+		await resignPosition(ctx, caller, member);
+		return null;
+	},
+});
+
 export const upsertBoardMember = mutation({
 	args: {
 		id: v.id("internals"),
 		userId: v.id("users"),
 		position: v.string(),
 		group: v.string(),
-		positionEmail: v.optional(v.string()),
 		role: accessRoles,
+		termEndsOn: v.optional(v.string()),
 	},
-	handler: async (ctx, { id, userId, position, group, positionEmail, role }) => {
+	handler: async (ctx, { id, userId, position, group, role, termEndsOn }) => {
 		const caller = await requireRole(ctx, superAdminRoles);
 
 		const currentBoardMember = await ctx.db.get(id);
 		if (!currentBoardMember) throw new ConvexError(`Fant ikke styremedlemmet med ID: ${id}.`);
 
-		await assignAccessRole(ctx, userId, role);
+		const assignment = {
+			...(await choosePosition(ctx, position)),
+			...(await chooseGroup(ctx, group, currentBoardMember)),
+		};
+		const boardRole = adminRoles.includes(role) ? role : "admin";
+		await assignAccessRole(ctx, userId, boardRole, caller._id);
+
+		const isPositionKept = currentBoardMember.userId === userId && isOnBoard(currentBoardMember);
+		const start = isPositionKept ? currentBoardMember.termStartsOn : getOsloDay(Date.now());
+		const term =
+			termEndsOn === undefined && isPositionKept
+				? currentBoardMember.termEndsOn
+				: parseOrThrow(termEndSchema, termEndsOn ?? getBoardTermEnd(Date.now()), "Ugyldig dato.") ||
+					undefined;
 
 		if (currentBoardMember.userId === userId) {
-			await ctx.db.patch(id, {
-				position,
-				group,
-				positionEmail,
-			});
+			await updateMember(
+				ctx,
+				id,
+				{ ...assignment, termStartsOn: start, termEndsOn: term },
+				caller._id,
+			);
 		} else {
-			await ctx.db.patch(id, {
-				group: "",
-				positionEmail: "",
-				position: "Intern",
-				rank: undefined,
-			});
+			await resignPosition(ctx, caller, currentBoardMember);
 
-			if (currentBoardMember.userId !== caller._id) {
-				await assignAccessRole(ctx, currentBoardMember.userId, "internal");
-			}
-
-			const newBoardMember = await ctx.db
-				.query("internals")
-				.withIndex("by_userId", (q) => q.eq("userId", userId))
-				.first();
+			const newBoardMember = await findInternalByUser(ctx, userId);
 			if (!newBoardMember)
 				throw new ConvexError(`Fant ikke det nye styremedlemmet for bruker-ID: ${userId}.`);
 
-			await ctx.db.patch(newBoardMember._id, {
-				group,
-				positionEmail,
-				position,
-				rank: currentBoardMember.rank,
-			});
+			await updateMember(
+				ctx,
+				newBoardMember._id,
+				{ ...assignment, termStartsOn: start, termEndsOn: term },
+				caller._id,
+			);
 		}
 	},
 });
 
-/**
- * Deletes an internal member record.
- *
- * @param {Id<"internals">} id - The id of the internal record to delete.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the internal record is deleted successfully.
- */
+export const vacateEndedTerms = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const ended = await ctx.db
+			.query("internals")
+			.withIndex("by_termEndsOn", (q) =>
+				q.gt("termEndsOn", "").lte("termEndsOn", getOsloDay(Date.now())),
+			)
+			.take(MAX_ENDED_TERMS);
+		const ranked = await Promise.all(
+			ended.map(async (member) => ({
+				member,
+				rank: (await loadHeldPosition(ctx, member)).rank ?? UNRANKED,
+			})),
+		);
+		ranked.sort((a, b) => b.rank - a.rank);
+		for (const { member } of ranked) {
+			await vacate(ctx, member);
+			if (!(await isLastSuperAdmin(ctx, member.userId)))
+				await assignAccessRole(ctx, member.userId, "internal", undefined);
+		}
+		return null;
+	},
+});
+
 export const removeInternal = mutation({
 	args: {
 		id: v.id("internals"),
 	},
+	returns: deletionReceipt,
 	handler: async (ctx, { id }) => {
 		const caller = await requireRole(ctx, adminRoles);
 
@@ -102,29 +154,25 @@ export const removeInternal = mutation({
 
 		await requireRightToManageRole(ctx, internalToRemove.userId);
 
-		await ctx.db.delete(id);
-		await revokeAccessRole(ctx, internalToRemove.userId);
-		await startOffboarding(ctx, internalToRemove, await ctx.db.get(internalToRemove.userId));
+		const accessRight = await findRevocableAccessRight(ctx, internalToRemove.userId);
+		return await softDelete(ctx, {
+			kind: "internalMember",
+			actor: caller._id,
+			rows: { internals: [internalToRemove], accessRights: accessRight ? [accessRight] : [] },
+		});
 	},
 });
 
-/**
- * Updates the group on an internal member record.
- *
- * @param {Id<"internals">} id - The id of the internal record to update.
- * @param {string} group - The updated internal group name.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the internal record is updated successfully.
- */
 export const updateInternal = mutation({
 	args: {
 		id: v.id("internals"),
 		group: v.string(),
 	},
 	handler: async (ctx, { id, group }) => {
-		await requireRole(ctx, adminRoles);
+		const caller = await requireRole(ctx, adminRoles);
+		const member = await ctx.db.get(id);
+		if (!member) throw new ConvexError(`Fant ikke det interne medlemmet med ID: ${id}.`);
 
-		await ctx.db.patch(id, { group });
+		await updateMember(ctx, id, await chooseGroup(ctx, group, member), caller._id);
 	},
 });

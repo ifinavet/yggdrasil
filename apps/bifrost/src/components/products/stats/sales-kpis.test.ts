@@ -1,6 +1,6 @@
 import type { SalesOverview, SalesTotals } from "@workspace/shared/products";
 import { describe, expect, it } from "vitest";
-import { comparisonSuffix, guessedWarning, salesKpis } from "./sales-kpis";
+import { buildSalesKpis, formatComparisonSuffix, formatGuessWarning } from "./sales-kpis";
 
 const normalize = (text: string) => text.replace(/\s/g, " ");
 
@@ -15,7 +15,7 @@ const totals: SalesTotals = {
 	averageJobListingPriceOre: 452_000,
 };
 
-function overview(patch: Partial<SalesOverview> = {}): SalesOverview {
+function createSalesOverview(patch: Partial<SalesOverview> = {}): SalesOverview {
 	return {
 		totals,
 		previous: {
@@ -30,23 +30,25 @@ function overview(patch: Partial<SalesOverview> = {}): SalesOverview {
 	};
 }
 
-describe("comparisonSuffix", () => {
+describe("formatComparisonSuffix", () => {
 	it("describes the whole window when all semesters are selected", () => {
-		expect(comparisonSuffix(overview(), true)).toBe("siste fem år");
+		expect(formatComparisonSuffix(createSalesOverview(), true)).toBe("siste fem år");
 	});
 
 	it("says there is nothing to compare with when last year has no sales", () => {
-		expect(comparisonSuffix(overview({ comparedWith: null }), false)).toBe("ingen sammenligning");
+		expect(formatComparisonSuffix(createSalesOverview({ comparedWith: null }), false)).toBe(
+			"ingen sammenligning",
+		);
 	});
 
 	it("compares to the whole semester last year", () => {
-		expect(comparisonSuffix(overview(), false)).toBe("mot høst 2025");
+		expect(formatComparisonSuffix(createSalesOverview(), false)).toBe("mot høst 2025");
 	});
 });
 
-describe("salesKpis", () => {
+describe("buildSalesKpis", () => {
 	it("builds the five KPIs for a single semester", () => {
-		const kpis = salesKpis(overview(), false);
+		const kpis = buildSalesKpis(createSalesOverview(), false);
 
 		expect(kpis.map((kpi) => kpi.label)).toEqual([
 			"Inntekt eks. mva.",
@@ -68,7 +70,7 @@ describe("salesKpis", () => {
 	});
 
 	it("counts repeat buyers across the window when all semesters are selected", () => {
-		const kpis = salesKpis(overview({ previous: null, comparedWith: null }), true);
+		const kpis = buildSalesKpis(createSalesOverview({ previous: null, comparedWith: null }), true);
 
 		expect(kpis[0]?.change).toBeNull();
 		expect(kpis[0]?.suffix).toBe("siste fem år");
@@ -82,8 +84,8 @@ describe("salesKpis", () => {
 			averageJobListingPriceOre: null,
 			payingCompanies: 0,
 		};
-		const kpis = salesKpis(
-			overview({ totals: empty, previous: null, returningCompanies: 0 }),
+		const kpis = buildSalesKpis(
+			createSalesOverview({ totals: empty, previous: null, returningCompanies: 0 }),
 			false,
 		);
 
@@ -93,13 +95,13 @@ describe("salesKpis", () => {
 	});
 });
 
-describe("guessedWarning", () => {
+describe("formatGuessWarning", () => {
 	it("is hidden when no event has a guessed product", () => {
-		expect(guessedWarning(0, 20, "Høst 2026")).toBeNull();
+		expect(formatGuessWarning(0, 20, "Høst 2026")).toBeNull();
 	});
 
 	it("names the share of guessed events in the scope", () => {
-		expect(guessedWarning(2, 20, "Høst 2026")).toBe(
+		expect(formatGuessWarning(2, 20, "Høst 2026")).toBe(
 			"2 av 20 arrangementer i høst 2026 har et gjettet produkt, så tallene kan være feil.",
 		);
 	});

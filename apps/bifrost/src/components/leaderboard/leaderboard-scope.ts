@@ -1,21 +1,21 @@
+import { formatSemesterLabel } from "@workspace/shared/products";
 import {
+	formatSemesterValue,
 	type SemesterOption,
-	semesterLabel,
-	semesterValue,
-} from "@/components/engagement/engagement-format";
+} from "@/components/insight/common/engagement-format";
 
 export const LIFETIME = "totalt";
 
 export type LeaderboardScope = SemesterOption | typeof LIFETIME;
 
-export function scopeValue(scope: LeaderboardScope) {
-	return scope === LIFETIME ? LIFETIME : semesterValue(scope);
+export function formatScopeValue(scope: LeaderboardScope) {
+	return scope === LIFETIME ? LIFETIME : formatSemesterValue(scope);
 }
 
-export function scopeLabel(scope: LeaderboardScope) {
-	return scope === LIFETIME ? "Gjennom tidene" : semesterLabel(scope);
+export function formatScopeLabel(scope: LeaderboardScope) {
+	return scope === LIFETIME ? "Gjennom tidene" : formatSemesterLabel(scope);
 }
 
-export function scopeArgs(scope: LeaderboardScope) {
+export function buildScopeArgs(scope: LeaderboardScope) {
 	return scope === LIFETIME ? {} : { semester: scope };
 }

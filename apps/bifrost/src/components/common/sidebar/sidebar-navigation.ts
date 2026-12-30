@@ -10,6 +10,8 @@ import {
 	FileIcon,
 	GitForkIcon,
 	type LucideIcon,
+	MessageCircleQuestionIcon,
+	PresentationIcon,
 	ReceiptIcon,
 	TrendingUpIcon,
 	TrophyIcon,
@@ -56,9 +58,20 @@ export const sidebarNavigation = {
 					path: "/leaderboard",
 				},
 				{
-					title: "Resurser",
+					title: "Organisasjon",
+					icon: GitForkIcon,
+					path: "/organization",
+				},
+				{
+					title: "Ressurser",
 					icon: BookOpenIcon,
 					path: "/resources",
+				},
+				{
+					title: "Spør Navet",
+					icon: MessageCircleQuestionIcon,
+					path: "/assistant",
+					feature: "assistant",
 				},
 			],
 		},
@@ -83,11 +96,6 @@ export const sidebarNavigation = {
 					title: "Studenter",
 					icon: UsersIcon,
 					path: "/students",
-				},
-				{
-					title: "Organisasjon",
-					icon: GitForkIcon,
-					path: "/organization",
 				},
 			],
 		},
@@ -120,6 +128,11 @@ export const sidebarNavigation = {
 					path: "/semesterplan",
 				},
 				{
+					title: "Møter",
+					icon: PresentationIcon,
+					path: "/meetings",
+				},
+				{
 					title: "Mat",
 					icon: UtensilsIcon,
 					path: "/food",
@@ -137,7 +150,7 @@ export const sidebarNavigation = {
 
 export type SidebarGroupKey = keyof typeof sidebarNavigation;
 
-export function visibleSections(
+export function listVisibleSections(
 	group: SidebarGroupKey,
 	enabled: Record<GatedFeature, boolean>,
 ): SidebarSection[] {

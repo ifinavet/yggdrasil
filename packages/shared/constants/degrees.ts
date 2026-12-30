@@ -27,10 +27,10 @@ export const NEXT_DEGREE: Partial<Record<Degree, Degree>> = {
 
 type DegreeKey = keyof typeof DEGREES;
 
-export const degreeKey = (name: (typeof DEGREE_TYPES)[number]) =>
+export const findDegreeKey = (name: (typeof DEGREE_TYPES)[number]) =>
 	(Object.keys(DEGREES) as DegreeKey[]).find((key) => DEGREES[key] === name) as DegreeKey;
 
-export const degreeName = (key: string) => DEGREES[key as DegreeKey] ?? key;
+export const getDegreeName = (key: string) => DEGREES[key as DegreeKey] ?? key;
 
 export const STUDY_YEARS = Array.from(
 	new Set(

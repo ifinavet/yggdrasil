@@ -1,35 +1,33 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	DAY_IN_MS,
 	type EventOverrides,
-	emailsWithStatus,
+	getRegistrationStatus,
 	HOUR_IN_MS,
 	insertEvent,
 	insertRegistration,
 	insertUser,
-	scheduledRecipientsOf,
+	listRegistrationLog,
+	listScheduledRecipients,
+	listStatusEmails,
 	setup,
-	statusOf,
 	type TestBackend,
 } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
-const waitlistMutations = internal.events.waitlist.mutations;
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ["Date"], now: new Date().setHours(12, 0, 0, 0) });
+});
 
-async function registrationLogFor(t: TestBackend, eventId: Id<"events">) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("registrationLog")
-			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
-			.collect(),
-	);
-}
+afterEach(() => vi.useRealTimers());
+
+const waitlistMutations = internal.events.waitlist.mutations;
 
 const ANSWER_TIME_LIMIT_IN_MS = 24 * HOUR_IN_MS;
 const EXPIRED_OFFER_AGE_IN_MS = ANSWER_TIME_LIMIT_IN_MS + HOUR_IN_MS;
 
-const EVENTS_OUTSIDE_THE_CRONS_REACH: {
+const SKIPPED_EVENTS: {
 	reason: string;
 	overridesAt: (now: number) => EventOverrides;
 }[] = [
@@ -42,46 +40,56 @@ const EVENTS_OUTSIDE_THE_CRONS_REACH: {
 		}),
 	},
 	{
-		reason: "started more than an hour ago",
-		overridesAt: (now) => ({ eventStart: now - 2 * HOUR_IN_MS }),
+		reason: "has started",
+		overridesAt: (now) => ({ eventStart: now - 1 }),
 	},
 	{
 		reason: "has not opened registration yet",
 		overridesAt: (now) => ({ registrationOpens: now + DAY_IN_MS }),
 	},
+];
+
+const EXPIRING_EVENTS: typeof SKIPPED_EVENTS = [
+	{ reason: "has no external url field", overridesAt: () => ({ externalUrl: undefined }) },
 	{
-		reason: "opened registration more than a month ago",
+		reason: "opened registration 40 days ago",
 		overridesAt: (now) => ({ registrationOpens: now - 40 * DAY_IN_MS }),
 	},
+	{
+		reason: "opened registration a year ago and starts in half a year",
+		overridesAt: (now) => ({
+			registrationOpens: now - 365 * DAY_IN_MS,
+			eventStart: now + 180 * DAY_IN_MS,
+		}),
+	},
+	{
+		reason: "starts in a minute",
+		overridesAt: (now) => ({ eventStart: now + 60_000 }),
+	},
 ];
+
+async function insertExpiredQueue(t: TestBackend, eventId: Id<"events">, now: number) {
+	const expired = await insertUser(t, "utlopt@example.com");
+	const waiting = await insertUser(t, "venter@example.com");
+	const [expiredId, waitingId] = await Promise.all([
+		insertRegistration(t, eventId, expired._id, "pending", now - EXPIRED_OFFER_AGE_IN_MS),
+		insertRegistration(t, eventId, waiting._id, "waitlist", now - 10 * HOUR_IN_MS),
+	]);
+	return { expiredId, waitingId };
+}
 
 describe("checkPendingRegistrations", () => {
 	it("moves an expired offer to the back and offers the seat to the next in line", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		const expiredId = await insertRegistration(
-			t,
-			eventId,
-			expiredUser._id,
-			"pending",
-			now - EXPIRED_OFFER_AGE_IN_MS,
-		);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(
-			t,
-			eventId,
-			waitingUser._id,
-			"waitlist",
-			now - 10 * HOUR_IN_MS,
-		);
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await statusOf(t, waitingId)).toBe("pending");
-		expect(await statusOf(t, expiredId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"venter@example.com",
 		]);
 	});
@@ -101,8 +109,8 @@ describe("checkPendingRegistrations", () => {
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await statusOf(t, expiredId)).toBe("pending");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([
+		expect(await getRegistrationStatus(t, expiredId)).toBe("pending");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"eneste@example.com",
 		]);
 	});
@@ -124,12 +132,12 @@ describe("checkPendingRegistrations", () => {
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await statusOf(t, offeredId)).toBe("pending");
-		expect(await statusOf(t, waitingId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([]);
+		expect(await getRegistrationStatus(t, offeredId)).toBe("pending");
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
 	});
 
-	it.each(EVENTS_OUTSIDE_THE_CRONS_REACH)(
+	it.each(SKIPPED_EVENTS)(
 		"leaves an expired offer alone when the event $reason",
 		async ({ overridesAt }) => {
 			const { t, companyId } = await setup();
@@ -146,9 +154,45 @@ describe("checkPendingRegistrations", () => {
 
 			await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-			expect(await statusOf(t, expiredId)).toBe("pending");
+			expect(await getRegistrationStatus(t, expiredId)).toBe("pending");
 		},
 	);
+
+	it.each(EXPIRING_EVENTS)(
+		"passes an expired offer on when the event $reason",
+		async ({ overridesAt }) => {
+			const { t, companyId } = await setup();
+			const now = Date.now();
+			const eventId = await insertEvent(t, companyId, {
+				participationLimit: 1,
+				...overridesAt(now),
+			});
+			const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
+
+			await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+
+			expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+			expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		},
+	);
+
+	it("reaches an expired offer behind 200 other open events", async () => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		const now = Date.now();
+		await Promise.all(Array.from({ length: 200 }, () => insertEvent(t, companyId)));
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 1,
+			eventStart: now + 30 * DAY_IN_MS,
+		});
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
+
+		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+	});
 
 	it("offers every seat freed by offers expiring in the same run", async () => {
 		const { t, companyId } = await setup();
@@ -179,13 +223,13 @@ describe("checkPendingRegistrations", () => {
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await emailsWithStatus(t, eventId, "pending")).toEqual([
+		expect(await listStatusEmails(t, eventId, "pending")).toEqual([
 			"venter-1@example.com",
 			"venter-2@example.com",
 		]);
-		expect(await statusOf(t, firstExpiredId)).toBe("waitlist");
-		expect(await statusOf(t, secondExpiredId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([
+		expect(await getRegistrationStatus(t, firstExpiredId)).toBe("waitlist");
+		expect(await getRegistrationStatus(t, secondExpiredId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"venter-1@example.com",
 			"venter-2@example.com",
 		]);
@@ -217,11 +261,23 @@ describe("checkPendingRegistrations", () => {
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await statusOf(t, departedId)).toBeNull();
-		expect(await statusOf(t, waitingId)).toBe("pending");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([
+		expect(await getRegistrationStatus(t, departedId)).toBeNull();
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"venter@example.com",
 		]);
+	});
+
+	it("offers no seat once the event has started", async () => {
+		const { t, companyId } = await setup();
+		const now = Date.now();
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1, eventStart: now });
+		const { waitingId } = await insertExpiredQueue(t, eventId, now);
+
+		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
 	});
 
 	it("does not offer a seat past the participation limit", async () => {
@@ -230,38 +286,23 @@ describe("checkPendingRegistrations", () => {
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		const seatedUser = await insertUser(t, "sitter@example.com");
 		await insertRegistration(t, eventId, seatedUser._id, "registered", now);
-		const expiredUser = await insertUser(t, "utlopt@example.com");
-		const expiredId = await insertRegistration(
-			t,
-			eventId,
-			expiredUser._id,
-			"pending",
-			now - EXPIRED_OFFER_AGE_IN_MS,
-		);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(
-			t,
-			eventId,
-			waitingUser._id,
-			"waitlist",
-			now - 10 * HOUR_IN_MS,
-		);
+		const { expiredId, waitingId } = await insertExpiredQueue(t, eventId, now);
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		expect(await statusOf(t, expiredId)).toBe("waitlist");
-		expect(await statusOf(t, waitingId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendAvailableSeatEmail")).toEqual([]);
+		expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([]);
 	});
 });
 
-describe("clearWaitlistAndPending", () => {
+describe("clearUnseatedRegistrations", () => {
 	it("clears everyone who is not seated and tells them the seats are free for all", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 10,
-			eventStart: now,
+			eventStart: now + HOUR_IN_MS,
 		});
 		const seatedUser = await insertUser(t, "sitter@example.com");
 		const seatedId = await insertRegistration(t, eventId, seatedUser._id, "registered", now);
@@ -270,66 +311,61 @@ describe("clearWaitlistAndPending", () => {
 		const waitingUser = await insertUser(t, "venter@example.com");
 		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 2);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
-		expect(await statusOf(t, seatedId)).toBe("registered");
-		expect(await statusOf(t, offeredId)).toBeNull();
-		expect(await statusOf(t, waitingId)).toBeNull();
-		expect((await scheduledRecipientsOf(t, "sendFreeForAll")).sort()).toEqual([
+		expect(await getRegistrationStatus(t, seatedId)).toBe("registered");
+		expect(await getRegistrationStatus(t, offeredId)).toBeNull();
+		expect(await getRegistrationStatus(t, waitingId)).toBeNull();
+		expect((await listScheduledRecipients(t, "sendOpenSeatEmail")).sort()).toEqual([
 			"tilbudt@example.com",
 			"venter@example.com",
 		]);
 	});
 
-	it("keeps the waitlist when the event is already full", async () => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, {
-			participationLimit: 1,
-			eventStart: now,
-		});
-		const seatedUser = await insertUser(t, "sitter@example.com");
-		await insertRegistration(t, eventId, seatedUser._id, "registered", now);
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
+	it.each([
+		{ when: "the event started earlier the same day", startOffset: -HOUR_IN_MS, seated: 0 },
+		{ when: "the event starts at that moment", startOffset: 0, seated: 0 },
+		{ when: "the event is already full", startOffset: HOUR_IN_MS, seated: 1 },
+		{ when: "more people have a seat than the event allows", startOffset: HOUR_IN_MS, seated: 2 },
+		{ when: "the event is on another day", startOffset: DAY_IN_MS, seated: 0 },
+	])(
+		"keeps the waitlist and emails nobody when $when",
+		async ({ startOffset: startsIn, seated }) => {
+			const { t, companyId } = await setup();
+			const now = Date.now();
+			const eventId = await insertEvent(t, companyId, {
+				participationLimit: 1,
+				eventStart: now + startsIn,
+			});
+			for (let seat = 0; seat < seated; seat++) {
+				const user = await insertUser(t, `sitter${seat}@example.com`);
+				await insertRegistration(t, eventId, user._id, "registered", now);
+			}
+			const waitingUser = await insertUser(t, "venter@example.com");
+			const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 1);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+			await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
-		expect(await statusOf(t, waitingId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendFreeForAll")).toEqual([]);
-	});
-
-	it("leaves an event on another day alone", async () => {
-		const { t, companyId } = await setup();
-		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, {
-			participationLimit: 10,
-			eventStart: now + DAY_IN_MS,
-		});
-		const waitingUser = await insertUser(t, "venter@example.com");
-		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now);
-
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
-
-		expect(await statusOf(t, waitingId)).toBe("waitlist");
-		expect(await scheduledRecipientsOf(t, "sendFreeForAll")).toEqual([]);
-	});
+			expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+			expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual([]);
+		},
+	);
 
 	it("drops a registration whose user is gone without emailing anyone", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 10,
-			eventStart: now,
+			eventStart: now + HOUR_IN_MS,
 		});
 		const departedUser = await insertUser(t, "slettet@example.com");
 		const departedId = await insertRegistration(t, eventId, departedUser._id, "waitlist", now);
 		await t.run((ctx) => ctx.db.delete(departedUser._id));
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
-		expect(await statusOf(t, departedId)).toBeNull();
-		expect(await scheduledRecipientsOf(t, "sendFreeForAll")).toEqual([]);
+		expect(await getRegistrationStatus(t, departedId)).toBeNull();
+		expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual([]);
 	});
 
 	it("clears an unpublished event too", async () => {
@@ -337,15 +373,15 @@ describe("clearWaitlistAndPending", () => {
 		const now = Date.now();
 		const eventId = await insertEvent(t, companyId, {
 			participationLimit: 10,
-			eventStart: now,
+			eventStart: now + HOUR_IN_MS,
 			published: false,
 		});
 		const waitingUser = await insertUser(t, "venter@example.com");
 		const waitingId = await insertRegistration(t, eventId, waitingUser._id, "waitlist", now);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
-		expect(await statusOf(t, waitingId)).toBeNull();
+		expect(await getRegistrationStatus(t, waitingId)).toBeNull();
 	});
 });
 
@@ -359,7 +395,7 @@ describe("engagement logging", () => {
 
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
@@ -374,14 +410,17 @@ describe("engagement logging", () => {
 	it("logs a cleared change for a waitlisted registrant whose user no longer exists", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { participationLimit: 10, eventStart: now });
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 10,
+			eventStart: now + HOUR_IN_MS,
+		});
 		const departedUser = await insertUser(t, "logg-slettet@example.com");
 		await insertRegistration(t, eventId, departedUser._id, "waitlist", now);
 		await t.run((ctx) => ctx.db.delete(departedUser._id));
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual([
 			expect.objectContaining({
 				userId: departedUser._id,
@@ -394,15 +433,18 @@ describe("engagement logging", () => {
 	it("logs a cleared change for every waitlisted and pending registration removed", async () => {
 		const { t, companyId } = await setup();
 		const now = Date.now();
-		const eventId = await insertEvent(t, companyId, { participationLimit: 10, eventStart: now });
+		const eventId = await insertEvent(t, companyId, {
+			participationLimit: 10,
+			eventStart: now + HOUR_IN_MS,
+		});
 		const offeredUser = await insertUser(t, "logg-tilbudt@example.com");
 		await insertRegistration(t, eventId, offeredUser._id, "pending", now + 1);
 		const waitingUser = await insertUser(t, "logg-venter@example.com");
 		await insertRegistration(t, eventId, waitingUser._id, "waitlist", now + 2);
 
-		await t.mutation(waitlistMutations.clearWaitlistAndPending, {});
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
-		const log = await registrationLogFor(t, eventId);
+		const log = await listRegistrationLog(t, eventId);
 		expect(log).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({

@@ -1,0 +1,97 @@
+"use client";
+
+import { useForm, useSelector } from "@tanstack/react-form";
+import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
+import {
+	SPONSOR_BASIS_MAX_LENGTH,
+	sponsorStartSchema,
+} from "@workspace/shared/organization/sponsor-start";
+import { formatDay, toIsoDay } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { Button } from "@workspace/ui/components/button";
+import { Calendar } from "@workspace/ui/components/calendar";
+import { TextareaField } from "@workspace/ui/components/form-fields";
+import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
+import { useMutation } from "convex/react";
+import { parseISO } from "date-fns";
+import { nb } from "date-fns/locale";
+import { CalendarIcon } from "lucide-react";
+import { toast } from "sonner";
+
+const PAST_YEAR_COUNT = 10;
+
+export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"companies"> }>) {
+	const confirmStart = useMutation(api.companies.mutations.confirmSponsorStart);
+	const today = new Date();
+	const form = useForm({
+		defaultValues: { startDate: "", basis: "" },
+		validators: { onSubmit: sponsorStartSchema },
+		onSubmit: async ({ value }) => {
+			try {
+				await confirmStart({ companyId, ...value });
+				toast.success("Startdatoen er bekreftet.");
+			} catch (error) {
+				toast.error(getConvexErrorMessage(error, "Kunne ikke bekrefte startdatoen."));
+			}
+		},
+	});
+
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+
+	return (
+		<Popover>
+			<PopoverTrigger asChild>
+				<Button size="sm" variant="outline">
+					<CalendarIcon className="text-muted-foreground" />
+					Velg startdato
+				</Button>
+			</PopoverTrigger>
+			<PopoverContent className="w-auto p-0" align="start">
+				<form
+					noValidate
+					onSubmit={(event) => {
+						event.preventDefault();
+						void form.handleSubmit();
+					}}
+				>
+					<form.Field name="startDate">
+						{(field) => (
+							<Calendar
+								mode="single"
+								ISOWeek
+								locale={nb}
+								captionLayout="dropdown"
+								startMonth={new Date(today.getFullYear() - PAST_YEAR_COUNT, 0)}
+								endMonth={today}
+								selected={field.state.value ? parseISO(field.state.value) : undefined}
+								onSelect={(date) => field.handleChange(date ? toIsoDay(date) : "")}
+								disabled={{ after: today }}
+							/>
+						)}
+					</form.Field>
+					<div className="grid w-0 min-w-full gap-3 border-t p-3">
+						<form.Field name="basis">
+							{(field) => (
+								<TextareaField
+									field={field}
+									label="Grunnlag"
+									rows={2}
+									maxLength={SPONSOR_BASIS_MAX_LENGTH}
+									placeholder="Avtale signert 12.08.2026"
+								/>
+							)}
+						</form.Field>
+						<form.Subscribe selector={({ values }) => values.startDate}>
+							{(startDate) => (
+								<Button type="submit" size="sm" disabled={!startDate || isSubmitting}>
+									{startDate ? `Bekreft ${formatDay(startDate, "dayMonthYear")}` : "Velg en dag"}
+								</Button>
+							)}
+						</form.Subscribe>
+					</div>
+				</form>
+			</PopoverContent>
+		</Popover>
+	);
+}

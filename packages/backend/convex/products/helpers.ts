@@ -1,7 +1,7 @@
 import { productInputSchema, type ValidProductInput } from "@workspace/shared/products";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../functions";
 import type { ProductFieldChange } from "./schema";
 
 export const MAX_PRODUCTS = 100;
@@ -51,6 +51,13 @@ export async function getProductOrThrow(
 	return product;
 }
 
+export async function findProduct(
+	ctx: QueryCtx,
+	row: { productId?: Id<"products"> },
+): Promise<Doc<"products"> | null> {
+	return row.productId ? await ctx.db.get(row.productId) : null;
+}
+
 export async function requireUniqueName(
 	ctx: MutationCtx,
 	name: string,
@@ -65,7 +72,7 @@ export async function requireUniqueName(
 	}
 }
 
-export async function nextSortOrder(ctx: MutationCtx): Promise<number> {
+export async function getNextSortOrder(ctx: MutationCtx): Promise<number> {
 	const last = await ctx.db.query("products").withIndex("by_sortOrder").order("desc").first();
 	return last ? last.sortOrder + 1 : 0;
 }

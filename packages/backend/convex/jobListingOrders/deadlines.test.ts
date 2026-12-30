@@ -1,10 +1,10 @@
 import {
+	buildOrderListingSchema,
 	JOB_LISTING_ORDER_DEFAULTS,
-	orderListingSchema,
 } from "@workspace/shared/job-listing-orders";
-import { jobListingLatestDeadline, osloDateTimeToEpoch } from "@workspace/shared/time";
+import { convertOsloDateTime, getLatestListingDeadline } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asUser, grantRole, insertUser, setup } from "../../test/fixtures";
+import { asUser, grantRole, HOUR_IN_MS, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 const listing = {
@@ -22,15 +22,15 @@ describe("order deadlines", () => {
 		["2026-08-31", "2027-02-28", "2027-03-01"],
 		["2027-08-31", "2028-02-29", "2028-03-01"],
 		["2026-09-30", "2027-03-30", "2027-03-31"],
-	])("accepts the full sixth-month day from %s", (today, latest, tooLate) => {
-		const schema = orderListingSchema(JOB_LISTING_ORDER_DEFAULTS, today);
+	])("accepts the full sixth-month day from %s", (today, latest, lateDeadline) => {
+		const schema = buildOrderListingSchema(JOB_LISTING_ORDER_DEFAULTS, today);
 		expect(schema.safeParse({ ...listing, deadline: today }).success).toBe(true);
 		expect(schema.safeParse({ ...listing, deadline: latest }).success).toBe(true);
-		expect(schema.safeParse({ ...listing, deadline: tooLate }).success).toBe(false);
+		expect(schema.safeParse({ ...listing, deadline: lateDeadline }).success).toBe(false);
 		expect(schema.safeParse({ ...listing, deadline: "2026-02-30" }).success).toBe(false);
 		expect(schema.safeParse({ ...listing, deadline: "2026-01-01" }).success).toBe(false);
-		expect(jobListingLatestDeadline(osloDateTimeToEpoch(today, "12:00"))).toBe(
-			osloDateTimeToEpoch(latest, "23:59") + 59_999,
+		expect(getLatestListingDeadline(convertOsloDateTime(today, "12:00"))).toBe(
+			convertOsloDateTime(latest, "23:59") + 59_999,
 		);
 	});
 
@@ -42,8 +42,8 @@ describe("order deadlines", () => {
 		["2026-09-30", true],
 	])("checks deadline %s again before approval", async (deadline, allowed) => {
 		vi.useFakeTimers();
-		const now = osloDateTimeToEpoch("2026-09-30", "12:00");
-		vi.setSystemTime(now);
+		const now = convertOsloDateTime("2026-09-30", "12:00");
+		vi.setSystemTime(now - HOUR_IN_MS);
 		const { t, companyId } = await setup();
 		const admin = await insertUser(t, "admin@example.test");
 		await grantRole(t, admin._id, "admin");
@@ -77,6 +77,7 @@ describe("order deadlines", () => {
 			});
 			return id;
 		});
+		vi.setSystemTime(now);
 		const approval = asUser(t, admin).mutation(api.jobListingOrders.admin.approve, { orderId });
 		if (allowed) await approval;
 		else await expect(approval).rejects.toThrow();

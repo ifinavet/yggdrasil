@@ -1,13 +1,10 @@
 import { vi } from "vitest";
 
-// Fakes brreg for tests by stubbing the global fetch. Call
-// vi.unstubAllGlobals() after each test.
-
 type Unit = Record<string, unknown>;
 
 export const VALID_ORG_NUMBER = "982463718";
 
-export function brregUnit(overrides: Unit = {}): Unit {
+export function buildBrregUnit(overrides: Unit = {}): Unit {
 	return {
 		organisasjonsnummer: VALID_ORG_NUMBER,
 		navn: "FJORDKODE AS",
@@ -35,25 +32,27 @@ export type RegistryStubs = {
 	brregDown?: boolean;
 };
 
-function json(status: number, body: unknown): Response {
+function buildJsonResponse(status: number, body: unknown): Response {
 	return new Response(JSON.stringify(body), {
 		status,
 		headers: { "content-type": "application/json" },
 	});
 }
 
-function brregResponse(
+function buildBrregResponse(
 	url: string,
 	{ unit, unitStatus, searchHits, brregDown }: Required<RegistryStubs>,
 ): Response {
 	if (brregDown) throw new TypeError("fetch failed");
-	if (!url.includes("?")) return json(unitStatus, unit);
-	return json(200, searchHits.length ? { _embedded: { enheter: searchHits } } : { page: {} });
+	if (!url.includes("?")) return buildJsonResponse(unitStatus, unit);
+	return buildJsonResponse(
+		200,
+		searchHits.length ? { _embedded: { enheter: searchHits } } : { page: {} },
+	);
 }
 
-/** Replaces fetch with fake brreg answers, and returns the URLs that were called. */
 export function stubRegistries({
-	unit = brregUnit(),
+	unit = buildBrregUnit(),
 	unitStatus = 200,
 	searchHits = [],
 	brregDown = false,
@@ -68,7 +67,7 @@ export function stubRegistries({
 
 			if (url.startsWith("https://data.brreg.no/")) {
 				return await Promise.resolve(
-					brregResponse(url, { unit, unitStatus, searchHits, brregDown }),
+					buildBrregResponse(url, { unit, unitStatus, searchHits, brregDown }),
 				);
 			}
 			throw new Error(`Unexpected fetch in test: ${url}`);

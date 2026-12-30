@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
+	buildConfirmationFields,
 	CONFIRMATION_TTL_MS,
-	confirmationFields,
-	confirmationState,
-	validEmailToken,
+	getConfirmationState,
+	isValidEmailToken,
 } from "./emailConfirmation";
 import { generateLinkToken } from "./tokens";
 
 describe("email confirmation", () => {
 	it("stores a hash and expires confirmations after 24 hours", async () => {
 		const token = generateLinkToken();
-		expect(validEmailToken(token)).toBe(true);
-		const fields = await confirmationFields(token, 1000);
+		expect(isValidEmailToken(token)).toBe(true);
+		const fields = await buildConfirmationFields(token, 1000);
 		expect(fields.tokenHash).not.toBe(token);
-		expect(confirmationState(fields, 1000 + CONFIRMATION_TTL_MS - 1)).toBe("valid");
-		expect(confirmationState(fields, 1000 + CONFIRMATION_TTL_MS)).toBe("expired");
-		expect(confirmationState(null, 1000)).toBe("invalid");
+		expect(getConfirmationState(fields, 1000 + CONFIRMATION_TTL_MS - 1)).toBe("valid");
+		expect(getConfirmationState(fields, 1000 + CONFIRMATION_TTL_MS)).toBe("expired");
+		expect(getConfirmationState(null, 1000)).toBe("invalid");
 	});
 	it("rejects malformed tokens", () => {
-		expect(validEmailToken("")).toBe(false);
-		expect(validEmailToken("!".repeat(43))).toBe(false);
+		expect(isValidEmailToken("")).toBe(false);
+		expect(isValidEmailToken("!".repeat(43))).toBe(false);
 	});
 });

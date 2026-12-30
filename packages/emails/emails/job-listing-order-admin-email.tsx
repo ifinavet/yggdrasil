@@ -1,5 +1,5 @@
 import { Text } from "react-email";
-import { OrderButton, OrderLayout, OrderSummary } from "../components/order-layout.js";
+import { EmailButton, EmailLayout, SummaryTable } from "../components/email-layout.js";
 
 export default function JobListingOrderAdminEmail({
 	companyName,
@@ -17,9 +17,9 @@ export default function JobListingOrderAdminEmail({
 	reviewUrl: string;
 }>) {
 	return (
-		<OrderLayout preview={`Ny bestilling fra ${companyName}`}>
+		<EmailLayout preview={`Ny bestilling fra ${companyName}`}>
 			<Text>{`${companyName} har bestilt stillingsannonser.`}</Text>
-			<OrderSummary
+			<SummaryTable
 				rows={[
 					["Referanse", reference],
 					["Antall annonser", String(quantity)],
@@ -27,8 +27,8 @@ export default function JobListingOrderAdminEmail({
 					["Endring i bedriftsinfo", updateRequested ? "Ja" : "Nei"],
 				]}
 			/>
-			<OrderButton href={reviewUrl}>Gå gjennom bestillingen</OrderButton>
-		</OrderLayout>
+			<EmailButton href={reviewUrl}>Gå gjennom bestillingen</EmailButton>
+		</EmailLayout>
 	);
 }
 

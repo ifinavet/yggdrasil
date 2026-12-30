@@ -1,7 +1,7 @@
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { splitPlanningEmail } from "@workspace/shared/events/planning-email";
 import { Text } from "react-email";
-import { OrderButton, OrderLayout } from "../components/order-layout.js";
+import { EmailButton, EmailLayout } from "../components/email-layout.js";
 
 export default function EventPlanningEmail({
 	subject,
@@ -11,12 +11,12 @@ export default function EventPlanningEmail({
 }: Readonly<{ subject: string; text: string; url: string; confirmation: boolean }>) {
 	const { body, signature } = splitPlanningEmail(text);
 	return (
-		<OrderLayout preview={subject} contactEmail={COMPANY_CONTACT_EMAIL} showSignature={false}>
+		<EmailLayout preview={subject} contactEmail={COMPANY_CONTACT_EMAIL} showSignature={false}>
 			<Text style={{ whiteSpace: "pre-line", lineHeight: "1.7" }}>{body}</Text>
-			<OrderButton href={url}>
+			<EmailButton href={url}>
 				{confirmation ? "Bekreft opplysningene" : "Planlegg bedriftspresentasjon"}
-			</OrderButton>
+			</EmailButton>
 			{signature && <Text style={{ whiteSpace: "pre-line", lineHeight: "1.7" }}>{signature}</Text>}
-		</OrderLayout>
+		</EmailLayout>
 	);
 }

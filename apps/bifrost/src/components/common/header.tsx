@@ -1,7 +1,7 @@
 "use client";
 
-import { SidebarTrigger } from "@workspace/ui/components//sidebar";
 import { Separator } from "@workspace/ui/components/separator";
+import { SidebarTrigger } from "@workspace/ui/components/sidebar";
 import ThemeSwitcher from "@workspace/ui/components/theme-switcher";
 
 export default function Header() {
@@ -11,7 +11,7 @@ export default function Header() {
 				<SidebarTrigger className="-ml-1" />
 				<ThemeSwitcher />
 				<Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-				<h1 className="font-medium text-base">Bifrost</h1>
+				<h1 className="text-base font-medium">Bifrost</h1>
 			</div>
 		</header>
 	);

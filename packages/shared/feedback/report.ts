@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { fromBase64, toVariableName } from "../utils";
+import { sum } from "../utils/list";
 
 export const reportAccessDeniedMessage = "Du må være intern for å se rapporten.";
 
@@ -25,6 +27,27 @@ export interface ReportTextAnswer {
 }
 export type RegistrantStatistics = Record<string, Record<string, Record<string, number>>>;
 
+export function calculateRegistrantTotals(registrants: RegistrantStatistics) {
+	const programCounts = new Map<string, number>();
+	const degreeTotals = Object.entries(registrants).map(([name, programs]) => {
+		const degree = name.toLowerCase();
+		let num = 0;
+		for (const [program, years] of Object.entries(programs)) {
+			const count = sum(Object.values(years));
+			num += count;
+			programCounts.set(program, (programCounts.get(program) ?? 0) + count);
+		}
+		return { degree, num, fill: `var(--color-${degree})` };
+	});
+	const programTotals = [...programCounts]
+		.map(([encodedProgram, num]) => {
+			const program = toVariableName(fromBase64(encodedProgram));
+			return { program, num, fill: `var(--color-${program})` };
+		})
+		.sort((a, b) => b.num - a.num);
+	return { degreeTotals, programTotals };
+}
+
 export interface FeedbackReport {
 	registrants?: RegistrantStatistics;
 	eventTitle: string;
@@ -35,7 +58,7 @@ export interface FeedbackReport {
 	questions: ReportQuestion[];
 }
 
-function reportBuckets(field: FeedbackField): ReportBucket[] {
+function buildReportBuckets(field: FeedbackField): ReportBucket[] {
 	if (field.type === "rating")
 		return [5, 4, 3, 2, 1].map((value) => ({
 			value: String(value),
@@ -48,14 +71,13 @@ function reportBuckets(field: FeedbackField): ReportBucket[] {
 			{ value: "nei", label: "Nei", count: 0 },
 		];
 	const buckets = (field.options ?? []).map((value) => ({ value, label: value, count: 0 }));
-	// Empty option labels are rejected by form validation, leaving this value available for custom answers.
 	if (field.type === "options" && field.allowOther)
 		buckets.push({ value: "", label: "Annet", count: 0 });
 	return buckets;
 }
 
 export function createReportQuestions(fields: FeedbackField[]): ReportQuestion[] {
-	return fields.map((field) => ({ ...field, answered: 0, buckets: reportBuckets(field) }));
+	return fields.map((field) => ({ ...field, answered: 0, buckets: buildReportBuckets(field) }));
 }
 
 function addChoiceAnswers(question: ReportQuestion, answer: FeedbackAnswers[string]) {
@@ -73,7 +95,6 @@ function addChoiceAnswers(question: ReportQuestion, answer: FeedbackAnswers[stri
 	return textAnswers;
 }
 
-/** Called once per response while the closed campaign is materialized in bounded batches. */
 export function addResponseToReport(questions: ReportQuestion[], data: FeedbackAnswers) {
 	const textAnswers: { fieldKey: string; text: string }[] = [];
 	for (const question of questions) {
@@ -93,7 +114,7 @@ export function addResponseToReport(questions: ReportQuestion[], data: FeedbackA
 	return textAnswers;
 }
 
-export function highlightTotals(questions: readonly ReportQuestion[]) {
+export function calculateHighlightTotals(questions: readonly ReportQuestion[]) {
 	const satisfaction = questions.find(
 		(question) => question.key === "satisfaction" && question.type === "rating",
 	);
@@ -114,10 +135,12 @@ export function highlightTotals(questions: readonly ReportQuestion[]) {
 	};
 }
 
-export type HighlightTotals = ReturnType<typeof highlightTotals>;
+export type HighlightTotals = ReturnType<typeof calculateHighlightTotals>;
 
-export function reportHighlights(report: FeedbackReport) {
-	const { ratingSum, ratings, wantToWork, employmentAnswers } = highlightTotals(report.questions);
+export function buildReportHighlights(report: FeedbackReport) {
+	const { ratingSum, ratings, wantToWork, employmentAnswers } = calculateHighlightTotals(
+		report.questions,
+	);
 	return {
 		rating: ratings ? ratingSum / ratings : null,
 		employment: employmentAnswers ? wantToWork / employmentAnswers : null,

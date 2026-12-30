@@ -2,24 +2,34 @@ import { getAuthToken } from "@workspace/auth";
 import { auth } from "@workspace/auth/server";
 import { api } from "@workspace/backend/convex/api";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { preloadQuery } from "convex/nextjs";
 import { ConvexError } from "convex/values";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Points from "@/components/profile/points";
 import Registrations from "@/components/profile/registrations";
 import UpdateProfileForm from "@/components/profile/update-profile-form";
+import { appendRedirect } from "@/utils/auth-redirect";
 
 export const metadata: Metadata = {
 	title: "Profil",
 };
 
-export default async function ProfilePage() {
-	const { userId, redirectToSignIn } = await auth();
+export default function ProfilePage() {
+	return (
+		<Suspense fallback={null}>
+			<Profile />
+		</Suspense>
+	);
+}
+
+async function Profile() {
+	const { userId } = await auth();
 	const token = await getAuthToken();
 
-	if (!userId) return redirectToSignIn();
+	if (!userId) return redirect(appendRedirect("/sign-in", "/profile"));
 
 	const preloadStudent = await preloadQuery(
 		api.users.students.queries.getCurrent,
@@ -33,7 +43,7 @@ export default async function ProfilePage() {
 	if (!preloadStudent) {
 		return (
 			<ResponsiveCenterContainer>
-				<Title>Din Profil</Title>
+				<Title>Din profil</Title>
 				<p>Studentprofilen din er ikke klar ennå. Prøv å laste siden på nytt om litt.</p>
 			</ResponsiveCenterContainer>
 		);
@@ -41,26 +51,23 @@ export default async function ProfilePage() {
 
 	return (
 		<ResponsiveCenterContainer>
-			<Title>Din Profil</Title>
-			<div className="grid max-w-full gap-6 align-top lg:grid-cols-2">
+			<Title>Din profil</Title>
+			<div className="grid max-w-full grid-cols-1 gap-6 align-top lg:grid-cols-2">
 				<div>
-					<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl text-primary tracking-tight first:mt-0 dark:text-primary-foreground">
-						Din profil
-					</h2>
 					<Suspense>
 						<UpdateProfileForm preloadedStudent={preloadStudent} className="mt-4" />
 					</Suspense>
 				</div>
 				<div id="prikker" className="row-span-2 scroll-mt-24">
-					<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl text-primary tracking-tight first:mt-0 dark:text-primary-foreground">
+					<Heading size="3xl" underline className="text-primary">
 						Dine prikker
-					</h2>
+					</Heading>
 					<Points className="mt-4" />
 				</div>
 				<div className="h-full">
-					<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl text-primary tracking-tight first:mt-0 dark:text-primary-foreground">
+					<Heading size="3xl" underline className="text-primary">
 						Dine kommende bedriftspresentasjoner
-					</h2>
+					</Heading>
 					<Registrations className="mt-4" />
 				</div>
 			</div>

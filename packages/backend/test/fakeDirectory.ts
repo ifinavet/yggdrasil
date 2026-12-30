@@ -14,6 +14,9 @@ export type FakeSlackUser = {
 	name: string;
 	deleted?: boolean;
 	bot?: boolean;
+	guest?: boolean;
+	isEmailConfirmed?: boolean;
+	teamId?: string;
 };
 export type FakeCalendarEvent = Record<string, unknown> & {
 	id: string;
@@ -45,20 +48,21 @@ const SLACK_PATH = "/api/";
 const CALENDAR_PATH = "/calendar/v3/";
 const TOKEN_PREFIX = "fake-google:";
 const SLACK_BOT_ID = "UBOT";
+const SLACK_TEAM_ID = "TNAVET";
 const FAKE_CALENDARS = [
 	{ id: "navet", summary: "Navet" },
 	{ id: "timetable", summary: "Timeplan" },
 	{ id: "private", summary: "Privat" },
 ];
 
-function json(body: unknown, status = 200) {
+function buildJsonResponse(body: unknown, status = 200) {
 	return new Response(JSON.stringify(body), {
 		status,
 		headers: { "Content-Type": "application/json" },
 	});
 }
 
-function directoryUser(email: string, user: FakeGoogleUser) {
+function buildDirectoryUser(email: string, user: FakeGoogleUser) {
 	user.id ??= `google-${email}`;
 	return {
 		id: user.id,
@@ -69,7 +73,7 @@ function directoryUser(email: string, user: FakeGoogleUser) {
 	};
 }
 
-function tokenSubject(body: FakeRequest["body"]) {
+function readTokenSubject(body: FakeRequest["body"]) {
 	const assertion = new URLSearchParams(body).get("assertion");
 	const payload = assertion?.split(".")[1];
 	if (!payload) return "";
@@ -83,7 +87,7 @@ function overlaps(event: FakeCalendarEvent, from: number, to: number) {
 	return start < to && from < end;
 }
 
-function blocksTime(event: FakeCalendarEvent) {
+function isBlockingTime(event: FakeCalendarEvent) {
 	return event.status !== "cancelled" && event.transparency !== "transparent";
 }
 
@@ -100,53 +104,58 @@ export function createFakeDirectory() {
 		if (google.has(key)) return key;
 		const alias = aliases.get(key);
 		if (alias) return alias;
-		return [...google].find(([address, user]) => directoryUser(address, user).id === key)?.[0];
+		return [...google].find(([address, user]) => buildDirectoryUser(address, user).id === key)?.[0];
 	}
 
 	function renameGoogle(from: string, to: string, keepAlias = true) {
 		const user = google.get(from);
 		if (!user) throw new Error(`No Google user ${from}`);
-		directoryUser(from, user);
+		buildDirectoryUser(from, user);
 		google.delete(from);
 		google.set(to, user);
 		if (keepAlias) aliases.set(from, to);
 	}
 
 	function handleGoogle(method: string, url: URL, body: Record<string, unknown>) {
-		if (failures.google) return json({ error: "down" }, 503);
+		if (failures.google) return buildJsonResponse({ error: "down" }, 503);
 		const key = decodeURIComponent(url.pathname.split("/users/")[1] ?? "");
 		const email = key ? (resolveGoogle(key) ?? key) : "";
 		if (method === "POST" && !email) {
 			const primaryEmail = String(body.primaryEmail);
-			if (google.has(primaryEmail)) return json({ error: "exists" }, 409);
+			if (google.has(primaryEmail)) return buildJsonResponse({ error: "exists" }, 409);
 			const name = body.name as { givenName: string; familyName: string };
 			google.set(primaryEmail, {
 				name: `${name.givenName} ${name.familyName}`,
 				suspended: false,
 				password: String(body.password),
 			});
-			return json(directoryUser(primaryEmail, google.get(primaryEmail) as FakeGoogleUser), 201);
+			return buildJsonResponse(
+				buildDirectoryUser(primaryEmail, google.get(primaryEmail) as FakeGoogleUser),
+				201,
+			);
 		}
 		if (!email) {
-			return json({ users: [...google].map(([address, user]) => directoryUser(address, user)) });
+			return buildJsonResponse({
+				users: [...google].map(([address, user]) => buildDirectoryUser(address, user)),
+			});
 		}
 		const user = google.get(email);
-		if (!user) return json({ error: "not found" }, 404);
+		if (!user) return buildJsonResponse({ error: "not found" }, 404);
 		if (method === "PATCH") {
 			if (typeof body.suspended === "boolean") user.suspended = body.suspended;
 			if (typeof body.password === "string") user.password = body.password;
 		}
-		return json(directoryUser(email, user));
+		return buildJsonResponse(buildDirectoryUser(email, user));
 	}
 
-	function eventsOf(subject: string, calendarId: string) {
+	function getCalendarEvents(subject: string, calendarId: string) {
 		const key = `${subject}/${calendarId}`;
 		const events = calendarEvents.get(key) ?? new Map<string, FakeCalendarEvent>();
 		calendarEvents.set(key, events);
 		return events;
 	}
 
-	function freeBusy(subject: string, body: Record<string, unknown>) {
+	function buildFreeBusy(subject: string, body: Record<string, unknown>) {
 		const from = Date.parse(String(body.timeMin));
 		const to = Date.parse(String(body.timeMax));
 		const items = (body.items ?? []) as Array<{ id: string }>;
@@ -154,13 +163,13 @@ export function createFakeDirectory() {
 			items.map(({ id }) => [
 				id,
 				{
-					busy: [...eventsOf(subject, id).values()]
-						.filter((event) => blocksTime(event) && overlaps(event, from, to))
+					busy: [...getCalendarEvents(subject, id).values()]
+						.filter((event) => isBlockingTime(event) && overlaps(event, from, to))
 						.map((event) => ({ start: event.start?.dateTime, end: event.end?.dateTime })),
 				},
 			]),
 		);
-		return json({ calendars });
+		return buildJsonResponse({ calendars });
 	}
 
 	function handleEvent(
@@ -171,13 +180,13 @@ export function createFakeDirectory() {
 	) {
 		const existing = events.get(eventId);
 		if (method === "DELETE") {
-			if (!existing) return json({ error: "not found" }, 404);
+			if (!existing) return buildJsonResponse({ error: "not found" }, 404);
 			events.delete(eventId);
 			return new Response(null, { status: 204 });
 		}
-		if (!existing) return json({ error: "not found" }, 404);
+		if (!existing) return buildJsonResponse({ error: "not found" }, 404);
 		if (method === "PUT") events.set(eventId, { ...body, id: eventId });
-		return json(events.get(eventId));
+		return buildJsonResponse(events.get(eventId));
 	}
 
 	function handleCalendar(
@@ -186,38 +195,55 @@ export function createFakeDirectory() {
 		authorization: string | undefined,
 		body: Record<string, unknown>,
 	) {
-		if (failures.google) return json({ error: "down" }, 503);
+		if (failures.google) return buildJsonResponse({ error: "down" }, 503);
 		const subject = authorization?.split(TOKEN_PREFIX)[1] ?? "";
-		if (!subject) return json({ error: "unauthorized" }, 401);
+		if (!subject) return buildJsonResponse({ error: "unauthorized" }, 401);
 		const path = url.pathname.slice(CALENDAR_PATH.length).split("/").map(decodeURIComponent);
-		if (path.join("/") === "users/me/calendarList") return json({ items: FAKE_CALENDARS });
-		if (path.join("/") === "freeBusy") return freeBusy(subject, body);
+		if (path.join("/") === "users/me/calendarList")
+			return buildJsonResponse({ items: FAKE_CALENDARS });
+		if (path.join("/") === "freeBusy") return buildFreeBusy(subject, body);
 		const [kind, calendarId = "", collection, eventId] = path;
 		if (kind !== "calendars" || collection !== "events") return null;
-		const events = eventsOf(subject, calendarId);
+		const events = getCalendarEvents(subject, calendarId);
 		if (eventId) return handleEvent(method, events, eventId, body);
 		if (method === "POST") {
 			const id = typeof body.id === "string" ? body.id : `event${events.size + 1}`;
-			if (events.has(id)) return json({ error: "exists" }, 409);
+			if (events.has(id)) return buildJsonResponse({ error: "exists" }, 409);
 			events.set(id, { ...body, id });
-			return json(events.get(id));
+			return buildJsonResponse(events.get(id));
 		}
 		const from = Date.parse(url.searchParams.get("timeMin") ?? "");
 		const to = Date.parse(url.searchParams.get("timeMax") ?? "");
-		return json({
+		return buildJsonResponse({
 			timeZone: "Europe/Oslo",
 			items: [...events.values()].filter((event) => overlaps(event, from, to)),
 		});
 	}
 
 	type SlackParams = URLSearchParams;
-	type FakeResponse = ReturnType<typeof json>;
-	const ok = (extra: Record<string, unknown> = {}) => json({ ok: true, ...extra });
-	const slackError = (error: string) => json({ ok: false, error });
+	type FakeResponse = ReturnType<typeof buildJsonResponse>;
+	const ok = (extra: Record<string, unknown> = {}) => buildJsonResponse({ ok: true, ...extra });
+	const buildSlackError = (error: string) => buildJsonResponse({ ok: false, error });
 
 	function lookupSlackUser(params: SlackParams) {
 		const user = slackUsers.find((candidate) => candidate.email === params.get("email"));
-		return user ? ok({ user: { id: user.id } }) : slackError("users_not_found");
+		return user ? ok({ user: { id: user.id } }) : buildSlackError("users_not_found");
+	}
+
+	function loadSlackUser(params: SlackParams) {
+		const user = slackUsers.find(({ id }) => id === params.get("user"));
+		if (!user) return buildSlackError("user_not_found");
+		return ok({
+			user: {
+				id: user.id,
+				deleted: user.deleted ?? false,
+				is_bot: user.bot ?? false,
+				is_restricted: user.guest ?? false,
+				is_email_confirmed: user.isEmailConfirmed ?? true,
+				team_id: user.teamId ?? SLACK_TEAM_ID,
+				profile: { email: user.email, real_name: user.name },
+			},
+		});
 	}
 
 	function listSlackUsers() {
@@ -234,7 +260,7 @@ export function createFakeDirectory() {
 	function createSlackChannel(params: SlackParams) {
 		const name = params.get("name") ?? "";
 		if ([...slackChannels.values()].some((channel) => channel.name === name))
-			return slackError("name_taken");
+			return buildSlackError("name_taken");
 		const id = `C${String(slackChannels.size + 1).padStart(3, "0")}`;
 		slackChannels.set(id, {
 			id,
@@ -252,34 +278,47 @@ export function createFakeDirectory() {
 	function inviteToSlackChannel(channel: FakeSlackChannel, params: SlackParams) {
 		const users = (params.get("users") ?? "").split(",").filter(Boolean);
 		const added = users.filter((user) => !channel.members.includes(user));
-		if (!added.length) return slackError("already_in_channel");
+		if (!added.length) return buildSlackError("already_in_channel");
 		channel.members.push(...added);
 		return ok();
 	}
 
 	function kickFromSlackChannel(channel: FakeSlackChannel, params: SlackParams) {
 		const user = params.get("user") ?? "";
-		if (!channel.members.includes(user)) return slackError("not_in_channel");
+		if (!channel.members.includes(user)) return buildSlackError("not_in_channel");
 		channel.members = channel.members.filter((member) => member !== user);
 		return ok();
 	}
 
 	function postSlackMessage(channel: FakeSlackChannel, params: SlackParams) {
-		const ts = `${Date.now() / 1000}`;
+		const ts = `${Date.now() / 1000}${String(channel.messages.length).padStart(3, "0")}`;
 		const metadata = params.get("metadata");
+		const blocks = params.get("blocks");
 		channel.messages.unshift({
 			ts,
 			text: params.get("text") ?? "",
+			thread_ts: params.get("thread_ts") ?? undefined,
+			blocks: blocks ? JSON.parse(blocks) : undefined,
 			client_msg_id: params.get("client_msg_id") ?? undefined,
 			metadata: metadata ? JSON.parse(metadata) : undefined,
 		});
 		return ok({ ts, channel: channel.id });
 	}
 
+	function updateSlackMessage(channel: FakeSlackChannel, params: SlackParams) {
+		const message = channel.messages.find(({ ts }) => ts === params.get("ts"));
+		if (!message) return buildSlackError("message_not_found");
+		message.text = params.get("text") ?? "";
+		message.blocks = JSON.parse(params.get("blocks") ?? "[]");
+		return ok({ ts: message.ts });
+	}
+
 	const slackMethods: Record<string, (params: SlackParams) => FakeResponse> = {
 		"users.lookupByEmail": lookupSlackUser,
 		"users.list": listSlackUsers,
-		"auth.test": () => ok({ user_id: SLACK_BOT_ID }),
+		"auth.test": () => ok({ user_id: SLACK_BOT_ID, team_id: SLACK_TEAM_ID }),
+		"users.info": loadSlackUser,
+		"assistant.threads.setStatus": () => ok(),
 		"conversations.create": createSlackChannel,
 		"conversations.list": () => ok({ channels: [...slackChannels.values()] }),
 	};
@@ -306,22 +345,27 @@ export function createFakeDirectory() {
 		"conversations.invite": inviteToSlackChannel,
 		"conversations.kick": kickFromSlackChannel,
 		"chat.postMessage": postSlackMessage,
+		"chat.postEphemeral": () => ok(),
+		"chat.update": updateSlackMessage,
 	};
 
 	function routeSlackMethod(method: string, params: SlackParams) {
-		if (failures.slack) return slackError("service_unavailable");
+		if (failures.slack) return buildSlackError("service_unavailable");
 		const global = slackMethods[method];
 		if (global) return global(params);
-		const onChannel = slackChannelMethods[method];
-		if (!onChannel) return slackError("unknown_method");
+		const channelHandler = slackChannelMethods[method];
+		if (!channelHandler) return buildSlackError("unknown_method");
 		const channel = slackChannels.get(params.get("channel") ?? "");
-		return channel ? onChannel(channel, params) : slackError("channel_not_found");
+		return channel ? channelHandler(channel, params) : buildSlackError("channel_not_found");
 	}
 
 	function handle({ url, method, body, authorization }: FakeRequest) {
 		if (url.pathname === "/token") {
 			calls.push({ method, url: url.toString(), body: null });
-			return json({ access_token: `${TOKEN_PREFIX}${tokenSubject(body)}`, expires_in: 3600 });
+			return buildJsonResponse({
+				access_token: `${TOKEN_PREFIX}${readTokenSubject(body)}`,
+				expires_in: 3600,
+			});
 		}
 		if (url.pathname.startsWith(CALENDAR_PATH)) {
 			const parsed = typeof body === "string" && body ? JSON.parse(body) : {};

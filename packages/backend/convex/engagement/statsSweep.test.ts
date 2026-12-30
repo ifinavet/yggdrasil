@@ -11,7 +11,7 @@ import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { STATS_SWEEP_BATCH } from "./snapshot";
 
-async function statsRows(t: TestBackend) {
+async function listStatsRows(t: TestBackend) {
 	return await t.run((ctx) => ctx.db.query("eventStats").collect());
 }
 
@@ -30,8 +30,8 @@ describe("sweepStats", () => {
 		expect(firstPass).toMatchObject({ created: STATS_SWEEP_BATCH, finished: false });
 		const secondPass = await t.mutation(internal.engagement.statsSweep.sweepStats, {});
 		expect(secondPass).toMatchObject({ created: 2, finished: true });
-		expect(await statsRows(t)).toHaveLength(count);
-		expect((await statsRows(t)).find((row) => row.registered === 1)?.registrants).toEqual([
+		expect(await listStatsRows(t)).toHaveLength(count);
+		expect((await listStatsRows(t)).find((row) => row.registered === 1)?.registrants).toEqual([
 			user._id,
 		]);
 
@@ -41,23 +41,23 @@ describe("sweepStats", () => {
 
 	it("corrects a corrupted row", async () => {
 		const { t, companyId } = await setup();
-		const kept = await insertEvent(t, companyId);
+		const retainedEventId = await insertEvent(t, companyId);
 		const user = await insertUser(t, "student@example.com");
-		await insertRegistration(t, kept, user._id, "registered");
+		await insertRegistration(t, retainedEventId, user._id, "registered");
 		await t.mutation(internal.engagement.statsSweep.sweepStats, {});
 		await t.run(async (ctx) => {
 			const row = await ctx.db
 				.query("eventStats")
-				.withIndex("by_eventId", (q) => q.eq("eventId", kept))
+				.withIndex("by_eventId", (q) => q.eq("eventId", retainedEventId))
 				.unique();
 			await ctx.db.patch((row as Doc<"eventStats">)._id, { registered: 9, registrants: [] });
 		});
 
 		const pass = await t.mutation(internal.engagement.statsSweep.sweepStats, {});
 		expect(pass).toMatchObject({ patched: 1, finished: true });
-		const rows = await statsRows(t);
+		const rows = await listStatsRows(t);
 		expect(rows).toHaveLength(1);
-		const corrected = rows.find((row) => row.eventId === kept);
+		const corrected = rows.find((row) => row.eventId === retainedEventId);
 		expect(corrected).toMatchObject({ registered: 1, registrants: [user._id] });
 	});
 });
@@ -72,7 +72,7 @@ describe("repairRecentStats", () => {
 
 		const result = await t.mutation(internal.engagement.statsSweep.repairRecentStats, {});
 		expect(result).toMatchObject({ created: 1 });
-		const rows = await statsRows(t);
+		const rows = await listStatsRows(t);
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({ eventId: near, registered: 1 });
 	});

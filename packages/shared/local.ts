@@ -1,3 +1,7 @@
+export function isLocalConvexUrl(url: string | undefined): boolean {
+	return /^http:\/\/(127\.0\.0\.1|localhost):321[02468]$/.test(url ?? "");
+}
+
 export const localUser = {
 	id: "local-developer",
 	firstName: "Local",

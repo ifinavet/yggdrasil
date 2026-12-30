@@ -1,6 +1,6 @@
 const INTERNAL_ORIGIN = "https://internal.invalid";
 
-export function safeRedirectPath(value: string | null | undefined): string {
+export function sanitizeRedirectPath(value: string | null | undefined): string {
 	if (!value?.startsWith("/")) return "/";
 	const url = new URL(value, INTERNAL_ORIGIN);
 	if (url.origin !== INTERNAL_ORIGIN) return "/";
@@ -8,9 +8,9 @@ export function safeRedirectPath(value: string | null | undefined): string {
 }
 
 export function redirectFromSearch(search: string): string {
-	return safeRedirectPath(new URLSearchParams(search).get("redirect"));
+	return sanitizeRedirectPath(new URLSearchParams(search).get("redirect"));
 }
 
-export function withRedirect(path: "/sign-in" | "/sign-up", redirect: string): string {
-	return `${path}?${new URLSearchParams({ redirect: safeRedirectPath(redirect) })}`;
+export function appendRedirect(path: "/sign-in" | "/sign-up", redirect: string): string {
+	return `${path}?${new URLSearchParams({ redirect: sanitizeRedirectPath(redirect) })}`;
 }

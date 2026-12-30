@@ -36,7 +36,7 @@ export function useAddressSuggestions(
 
 	useEffect(() => {
 		if (query === null) debouncer.cancel();
-		else debouncer.maybeExecute(query);
+		else void debouncer.maybeExecute(query);
 	}, [debouncer, query]);
 
 	return query !== null && suggestions.query === query ? suggestions.addresses : [];

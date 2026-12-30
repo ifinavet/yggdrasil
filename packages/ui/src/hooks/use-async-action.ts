@@ -1,6 +1,6 @@
 "use client";
 
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { useCallback, useRef, useState } from "react";
 
 export function useAsyncAction(onError?: (message: string) => void, allowConcurrent = false) {
@@ -22,7 +22,7 @@ export function useAsyncAction(onError?: (message: string) => void, allowConcurr
 				onSuccess?.(result);
 				return true;
 			} catch (cause) {
-				const message = convexErrorMessage(cause, fallback);
+				const message = getConvexErrorMessage(cause, fallback);
 				setError(message);
 				onError?.(message);
 				return false;

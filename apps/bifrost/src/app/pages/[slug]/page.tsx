@@ -1,15 +1,8 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components//breadcrumb";
 import { preloadQuery } from "convex/nextjs";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import EditPageForm from "./edit-page-form";
 
 export default async function EditResourcePage({
@@ -26,21 +19,7 @@ export default async function EditResourcePage({
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/pages">Sider</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Redigerer side</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb trail={[{ label: "Sider", href: "/pages" }, { label: "Redigerer side" }]} />
 
 			<EditPageForm preloadedPage={preloadedPage} />
 		</>

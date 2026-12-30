@@ -16,6 +16,7 @@
 		"typescript": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
+		"jsdom": "catalog:",
 		"react-dom": "catalog:",
 		"vitest": "catalog:"
 	},
@@ -24,6 +25,7 @@
 		"./client": "./client.tsx",
 		"./server": "./server.ts",
 		"./convex": "./convex.tsx",
+		"./convex-client": "./convex-client.tsx",
 		"./local": "./local.ts",
 		"./provider": "./provider.tsx",
 		"./telemetry": "./telemetry.ts",

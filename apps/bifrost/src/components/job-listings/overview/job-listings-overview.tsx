@@ -3,7 +3,8 @@
 import { api } from "@workspace/backend/convex/api";
 import type { JobListingsGuideStep } from "@workspace/shared/job-listings";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { Fold } from "@workspace/ui/components/fold";
@@ -16,6 +17,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@workspace/ui/components/table";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import { Plus } from "lucide-react";
@@ -24,13 +26,13 @@ import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
 import { PendingOrdersAlert } from "@/components/job-listing-orders/pending-orders-alert";
-import { searchFolds } from "@/lib/search";
+import { buildSearchFolds } from "@/lib/search";
 import { JobTypeLabel } from "../job-type-label";
 import { GuideHint, GuideProvider, GuideReplay } from "./guide";
 import {
-	deadlineIsSoon,
+	buildPublicListingUrl,
+	isDeadlineNear,
 	type OverviewListing,
-	publicListingUrl,
 	splitIntoSections,
 } from "./sections";
 
@@ -43,7 +45,7 @@ function PublishToggle({ listing }: Readonly<{ listing: OverviewListing }>) {
 		try {
 			await setPublished({ id: listing._id, published: !listing.published });
 		} catch (error) {
-			toast.error(convexErrorMessage(error));
+			toast.error(getConvexErrorMessage(error));
 		} finally {
 			setPending(false);
 		}
@@ -54,7 +56,7 @@ function PublishToggle({ listing }: Readonly<{ listing: OverviewListing }>) {
 			size="sm"
 			variant={listing.published ? "outline" : "default"}
 			disabled={pending}
-			onClick={toggle}
+			onClick={() => void toggle()}
 		>
 			{listing.published ? "Avpubliser" : "Publiser"}
 		</Button>
@@ -67,7 +69,7 @@ function ListingRow({
 	archived,
 	guided,
 }: Readonly<{ listing: OverviewListing; now: number; archived: boolean; guided: boolean }>) {
-	const soon = !archived && listing.published && deadlineIsSoon(listing, now);
+	const soon = !archived && listing.published && isDeadlineNear(listing, now);
 
 	const identity = (
 		<div className="flex min-w-0 items-center gap-3">
@@ -79,13 +81,13 @@ function ListingRow({
 				>
 					{listing.title}
 				</Link>
-				<span className="block text-muted-foreground text-xs">{listing.companyName}</span>
+				<span className="block text-xs text-muted-foreground">{listing.companyName}</span>
 			</div>
 		</div>
 	);
 
 	return (
-		<TableRow stretchedLink>
+		<TableRow isLinkStretched>
 			<TableCell className={LIST_CELL}>
 				{guided ? <GuideHint step="publish">{identity}</GuideHint> : identity}
 			</TableCell>
@@ -108,7 +110,7 @@ function ListingRow({
 					<div className="relative z-10 flex justify-end gap-2">
 						{listing.published ? (
 							<Button asChild size="sm" variant="ghost">
-								<a href={publicListingUrl(listing)} target="_blank" rel="noreferrer">
+								<a href={buildPublicListingUrl(listing)} target="_blank" rel="noreferrer">
 									Vis på nettsiden
 								</a>
 							</Button>
@@ -124,7 +126,7 @@ function ListingRow({
 function GroupRow({ label, count }: Readonly<{ label: string; count: number }>) {
 	return (
 		<TableRow className="bg-sidebar hover:bg-sidebar">
-			<TableCell colSpan={4} className="px-3 py-1.5 font-semibold text-muted-foreground text-xs">
+			<TableCell colSpan={4} className="px-3 py-1.5 text-xs font-semibold text-muted-foreground">
 				{label}, {count}
 			</TableCell>
 		</TableRow>
@@ -190,7 +192,7 @@ export function JobListingsOverview({
 		() => splitIntoSections(listings, now, search),
 		[listings, now, search],
 	);
-	const folds = searchFolds(search);
+	const folds = buildSearchFolds(search);
 	const activeGroups = [
 		{ label: "Upubliserte", listings: unpublished },
 		{ label: "Publiserte", listings: published },
@@ -208,7 +210,7 @@ export function JobListingsOverview({
 		<GuideProvider available={guideSteps}>
 			<div className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-center gap-2">
-					<h2 className="font-semibold text-2xl tracking-[-0.015em]">Stillingsannonser</h2>
+					<Heading>Stillingsannonser</Heading>
 					<span className="flex-1" />
 					<GuideReplay />
 					<GuideHint step="search">
@@ -238,14 +240,14 @@ export function JobListingsOverview({
 				) : null}
 
 				{activeGroups.length > 0 ? (
-					<div className="overflow-hidden rounded-lg border bg-card">
+					<Box className="overflow-hidden">
 						<ListingsTable
 							groups={activeGroups}
 							now={now}
 							archived={false}
 							guidedId={unpublished[0]?._id}
 						/>
-					</div>
+					</Box>
 				) : null}
 
 				{expired.length > 0 ? (

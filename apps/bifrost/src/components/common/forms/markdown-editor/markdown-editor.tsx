@@ -1,5 +1,7 @@
 import { type Editor, EditorContent } from "@tiptap/react";
-import { Separator } from "@workspace/ui/components//separator";
+import { Button } from "@workspace/ui/components/button";
+import { Separator } from "@workspace/ui/components/separator";
+import { cn } from "@workspace/ui/lib/utils";
 import {
 	Bold,
 	CodeXml,
@@ -38,13 +40,15 @@ const ToolButton = memo(function ToolButton({
 	);
 
 	return (
-		<button
+		<Button
 			{...buttonProps}
+			variant="ghost"
+			size="icon-sm"
 			onClick={handleClick}
-			className={`rounded-sm p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isActive ? "bg-zinc-200 dark:bg-zinc-950" : ""} ${buttonProps.className}`}
+			className={cn(isActive && "bg-accent", buttonProps.className)}
 		>
 			{children}
-		</button>
+		</Button>
 	);
 });
 
@@ -94,8 +98,8 @@ export const EditorMenu = memo(function EditorMenu({
 	}
 
 	return (
-		<div className="flex flex-wrap gap-4 bg-zinc-50 p-2 dark:bg-zinc-900">
-			<div className="flex gap-2">
+		<div className="flex flex-wrap gap-4 bg-card p-2">
+			<div className="flex flex-wrap gap-2">
 				<ToolButton
 					editor={editor}
 					onButtonClick={toggleHeading1}
@@ -119,7 +123,7 @@ export const EditorMenu = memo(function EditorMenu({
 				</ToolButton>
 			</div>
 			<Separator orientation="vertical" className="data-[orientation=vertical]:h-8" />
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
 				<ToolButton editor={editor} onButtonClick={toggleBold} isActive={editor.isActive("bold")}>
 					<Bold size={18} />
 				</ToolButton>
@@ -158,7 +162,7 @@ export const EditorMenu = memo(function EditorMenu({
 				)}
 			</div>
 			<Separator orientation="vertical" className="data-[orientation=vertical]:h-8" />
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
 				<ToolButton
 					editor={editor}
 					onButtonClick={toggleBulletList}
@@ -181,11 +185,11 @@ const ContentEditor = memo(function ContentEditor({
 	}
 
 	return (
-		<div className="flex max-w-full flex-col-reverse overflow-hidden rounded-lg border border-gray">
-			<div className="wrap-break-word horizontal no-scrollbar mb-2 h-96 w-full overflow-scroll overflow-x-hidden scroll-auto">
+		<div className="border-gray flex max-w-full flex-col-reverse overflow-hidden rounded-lg border">
+			<div className="horizontal no-scrollbar mb-2 h-96 w-full overflow-scroll overflow-x-hidden scroll-auto wrap-break-word">
 				<EditorContent
 					editor={editor}
-					className="max-h-24 max-w-[80ch] scroll-auto text-black sm:p-2 dark:text-white"
+					className="max-h-24 max-w-[80ch] scroll-auto text-foreground sm:p-2"
 				/>
 			</div>
 			<Separator />

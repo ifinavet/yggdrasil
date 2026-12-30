@@ -6,11 +6,11 @@ import {
 	overlapsLunch,
 } from "@workspace/shared/admissions";
 import {
-	calendarDaysBetween,
-	coversWindow,
+	buildLocalWindow,
+	getLocalDateMinute,
 	isValidTimeWindows,
-	localDateAndMinute,
-	localWindow,
+	isWindowCovered,
+	listCalendarDays,
 	MINUTES_PER_DAY,
 	overlaps,
 } from "@workspace/shared/time";
@@ -61,25 +61,25 @@ describe("production admissions scheduling", () => {
 	});
 
 	it("shares timezone-aware availability windows with the rest of the app", () => {
-		expect(calendarDaysBetween("2027-03-26", "2027-03-30", "Europe/Oslo")).toEqual([
+		expect(listCalendarDays("2027-03-26", "2027-03-30", "Europe/Oslo")).toEqual([
 			"2027-03-26",
 			"2027-03-27",
 			"2027-03-28",
 			"2027-03-29",
 			"2027-03-30",
 		]);
-		expect(localDateAndMinute(Date.parse("2027-03-28T01:30:00Z"), "Europe/Oslo")).toEqual({
+		expect(getLocalDateMinute(Date.parse("2027-03-28T01:30:00Z"), "Europe/Oslo")).toEqual({
 			day: "2027-03-28",
 			minute: 210,
 		});
-		expect(localDateAndMinute(Date.parse("2026-01-01T01:30:00Z"), "America/New_York")).toEqual({
+		expect(getLocalDateMinute(Date.parse("2026-01-01T01:30:00Z"), "America/New_York")).toEqual({
 			day: "2025-12-31",
 			minute: 20 * 60 + 30,
 		});
-		const target = localWindow(Date.parse("2027-03-28T01:30:00Z"), 30, "Europe/Oslo");
+		const target = buildLocalWindow(Date.parse("2027-03-28T01:30:00Z"), 30, "Europe/Oslo");
 		expect(overlaps(target, { day: target.day, start: 220, end: 240 })).toBe(true);
 		expect(
-			coversWindow(
+			isWindowCovered(
 				[
 					{ day: target.day, start: 210, end: 225 },
 					{ day: target.day, start: 225, end: 240 },

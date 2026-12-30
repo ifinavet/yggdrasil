@@ -1,12 +1,14 @@
+import { ADMISSION_CONSENT } from "@workspace/shared/admissions";
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { Operation } from "../convex/admissions/delivery/workflow";
-import { firstOperation } from "./admissions-workflow";
+import { findCurrentInterview } from "../convex/admissions/queries";
+import { findFirstOperation } from "./admissions-workflow";
 import { asUser, grantRole, insertUser, setup, type TestBackend } from "./fixtures";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export function periodFields(
+export function buildPeriodFields(
 	userId: Id<"users">,
 	overrides: Partial<WithoutSystemFields<Doc<"admissionPeriods">>> = {},
 	now = Date.now(),
@@ -38,7 +40,21 @@ export function periodFields(
 	};
 }
 
-export function applicationFields(
+export function buildSubmissionArgs(periodId: Id<"admissionPeriods">, expectedRevision: number) {
+	return {
+		periodId,
+		expectedRevision,
+		submit: true,
+		consent: true,
+		consentVersion: ADMISSION_CONSENT.version,
+		group: "unsure" as const,
+		availability: [],
+		about: "Jeg vil søke",
+		motivation: "Lære noe nytt",
+	};
+}
+
+export function buildApplicationFields(
 	periodId: Id<"admissionPeriods">,
 	userId: Id<"users">,
 	overrides: Partial<WithoutSystemFields<Doc<"admissionApplications">>> = {},
@@ -56,7 +72,7 @@ export function applicationFields(
 	};
 }
 
-export function interviewFields(
+export function buildInterviewFields(
 	periodId: Id<"admissionPeriods">,
 	applicationId: Id<"admissionApplications">,
 	overrides: Partial<WithoutSystemFields<Doc<"admissionInterviews">>> = {},
@@ -86,58 +102,53 @@ export async function insertInternalGroup(t: TestBackend, name = "Bedrift") {
 	});
 }
 
-export function firstAdmissionOperation(
+export function findAdmissionOperation(
 	t: TestBackend,
 	periodId: Id<"admissionPeriods">,
 	kind: Operation["kind"],
 ) {
-	return t.run((ctx) => firstOperation(ctx, periodId, kind));
+	return t.run((ctx) => findFirstOperation(ctx, periodId, kind));
 }
 
 export function insertInterview(
 	t: TestBackend,
 	periodId: Id<"admissionPeriods">,
 	applicationId: Id<"admissionApplications">,
-	overrides: Parameters<typeof interviewFields>[2] = {},
+	overrides: Parameters<typeof buildInterviewFields>[2] = {},
 ) {
 	return t.run((ctx) =>
-		ctx.db.insert("admissionInterviews", interviewFields(periodId, applicationId, overrides)),
+		ctx.db.insert("admissionInterviews", buildInterviewFields(periodId, applicationId, overrides)),
 	);
 }
 
-export function interviewForApplication(
+export function findApplicationInterview(
 	t: TestBackend,
 	applicationId: Id<"admissionApplications">,
 ) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("admissionInterviews")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.unique(),
-	);
+	return t.run((ctx) => findCurrentInterview(ctx, applicationId));
 }
 
-export async function admissionPeriodFixture(overrides: Parameters<typeof periodFields>[1] = {}) {
+export async function createPeriodFixture(overrides: Parameters<typeof buildPeriodFields>[1] = {}) {
 	const { t } = await setup();
 	const admin = await insertUser(t, "admin@example.test");
 	await grantRole(t, admin._id, "admin");
 	const now = Date.now();
 	const periodId = await t.run((ctx) =>
-		ctx.db.insert("admissionPeriods", periodFields(admin._id, overrides, now)),
+		ctx.db.insert("admissionPeriods", buildPeriodFields(admin._id, overrides, now)),
 	);
 	return { t, admin, adminClient: asUser(t, admin), periodId, now };
 }
 
-export async function admissionApplicationFixture(
-	periodOverrides: Parameters<typeof periodFields>[1] = {},
-	applicationOverrides: Parameters<typeof applicationFields>[2] = {},
+export async function createApplicationFixture(
+	periodOverrides: Parameters<typeof buildPeriodFields>[1] = {},
+	applicationOverrides: Parameters<typeof buildApplicationFields>[2] = {},
 ) {
-	const value = await admissionPeriodFixture(periodOverrides);
+	const value = await createPeriodFixture(periodOverrides);
 	const applicant = await insertUser(value.t, "applicant@uio.no");
 	const applicationId = await value.t.run((ctx) =>
 		ctx.db.insert(
 			"admissionApplications",
-			applicationFields(value.periodId, applicant._id, applicationOverrides),
+			buildApplicationFields(value.periodId, applicant._id, applicationOverrides),
 		),
 	);
 	return { ...value, applicant, applicantClient: asUser(value.t, applicant), applicationId };

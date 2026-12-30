@@ -1,6 +1,6 @@
 "use client";
 
-import { currentPlatform, searchShortcutKeys } from "@workspace/ui/lib/search-shortcut";
+import { getCurrentPlatform, getSearchShortcutKeys } from "@workspace/ui/lib/search-shortcut";
 import { cn } from "@workspace/ui/lib/utils";
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -18,10 +18,10 @@ export function SearchField({
 	className?: string;
 }>) {
 	const inputRef = useRef<HTMLInputElement>(null);
-	const [shortcutKeys, setShortcutKeys] = useState(() => searchShortcutKeys("mac"));
+	const [shortcutKeys, setShortcutKeys] = useState(() => getSearchShortcutKeys("mac"));
 
 	useEffect(() => {
-		setShortcutKeys(searchShortcutKeys(currentPlatform()));
+		setShortcutKeys(getSearchShortcutKeys(getCurrentPlatform()));
 	}, []);
 
 	useHotkeys(
@@ -37,7 +37,7 @@ export function SearchField({
 	return (
 		<label
 			className={cn(
-				"flex h-9 w-full items-center gap-2 rounded-md border border-input px-3 text-muted-foreground shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30",
+				"flex h-9 max-sm:min-h-11 w-full items-center gap-2 rounded-md border border-input px-3 text-muted-foreground shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30",
 				className,
 			)}
 		>
@@ -52,13 +52,13 @@ export function SearchField({
 				}}
 				placeholder={placeholder}
 				aria-label={placeholder}
-				className="min-w-0 flex-1 bg-transparent text-foreground text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+				className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none md:text-sm placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
 			/>
 			<span className="ml-auto inline-flex gap-0.5">
 				{shortcutKeys.map((key) => (
 					<kbd
 						key={key}
-						className="rounded-[4px] border bg-muted px-[5px] font-medium font-sans text-[11px] text-muted-foreground leading-[18px]"
+						className="rounded-[4px] border bg-muted px-[5px] font-medium font-sans text-xs text-muted-foreground leading-4.5"
 					>
 						{key}
 					</kbd>

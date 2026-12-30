@@ -17,9 +17,9 @@ import NoMoreEventsEventCard from "../events/no-more-events-event-card";
 export default async function EventsCarousel({ className }: Readonly<{ className?: string }>) {
 	"use cache";
 	cacheLife({
-		stale: 300, // 5 Minutes
-		revalidate: 60 * 60 * 12, // 12 Hours
-		expire: 60 * 60 * 48, // 2 days
+		stale: 300,
+		revalidate: 60 * 60,
+		expire: 60 * 60 * 48,
 	});
 
 	const latestEvents = await fetchQuery(api.events.queries.getUpcoming, { n: 3 });
@@ -49,7 +49,7 @@ export default async function EventsCarousel({ className }: Readonly<{ className
 			</Carousel>
 			<Button
 				asChild
-				className="mx-8 bg-emerald-600 py-6 font-semibold text-primary-foreground hover:bg-emerald-700 md:mx-16"
+				className="bg-go hover:bg-go-strong mx-8 py-6 font-semibold text-primary-foreground md:mx-16"
 			>
 				<Link href={"/events"}>Se alle arrangementer</Link>
 			</Button>

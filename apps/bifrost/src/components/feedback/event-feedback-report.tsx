@@ -11,10 +11,6 @@ import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ReportReview } from "./report-review";
 
-export function EventFeedbackReport({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
-	return <ReportContent eventId={eventId} />;
-}
-
 type EventReport = FunctionReturnType<typeof api.feedback.reports.queries.getEventReport>;
 type EnabledReport = Extract<NonNullable<EventReport>, { enabled: true }>;
 type PreparedReport = EnabledReport["report"];
@@ -22,7 +18,7 @@ type ReportAnswers = FunctionReturnType<
 	typeof api.feedback.reports.queries.getReportAnswers
 >["page"];
 
-function ReportContent({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
+export function EventFeedbackReport({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const data = useQuery(api.feedback.reports.queries.getEventReport, { eventId });
 	if (data === undefined) return <p>Henter rapport …</p>;
 	if (data && !data.enabled) return data.canView ? null : <ReportAccessDenied />;
@@ -42,13 +38,13 @@ function ClosedReport({ data }: Readonly<{ data: EnabledReport }>) {
 	const prepare = useMutation(api.feedback.reports.build.prepare);
 	const [error, setError] = useState<string | null>(null);
 	const report = data.report;
-	const campaignToPrepare = report ? null : data.campaignId;
+	const unpreparedCampaignId = report ? null : data.campaignId;
 	useEffect(() => {
-		if (campaignToPrepare)
-			void prepare({ campaignId: campaignToPrepare }).catch(() =>
+		if (unpreparedCampaignId)
+			void prepare({ campaignId: unpreparedCampaignId }).catch(() =>
 				setError("Kunne ikke klargjøre rapporten. Last siden på nytt for å prøve igjen."),
 			);
-	}, [campaignToPrepare, prepare]);
+	}, [unpreparedCampaignId, prepare]);
 	const {
 		results: answers,
 		status,

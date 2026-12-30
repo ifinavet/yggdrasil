@@ -1,43 +1,12 @@
 import type { SemesterTerm } from "../time";
 
-// Norwegian labels for the stored semester planning values, shared by the apps and the backend.
-
-export const EVENT_TYPES = [
-	"standard_presentation",
-	"large_presentation",
-	"workshop",
-	"social",
-] as const;
-export type EventType = (typeof EVENT_TYPES)[number];
-
-export const EVENT_TYPE_LABELS: Record<EventType, string> = {
-	standard_presentation: "Ordinær bedriftspresentasjon",
-	large_presentation: "Stor bedriftspresentasjon",
-	workshop: "Faglig arrangement, workshop eller kurs",
-	social: "Sosialt arrangement",
-};
-
-/** Short event type names for dense tables, where the full labels do not fit. */
-export const EVENT_TYPE_SHORT_LABELS: Record<EventType, string> = {
-	standard_presentation: "Ordinær",
-	large_presentation: "Stor",
-	workshop: "Faglig",
-	social: "Sosialt",
-};
-
-/** The start of an event's title, before the company name, e.g. «Workshop med Fjordkode». */
-export const EVENT_TITLE_PREFIX: Record<EventType, string> = {
-	standard_presentation: "Bedriftspresentasjon med",
-	large_presentation: "Bedriftspresentasjon med",
-	workshop: "Workshop med",
-	social: "Sosialt arrangement med",
-};
-
 export const VENUES = ["campus", "own_premises", "undecided"] as const;
-export const VENUE_LABELS: Record<(typeof VENUES)[number], string> = {
+export const APPLICATION_VENUES = [...VENUES, "escape"] as const;
+export const VENUE_LABELS: Record<(typeof APPLICATION_VENUES)[number], string> = {
 	campus: "På campus (IFI)",
 	own_premises: "Egne lokaler",
 	undecided: "Avgjøres senere",
+	escape: "Escape",
 };
 
 export const ESCAPE_ANSWERS = ["yes", "no", "unsure"] as const;
@@ -67,20 +36,43 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 	applied: "Søkt",
-	offer_sent: "Tilbud sendt",
+	offer_sent: "Tilbud opprettet",
 	new_date_requested: "Ny dato ønsket",
 	confirmed: "Bekreftet",
 	declined: "Avslått av bedriften",
 	rejected: "Avslått av Navet",
-	withdrawn: "Slettet",
+	withdrawn: "Arkivert",
 };
+
+export const REJECTION_REASONS = ["no_date", "not_a_fit", "late", "other"] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
+
+export const REJECTION_REASON_LABELS: Record<RejectionReason, string> = {
+	no_date: "Ingen ledig dato",
+	not_a_fit: "Passer ikke for Navet",
+	late: "For sen søknad",
+	other: "Annet",
+};
+
+export const DECLINE_REASONS = ["date", "price", "no_capacity", "other"] as const;
+export type DeclineReason = (typeof DECLINE_REASONS)[number];
+
+export const DECLINE_REASON_LABELS: Record<DeclineReason, string> = {
+	date: "Datoen passer ikke",
+	price: "Prisen er for høy",
+	no_capacity: "Vi har ikke kapasitet",
+	other: "Annet",
+};
+
+export function isActiveStatus(status: ApplicationStatus): boolean {
+	return status !== "declined" && status !== "rejected" && status !== "withdrawn";
+}
 
 export const SEMESTER_LABEL = "Semester";
 
 export const TERM_LABELS: Record<SemesterTerm, string> = { spring: "Våren", autumn: "Høsten" };
 
-/** «Våren 2027», or «våren 2027» inside a sentence. */
-export function semesterName(
+export function formatSemesterName(
 	term: SemesterTerm,
 	year: number,
 	{ inSentence = false } = {},
@@ -89,10 +81,10 @@ export function semesterName(
 	return `${inSentence ? label.toLowerCase() : label} ${year}`;
 }
 
-/**
- * What to show for a closed semester date. A date is closed whenever it has a closed label, and an
- * empty label means it was closed without a reason.
- */
-export function closedDateLabel(closedLabel: string): string {
+export function formatClosedLabel(closedLabel: string): string {
 	return closedLabel.trim() || "Stengt";
+}
+
+export function formatStudentRange(min: number, max: number): string {
+	return min === max ? String(max) : `${min}–${max}`;
 }

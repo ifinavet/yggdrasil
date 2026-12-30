@@ -3,11 +3,12 @@
 import {
 	type ColumnDef,
 	flexRender,
-	getCoreRowModel,
-	getExpandedRowModel,
 	type Row,
-	useReactTable,
+	type RowData,
+	tableFeatures,
+	useTable,
 } from "@tanstack/react-table";
+import { Box } from "@workspace/ui/components/box";
 import {
 	Table,
 	TableBody,
@@ -15,10 +16,14 @@ import {
 	TableHead,
 	TableHeader,
 	TableRow,
-} from "@workspace/ui/components//table";
+} from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { isRowClick } from "./row-click";
+
+const features = tableFeatures({});
+
+export type DataTableFeatures = typeof features;
 
 export type DataTableStyles = {
 	readonly container?: string;
@@ -27,59 +32,53 @@ export type DataTableStyles = {
 	readonly head?: string;
 	readonly row?: string;
 	readonly emptyCell?: string;
-	readonly expanded?: string;
 };
 
-export default function BaseDataTable<TData, TValue>({
+export default function BaseDataTable<TData extends RowData>({
 	columns,
 	data,
 	emptyMessage,
 	styles = {},
 	onRowClick,
-	renderExpanded,
 }: Readonly<{
-	columns: ColumnDef<TData, TValue>[];
+	columns: ColumnDef<DataTableFeatures, TData>[];
 	data: TData[];
 	emptyMessage: ReactNode;
 	styles?: DataTableStyles;
-	onRowClick?: (row: Row<TData>) => void;
-	renderExpanded?: (row: Row<TData>) => ReactNode;
+	onRowClick?: (row: Row<DataTableFeatures, TData>) => void;
 }>) {
-	const table = useReactTable({
+	const table = useTable({
+		features,
 		data,
 		columns,
-		getCoreRowModel: getCoreRowModel(),
-		getExpandedRowModel: getExpandedRowModel(),
-		getRowCanExpand: () => renderExpanded !== undefined,
 	});
 
 	const rows = table.getRowModel().rows;
-	const clickRow = (row: Row<TData>) =>
-		renderExpanded ? () => row.toggleExpanded() : onRowClick && (() => onRowClick(row));
+	const clickRow = (row: Row<DataTableFeatures, TData>) => onRowClick && (() => onRowClick(row));
 
-	const rendered = (
-		<Table className={styles.table}>
-			<TableHeader className={styles.header}>
-				{table.getHeaderGroups().map((headerGroup) => (
-					<TableRow key={headerGroup.id}>
-						{headerGroup.headers.map((header) => (
-							<TableHead key={header.id} className={styles.head}>
-								{header.isPlaceholder
-									? null
-									: flexRender(header.column.columnDef.header, header.getContext())}
-							</TableHead>
-						))}
-					</TableRow>
-				))}
-			</TableHeader>
-			<TableBody>
-				{rows.length ? (
-					rows.map((row) => {
-						const onClick = clickRow(row);
-						return (
-							<Fragment key={row.id}>
+	return (
+		<Box tone="plain" className={cn("overflow-clip", styles.container)}>
+			<Table className={styles.table}>
+				<TableHeader className={styles.header}>
+					{table.getHeaderGroups().map((headerGroup) => (
+						<TableRow key={headerGroup.id}>
+							{headerGroup.headers.map((header) => (
+								<TableHead key={header.id} className={styles.head}>
+									{header.isPlaceholder
+										? null
+										: flexRender(header.column.columnDef.header, header.getContext())}
+								</TableHead>
+							))}
+						</TableRow>
+					))}
+				</TableHeader>
+				<TableBody>
+					{rows.length ? (
+						rows.map((row) => {
+							const onClick = clickRow(row);
+							return (
 								<TableRow
-									data-state={row.getIsSelected() && "selected"}
+									key={row.id}
 									className={cn(onClick && "cursor-pointer", styles.row)}
 									onClick={
 										onClick
@@ -89,36 +88,23 @@ export default function BaseDataTable<TData, TValue>({
 											: undefined
 									}
 								>
-									{row.getVisibleCells().map((cell) => (
+									{row.getAllCells().map((cell) => (
 										<TableCell key={cell.id}>
 											{flexRender(cell.column.columnDef.cell, cell.getContext())}
 										</TableCell>
 									))}
 								</TableRow>
-								{renderExpanded && row.getIsExpanded() && (
-									<TableRow className={cn("hover:bg-transparent", styles.expanded)}>
-										<TableCell colSpan={row.getVisibleCells().length} className="whitespace-normal">
-											<div className="sticky left-2 max-w-[calc(100vw-3rem)]">
-												{renderExpanded(row)}
-											</div>
-										</TableCell>
-									</TableRow>
-								)}
-							</Fragment>
-						);
-					})
-				) : (
-					<TableRow>
-						<TableCell colSpan={columns.length} className={cn("text-center", styles.emptyCell)}>
-							{emptyMessage}
-						</TableCell>
-					</TableRow>
-				)}
-			</TableBody>
-		</Table>
+							);
+						})
+					) : (
+						<TableRow>
+							<TableCell colSpan={columns.length} className={cn("text-center", styles.emptyCell)}>
+								{emptyMessage}
+							</TableCell>
+						</TableRow>
+					)}
+				</TableBody>
+			</Table>
+		</Box>
 	);
-
-	if (!styles.container) return rendered;
-
-	return <div className={styles.container}>{rendered}</div>;
 }

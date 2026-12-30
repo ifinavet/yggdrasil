@@ -6,13 +6,14 @@ import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import CompanyForm from "@/components/companies/companies-form/company-form";
 import { notifyCompanyMutation } from "@/components/companies/companies-form/company-mutation-feedback";
+import type { CompanyDraft } from "@/components/companies/company-draft";
 import type { CompanyFormValues } from "@/constants/schemas/companies-form-schema";
 
-export default function CreateCompanyForm() {
+export default function CreateCompanyForm({ draft }: Readonly<{ draft: CompanyDraft }>) {
 	const defaultValues: CompanyFormValues = {
-		name: "",
+		name: draft.name,
 		description: "",
-		orgNumber: "",
+		orgNumber: draft.orgNumber,
 		image: "",
 	};
 

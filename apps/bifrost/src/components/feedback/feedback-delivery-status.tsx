@@ -2,10 +2,11 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
+import { Note } from "@workspace/ui/components/note";
 import {
 	Table,
 	TableBody,
@@ -25,24 +26,29 @@ type DeliveryStatus = NonNullable<
 	FunctionReturnType<typeof api.feedback.delivery.status.getEventFeedbackDelivery>
 >;
 
-const alertClassName =
-	"rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-sm";
-
-function scheduleLine({ status, opensAt, closesAt }: DeliveryStatus) {
-	const at = (timestamp: number) => formatOsloDate(timestamp, "d. MMM 'kl.' HH:mm");
-	if (status === "scheduled") return `Sendes ${at(opensAt)}`;
-	if (status === "open") return `Stenger ${at(closesAt)}`;
-	if (status === "closed") return `Stengt ${at(closesAt)}`;
+function formatSchedule({ status, opensAt, closesAt }: DeliveryStatus) {
+	const formatTimestamp = (timestamp: number) => formatOsloDate(timestamp, "d. MMM 'kl.' HH:mm");
+	if (status === "scheduled") return `Sendes ${formatTimestamp(opensAt)}`;
+	if (status === "open") return `Stenger ${formatTimestamp(closesAt)}`;
+	if (status === "closed") return `Stengt ${formatTimestamp(closesAt)}`;
 	return null;
 }
 
-function RoundRow({ round, at, sent, delivered, failed }: DeliveryStatus["rounds"][number]) {
+function RoundRow({
+	round,
+	at,
+	sent,
+	delivered,
+	failed,
+}: Readonly<DeliveryStatus["rounds"][number]>) {
 	const pending = sent === 0 && at > Date.now();
 	return (
 		<TableRow className={cn(pending && "text-muted-foreground")}>
 			<TableCell>
 				{round === 0 ? "Skjema" : "Påminnelse"}
-				<span className="ml-2 text-muted-foreground">{formatOsloDate(at, "d. MMM")}</span>
+				<span className="ml-2 text-muted-foreground">
+					{formatOsloDate(at, DATE_PATTERNS.shortDate)}
+				</span>
 			</TableCell>
 			<TableCell className="text-right">{pending ? null : sent}</TableCell>
 			<TableCell className="text-right">{pending ? null : delivered}</TableCell>
@@ -57,7 +63,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 	const delivery = useQuery(api.feedback.delivery.status.getEventFeedbackDelivery, { eventId });
 	if (!delivery) return null;
 	const badge = CAMPAIGN_STATUS_BADGES[delivery.status];
-	const schedule = scheduleLine(delivery);
+	const schedule = formatSchedule(delivery);
 	return (
 		<Card>
 			<CardHeader>
@@ -65,7 +71,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 					<CardTitle>Utsending</CardTitle>
 					<Badge variant={badge.variant}>{badge.label}</Badge>
 				</div>
-				{schedule && <p className="text-muted-foreground text-sm">{schedule}</p>}
+				{schedule && <p className="text-sm text-muted-foreground">{schedule}</p>}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{delivery.status !== "cancelled" && (
@@ -95,14 +101,14 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 						</div>
 						<div className="h-1.5 overflow-hidden rounded-full bg-muted">
 							<div
-								className="h-full rounded-full bg-primary"
+								className="h-full rounded-full bg-primary-text"
 								style={{ width: `${(delivery.responded / delivery.invited) * 100}%` }}
 							/>
 						</div>
 					</div>
 				)}
 				{delivery.skippedOrganizers > 0 && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-muted-foreground">
 						{delivery.skippedOrganizers}{" "}
 						{delivery.skippedOrganizers === 1 ? "arrangør" : "arrangører"} får ikke skjemaet
 					</p>
@@ -111,20 +117,22 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 					<CreateReportNowButton eventId={eventId} />
 				)}
 				{delivery.failed > 0 && (
-					<p role="alert" className={alertClassName}>
+					<Note tone="bad" role="alert">
 						{delivery.failed} utsendelser feilet.
-					</p>
+					</Note>
 				)}
 				{delivery.failure && (
-					<div
+					<Note
+						tone="bad"
 						role="alert"
-						className={cn(alertClassName, "flex flex-wrap items-center justify-between gap-3")}
+						action={
+							<Button asChild size="sm" variant="outline">
+								<Link href="/feedback-forms">Publiser skjemaet</Link>
+							</Button>
+						}
 					>
-						<span>{delivery.failure}</span>
-						<Button asChild size="sm" variant="outline">
-							<Link href="/feedback-forms">Publiser skjemaet</Link>
-						</Button>
-					</div>
+						{delivery.failure}
+					</Note>
 				)}
 			</CardContent>
 		</Card>
