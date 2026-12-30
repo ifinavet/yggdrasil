@@ -48,7 +48,7 @@ afterEach(() => {
 describe("AnswerChart", () => {
 	it("lists every figure of a line chart", async () => {
 		await act(async () => root.render(<AnswerChart chart={{ ...chart, kind: "line" }} />));
-		expect(page.querySelector("svg[aria-label='Salg per produkt']")).not.toBeNull();
+		expect(page.querySelector(".recharts-surface")).not.toBeNull();
 		expect(listTexts("li")).toEqual([
 			"BedpresVår30 000 krHøst1 234 500 kr",
 			"AnnonseVår0 krHøstMangler tall",
@@ -90,7 +90,8 @@ describe("AnswerChart", () => {
 		await act(async () =>
 			root.render(<AnswerChart chart={{ ...chart, kind: "line", series: ["Salg"], points }} />),
 		);
-		const paths = [...page.querySelectorAll("svg path")].map((path) => path.getAttribute("d"));
-		expect(paths.join(" ").match(/M/g)).toHaveLength(2);
+		expect(page.querySelectorAll(".recharts-line-dot")).toHaveLength(4);
+		const line = page.querySelector(".recharts-line-curve")?.getAttribute("d");
+		expect(line?.match(/M/g)).toHaveLength(2);
 	});
 });

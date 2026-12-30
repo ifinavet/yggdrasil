@@ -1,36 +1,36 @@
 "use client";
 
-import { colorLegend, defineChart, lineY } from "@tanstack/charts";
-import { crosshair } from "@tanstack/charts/crosshair";
-import { Chart } from "@tanstack/charts/react";
-import { scaleLinear } from "@tanstack/charts/scales/linear";
-import { scaleOrdinal } from "@tanstack/charts/scales/ordinal";
-import { scalePoint } from "@tanstack/charts/scales/point";
-import { tooltip } from "@tanstack/charts/tooltip";
 import { formatFigure } from "@workspace/shared/utils";
 import { BarTrack } from "@workspace/ui/components/bar-track";
+import {
+	ChartContainer,
+	ChartLegend,
+	ChartLegendContent,
+	ChartTooltip,
+	ChartTooltipContent,
+} from "@workspace/ui/components/chart";
 import { Fold } from "@workspace/ui/components/fold";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
-import { useMemo } from "react";
+import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { PRODUCT_COLORS } from "@/components/common/chart-colors";
 import type { AssistantAnswer } from "./answer";
 
-type AnswerChartData = NonNullable<AssistantAnswer["charts"]>[number];
-type ChartProps = Readonly<{ chart: AnswerChartData }>;
+type Chart = NonNullable<AssistantAnswer["charts"]>[number];
+type ChartProps = Readonly<{ chart: Chart }>;
 
 const BAR_HEIGHT = 10;
-const LINE_CHART_HEIGHT = 224;
-const LINE_CHART_WIDTH = 340;
 const COMPACT_LIMIT = 10_000;
 const COMPACT_FIGURE = new Intl.NumberFormat("nb-NO", {
 	notation: "compact",
 	maximumFractionDigits: 2,
 });
 
+const buildSeriesKey = (index: number) => `series${index}`;
+
 const formatTick = (value: number) =>
 	Math.abs(value) < COMPACT_LIMIT ? formatFigure(value) : COMPACT_FIGURE.format(value);
 
-function calculateDomain({ points }: AnswerChartData): [number, number] {
+function calculateDomain({ points }: Chart): [number, number] {
 	const figures = points.flatMap(({ values }) => values.filter((value) => value !== null));
 	const lowest = Math.min(0, ...figures);
 	const highest = Math.max(0, ...figures);
@@ -74,62 +74,61 @@ function Bars({ chart }: ChartProps) {
 	);
 }
 
-function buildLineDefinition(chart: AnswerChartData) {
-	const { series, points, unit } = chart;
-	const rows = points.flatMap(({ label, values }) =>
-		series.map((name, index) => ({ label, name, value: values[index] ?? null })),
+function Lines({ chart: { title, series, points, unit } }: ChartProps) {
+	const config = Object.fromEntries(
+		series.map((name, index) => [
+			buildSeriesKey(index),
+			{ label: name, color: PRODUCT_COLORS[index] },
+		]),
 	);
-	return defineChart({
-		marks: [
-			lineY(rows, { x: "label", y: "value", z: "name", points: true, strokeWidth: 2 }),
-			crosshair({ x: true, y: false }),
-		],
-		scales: {
-			x: {
-				scale: () =>
-					scalePoint<string>()
-						.domain(points.map(({ label }) => label))
-						.padding(0.2),
-			},
-			y: {
-				scale: scaleLinear().domain(calculateDomain(chart)),
-				nice: true,
-				grid: true,
-				axis: { ticks: { count: 4, format: formatTick } },
-			},
-		},
-		color: {
-			scale: scaleOrdinal<string, string>()
-				.domain(series)
-				.range(PRODUCT_COLORS.slice(0, series.length)),
-			...(series.length > 1 && { legend: colorLegend() }),
-		},
-		focus: "group-x",
-		maxFocusDistance: Number.POSITIVE_INFINITY,
-		tooltip: {
-			use: tooltip,
-			formatGroup: (group) =>
-				[
-					group[0]?.datum.label,
-					...group.map(({ datum }) =>
-						series.length > 1
-							? `${datum.name}: ${formatFigure(datum.value, unit)}`
-							: formatFigure(datum.value, unit),
-					),
-				].join("\n"),
-		},
-	});
-}
-
-function Lines({ chart }: ChartProps) {
-	const definition = useMemo(() => buildLineDefinition(chart), [chart]);
+	const rows = points.map(({ label, values }) => ({
+		label,
+		...Object.fromEntries(values.map((value, index) => [buildSeriesKey(index), value])),
+	}));
 	return (
-		<Chart
-			definition={definition}
-			height={LINE_CHART_HEIGHT}
-			initialWidth={LINE_CHART_WIDTH}
-			ariaLabel={chart.title}
-		/>
+		<ChartContainer config={config} className="aspect-auto h-56 w-full">
+			<LineChart data={rows} margin={{ top: 8, right: 16, bottom: 0, left: 0 }} title={title}>
+				<CartesianGrid vertical={false} />
+				<XAxis
+					dataKey="label"
+					tickLine={false}
+					axisLine={false}
+					tickMargin={8}
+					minTickGap={16}
+					interval="preserveStartEnd"
+					padding={{ left: 12, right: 12 }}
+				/>
+				<YAxis
+					width="auto"
+					tickLine={false}
+					axisLine={false}
+					niceTicks="snap125"
+					tickFormatter={formatTick}
+				/>
+				<ChartTooltip
+					content={
+						<ChartTooltipContent formatValue={(value) => formatFigure(Number(value), unit)} />
+					}
+				/>
+				{series.length > 1 && (
+					<ChartLegend
+						itemSorter={null}
+						content={<ChartLegendContent className="flex-wrap gap-y-1" />}
+					/>
+				)}
+				{Object.keys(config).map((key) => (
+					<Line
+						key={key}
+						dataKey={key}
+						stroke={`var(--color-${key})`}
+						strokeWidth={2}
+						dot={{ r: 4, fill: `var(--color-${key})`, stroke: "var(--card)", strokeWidth: 2 }}
+						activeDot={{ r: 6 }}
+						isAnimationActive={false}
+					/>
+				))}
+			</LineChart>
+		</ChartContainer>
 	);
 }
 
