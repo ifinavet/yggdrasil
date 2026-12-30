@@ -9,7 +9,7 @@ import { EmptyState } from "@workspace/ui/components/empty-state";
 import { SearchField } from "@workspace/ui/components/search-field";
 import { Heading } from "@workspace/ui/components/title";
 import { useQuery } from "convex/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 import { compareFolders, getFolderDetails } from "@/constants/resource-constants";
 import { FolderCard } from "./folder-card";
 import ResourceCard from "./resource-card";
@@ -40,7 +40,8 @@ export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>)
 	const { isAuthenticated } = useConvexAuth();
 	const resources = useQuery(api.pages.queries.getAllGroupedByTag, isAuthenticated ? {} : "skip");
 	const favorites = useQuery(api.pages.favorites.listUserFavorites, isAuthenticated ? {} : "skip");
-	const [search, setSearch] = useState("");
+	const [searchText, setSearchText] = useState("");
+	const search = useDeferredValue(searchText);
 
 	if (!resources || !favorites) return <ResourcesSkeleton />;
 
@@ -77,8 +78,8 @@ export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>)
 	return (
 		<div className="flex flex-col gap-8">
 			<SearchField
-				value={search}
-				onChange={setSearch}
+				value={searchText}
+				onChange={setSearchText}
 				placeholder="Søk i alle ressursene"
 				className="sm:w-96"
 			/>

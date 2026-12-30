@@ -20,7 +20,7 @@ export const receiveMessage = internalMutation({
 				q.eq("channel", channel).eq("threadTs", threadTs).eq("slackUserId", slackUserId),
 			)
 			.unique();
-		if (thread && messageTs <= thread.latestMessageTs) return null;
+		if (thread && messageTs <= thread.latestMessageTs) return;
 		if (thread?.answeringSince && thread.answeringSince > Date.now() - MAX_ANSWER_MS) {
 			await ctx.db.patch(thread._id, { latestMessageTs: messageTs });
 			await ctx.scheduler.runAfter(0, internal.assistant.slack.replies.sendNotice, {
@@ -28,7 +28,7 @@ export const receiveMessage = internalMutation({
 				threadTs,
 				text: BUSY_NOTICE,
 			});
-			return null;
+			return;
 		}
 		const progress = { latestMessageTs: messageTs, answeringSince: Date.now() };
 		if (thread) await ctx.db.patch(thread._id, progress);
@@ -43,7 +43,6 @@ export const receiveMessage = internalMutation({
 			conversationId: thread?.conversationId,
 			earlierCards: thread?.cards ?? [],
 		});
-		return null;
 	},
 });
 
