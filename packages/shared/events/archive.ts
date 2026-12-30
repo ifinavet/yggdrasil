@@ -78,7 +78,12 @@ export const eventArchiveSchema = z.object({
 
 export const listingArchiveSchema = z.object({
 	companies: archivedCompanies,
-	listings: z.array(archivedListingSchema).max(1000),
+	listings: z
+		.array(archivedListingSchema)
+		.max(1000)
+		.refine((listings) => new Set(listings.map(({ key }) => key)).size === listings.length, {
+			message: "Hver annonse må ha sin egen nøkkel i filen.",
+		}),
 });
 
 export type ArchivedCompany = z.infer<typeof archivedCompanySchema>;

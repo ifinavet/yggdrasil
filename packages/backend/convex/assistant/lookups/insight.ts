@@ -248,7 +248,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 }
 
 export const companies: Lookup = defineLookup({
-	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE} applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
+	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE} archivedListings er allerede talt med i listings for bedriften. applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),

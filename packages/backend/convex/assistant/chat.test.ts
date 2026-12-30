@@ -1153,6 +1153,14 @@ describe("pages in Bifrost", () => {
 				closedLabel: "Karrieredag",
 			});
 			await ctx.db.insert("jobListings", { ...listing, title: "Sommerjobb", company: companyId });
+			await ctx.db.insert("jobListings", {
+				...listing,
+				title: "Gammel sommerjobb",
+				company: companyId,
+				deadline: Date.parse("2024-01-15T11:00:00Z"),
+				published: false,
+				importKey: "annonse-1",
+			});
 		});
 		const { results } = await runLookups(
 			intern,
@@ -1167,6 +1175,14 @@ describe("pages in Bifrost", () => {
 				type: "Internship",
 				deadline: "15.01.2027 12:00",
 				published: true,
+			},
+			{
+				title: "Gammel sommerjobb",
+				companyName: "Testbedrift",
+				type: "Internship",
+				deadline: "15.01.2024 12:00",
+				published: false,
+				archived: true,
 			},
 		]);
 		expect(parseRows(results[1])).toEqual([

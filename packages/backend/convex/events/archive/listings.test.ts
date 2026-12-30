@@ -285,6 +285,13 @@ describe("listing archive import", () => {
 			message: "Hver bedrift kan bare stå én gang",
 		},
 		{
+			name: "two listings with one key",
+			archive: buildArchive({
+				listings: [buildListing(), buildListing({ title: "Sommerjobb" })],
+			}),
+			message: "sin egen nøkkel",
+		},
+		{
 			name: "an unknown type",
 			archive: { companies: [], listings: [{ ...buildListing(), type: "Verv" }] },
 			message: "Invalid option",
