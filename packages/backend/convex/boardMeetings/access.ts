@@ -3,7 +3,7 @@ import { getCurrentUser } from "../auth/currentUser";
 import { internalQuery, type QueryCtx, query } from "../functions";
 import { getPlanRights } from "../semesterPlanning/access";
 
-async function isBoardCaller(ctx: QueryCtx) {
+export async function isBoardCaller(ctx: QueryCtx) {
 	const user = await getCurrentUser(ctx);
 	return user !== null && (await getPlanRights(ctx, user._id)).canManageAccess;
 }

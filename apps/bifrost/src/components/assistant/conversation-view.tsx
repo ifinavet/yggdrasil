@@ -1,25 +1,26 @@
 import { api } from "@workspace/backend/convex/api";
+import { getHourStart } from "@workspace/shared/time";
 import { Bubble } from "@workspace/ui/components/bubble";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { MessageScroller, MessageScrollerItem } from "@workspace/ui/components/message-scroller";
 import { Note } from "@workspace/ui/components/note";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Orb } from "@workspace/ui/components/working";
-import { useQuery } from "convex/react";
-import { useEffect } from "react";
+import { cn } from "@workspace/ui/lib/utils";
+import { useQuery, useQuery_experimental as useSettledQuery } from "convex/react";
+import { useEffect, useState } from "react";
 import { Answer } from "./answer";
 import { AnswerReport } from "./answer-report";
 import { useAssistant } from "./assistant-provider";
 import { Composer } from "./composer";
 import { AnswerProgress } from "./progress";
 
-const EXAMPLES = [
-	"Hva ble vedtatt på siste styremøte?",
-	"Hvordan holder jeg en bedpres?",
-	"Hva koster en bedriftspresentasjon?",
-];
+const PLACEHOLDER_WIDTHS = ["w-72", "w-56", "w-64"];
 
 function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
+	const [now] = useState(() => getHourStart(Date.now()));
+	const suggestions = useSettledQuery({ query: api.assistant.suggestions.list, args: { now } });
 	return (
 		<div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-5 overflow-y-auto px-(--gutter)">
 			<div className="flex justify-center">
@@ -27,16 +28,23 @@ function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 			</div>
 			<EmptyState
 				title="Hva lurer du på?"
-				action={EXAMPLES.map((example) => (
-					<Button
-						key={example}
-						variant="outline"
-						className="h-auto max-w-full whitespace-normal"
-						onClick={() => onAsk(example)}
-					>
-						{example}
-					</Button>
-				))}
+				action={
+					suggestions.status === "pending"
+						? PLACEHOLDER_WIDTHS.map((width) => (
+								<Skeleton key={width} className={cn("h-9 max-w-full max-sm:h-11", width)} />
+							))
+						: suggestions.status === "success" &&
+							suggestions.data.map((question) => (
+								<Button
+									key={question}
+									variant="outline"
+									className="h-auto max-w-full text-balance whitespace-normal"
+									onClick={() => onAsk(question)}
+								>
+									{question}
+								</Button>
+							))
+				}
 			/>
 		</div>
 	);
