@@ -23,6 +23,7 @@ import { getHuginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
+import { findCompanyProfile } from "../../semesterPlanning/applications/helper";
 import { loadHeldPosition } from "../../users/organization/heldPosition";
 import { findInternalByUser } from "../../users/organization/helper";
 import { getOrganizers } from "../queries";
@@ -115,12 +116,17 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 		contacts: contacts.map(({ name, email, role }) => ({ name, email, role })),
 	};
 }
+async function findHostApplication(ctx: QueryCtx, event: Doc<"events">) {
+	const application = await ctx.db
+		.query("companyApplications")
+		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+		.first();
+	const applicant = application && (await findCompanyProfile(ctx, application));
+	return applicant?._id === event.hostingCompany ? application : null;
+}
 export async function buildInitialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const [order, sender, food, contacts] = await Promise.all([
-		ctx.db
-			.query("companyApplications")
-			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
-			.first(),
+		findHostApplication(ctx, event),
 		getSender(ctx, event._id),
 		event.foodItem ? ctx.db.get(event.foodItem) : null,
 		listContacts(ctx, event.hostingCompany),

@@ -42,7 +42,6 @@ async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	if (savedPlanning && !isCompanyReplaced) return { ...savedPlanning, isCompanyReplaced };
 	return {
 		...(await buildInitialPlanning(ctx, event)),
-		...(isCompanyReplaced ? { contactName: "", contactEmail: "" } : {}),
 		companyId: event.hostingCompany,
 		revision: savedPlanning?.revision ?? 0,
 		isCompanyReplaced,

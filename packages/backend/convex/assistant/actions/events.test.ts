@@ -3,10 +3,12 @@ import { setupMember } from "../../../test/assistant";
 import {
 	DAY_IN_MS,
 	getProductId,
+	insertApplication,
 	insertEvent,
 	insertFoodItem,
 	insertOrganizer,
 	insertRegistration,
+	insertSemester,
 	insertUser,
 	present,
 	runLive,
@@ -190,10 +192,11 @@ describe("an invitation after the host company was replaced", () => {
 			await ctx.db.patch(eventId, { hostingCompany });
 		});
 		const { product } = newEvent;
-		for (const contact of [{}, { contactName: "Bo Ny" }])
-			expect(
-				await intern.getProblem("events.sendInvitation", { event, product, ...contact }),
-			).toContain("kontaktperson");
+		const input = { event, product };
+		for (const incompleteInput of [input, { ...input, contactName: "Bo Ny" }])
+			expect(await intern.getProblem("events.sendInvitation", incompleteInput)).toContain(
+				"kontaktperson",
+			);
 		const { card } = await intern.runAction("events.sendInvitation", {
 			event,
 			product,
@@ -206,6 +209,29 @@ describe("an invitation after the host company was replaced", () => {
 			"ada@example.test",
 			"bo@example.test",
 		]);
+	});
+});
+
+describe("an invitation that starts from an application", () => {
+	it.each([
+		["the applicant that hosts the event", true, "ingrid@fjordkode.no"],
+		["nobody when another company hosts it", false, null],
+	])("suggests the contact of %s", async (_, isHost, recipient) => {
+		const { t, intern, eventId, newEvent } = await setupEvent();
+		await insertOrganizer(t, eventId, (await insertUser(t, "ola@ifinavet.no"))._id, "medhjelper");
+		const semesterId = await insertSemester(t);
+		const { hostingCompany } = present(await t.run((ctx) => ctx.db.get(eventId)));
+		await insertApplication(t, semesterId, {
+			eventId,
+			...(isHost ? { companyId: hostingCompany } : {}),
+		});
+		const input = { event, product: newEvent.product };
+		if (!recipient)
+			return expect(await intern.getProblem("events.sendInvitation", input)).toContain(
+				"kontaktperson",
+			);
+		const { card } = await intern.runAction("events.sendInvitation", input);
+		expect(card?.changes).toContainEqual({ label: "E-post til", to: recipient });
 	});
 });
 
