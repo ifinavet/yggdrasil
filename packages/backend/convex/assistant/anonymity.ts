@@ -23,12 +23,19 @@ const toLower = (word: string) => word.toLocaleLowerCase("nb");
 const removeAccents = (word: string) =>
 	word.normalize("NFD").replaceAll(/\p{M}/gu, "").replaceAll("ø", "o").replaceAll("æ", "ae");
 
+const listSpellings = (word: string) => [
+	word,
+	removeAccents(word),
+	word.replaceAll("å", "aa").replaceAll("ø", "oe").replaceAll("æ", "ae"),
+	word.replaceAll("aa", "å").replaceAll("oe", "ø").replaceAll("ae", "æ"),
+];
+
 export function createAnonymizer(names: readonly string[]) {
 	const nameWords = new Set(
 		names
 			.flatMap((name) => toLower(name.normalize("NFC")).match(WORD) ?? [])
 			.filter((word) => word.length > 1 && !NAME_PARTICLES.has(word))
-			.flatMap((word) => [word, removeAccents(word)]),
+			.flatMap(listSpellings),
 	);
 
 	function isName(word: string) {

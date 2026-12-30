@@ -14,6 +14,8 @@ describe("createAnonymizer", () => {
 		"Ola",
 		"Jonas",
 		"de Vries",
+		"Bjørnar",
+		"Haakon",
 	]);
 
 	it.each([
@@ -22,6 +24,7 @@ describe("createAnonymizer", () => {
 		["uppercase name", "KARI!", "X!"],
 		["genitive", "Karis foredrag, Kari's kake og Jonas' quiz", "X foredrag, X's kake og X' quiz"],
 		["missing accents", "Andre, ase og nordmann-ostby", "X, X og X-X"],
+		["spelled-out letters", "Aase, Bjoernar, Haakon og Håkon", "X, X, X og X"],
 		["decomposed letters", "A\u030Ase var bra", "X var bra"],
 		["name with digits", "kari123", "X123"],
 		["name that is a word", "Per og Dag holdt foredrag", "X og X holdt foredrag"],
