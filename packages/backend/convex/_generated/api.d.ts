@@ -34,6 +34,7 @@ import type * as assistant_actions_events from "../assistant/actions/events.js";
 import type * as assistant_actions_index from "../assistant/actions/index.js";
 import type * as assistant_actions_resources from "../assistant/actions/resources.js";
 import type * as assistant_anonymity from "../assistant/anonymity.js";
+import type * as assistant_caller from "../assistant/caller.js";
 import type * as assistant_chartTools from "../assistant/chartTools.js";
 import type * as assistant_chat from "../assistant/chat.js";
 import type * as assistant_codebase from "../assistant/codebase.js";
@@ -331,6 +332,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/actions/index": typeof assistant_actions_index;
   "assistant/actions/resources": typeof assistant_actions_resources;
   "assistant/anonymity": typeof assistant_anonymity;
+  "assistant/caller": typeof assistant_caller;
   "assistant/chartTools": typeof assistant_chartTools;
   "assistant/chat": typeof assistant_chat;
   "assistant/codebase": typeof assistant_codebase;

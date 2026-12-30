@@ -2,7 +2,6 @@ import { toPlainText } from "@react-email/render";
 import { DATE_PATTERNS, formatDay, formatOsloDate, getOsloDay } from "@workspace/shared/time";
 import { type Infer, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { internalRoles, requireRole } from "../auth/accessRights";
 import { internalQuery, type QueryCtx } from "../functions";
 import { getBifrostOrigin } from "../lib/origins";
 import { formatFullName } from "../users/names";
@@ -23,12 +22,6 @@ const WORDS_WEIGHT = 0.8;
 
 const entry = v.object({ ...sourceFields, key: v.string(), text: v.optional(v.string()) });
 export type Entry = Infer<typeof entry>;
-
-export const callerId = internalQuery({
-	args: {},
-	returns: v.id("users"),
-	handler: async (ctx) => (await requireRole(ctx, internalRoles))._id,
-});
 
 const formatDate = (timestamp: number) => formatOsloDate(timestamp, DATE_PATTERNS.numericDate);
 const describeChange = (timestamp: number) => `sist endret ${formatDate(timestamp)}`;
