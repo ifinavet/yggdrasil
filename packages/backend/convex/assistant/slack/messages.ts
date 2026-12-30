@@ -132,10 +132,10 @@ export function buildProposalMessage(
 	problem?: string,
 ): SlackMessage {
 	const { title, changes } = proposal.card;
-	const lines = changes.map(
-		({ label, from, to }) =>
-			`*${escapeSlack(label)}:* ${from ? `${escapeSlack(from)} → ` : ""}${escapeSlack(to)}`,
-	);
+	const lines = changes.map(({ label, from, to }) => {
+		const values = from ? [from, to] : [to];
+		return `*${escapeSlack(label)}:* ${values.map(escapeSlack).join(" → ")}`;
+	});
 	const summary = [`*${escapeSlack(title)}*`, ...lines].join("\n");
 	return {
 		text: escapeSlack(title),

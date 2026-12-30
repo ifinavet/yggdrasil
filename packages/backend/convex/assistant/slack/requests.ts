@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Id } from "../../_generated/dataModel";
 
-const READABLE_SUBTYPES = [undefined, "file_share"];
+const READABLE_SUBTYPES = new Set([undefined, "file_share"]);
 export const PROPOSAL_RESPONSES = ["confirm", "cancel", "undoStraffepils"] as const;
 export type ProposalResponse = (typeof PROPOSAL_RESPONSES)[number];
 
@@ -30,7 +30,7 @@ export function parseEventRequest(body: string) {
 	if (request.type === "url_verification") return { challenge: request.challenge };
 	const { type, channel_type, subtype, bot_id, user, channel, ts, thread_ts, text } = request.event;
 	const isForBot = type === "app_mention" || (type === "message" && channel_type === "im");
-	if (!isForBot || bot_id || !READABLE_SUBTYPES.includes(subtype)) return null;
+	if (!isForBot || bot_id || !READABLE_SUBTYPES.has(subtype)) return null;
 	if (!user || !channel || !ts) return null;
 	return {
 		isExternal: request.is_ext_shared_channel === true,
