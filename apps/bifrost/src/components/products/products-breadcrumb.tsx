@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { PageBreadcrumb } from "../common/page-breadcrumb";
 import { PRODUCT_ROUTES } from "./product-routes";
 
-export function ProductsBreadcrumb({ current }: Readonly<{ current?: string }>) {
+export function ProductsBreadcrumb({ current }: Readonly<{ current?: ReactNode }>) {
 	return (
 		<PageBreadcrumb
 			className="mb-4"

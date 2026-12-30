@@ -2,7 +2,9 @@
 import { api } from "@workspace/backend/convex/api";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { LoadingRegion, TextSkeleton } from "@workspace/ui/components/loading-skeletons";
 import { OptionSelect } from "@workspace/ui/components/option-select";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useAction } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
@@ -169,7 +171,12 @@ export function MailReview({
 						</ActionButton>
 					</>
 				)}
-				{!mail && !failure && <output>Henter e-post…</output>}
+				{!mail && !failure && (
+					<LoadingRegion label="Henter e-post" className="grid gap-3">
+						<TextSkeleton lines={2} />
+						<Skeleton className="h-[30dvh]" />
+					</LoadingRegion>
+				)}
 			</div>
 		</ConfirmDialog>
 	);

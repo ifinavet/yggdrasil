@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
+import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Panel } from "@workspace/ui/components/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useQuery } from "convex/react";
@@ -38,10 +39,10 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 
 	if (!details || !applications) {
 		return (
-			<div className="grid gap-4" aria-busy>
+			<LoadingRegion label="Laster fordelingen" className="grid gap-4">
 				<Skeleton className="h-6 w-2/3" />
 				<Skeleton className="h-96 w-full rounded-lg" />
-			</div>
+			</LoadingRegion>
 		);
 	}
 

@@ -1,5 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -12,6 +13,7 @@ import {
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
 import type { FormField } from "@workspace/ui/components/form-fields";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { Check, Image as LImage, Upload, X } from "lucide-react";
 import Image from "next/image";
@@ -81,6 +83,10 @@ export default function SelectImage({ field }: Readonly<{ field: FormField<strin
 						</DialogHeader>
 						<div className="flex flex-col">
 							<div className="grid max-h-96 flex-1 grid-cols-4 items-center gap-4 overflow-scroll rounded-md bg-white p-4 text-black">
+								{status === "LoadingFirstPage" &&
+									buildPlaceholderKeys("company-logo", 8).map((key) => (
+										<Skeleton key={key} className="m-auto size-24" />
+									))}
 								{results.map((image) => (
 									<button
 										key={image._id}

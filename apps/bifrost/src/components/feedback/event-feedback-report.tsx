@@ -5,6 +5,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { reportAccessDeniedMessage } from "@workspace/shared/feedback/report";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { FeedbackReportResponses } from "@workspace/ui/components/feedback/report";
+import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Lock } from "lucide-react";
@@ -20,16 +21,26 @@ type ReportAnswers = FunctionReturnType<
 
 export function EventFeedbackReport({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const data = useQuery(api.feedback.reports.queries.getEventReport, { eventId });
-	if (data === undefined) return <p>Henter rapport …</p>;
+	if (data === undefined) return <ResponsesSkeleton label="Henter rapport" />;
 	if (data && !data.enabled) return data.canView ? null : <ReportAccessDenied />;
 	if (!data) return null;
 	if (data.campaignStatus !== "closed") return <LiveReport eventId={eventId} />;
 	return <ClosedReport data={data} />;
 }
 
+function ResponsesSkeleton({ label }: Readonly<{ label: string }>) {
+	return (
+		<LoadingRegion label={label} className="space-y-4">
+			<CardSkeleton lines={2} />
+			<CardSkeleton lines={4} />
+			<CardSkeleton lines={4} />
+		</LoadingRegion>
+	);
+}
+
 function LiveReport({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const live = useQuery(api.feedback.reports.live.getLiveReport, { eventId });
-	if (live === undefined) return <p>Henter svar …</p>;
+	if (live === undefined) return <ResponsesSkeleton label="Henter svar" />;
 	if (!live || live.report.totalResponses === 0) return <p>Ingen svar ennå.</p>;
 	return <FeedbackReportResponses report={live.report} answers={live.answers} />;
 }
@@ -70,7 +81,8 @@ function ReportBody({
 	answers: ReportAnswers;
 	answersLoaded: boolean;
 }>) {
-	if (!report || report.status === "building" || !answersLoaded) return <p>Klargjør rapport …</p>;
+	if (!report || report.status === "building") return <p>Klargjør rapport …</p>;
+	if (!answersLoaded) return <ResponsesSkeleton label="Henter svar" />;
 	return <ReportReview report={report} answers={answers} />;
 }
 

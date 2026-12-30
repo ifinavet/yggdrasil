@@ -3,8 +3,8 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { preloadQuery } from "convex/nextjs";
 import { Suspense } from "react";
-import RegistrationsLoading from "../loading";
 import { Registrations } from "./registrations";
+import { RegistrationsSkeleton } from "./registrations-skeleton";
 
 type Props = Readonly<{
 	params: Promise<{ slug: Id<"events"> }>;
@@ -12,7 +12,7 @@ type Props = Readonly<{
 
 export default function RegistrationsPage(props: Props) {
 	return (
-		<Suspense fallback={<RegistrationsLoading />}>
+		<Suspense fallback={<RegistrationsSkeleton />}>
 			<EventRegistrations {...props} />
 		</Suspense>
 	);

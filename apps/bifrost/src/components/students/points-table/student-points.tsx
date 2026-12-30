@@ -16,10 +16,6 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 	const undoableDelete = useUndoableDelete();
 	const posthog = usePostHog();
 
-	if (!points) {
-		return <div>Loading...</div>;
-	}
-
 	const handleDeletePoint = (pointId: Id<"points">) =>
 		undoableDelete("Prikken er fjernet", () => deletePoint({ id: pointId }))
 			.then(() => {
@@ -35,7 +31,7 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 			});
 
 	const columns = createColumns((pointsId) => void handleDeletePoint(pointsId));
-	const data = points.map((point) => ({
+	const data = points?.map((point) => ({
 		pointId: point._id,
 		severity: point.severity,
 		reason: point.reason,

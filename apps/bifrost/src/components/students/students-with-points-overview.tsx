@@ -13,8 +13,6 @@ type StudentColumns = {
 	points: number;
 };
 
-const NO_STUDENTS: StudentColumns[] = [];
-
 const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 	{
 		accessorKey: "points",
@@ -25,5 +23,5 @@ const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
 export default function StudentsWithPointsOverview() {
 	const students = useQuery(api.users.students.queries.getAllWithPoints);
 
-	return <StudentTable columns={columns} data={students ?? NO_STUDENTS} />;
+	return <StudentTable columns={columns} data={students} />;
 }

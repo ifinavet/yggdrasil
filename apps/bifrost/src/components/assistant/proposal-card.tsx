@@ -6,6 +6,7 @@ import { PROPOSAL_TEXTS } from "@workspace/shared/constants";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ChangeCard } from "@workspace/ui/components/change-card";
+import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { useMutation, useQuery } from "convex/react";
 import dynamic from "next/dynamic";
@@ -27,6 +28,12 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 	const [isSaving, setIsSaving] = useState(false);
 	const [problem, setProblem] = useState<string>();
 
+	if (proposal === undefined)
+		return (
+			<LoadingRegion label="Laster forslaget">
+				<CardSkeleton />
+			</LoadingRegion>
+		);
 	if (!proposal) return null;
 	const {
 		card: { title, changes, path },

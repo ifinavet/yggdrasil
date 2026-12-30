@@ -14,6 +14,7 @@ import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { TableRowsSkeleton } from "@workspace/ui/components/loading-skeletons";
 import {
 	Table,
 	TableBody,
@@ -57,7 +58,7 @@ export function GiftCardDraw() {
 			{draw ? (
 				<SemesterDraw key={semester} semester={selected} draw={draw} />
 			) : (
-				<output className="text-sm text-muted-foreground">Henter deltakere …</output>
+				<CandidateTable candidates={undefined} />
 			)}
 		</section>
 	);
@@ -142,7 +143,7 @@ function Winner({ winner }: Readonly<{ winner: NonNullable<Draw["winner"]> }>) {
 	);
 }
 
-function CandidateTable({ candidates }: Readonly<{ candidates: Draw["candidates"] }>) {
+function CandidateTable({ candidates }: Readonly<{ candidates: Draw["candidates"] | undefined }>) {
 	return (
 		<Box className="overflow-hidden">
 			<Table>
@@ -153,7 +154,8 @@ function CandidateTable({ candidates }: Readonly<{ candidates: Draw["candidates"
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{candidates.map(({ userId, name, username }) => (
+					{!candidates && <TableRowsSkeleton columns={2} label="Henter deltakere" />}
+					{candidates?.map(({ userId, name, username }) => (
 						<TableRow key={userId}>
 							<TableCell>{name}</TableCell>
 							<TableCell>{username}</TableCell>

@@ -21,7 +21,7 @@ import {
 	REMINDER_DAYS,
 } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
-import { Skeleton } from "@workspace/ui/components/skeleton";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
@@ -39,7 +39,13 @@ export function EventChecklistPanel({
 
 export function EventChecklistById({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
 	const event = useQuery(api.events.queries.getEvent, { identifier: eventId });
-	return event ? <EventChecklistContent event={event} /> : <Skeleton className="h-64 rounded-lg" />;
+	return event ? (
+		<EventChecklistContent event={event} />
+	) : (
+		<LoadingRegion label="Laster sjekklisten">
+			<ListSkeleton rows={5} />
+		</LoadingRegion>
+	);
 }
 
 function EventChecklistContent({ event }: Readonly<{ event: ChecklistEvent }>) {

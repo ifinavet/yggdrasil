@@ -5,6 +5,8 @@ import { nb } from "date-fns/locale";
 export const CALENDAR_CELL =
 	"grid h-9 max-sm:h-11 w-full place-items-center rounded-md text-caption tabular-nums";
 
+export const MONTH_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4";
+
 export function buildCalendarProps(first: string, last: string, monthsClassName: string) {
 	const firstDay = parseISO(first);
 	return {

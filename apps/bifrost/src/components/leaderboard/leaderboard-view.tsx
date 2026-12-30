@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { getEventSemester } from "@workspace/shared/time";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
+import { LoadingRegion, TextSkeleton } from "@workspace/ui/components/loading-skeletons";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { ShareBar } from "@workspace/ui/components/products/share-bar";
@@ -154,7 +155,10 @@ function BoardBody({ board, color }: Readonly<{ board: Board | undefined; color:
 	if (!board) {
 		return (
 			<PanelBody>
-				<Skeleton className="h-72 w-full" />
+				<LoadingRegion label="Laster topplisten" className="space-y-5">
+					<Skeleton className="h-44" />
+					<TextSkeleton lines={5} />
+				</LoadingRegion>
 			</PanelBody>
 		);
 	}

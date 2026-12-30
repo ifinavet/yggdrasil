@@ -7,7 +7,9 @@ import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { OptionSelect } from "@workspace/ui/components/option-select";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -196,9 +198,9 @@ function FeedbackFormList({
 		<>
 			<Box className="overflow-hidden">
 				{status === "LoadingFirstPage" && (
-					<output className="block px-5 py-4 text-sm text-muted-foreground">
-						Henter skjemaer …
-					</output>
+					<LoadingRegion label="Henter skjemaer">
+						<ListSkeleton className="rounded-none border-0" />
+					</LoadingRegion>
 				)}
 				{feedbackForms.map((feedbackForm) => (
 					<div
@@ -265,7 +267,10 @@ function FormPanel({
 	);
 	if (!draft || !versions || (form.publishedVersion && !latestVersion))
 		return (
-			<output className="px-4 py-7 text-sm text-muted-foreground @4xl:px-8">Henter skjema …</output>
+			<LoadingRegion label="Henter skjema" className="px-4 py-7 @4xl:px-8">
+				<Skeleton className="mb-8 h-8 w-1/2" />
+				<ListSkeleton rows={6} />
+			</LoadingRegion>
 		);
 	const fields =
 		draft.draftFields ??
@@ -391,6 +396,11 @@ function VersionView({
 			<p className="mb-2 text-sm text-muted-foreground">
 				Skrivebeskyttet. Slik så skjemaet ut for dem som fikk versjon {number}.
 			</p>
+			{!version && (
+				<LoadingRegion label="Henter skjema">
+					<ListSkeleton rows={6} />
+				</LoadingRegion>
+			)}
 			<ol className="flex flex-col gap-2">
 				{version?.fields.map((question, index) => (
 					<QuestionCard

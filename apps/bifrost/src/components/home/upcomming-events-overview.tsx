@@ -12,6 +12,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@workspace/ui/components/card";
+import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
 import { type Preloaded, usePreloadedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -84,7 +85,7 @@ export function EventCard({
 	event,
 	className,
 }: Readonly<{ event: UpcomingEvent; className?: string }>) {
-	const mainOrganizer = useQuery(api.events.queries.getOrganizersByEventId, {
+	const organizers = useQuery(api.events.queries.getOrganizersByEventId, {
 		id: event._id,
 	});
 
@@ -110,9 +111,13 @@ export function EventCard({
 				</CardContent>
 				<CardFooter>
 					Hovedansvarlig:{" "}
-					<span className="ml-1 font-semibold">
-						{mainOrganizer?.find((org) => org.role === "hovedansvarlig")?.name ?? ""}
-					</span>
+					{organizers ? (
+						<span className="ml-1 font-semibold">
+							{organizers.find((org) => org.role === "hovedansvarlig")?.name}
+						</span>
+					) : (
+						<Skeleton className="ml-1 h-4 w-28" />
+					)}
 				</CardFooter>
 			</Card>
 		</Link>

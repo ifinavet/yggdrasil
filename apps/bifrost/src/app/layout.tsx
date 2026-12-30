@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Suspense } from "react";
+import { AppSkeleton } from "@/components/common/app-skeleton";
 import "./globals.css";
 import { getAuthToken, hasBasicRights } from "@workspace/auth";
 import ConvexClientProvider from "@workspace/auth/convex-client";
@@ -42,7 +43,7 @@ export default function RootLayout({
 	return (
 		<html lang="nb" suppressHydrationWarning>
 			<body className={`antialiased ${interSans.className}`}>
-				<Suspense fallback={null}>
+				<Suspense fallback={<AppSkeleton />}>
 					<ClerkProvider>
 						<ConvexClientProvider>
 							<SidebarProvider>
@@ -52,7 +53,7 @@ export default function RootLayout({
 									enableSystem
 									disableTransitionOnChange
 								>
-									<Suspense fallback={null}>
+									<Suspense fallback={<AppSkeleton />}>
 										<AuthorizedContent>{children}</AuthorizedContent>
 									</Suspense>
 								</ThemeProvider>

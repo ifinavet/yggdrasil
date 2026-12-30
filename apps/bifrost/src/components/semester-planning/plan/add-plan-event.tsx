@@ -20,6 +20,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
+import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { useMutation, useQuery } from "convex/react";
 import { CalendarPlus, Download } from "lucide-react";
 import { useState } from "react";
@@ -84,11 +85,15 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 				<Box as={Command} tone="plain">
 					<CommandInput placeholder="Søk etter arrangement eller bedrift" />
 					<CommandList className="max-h-72">
-						<CommandEmpty>
-							{candidates === undefined
-								? "Henter arrangementer …"
-								: "Ingen arrangementer i perioden som ikke allerede er i planen."}
-						</CommandEmpty>
+						{candidates ? (
+							<CommandEmpty>
+								Ingen arrangementer i perioden som ikke allerede er i planen.
+							</CommandEmpty>
+						) : (
+							<LoadingRegion label="Henter arrangementer">
+								<ListSkeleton rows={3} className="rounded-none border-0" />
+							</LoadingRegion>
+						)}
 						{(candidates ?? []).map((event) => (
 							<CommandItem
 								key={event._id}

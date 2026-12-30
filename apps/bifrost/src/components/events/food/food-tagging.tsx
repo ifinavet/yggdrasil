@@ -28,8 +28,8 @@ export function FoodTagging() {
 	const events = useQuery(api.events.food.listFoodTaggingEvents, parseSemesterKey(semester));
 	const assign = useMutation(api.events.food.bulkAssignFoodItem);
 
-	const visible = (events ?? []).filter((event) => !isMissingOnly || event.foodItem === null);
-	const selection = useBulkSelection<Id<"events">>(visible.map((event) => event._id));
+	const visible = events?.filter((event) => !isMissingOnly || event.foodItem === null);
+	const selection = useBulkSelection<Id<"events">>((visible ?? []).map((event) => event._id));
 
 	const assignSelected = async () => {
 		if (!foodItem) return;
@@ -74,6 +74,7 @@ export function FoodTagging() {
 			<TaggingTable
 				events={visible}
 				selection={selection}
+				columnCount={5}
 				heads={
 					<>
 						<TableHead className={LIST_HEAD}>Bedrift</TableHead>

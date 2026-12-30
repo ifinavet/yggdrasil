@@ -1,102 +1,26 @@
-import { buildPlaceholderKeys } from "@workspace/shared/utils";
-import { Button } from "@workspace/ui/components/button";
-import { Card, CardContent, CardHeader } from "@workspace/ui/components/card";
-import { Skeleton } from "@workspace/ui/components/skeleton";
-import { Save, Send, Trash2 } from "lucide-react";
-
-interface JobListingFormSkeletonProps {
-	readonly showDeleteButton?: boolean;
-}
+import {
+	ActionsSkeleton,
+	FieldSkeleton,
+	LoadingRegion,
+} from "@workspace/ui/components/loading-skeletons";
+import { Separator } from "@workspace/ui/components/separator";
 
 export default function JobListingFormSkeleton({
-	showDeleteButton = false,
-}: Readonly<JobListingFormSkeletonProps>) {
+	hasDeleteButton = false,
+}: Readonly<{ hasDeleteButton?: boolean }>) {
 	return (
-		<Card>
-			<CardHeader>
-				<Skeleton className="h-8 w-64" />
-				<Skeleton className="h-4 w-96" />
-			</CardHeader>
-			<CardContent className="space-y-6">
-				<div className="space-y-2">
-					<Skeleton className="h-4 w-12" />
-					<Skeleton className="h-10 w-full" />
-				</div>
-
-				<div className="space-y-2">
-					<Skeleton className="h-4 w-16" />
-					<Skeleton className="h-20 w-full" />
-				</div>
-
-				<div className="space-y-2">
-					<Skeleton className="h-4 w-20" />
-					<Skeleton className="h-32 w-full" />
-				</div>
-
-				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-					<div className="space-y-2">
-						<Skeleton className="h-4 w-16" />
-						<Skeleton className="h-10 w-full" />
-					</div>
-					<div className="space-y-2">
-						<Skeleton className="h-4 w-12" />
-						<Skeleton className="h-10 w-full" />
-					</div>
-				</div>
-
-				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-					<div className="space-y-2">
-						<Skeleton className="h-4 w-20" />
-						<Skeleton className="h-10 w-full" />
-					</div>
-					<div className="space-y-2">
-						<Skeleton className="h-4 w-24" />
-						<Skeleton className="h-10 w-full" />
-					</div>
-				</div>
-
-				<div className="space-y-4">
-					<Skeleton className="h-6 w-32" />
-					<div className="space-y-4">
-						{buildPlaceholderKeys("job-listing-contact", 2).map((key) => (
-							<Card key={key} className="p-4">
-								<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-									<div className="space-y-2">
-										<Skeleton className="h-4 w-12" />
-										<Skeleton className="h-10 w-full" />
-									</div>
-									<div className="space-y-2">
-										<Skeleton className="h-4 w-14" />
-										<Skeleton className="h-10 w-full" />
-									</div>
-									<div className="space-y-2">
-										<Skeleton className="h-4 w-16" />
-										<Skeleton className="h-10 w-full" />
-									</div>
-								</div>
-							</Card>
-						))}
-					</div>
-					<Skeleton className="h-10 w-36" />
-				</div>
-
-				<div className="flex flex-col gap-2 pt-4 sm:flex-row">
-					<Button disabled className="flex-1">
-						<Send className="size-4" />
-						<Skeleton className="h-4 w-20" />
-					</Button>
-					<Button disabled variant="outline" className="flex-1">
-						<Save className="size-4" />
-						<Skeleton className="h-4 w-24" />
-					</Button>
-					{showDeleteButton && (
-						<Button disabled variant="destructive" className="flex-1">
-							<Trash2 className="size-4" />
-							<Skeleton className="h-4 w-20" />
-						</Button>
-					)}
-				</div>
-			</CardContent>
-		</Card>
+		<LoadingRegion label="Laster skjemaet" className="space-y-6">
+			<FieldSkeleton />
+			<Separator />
+			<div className="flex flex-col gap-4 md:flex-row">
+				<FieldSkeleton />
+				<FieldSkeleton />
+				<FieldSkeleton />
+			</div>
+			<Separator />
+			<FieldSkeleton controlClassName="h-16" />
+			<FieldSkeleton controlClassName="h-64" />
+			<ActionsSkeleton count={hasDeleteButton ? 3 : 2} />
+		</LoadingRegion>
 	);
 }

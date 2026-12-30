@@ -17,6 +17,7 @@ import {
 	TextareaField,
 } from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
+import { FormSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { useMutation, useQuery } from "convex/react";
 import { PlusIcon, TrashIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +25,11 @@ import { toast } from "sonner";
 export function JobListingOrderSettingsPanel() {
 	const settings = useQuery(api.jobListingOrders.settings.current, {});
 	if (!settings) {
-		return <output className="text-sm text-muted-foreground">Henter innstillinger …</output>;
+		return (
+			<LoadingRegion label="Henter innstillinger" className="max-w-2xl">
+				<FormSkeleton fields={5} />
+			</LoadingRegion>
+		);
 	}
 	return <JobListingOrderSettingsForm settings={settings} />;
 }

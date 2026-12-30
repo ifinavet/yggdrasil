@@ -10,6 +10,7 @@ import {
 	summarizeProductSales,
 } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
+import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { ProductStatusBadge } from "@workspace/ui/components/products/product-badges";
 import { Switch } from "@workspace/ui/components/switch";
@@ -19,6 +20,7 @@ import { notifyProductMutation } from "./notify-product-mutation";
 import ProductForm from "./product-form";
 import { formatSalesNote, toProductFormValues, toProductInput } from "./product-form-values";
 import { ChangesPanel, SalesPanel } from "./product-panels";
+import { ProductSkeleton } from "./product-skeleton";
 import { ProductsBreadcrumb } from "./products-breadcrumb";
 import { getCurrentSemester } from "./semester-select";
 
@@ -43,7 +45,7 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 		[sales, id],
 	);
 
-	if (data === undefined) return null;
+	if (data === undefined) return <ProductSkeleton />;
 	if (data === null) return <p className="text-muted-foreground">Fant ikke produktet.</p>;
 	const { product, changes } = data;
 
@@ -91,8 +93,12 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 				}
 				aside={
 					<>
-						{summary && (
+						{summary ? (
 							<SalesPanel summary={summary} isJobListing={product.category === "job_listing"} />
+						) : (
+							<LoadingRegion>
+								<CardSkeleton lines={4} />
+							</LoadingRegion>
 						)}
 						<ChangesPanel changes={changes} />
 					</>
