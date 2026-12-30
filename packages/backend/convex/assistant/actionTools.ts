@@ -32,7 +32,11 @@ async function retryTool(run: () => Promise<ToolOutput>) {
 	return FAILURE;
 }
 
-export function createActionTools(ctx: ActionCtx, proposals: Id<"assistantProposals">[]) {
+export function createActionTools(
+	ctx: ActionCtx,
+	proposals: Id<"assistantProposals">[],
+	canPropose = () => true,
+) {
 	return {
 		find_actions: defineTool(
 			"Hent handlingene brukeren har tilgang til i Bifrost, med feltene de trenger. Bruk den før propose_action, og når brukeren spør hva du kan gjøre.",
@@ -52,6 +56,8 @@ export function createActionTools(ctx: ActionCtx, proposals: Id<"assistantPropos
 			}),
 			(request) =>
 				retryTool(async () => {
+					if (!canPropose())
+						return { text: "Forslaget ble ikke laget. Foreslå det på nytt.", outcome: "failed" };
 					if (proposals.length >= MAX_PROPOSALS)
 						return { text: "Du kan ikke lage flere forslag i dette svaret.", outcome: "failed" };
 					const result = await ctx.runMutation(internal.assistant.proposals.propose, request);

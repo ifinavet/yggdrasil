@@ -1,6 +1,12 @@
+import { sum } from "@workspace/shared/utils";
 import { z } from "zod";
 
-const tokenLog = z.object({ inputTokens: z.number(), outputTokens: z.number() });
+const tokenLog = z.object({
+	calls: z.number(),
+	inputTokens: z.number(),
+	outputTokens: z.number(),
+	costUsd: z.number().default(0),
+});
 
 export function requireKey() {
 	if (!process.env.OPENROUTER_API_KEY)
@@ -10,8 +16,9 @@ export function requireKey() {
 export function sumTokens(calls: readonly (readonly unknown[])[]) {
 	const logs = calls.flatMap(([, details]) => tokenLog.safeParse(details).data ?? []);
 	return {
-		requests: logs.length,
-		inputTokens: logs.reduce((sum, { inputTokens }) => sum + inputTokens, 0),
-		outputTokens: logs.reduce((sum, { outputTokens }) => sum + outputTokens, 0),
+		requests: sum(logs, (log) => log.calls),
+		inputTokens: sum(logs, ({ inputTokens }) => inputTokens),
+		outputTokens: sum(logs, ({ outputTokens }) => outputTokens),
+		costUsd: sum(logs, ({ costUsd }) => costUsd),
 	};
 }
