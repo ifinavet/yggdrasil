@@ -292,6 +292,16 @@ describe("Slack thread context", () => {
 		expect(turns.map(({ question }) => question)).toEqual(["hva mente hun?"]);
 	});
 
+	it("keeps answers from a thread out of the reports", async () => {
+		const slack = await setupThread("Bare for styret");
+		await slack.ask(followUp);
+		const [turn] = await slack.t.run((ctx) => ctx.db.query("assistantTurns").collect());
+		const turnId = present(turn)._id;
+		await expect(slack.intern.mutation(api.assistant.reports.submit, { turnId })).rejects.toThrow(
+			"en Slack-tråd",
+		);
+	});
+
 	it("keeps the first and the newest messages of a long thread", async () => {
 		const slack = await setupThread(...Array.from({ length: 450 }, (_, index) => `Nr ${index}.`));
 		await slack.ask(followUp);

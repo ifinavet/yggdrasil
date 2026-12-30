@@ -70,9 +70,14 @@ export const history = internalQuery({
 });
 
 export const save = internalMutation({
-	args: { conversationId: v.optional(conversationId), questionId: v.string(), ...turnFields },
+	args: {
+		conversationId: v.optional(conversationId),
+		questionId: v.string(),
+		hasThread: v.optional(v.boolean()),
+		...turnFields,
+	},
 	returns: v.object({ conversationId, turnId }),
-	handler: async (ctx, { conversationId: existing, questionId, question, answer }) => {
+	handler: async (ctx, { conversationId: existing, questionId, question, answer, hasThread }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		if (await hasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
 		const updatedAt = Date.now();
@@ -91,6 +96,7 @@ export const save = internalMutation({
 			conversationId: id,
 			question,
 			answer,
+			hasThread,
 		});
 		await attachProposals(ctx, answer.proposals);
 		return { conversationId: id, turnId: savedTurnId };

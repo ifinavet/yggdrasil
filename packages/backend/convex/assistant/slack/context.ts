@@ -34,11 +34,14 @@ export async function loadThreadMessages(
 	if (message.threadTs === message.messageTs) return [];
 	const [parent, ...replies] = await slack.listThreadMessages(message);
 	if (!parent) return [];
+	const loadAuthor = async ({ user, username = UNKNOWN_NAME }: (typeof replies)[number]) => {
+		if (user === botUserId) return BOT_NAME;
+		return user ? await loadName(user) : username;
+	};
 	const messages = await Promise.all(
-		[parent, ...replies.slice(-MAX_REPLIES)].map(async ({ user, username, text = "" }) => ({
-			author:
-				user === botUserId ? BOT_NAME : user ? await loadName(user) : (username ?? UNKNOWN_NAME),
-			text: await readQuestion(text, botUserId, loadName),
+		[parent, ...replies.slice(-MAX_REPLIES)].map(async (reply) => ({
+			author: await loadAuthor(reply),
+			text: await readQuestion(reply.text ?? "", botUserId, loadName),
 		})),
 	);
 	return messages.filter(({ text }) => text);

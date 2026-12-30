@@ -291,6 +291,7 @@ export const ask = action({
 				questionId,
 				question,
 				answer,
+				...(thread.length > 0 && { hasThread: true }),
 			});
 			return { ...saved, answer };
 		} finally {
