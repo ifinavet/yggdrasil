@@ -10,6 +10,7 @@ export { buildNameKey } from "./name-key";
 export { buildPlaceholderKeys } from "./placeholder-keys";
 export { pluralize } from "./pluralize";
 export { createSeededRandom, pickRandomIndex } from "./random";
+export { delay, retry } from "./retry";
 export { hasSearchWords, matchesSearch, splitSearchWords } from "./search";
 export { buildAsciiSlug } from "./slug";
 export { isHttpUrl } from "./urls";

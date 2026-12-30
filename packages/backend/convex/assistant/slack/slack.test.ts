@@ -11,6 +11,7 @@ import {
 	insertInternal,
 	insertUser,
 	present,
+	skipDelays,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
@@ -191,11 +192,28 @@ describe("Slack questions", () => {
 	});
 
 	it("reports a failed answer and accepts the next question", async () => {
-		const slack = await setupSlack(503, "Svar.");
-		await slack.ask({ text: "<@UBOT> Første?" });
+		const slack = await setupSlack(503, 503, 503, "Svar.");
+		await skipDelays(slack.ask({ text: "<@UBOT> Første?" }));
 		expect(slack.getMessages().at(-1)?.text).toContain("svarer ikke akkurat nå");
 		await slack.ask({ text: "<@UBOT> Andre?", ts: "101.000001", thread_ts: "100.000001" });
 		expect(slack.getMessages().at(-1)?.text).toBe("Svar.");
+	});
+
+	it("lost connection to the backend", async () => {
+		const slack = await setupSlack("Svar.");
+		const send = fetch;
+		let isLost = false;
+		vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
+			const isAction = String(request[0]).endsWith("/api/action");
+			if (!isAction || isLost) return await send(...request);
+			isLost = true;
+			await send(...request);
+			throw new TypeError("fetch failed");
+		});
+		await skipDelays(slack.ask({ text: "<@UBOT> Hei" }));
+		expect(slack.getMessages().map(({ text }) => text)).toEqual(["Svar."]);
+		expect(slack.model.sent).toHaveLength(1);
+		expect(await slack.t.run((ctx) => ctx.db.query("assistantTurns").collect())).toHaveLength(1);
 	});
 
 	it("answers when Slack refuses the status", async () => {
@@ -643,9 +661,9 @@ describe("Slack charts", () => {
 
 describe("Slack thread retention", () => {
 	it("erases threads with their conversation and unanswered threads after a day", async () => {
-		const slack = await setupSlack("Svar.", 503);
+		const slack = await setupSlack("Svar.", 503, 503, 503);
 		await slack.ask({ text: "<@UBOT> Første?" });
-		await slack.ask({ text: "<@UBOT> Andre?", ts: "200.000001" });
+		await skipDelays(slack.ask({ text: "<@UBOT> Andre?", ts: "200.000001" }));
 		expect(await listThreads(slack)).toHaveLength(2);
 		vi.setSystemTime(Date.now() + 2 * DAY_MS);
 		await slack.t.mutation(internal.assistant.conversations.eraseExpired, {});

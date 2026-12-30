@@ -380,6 +380,21 @@ export async function getRefusalMessage(call: Promise<unknown>): Promise<string>
 	throw new Error("Expected the call to be refused, but it resolved.");
 }
 
+const setRealTimeout = globalThis.setTimeout;
+
+export async function skipDelays<T>(call: Promise<T>, stepMs = 100): Promise<T> {
+	let isSettled = false;
+	const settle = () => {
+		isSettled = true;
+	};
+	call.then(settle, settle);
+	while (!isSettled) {
+		await new Promise((resolve) => setRealTimeout(resolve, 1));
+		await vi.advanceTimersByTimeAsync(stepMs);
+	}
+	return await call;
+}
+
 export type SemesterOverrides = Partial<WithoutSystemFields<Doc<"semesters">>>;
 export type ApplicationOverrides = Partial<WithoutSystemFields<Doc<"companyApplications">>>;
 

@@ -43,6 +43,7 @@ import type * as assistant_defineTool from "../assistant/defineTool.js";
 import type * as assistant_documents from "../assistant/documents.js";
 import type * as assistant_eventSearch from "../assistant/eventSearch.js";
 import type * as assistant_eventTasks from "../assistant/eventTasks.js";
+import type * as assistant_finishedLookups from "../assistant/finishedLookups.js";
 import type * as assistant_library from "../assistant/library.js";
 import type * as assistant_lookups_boardMeetings from "../assistant/lookups/boardMeetings.js";
 import type * as assistant_lookups_define from "../assistant/lookups/define.js";
@@ -350,6 +351,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/documents": typeof assistant_documents;
   "assistant/eventSearch": typeof assistant_eventSearch;
   "assistant/eventTasks": typeof assistant_eventTasks;
+  "assistant/finishedLookups": typeof assistant_finishedLookups;
   "assistant/library": typeof assistant_library;
   "assistant/lookups/boardMeetings": typeof assistant_lookups_boardMeetings;
   "assistant/lookups/define": typeof assistant_lookups_define;

@@ -12,7 +12,7 @@ import {
 	type QueryCtx,
 	query,
 } from "../functions";
-import { hasStopped, removeStaleProgress, STOPPED } from "./progress";
+import { getProgress, removeStaleProgress, STOPPED } from "./progress";
 import { attachProposals, eraseProposals, removeProposals } from "./proposals";
 import { removeReport } from "./reports";
 import { answerFields } from "./schema";
@@ -78,7 +78,10 @@ export const save = internalMutation({
 	returns: v.object({ conversationId, turnId }),
 	handler: async (ctx, { conversationId: existing, questionId, question, answer, hasThread }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
-		if (await hasStopped(ctx, { userId, questionId })) throw new ConvexError(STOPPED);
+		const progress = await getProgress(ctx, { userId, questionId });
+		if (progress?.stopped) throw new ConvexError(STOPPED);
+		const savedTurn = progress?.turnId && (await ctx.db.get(progress.turnId));
+		if (savedTurn) return { conversationId: savedTurn.conversationId, turnId: savedTurn._id };
 		const updatedAt = Date.now();
 		if (existing) {
 			await requireOwnConversation(ctx, existing);
@@ -98,6 +101,7 @@ export const save = internalMutation({
 			hasThread,
 		});
 		await attachProposals(ctx, answer.proposals);
+		if (progress) await ctx.db.replace(progress._id, { userId, questionId, turnId: savedTurnId });
 		return { conversationId: id, turnId: savedTurnId };
 	},
 });
