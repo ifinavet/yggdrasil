@@ -14,7 +14,10 @@ export type ToolOutput = Readonly<{
 export const defineTool = <Input>(
 	description: string,
 	inputSchema: z.ZodType<Input>,
-	execute: (input: Input, options: ToolExecutionOptions<unknown>) => Promise<ToolOutput>,
+	execute: (
+		input: Input,
+		options: ToolExecutionOptions<unknown>,
+	) => ToolOutput | Promise<ToolOutput>,
 ) =>
 	tool({
 		description,

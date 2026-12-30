@@ -13,7 +13,7 @@ const MAX_COLUMNS = 5;
 const MAX_COLUMN_LENGTH = 6;
 const MIN_POINTS = 2;
 const MAX_POINTS = 20;
-const GROUPED_FIGURE = /(?<!\d)(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+)(?!\d)(?:[.,](\d+))?/g;
+const GROUPED_FIGURE = /(?<!\d)(\d{1,3}(?:[ \u00a0\u202f.]\d{3}){1,4})(?!\d)(?:[.,](\d+))?/g;
 const DECIMAL_FIGURE = /(\d+)[.,](\d+)/g;
 const WHOLE_FIGURE = /(\d+)/g;
 const MINUS = /(?<![\p{L}\d])(?:−[ \u00a0]?|-)$/u;
@@ -135,7 +135,7 @@ export function createChartTools(charts: Chart[]) {
 		show_chart: defineTool(
 			"Vis tall du allerede har hentet, i et diagram under svaret.",
 			chartInput,
-			async (chart, { messages }) => {
+			(chart, { messages }) => {
 				if (charts.length >= MAX_CHARTS)
 					return { text: "Du kan ikke vise flere diagrammer i dette svaret.", outcome: "failed" };
 				const figures = collectFigures(messages);
