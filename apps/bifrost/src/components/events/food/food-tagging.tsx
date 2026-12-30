@@ -21,7 +21,7 @@ import { FoodItemSelect, useFoodItemOptions } from "./food-item-select";
 
 export function FoodTagging() {
 	const [semester, setSemester] = useState(getCurrentSemesterKey);
-	const [isMissingOnly, setMissingFilter] = useState(true);
+	const [isMissingOnly, setIsMissingOnly] = useState(true);
 	const [foodItem, setFoodItem] = useState<Id<"foodItems">>();
 	const foodOptions = useFoodItemOptions() ?? [];
 
@@ -58,7 +58,7 @@ export function FoodTagging() {
 					selection.clear();
 				}}
 				isUnconfirmedOnly={isMissingOnly}
-				onUnconfirmedFilterChange={setMissingFilter}
+				onUnconfirmedFilterChange={setIsMissingOnly}
 				unconfirmedLabel="Bare umerkede"
 				options={foodOptions.map(({ id, label }) => ({ value: id, label }))}
 				value={foodItem}

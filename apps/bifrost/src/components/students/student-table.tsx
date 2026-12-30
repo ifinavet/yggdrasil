@@ -6,6 +6,8 @@ import { useCallback, useMemo } from "react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 import { DataTable } from "../common/tables/table";
 
+const renderRowNumber = ({ row }: { row: { index: number } }) => <span>{row.index + 1}</span>;
+
 export function StudentTable<T extends { id: string; name: string }>({
 	columns,
 	data,
@@ -14,7 +16,7 @@ export function StudentTable<T extends { id: string; name: string }>({
 
 	const numbered = useMemo<ColumnDef<DataTableFeatures, T>[]>(
 		() => [
-			{ id: "index", header: "#", cell: ({ row }) => <span>{row.index + 1}</span> },
+			{ id: "index", header: "#", cell: renderRowNumber },
 			{ id: "name", accessorFn: (student) => student.name, header: "Navn" },
 			...columns,
 		],

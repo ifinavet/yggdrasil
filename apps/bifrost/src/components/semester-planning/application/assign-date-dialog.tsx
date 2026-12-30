@@ -104,9 +104,9 @@ export function AssignDateDialog({
 }>) {
 	const { assign, pending } = useAssignDate(application, companyName);
 	const [picked, setPicked] = useState<string | undefined>(initialDate);
-	const [previousInitialDate, setLastInitial] = useState(initialDate);
+	const [previousInitialDate, setPreviousInitialDate] = useState(initialDate);
 	if (initialDate !== previousInitialDate) {
-		setLastInitial(initialDate);
+		setPreviousInitialDate(initialDate);
 		setPicked(initialDate);
 	}
 
