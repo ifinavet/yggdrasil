@@ -18,6 +18,7 @@ import {
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
 import { FieldSet } from "@workspace/ui/components/field";
+import { useAppForm } from "@workspace/ui/components/form";
 import { useMutation, useQuery } from "convex/react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -28,7 +29,6 @@ import {
 	type StudyValues,
 	studySchema,
 } from "@/components/profile/study-fields";
-import { useAppForm } from "@/lib/form";
 
 export default function StudentProfileModal() {
 	return (
@@ -57,7 +57,6 @@ function GraduatedProfile() {
 	);
 }
 
-// Sign-up creates the profile itself, so the prompt waits until the visitor has left that page.
 function MissingProfile() {
 	const pathname = usePathname();
 	const missing = useQuery(api.users.students.queries.missingProfile);
@@ -104,7 +103,7 @@ function StudyForm({
 		<form
 			onSubmit={(e) => {
 				e.preventDefault();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 			className="min-w-0 space-y-6"
 		>

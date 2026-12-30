@@ -2,33 +2,31 @@
 
 import { render } from "@react-email/render";
 import CompanyApplicationConfirmEmail from "@workspace/emails/company-application-confirm-email";
-import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { APPLICATION_CONFIRM_PATH } from "@workspace/shared/semester/application";
-import { isValidOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { isValidOrgNumber } from "@workspace/shared/semester/org-number";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { type ActionCtx, action } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
-import { orderResend } from "../../jobListingOrders/emails";
+import { type ActionCtx, action } from "../../functions";
+import { getHuginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
+import { transactionalEmail } from "../../lib/transactionalEmail";
 import { rateLimiter } from "../rateLimits";
-import { fetchBrregUnit, RegistryUnavailableError } from "../registry/client";
-import { BLOCKED_MESSAGES, REGISTRY_UNAVAILABLE_MESSAGE } from "../registry/messages";
+import { requireActiveBrregUnit } from "../registry/client";
 import { applicationForm } from "../schema";
 import { parseApplicationForm } from "./confirmation";
 
 const OUTDATED_FORM_MESSAGE =
 	"Skjemaet har blitt oppdatert siden dere åpnet det. Last inn siden på nytt, så er dere i gang igjen. Svarene deres er lagret.";
 
-export function confirmationUrl(token: string): string {
-	const url = new URL(APPLICATION_CONFIRM_PATH, isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
+export function buildConfirmationUrl(token: string): string {
+	const url = new URL(APPLICATION_CONFIRM_PATH, getHuginOrigin());
 	url.hash = new URLSearchParams({ token }).toString();
 	return url.toString();
 }
 
-/** Emails the link that confirms the application. Locally the link is only logged. */
 async function sendConfirmationEmail(
 	ctx: ActionCtx,
 	{
@@ -45,13 +43,13 @@ async function sendConfirmationEmail(
 		token: string;
 	}>,
 ) {
-	const url = confirmationUrl(token);
+	const url = buildConfirmationUrl(token);
 	if (isLocalDevelopment()) {
 		console.log(`Bekreftelseslenke for søknaden fra ${companyName}: ${url}`);
 		return;
 	}
 	const html = await render(CompanyApplicationConfirmEmail({ subject, paragraphs, url }));
-	await orderResend.sendEmail(ctx, {
+	await transactionalEmail.sendEmail(ctx, {
 		from: `Navet <${INFO_EMAIL}>`,
 		replyTo: [COMPANY_CONTACT_EMAIL],
 		to: email,
@@ -60,21 +58,6 @@ async function sendConfirmationEmail(
 	});
 }
 
-/**
- * Receives an application from Hugin and emails the contact person a link to confirm it. Public and
- * unauthenticated, so it trusts nothing from the browser: it validates the form again, looks the
- * company up in brreg again, refuses deleted, bankrupt and liquidated companies, and rate limits per
- * company. Navet only sees the application once it is confirmed. It returns null so it never
- * reveals stored data.
- *
- * @param {Id<"semesters">} semesterId - The semester the company applies for.
- * @param {ApplicationForm} form - The answers.
- * @param {string} submissionId - A one-time id from the form, so a retry saves one application.
- * @param {string} [website] - A hidden honeypot field; bots fill it in, people don't.
- *
- * @throws - A Norwegian error when the form, company, semester or dates are not accepted.
- * @returns {null} - Always null.
- */
 export const submit = action({
 	args: {
 		semesterId: v.id("semesters"),
@@ -84,7 +67,6 @@ export const submit = action({
 	},
 	returns: v.null(),
 	handler: async (ctx, { semesterId, form, submissionId, website }) => {
-		// Answer a filled-in honeypot like a success, so bots learn nothing.
 		if (website?.trim()) return null;
 
 		if (!SUBMISSION_ID_PATTERN.test(submissionId)) {
@@ -104,31 +86,21 @@ export const submit = action({
 			);
 		}
 
-		const now = Date.now();
-		let lookup: Awaited<ReturnType<typeof fetchBrregUnit>>;
-		try {
-			lookup = await fetchBrregUnit(parsed.orgNumber, now);
-		} catch (error) {
-			if (error instanceof RegistryUnavailableError) {
-				throw new ConvexError(REGISTRY_UNAVAILABLE_MESSAGE);
-			}
-			throw error;
-		}
-		if (lookup.status === "not_found") {
-			throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
-		}
-		if (lookup.blockedReason) {
-			throw new ConvexError(BLOCKED_MESSAGES[lookup.blockedReason]);
-		}
-
+		const registry = await requireActiveBrregUnit(parsed.orgNumber, Date.now());
 		const token = generateLinkToken();
 		const to = await ctx.runMutation(
-			internal.semesterPlanning.applications.confirmation.savePending,
+			internal.semesterPlanning.applications.confirmation.savePendingApplication,
 			{
 				semesterId,
-				form: parsed,
+				form: {
+					...parsed,
+					newCompany: form.newCompany,
+					companyChanges: form.companyChanges,
+					productId: form.productId,
+					billing: { ...parsed.billing, addressId: form.billing.addressId },
+				},
 				submissionId,
-				registry: lookup.snapshot,
+				registry,
 				token,
 			},
 		);
@@ -137,7 +109,6 @@ export const submit = action({
 	},
 });
 
-/** Emails a new link for an application that is not confirmed yet. */
 export const resendConfirmation = action({
 	args: { submissionId: v.string() },
 	returns: v.null(),

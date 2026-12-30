@@ -1,10 +1,9 @@
 import { feedbackFieldsSchema, feedbackTokenSchema } from "@workspace/shared/feedback";
 import type { Doc } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
 import { getCurrentUser } from "../../auth/currentUser";
+import type { QueryCtx } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
 
-/** Shared by the read-only resolver and the atomic submission mutation. */
 export async function getFeedbackTokenAccess(ctx: QueryCtx, token: string, now: number) {
 	if (!feedbackTokenSchema.safeParse(token).success) return { status: "invalid" } as const;
 	const tokenHash = await hashLinkToken(token);
@@ -16,7 +15,6 @@ export async function getFeedbackTokenAccess(ctx: QueryCtx, token: string, now: 
 	return getFeedbackInviteAccess(ctx, await ctx.db.get(storedToken.inviteId), now);
 }
 
-/** The signed-in path: the invite id is only a pointer, ownership is the credential. */
 export async function getOwnFeedbackInviteAccess(ctx: QueryCtx, inviteId: string, now: number) {
 	const id = ctx.db.normalizeId("feedbackInvites", inviteId);
 	const user = await getCurrentUser(ctx);
@@ -40,8 +38,8 @@ export async function getFeedbackInviteAccess(
 	if (event?.feedbackEnabled !== true) return { status: "unavailable" } as const;
 	if (campaign.status === "closed" || campaign.status === "cancelled" || now >= campaign.closesAt)
 		return { status: "closed" } as const;
-	const opensWithCampaign = invite.sentBy === undefined;
-	if (opensWithCampaign && (campaign.status !== "open" || now < campaign.opensAt))
+	const isAutomaticInvite = invite.sentBy === undefined;
+	if (isAutomaticInvite && (campaign.status !== "open" || now < campaign.opensAt))
 		return { status: "not-open" } as const;
 	const previousResponse = await ctx.db
 		.query("formResponses")
@@ -58,7 +56,6 @@ export async function getFeedbackInviteAccess(
 			index.eq("formVersionId", publishedVersion._id),
 		)
 		.take(41);
-	// Zod strips storage metadata and validates the bounded snapshot.
 	const validationResult = feedbackFieldsSchema.safeParse(storedFields);
 	if (!validationResult.success) return { status: "invalid" } as const;
 	return {
@@ -75,17 +72,17 @@ export async function getFeedbackTokenForm(
 	ctx: QueryCtx,
 	{ token, now }: { token: string; now: number },
 ) {
-	return feedbackForm(await getFeedbackTokenAccess(ctx, token, now));
+	return buildFormResponse(await getFeedbackTokenAccess(ctx, token, now));
 }
 
 export async function getOwnFeedbackInviteForm(
 	ctx: QueryCtx,
 	{ inviteId, now }: { inviteId: string; now: number },
 ) {
-	return feedbackForm(await getOwnFeedbackInviteAccess(ctx, inviteId, now));
+	return buildFormResponse(await getOwnFeedbackInviteAccess(ctx, inviteId, now));
 }
 
-function feedbackForm(access: FeedbackAccess) {
+function buildFormResponse(access: FeedbackAccess) {
 	if (access.status !== "open") return access;
 	return {
 		status: "open" as const,

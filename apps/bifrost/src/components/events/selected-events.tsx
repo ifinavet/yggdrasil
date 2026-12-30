@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	DropdownMenu,
@@ -25,36 +25,18 @@ export default function SelectedEvents() {
 	const clearSelectedEvents = useSelectedEventsStore((state) => state.clearEvents);
 
 	const updateSelectedEvents = useMutation(api.events.mutations.updatePublishedStatus);
-	const publishSelectedEvents = () =>
-		updateSelectedEvents({ ids: selectedEvents, newPublishedStatus: true })
+	const setPublished = (published: boolean, done: string, action: string) =>
+		updateSelectedEvents({ ids: selectedEvents, newPublishedStatus: published })
 			.then(() => {
-				toast.success(`Publiserte ${selectedEvents.length} arrangementer!`, {
-					description: humanReadableFullDateTime(new Date()),
+				toast.success(`${done} ${selectedEvents.length} arrangementer!`, {
+					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
 				});
 
 				clearSelectedEvents();
 				router.refresh();
 			})
 			.catch((error) => {
-				toast.error("Noe gikk galt med publisering!", {
-					description: error.message,
-				});
-
-				posthog.captureException(error, { site: "midgard" });
-			});
-
-	const unpublishSelectedEvents = () =>
-		updateSelectedEvents({ ids: selectedEvents, newPublishedStatus: false })
-			.then(() => {
-				toast.success(`Avpubliserte ${selectedEvents.length} arrangementer!`, {
-					description: humanReadableFullDateTime(new Date()),
-				});
-
-				clearSelectedEvents();
-				router.refresh();
-			})
-			.catch((error) => {
-				toast.error("Noe gikk galt med avpublisering!", {
+				toast.error(`Noe gikk galt med ${action}!`, {
 					description: error.message,
 				});
 
@@ -72,10 +54,12 @@ export default function SelectedEvents() {
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent>
-						<DropdownMenuItem onClick={publishSelectedEvents}>
+						<DropdownMenuItem onClick={() => void setPublished(true, "Publiserte", "publisering")}>
 							Publisher alle valgte
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={unpublishSelectedEvents}>
+						<DropdownMenuItem
+							onClick={() => void setPublished(false, "Avpubliserte", "avpublisering")}
+						>
 							Avpublisher alle valgte
 						</DropdownMenuItem>
 					</DropdownMenuContent>

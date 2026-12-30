@@ -7,9 +7,9 @@ import {
 	VENUES,
 } from "@workspace/shared/semester/labels";
 import { ChoiceGroup } from "@workspace/ui/components/choice-group";
-import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
+import { buildQuestionIds, formatFieldError } from "@/components/input-cards/question-block";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
-import { ApplicationQuestion, answerAria, FormSection } from "./application-question";
+import { ApplicationQuestion, buildAnswerAria, FormSection } from "./application-question";
 import type { ApplicationFormApi } from "./use-application-form";
 
 const VENUE_OPTIONS = VENUES.map((value) => ({ value, label: VENUE_LABELS[value] }));
@@ -23,14 +23,13 @@ const YES_NO = [
 	{ value: "no", label: COPY.yesNo.no },
 ] as const;
 
-function yesNo(value: boolean | null): "yes" | "no" | "" {
+function formatYesNo(value: boolean | null): "yes" | "no" | "" {
 	if (value === null) return "";
 	return value ? "yes" : "no";
 }
 
 const PURCHASER_PROMPT_ID = "food-purchaser";
 
-/** «Praktisk»: where, food and drinks, and Escape. */
 export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi }>) {
 	return (
 		<>
@@ -38,7 +37,7 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 
 			<form.Field name="venue">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion name="venue" label={COPY.venue.label} error={error}>
 							<ChoiceGroup
@@ -47,21 +46,20 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 								value={field.state.value}
 								onChange={field.handleChange}
 								invalid={Boolean(error)}
-								labelledBy={questionIds("venue").promptId}
-								describedBy={answerAria("venue", error)["aria-describedby"]}
+								labelledBy={buildQuestionIds("venue").promptId}
+								describedBy={buildAnswerAria("venue", error)["aria-describedby"]}
 							/>
 						</ApplicationQuestion>
 					);
 				}}
 			</form.Field>
 
-			{/* One question with two answers: whether there is food, and then who buys it. */}
 			<form.Field name="foodPurchasedBy">
 				{(purchaser) => (
 					<form.Field name="foodAndDrinks">
 						{(food) => {
-							const foodError = fieldErrorText(food);
-							const purchaserError = fieldErrorText(purchaser);
+							const foodError = formatFieldError(food);
+							const purchaserError = formatFieldError(purchaser);
 							const error = foodError ?? purchaserError;
 							return (
 								<ApplicationQuestion name="foodAndDrinks" label={COPY.food.label} error={error}>
@@ -69,15 +67,15 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 										name="foodAndDrinks"
 										layout="row"
 										options={YES_NO}
-										value={yesNo(food.state.value)}
+										value={formatYesNo(food.state.value)}
 										onChange={(next) => food.handleChange(next === "yes")}
 										invalid={Boolean(foodError)}
-										labelledBy={questionIds("foodAndDrinks").promptId}
-										describedBy={answerAria("foodAndDrinks", error)["aria-describedby"]}
+										labelledBy={buildQuestionIds("foodAndDrinks").promptId}
+										describedBy={buildAnswerAria("foodAndDrinks", error)["aria-describedby"]}
 									/>
 									{food.state.value && (
 										<div className="mt-3.5">
-											<p id={PURCHASER_PROMPT_ID} className="m-0 mb-2 font-semibold text-[14px]">
+											<p id={PURCHASER_PROMPT_ID} className="m-0 mb-2 text-sm font-semibold">
 												{COPY.food.purchaser}
 											</p>
 											<ChoiceGroup
@@ -88,7 +86,7 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 												invalid={Boolean(purchaserError)}
 												labelledBy={PURCHASER_PROMPT_ID}
 												describedBy={
-													answerAria("foodAndDrinks", purchaserError)["aria-describedby"]
+													buildAnswerAria("foodAndDrinks", purchaserError)["aria-describedby"]
 												}
 											/>
 										</div>
@@ -102,7 +100,7 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 
 			<form.Field name="wantsToUseEscape">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion
 							name="wantsToUseEscape"
@@ -117,9 +115,9 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 								value={field.state.value}
 								onChange={field.handleChange}
 								invalid={Boolean(error)}
-								labelledBy={questionIds("wantsToUseEscape").promptId}
+								labelledBy={buildQuestionIds("wantsToUseEscape").promptId}
 								describedBy={
-									answerAria("wantsToUseEscape", error, { hint: true })["aria-describedby"]
+									buildAnswerAria("wantsToUseEscape", error, { hint: true })["aria-describedby"]
 								}
 							/>
 						</ApplicationQuestion>

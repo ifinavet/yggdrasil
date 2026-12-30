@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	APPROVE_BLOCKED_MESSAGE,
 	approveBlocker,
-	companyChangeRows,
+	buildCompanyChangeRows,
 	formatBilling,
-	formatDeadline,
 } from "./order-review";
 
 describe("approveBlocker", () => {
@@ -19,28 +18,23 @@ describe("approveBlocker", () => {
 	});
 });
 
-describe("companyChangeRows", () => {
+describe("buildCompanyChangeRows", () => {
 	it("lists only changed fields in a fixed order with the previous value", () => {
-		const rows = companyChangeRows({
+		const rows = buildCompanyChangeRows({
 			changes: {
-				billing: { address: "Gate 1", email: "a@b.no", reference: "R1" },
+				description: "<p>Ny</p>",
 				displayName: "Nytt navn",
 			},
 			previous: { displayName: "Gammelt navn" },
 		});
 		expect(rows).toEqual([
 			{ key: "displayName", label: "Visningsnavn", before: "Gammelt navn", after: "Nytt navn" },
-			{
-				key: "billing",
-				label: "Fakturainformasjon",
-				before: undefined,
-				after: { address: "Gate 1", email: "a@b.no", reference: "R1" },
-			},
+			{ key: "description", label: "Beskrivelse", before: undefined, after: "<p>Ny</p>" },
 		]);
 	});
 
 	it("keeps a removed logo as a change", () => {
-		const rows = companyChangeRows({
+		const rows = buildCompanyChangeRows({
 			changes: { logoUrl: null },
 			previous: { logoUrl: "https://example.com/logo.png" },
 		});
@@ -48,7 +42,7 @@ describe("companyChangeRows", () => {
 	});
 
 	it("returns no rows when nothing changed", () => {
-		expect(companyChangeRows({ changes: {}, previous: {} })).toEqual([]);
+		expect(buildCompanyChangeRows({ changes: {}, previous: {} })).toEqual([]);
 	});
 });
 
@@ -60,16 +54,6 @@ describe("formatBilling", () => {
 	});
 
 	it("is empty without billing", () => {
-		expect(formatBilling(undefined)).toBe("");
-	});
-});
-
-describe("formatDeadline", () => {
-	it("formats the date in Oslo time", () => {
-		expect(formatDeadline("2026-10-01")).toBe("1. oktober 2026");
-	});
-
-	it("keeps the date across the daylight saving change", () => {
-		expect(formatDeadline("2026-10-25")).toBe("25. oktober 2026");
+		expect(formatBilling({ address: undefined, email: undefined, reference: undefined })).toBe("");
 	});
 });

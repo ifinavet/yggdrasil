@@ -1,8 +1,9 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { CharacterCount } from "@workspace/ui/components/character-count";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
-import { fieldErrorText, isFieldInvalid, QuestionBlock, questionIds } from "./question-block";
+import { buildQuestionIds, formatFieldError, QuestionBlock } from "./question-block";
 
 const MAX_LENGTH = 1000;
 
@@ -22,7 +23,7 @@ export function TextInputCard({
 	const invalid = isFieldInvalid(field);
 	const value = String(field.state.value ?? "");
 	const counterId = `${field.name}-counter`;
-	const { promptId, errorId } = questionIds(field.name);
+	const { promptId, errorId } = buildQuestionIds(field.name);
 
 	return (
 		<QuestionBlock
@@ -30,7 +31,7 @@ export function TextInputCard({
 			number={number}
 			label={label}
 			invalid={invalid}
-			error={fieldErrorText(field)}
+			error={formatFieldError(field)}
 		>
 			<Textarea
 				id={field.name}
@@ -45,7 +46,7 @@ export function TextInputCard({
 				aria-required={required}
 				aria-describedby={cn(counterId, invalid && errorId)}
 				className={cn(
-					"block min-h-[104px] w-full resize-none rounded-xl bg-card px-[14px] py-[13px] text-[15px] leading-[1.45] transition-[border-color,box-shadow] contain-inline-size placeholder:text-[color-mix(in_oklab,var(--muted-foreground)_78%,var(--card))] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none",
+					"block min-h-[104px] w-full resize-none rounded-xl bg-card px-[14px] py-[13px] text-base transition-[border-color,box-shadow] contain-inline-size placeholder:text-[color-mix(in_oklab,var(--muted-foreground)_78%,var(--card))] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none",
 					invalid ? "border-destructive" : "border-input",
 				)}
 			/>

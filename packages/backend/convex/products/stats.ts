@@ -1,35 +1,44 @@
-import { jobListingSales, type Sale } from "@workspace/shared/products";
-import { eventSemesterOf } from "@workspace/shared/time";
+import { calculateJobListingSales, type Sale } from "@workspace/shared/products";
+import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type QueryCtx, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { isActiveSponsor, type Sponsorship } from "../companies/sponsorship";
+import { type QueryCtx, query } from "../functions";
 import { getProductOrThrow } from "./helpers";
 
 export const MAX_SOLD_ITEMS = 4000;
 
-type CompanyInfo = { name: string; mainSponsor: boolean; excluded: boolean };
+type CompanyInfo = { name: string; sponsorship: Sponsorship | null; excluded: boolean };
 
-async function companyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
-	const companies = new Map<string, CompanyInfo>();
-	for (const id of new Set(ids)) {
-		const company = await ctx.db.get(id);
-		companies.set(id, {
-			name: company?.name ?? "Ukjent bedrift",
-			mainSponsor: company?.mainSponsor ?? false,
-			excluded: company?.excludedFromRevenue ?? false,
-		});
-	}
-	return companies;
+export async function loadCompanyInfo(ctx: QueryCtx, ids: Iterable<Id<"companies">>) {
+	const unique = [...new Set(ids)];
+	const companies = await Promise.all(unique.map((id) => ctx.db.get(id)));
+	return new Map<string, CompanyInfo>(
+		unique.map((id, index) => {
+			const company = companies[index];
+			return [
+				id,
+				{
+					name: company?.name ?? "Ukjent bedrift",
+					sponsorship: company ?? null,
+					excluded: company?.excludedFromRevenue ?? false,
+				},
+			];
+		}),
+	);
 }
 
-function eventSales(events: readonly Doc<"events">[], companies: Map<string, CompanyInfo>): Sale[] {
+export function buildEventSales(
+	events: readonly Doc<"events">[],
+	companies: Map<string, CompanyInfo>,
+): Sale[] {
 	const sold = events.flatMap((event) =>
 		event.product ? [{ event, product: event.product }] : [],
 	);
 	return sold.map(({ event, product }) => {
 		const company = companies.get(event.hostingCompany) as CompanyInfo;
 		return {
-			...eventSemesterOf(event.eventStart),
+			...getEventSemester(event.eventStart),
 			productId: product.productId,
 			productName: product.name,
 			category: event.externalEvent ? "external_event" : "event",
@@ -37,40 +46,50 @@ function eventSales(events: readonly Doc<"events">[], companies: Map<string, Com
 			companyName: company.name,
 			excluded: company.excluded,
 			quantity: 1,
-			revenueOre: company.mainSponsor ? 0 : (product.unitPriceOre ?? 0),
+			revenueOre: isActiveSponsor(company.sponsorship, event.eventStart)
+				? 0
+				: (product.unitPriceOre ?? 0),
 			guessed: event.productGuessed ?? false,
 			soldAt: event.eventStart,
 		};
 	});
 }
 
-async function listingSales(
+export async function loadListingSales(
 	ctx: QueryCtx,
 	listings: readonly Doc<"jobListings">[],
 	companies: Map<string, CompanyInfo>,
+	split: typeof calculateJobListingSales = calculateJobListingSales,
 ): Promise<Sale[]> {
-	const byProduct = new Map<Id<"products">, Doc<"jobListings">[]>();
+	const listingsByProduct = new Map<Id<"products">, Doc<"jobListings">[]>();
 	for (const listing of listings) {
 		if (!listing.product) continue;
-		const group = byProduct.get(listing.product.productId) ?? [];
+		const group = listingsByProduct.get(listing.product.productId) ?? [];
 		group.push(listing);
-		byProduct.set(listing.product.productId, group);
+		listingsByProduct.set(listing.product.productId, group);
 	}
 
+	const groups = [...listingsByProduct];
+	const products = await Promise.all(
+		groups.map(([productId]) => getProductOrThrow(ctx, productId)),
+	);
 	const sales: Sale[] = [];
-	for (const [productId, productListings] of byProduct) {
-		const product = await getProductOrThrow(ctx, productId);
+	for (const [index, [productId, productListings]] of groups.entries()) {
+		const product = products[index] as Doc<"products">;
 		sales.push(
-			...jobListingSales(
+			...split(
 				productListings.map((listing) => {
 					const company = companies.get(listing.company) as CompanyInfo;
+					const soldAt = listing.publishedAt ?? listing._creationTime;
 					return {
-						...eventSemesterOf(listing.publishedAt ?? listing._creationTime),
+						...getEventSemester(soldAt),
 						companyId: listing.company,
 						companyName: company.name,
 						excluded: company.excluded,
-						soldAt: listing.publishedAt ?? listing._creationTime,
+						sponsored: isActiveSponsor(company.sponsorship, soldAt),
+						soldAt,
 						guessed: listing.productGuessed ?? false,
+						listingType: listing.type,
 					};
 				}),
 				{
@@ -79,10 +98,7 @@ async function listingSales(
 					category: "job_listing",
 					volumeTiers: product.volumeTiers ?? [],
 				},
-			).map((sale) => ({
-				...sale,
-				revenueOre: companies.get(sale.companyId)?.mainSponsor ? 0 : sale.revenueOre,
-			})),
+			),
 		);
 	}
 	return sales;
@@ -101,11 +117,14 @@ export const sales = query({
 			.withIndex("by_deadline")
 			.order("desc")
 			.take(MAX_SOLD_ITEMS);
-		const companies = await companyInfo(ctx, [
+		const companies = await loadCompanyInfo(ctx, [
 			...events.map((event) => event.hostingCompany),
 			...listings.map((listing) => listing.company),
 		]);
 
-		return [...eventSales(events, companies), ...(await listingSales(ctx, listings, companies))];
+		return [
+			...buildEventSales(events, companies),
+			...(await loadListingSales(ctx, listings, companies)),
+		];
 	},
 });

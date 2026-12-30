@@ -2,17 +2,15 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import {
-	AGE_CHOICES,
-	DELIVERY_LABELS,
-	planningCapacityLimit,
-} from "@workspace/shared/events/planning";
+import { AGE_CHOICES, DELIVERY_LABELS } from "@workspace/shared/events/planning";
 import { splitPlanningEmail } from "@workspace/shared/events/planning-email";
-import { EVENT_TYPE_LABELS, type EventType } from "@workspace/shared/semester/labels";
-import { formatOsloDate, osloDateTimeToEpoch } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { matchRowProduct } from "@workspace/shared/products";
+import { convertOsloDateTime, DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -23,13 +21,18 @@ import {
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
+import { Note } from "@workspace/ui/components/note";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useEventProducts } from "@/components/products/product-name";
+import { ContactNameInput } from "../companies/contact-name-input";
 import { FoodItemSelect } from "./food/food-item-select";
 
 type PlanningData = FunctionReturnType<typeof api.events.planning.admin.get>;
@@ -41,7 +44,7 @@ const titles: Record<Mode, string> = {
 	delivery: "Levering og oppfølging",
 };
 
-function planningStatus(data: PlanningData) {
+function formatPlanningStatus(data: PlanningData) {
 	if (data.submission?.status === "ready")
 		return "Se over svarene før publisering. Nettsiden er ikke endret ennå.";
 	if (data.awaitingConfirmation) return "Venter på at bedriften bekrefter e-posten.";
@@ -83,19 +86,16 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 					</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<p className="text-muted-foreground text-sm">{planningStatus(data)}</p>
+					<p className="text-sm text-muted-foreground">{formatPlanningStatus(data)}</p>
 					{errors.length > 0 && (
-						<div
-							role="alert"
-							className="rounded-md border border-destructive p-3 text-destructive text-sm"
-						>
+						<Note tone="bad" role="alert">
 							<p className="font-semibold">Oppfølging nødvendig</p>
 							<ul className="list-inside list-disc">
 								{[...new Set(errors)].map((error) => (
 									<li key={error}>{error}</li>
 								))}
 							</ul>
-						</div>
+						</Note>
 					)}
 					<div className="flex flex-wrap gap-2">
 						{ready && <Button onClick={() => open("review")}>Gjennomgå og publiser</Button>}
@@ -119,7 +119,7 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 						<DialogTitle>{mode ? titles[mode] : "Planlegging"}</DialogTitle>
 						<DialogDescription className="flex flex-wrap gap-x-4 gap-y-1">
 							<span>{data.company.companyName}</span>
-							<span>{formatOsloDate(data.event.eventStart, "d. MMMM yyyy")}</span>
+							<span>{formatOsloDate(data.event.eventStart, DATE_PATTERNS.dayMonthYear)}</span>
 						</DialogDescription>
 					</DialogHeader>
 					{mode === "prepare" && (
@@ -143,19 +143,19 @@ export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events">
 function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: () => void }>) {
 	const searchAddresses = useAction(api.jobListingOrders.addressSearch.searchAddresses);
 	const save = useMutation(api.events.planning.admin.savePreparation);
+	const [contactNameId, setContactNameId] = useState<string>();
 	const [contactName, setContactName] = useState(data.initial.contactName);
 	const [contactEmail, setContactEmail] = useState(data.initial.contactEmail);
 	const [signature, setSignature] = useState(data.initial.signature);
-	const [eventType, setEventType] = useState<EventType | undefined>(data.initial.eventType);
+	const [productId, setProductId] = useState(data.initial.productId);
+	const products = useEventProducts();
 	return (
 		<EventPlanningForm
 			searchAddresses={searchAddresses}
 			initial={data.initial.answers}
-			eventType={eventType}
-			capacityLimit={Math.min(
-				eventType ? planningCapacityLimit(eventType) : 1000,
-				eventType === data.initial.eventType ? data.capacityLimit : 1000,
-			)}
+			productId={productId}
+			products={products}
+			capacityLimit={products.find((product) => product._id === productId)?.maxStudents ?? 1000}
 			submitLabel="Lagre og se over e-posten"
 			onSubmit={async (answers) => {
 				await save({
@@ -164,7 +164,7 @@ function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: 
 					contactName,
 					contactEmail,
 					signature,
-					eventType,
+					productId,
 					answers,
 				});
 				onSaved();
@@ -182,12 +182,18 @@ function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: 
 						</a>
 					)}
 					<Field>
-						<FieldLabel htmlFor="planning-contact-name">Bedriftens kontaktperson</FieldLabel>
-						<Input
-							id="planning-contact-name"
+						<FieldLabel htmlFor={contactNameId}>Bedriftens kontaktperson</FieldLabel>
+						<ContactNameInput
+							label="Bedriftens kontaktperson"
+							companyId={data.event.hostingCompany}
 							value={contactName}
 							maxLength={150}
-							onChange={(e) => setContactName(e.target.value)}
+							onInputId={setContactNameId}
+							onChange={setContactName}
+							onPick={({ name, email }) => {
+								setContactName(name);
+								setContactEmail(email ?? "");
+							}}
 						/>
 					</Field>
 					<Field>
@@ -202,21 +208,18 @@ function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: 
 					</Field>
 					<Field>
 						<FieldLabel htmlFor="planning-package">Avtalt arrangementstype</FieldLabel>
-						<select
+						<OptionSelect
 							id="planning-package"
-							className="h-10 rounded-md border bg-background px-3"
-							value={eventType ?? ""}
-							onChange={(e) =>
-								setEventType(e.target.value ? (e.target.value as EventType) : undefined)
-							}
-						>
-							<option value="">Velg arrangementstype</option>
-							{Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => (
-								<option key={value} value={value}>
-									{label}
-								</option>
-							))}
-						</select>
+							value={productId}
+							placeholder="Velg arrangementstype"
+							clearLabel="Velg arrangementstype"
+							onClear={() => setProductId(undefined)}
+							onChange={setProductId}
+							options={products
+								.filter((product) => product.active || product._id === productId)
+								.map((product) => product._id)}
+							optionLabel={(id) => products.find((product) => product._id === id)?.name}
+						/>
 					</Field>
 					<Field>
 						<FieldLabel htmlFor="planning-signature">Arrangørens signatur</FieldLabel>
@@ -246,21 +249,19 @@ function ActionButton({
 	variant?: "default" | "outline";
 }>) {
 	const [pending, setPending] = useState(false);
+	const perform = async () => {
+		setPending(true);
+		try {
+			await action();
+		} catch (error) {
+			toast.error(getConvexErrorMessage(error, "Handlingen feilet. Prøv igjen."));
+		} finally {
+			setPending(false);
+		}
+	};
+
 	return (
-		<Button
-			variant={variant}
-			disabled={disabled || pending}
-			onClick={async () => {
-				setPending(true);
-				try {
-					await action();
-				} catch (error) {
-					toast.error(convexErrorMessage(error, "Handlingen feilet. Prøv igjen."));
-				} finally {
-					setPending(false);
-				}
-			}}
-		>
+		<Button variant={variant} disabled={disabled || pending} onClick={() => void perform()}>
 			{pending ? "Arbeider …" : children}
 		</Button>
 	);
@@ -291,17 +292,17 @@ function Invitation({
 					</div>
 				))}
 			</dl>
-			<div className="rounded-lg border p-5">
-				<p className="whitespace-pre-line text-sm leading-relaxed">{body}</p>
+			<Box tone="plain" className="p-5">
+				<p className="text-sm leading-relaxed whitespace-pre-line">{body}</p>
 				<div className="mt-5 inline-block rounded-md bg-primary px-4 py-2 text-primary-foreground">
 					Planlegg bedriftspresentasjon
 				</div>
 				{signature && (
-					<p className="mt-5 whitespace-pre-line text-sm leading-relaxed">{signature}</p>
+					<p className="mt-5 text-sm leading-relaxed whitespace-pre-line">{signature}</p>
 				)}
-			</div>
+			</Box>
 			{blockers.length > 0 && (
-				<ul role="alert" className="list-inside list-disc text-destructive text-sm">
+				<ul role="alert" className="list-inside list-disc text-sm text-destructive">
 					{blockers.map((blocker) => (
 						<li key={blocker}>{blocker}</li>
 					))}
@@ -327,13 +328,14 @@ function Invitation({
 }
 
 function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => void }>) {
+	const products = useEventProducts();
 	const searchAddresses = useAction(api.jobListingOrders.addressSearch.searchAddresses);
 	const save = useMutation(api.events.planning.admin.saveReview);
 	const approve = useMutation(api.events.planning.admin.approve);
 	const [preview, setPreview] = useState(false);
 	const [foodItem, setFoodItem] = useState(data.event.foodItem);
 	const [registration, setRegistration] = useState(
-		formatOsloDate(data.event.registrationOpens, "yyyy-MM-dd'T'HH:mm"),
+		formatOsloDate(data.event.registrationOpens, DATE_PATTERNS.inputDateTime),
 	);
 	const [acknowledged, setAcknowledged] = useState(false);
 	const [expectedEvent] = useState(data.snapshot);
@@ -344,7 +346,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 	return (
 		<div className="space-y-5">
 			{conflict && (
-				<details className="space-y-3 rounded-md border p-4" open>
+				<Box as="details" tone="plain" className="space-y-3 p-4" open>
 					<summary className="cursor-pointer font-medium">
 						Arrangementet er endret. Se gjeldende innhold
 					</summary>
@@ -361,14 +363,15 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 						<span>{data.event.language}</span>
 						<span>{data.event.ageRestriction}</span>
 					</div>
-				</details>
+				</Box>
 			)}
 			{!preview ? (
 				<EventPlanningForm
 					searchAddresses={searchAddresses}
 					key={submission.revision}
 					initial={submission.draft}
-					eventType={data.initial.eventType}
+					productId={data.initial.productId}
+					products={products}
 					capacityLimit={data.capacityLimit}
 					submitLabel="Lagre og forhåndsvis"
 					onSubmit={async (answers) => {
@@ -378,8 +381,8 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 				/>
 			) : (
 				<>
-					<article className="space-y-4 rounded-lg border p-5">
-						<h2 className="font-bold text-2xl">{submission.draft.title}</h2>
+					<Box as="article" tone="plain" className="space-y-4 p-5">
+						<Heading>{submission.draft.title}</Heading>
 						<p className="font-medium">{submission.draft.teaser}</p>
 						<SafeHtml
 							html={submission.draft.description}
@@ -392,13 +395,15 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 							<span>{submission.draft.language}</span>
 							<span>{AGE_CHOICES[submission.draft.ageRestriction]}</span>
 						</div>
-					</article>
-					{submission.draft.requestedEventType &&
-						submission.draft.requestedEventType !== data.initial.eventType && (
+					</Box>
+					{submission.draft.requestedProductId &&
+						submission.draft.requestedProductId !== data.initial.productId && (
 							<p className="text-sm">
 								Bedriften ønsker{" "}
-								{EVENT_TYPE_LABELS[submission.draft.requestedEventType].toLowerCase()}. Avklar
-								endringen med bedriften. Publisering endrer ikke den avtalte pakken.
+								{matchRowProduct(products, {
+									productId: submission.draft.requestedProductId,
+								})?.name.toLowerCase()}
+								. Avklar endringen med bedriften. Publisering endrer ikke den avtalte pakken.
 							</p>
 						)}
 					<Field>
@@ -420,15 +425,14 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 						/>
 					</Field>
 					{conflict && (
-						<label className="flex items-start gap-3 rounded-md border p-3 text-sm">
-							<input
-								type="checkbox"
+						<Box as="label" tone="plain" className="flex items-start gap-3 p-3 text-sm">
+							<Checkbox
 								checked={acknowledged}
-								onChange={(e) => setAcknowledged(e.target.checked)}
-								className="mt-1"
+								onCheckedChange={(next) => setAcknowledged(next === true)}
+								className="mt-0.5"
 							/>
 							<span>Jeg har sammenlignet endringene og vil publisere dette utkastet.</span>
-						</label>
+						</Box>
 					)}
 					<div className="flex flex-wrap gap-2">
 						<Button variant="outline" onClick={() => setPreview(false)}>
@@ -446,7 +450,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 									expectedEvent,
 									acknowledgeChanges: acknowledged,
 									foodItem,
-									registrationOpens: osloDateTimeToEpoch(date, time),
+									registrationOpens: convertOsloDateTime(date, time),
 								});
 								if (!result.ok) throw new Error(result.error);
 								toast.success("Arrangementet er godkjent og publisert.");
@@ -471,7 +475,7 @@ function Delivery({ data, open }: Readonly<{ data: PlanningData; open: (mode: Mo
 	return (
 		<div className="space-y-6">
 			{data.emails.length === 0 && (
-				<p className="text-muted-foreground text-sm">Ingen e-post er sendt ennå.</p>
+				<p className="text-sm text-muted-foreground">Ingen e-post er sendt ennå.</p>
 			)}
 			<Field>
 				<FieldLabel htmlFor="planning-followup">Hva er fulgt opp?</FieldLabel>
@@ -524,7 +528,7 @@ function Delivery({ data, open }: Readonly<{ data: PlanningData; open: (mode: Mo
 				<summary className="cursor-pointer font-medium">
 					Ny invitasjon eller manuell oppfølging
 				</summary>
-				<p className="text-muted-foreground text-sm">
+				<p className="text-sm text-muted-foreground">
 					Klargjør en ny invitasjon for å endre mottaker. Den gamle skjemalenken slutter da å virke.
 					Manuell oppfølging avslutter forespørselen.
 				</p>

@@ -32,7 +32,7 @@ function GridEntry({ children }: Readonly<{ children: React.ReactNode }>) {
 	return (
 		<div className="flex items-center gap-4">
 			<Image src={NavetNCircle} alt="Navet Logo" className="aspect-square size-8" />
-			<p className="text-balance leading-7">{children}</p>
+			<p className="leading-7 text-balance">{children}</p>
 		</div>
 	);
 }

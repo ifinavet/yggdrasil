@@ -3,11 +3,12 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { reportRecipientSchema } from "@workspace/shared/feedback/report";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
-import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { LabeledField } from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
 import {
 	Sheet,
@@ -16,6 +17,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "@workspace/ui/components/sheet";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -30,7 +32,7 @@ type ReportResult = Extract<
 type Report = NonNullable<ReportResult["report"]>;
 type Answers = FunctionReturnType<typeof api.feedback.reports.queries.getReportAnswers>["page"];
 
-function reportStatusLabel(report: Report): string {
+function getReportLabel(report: Report): string {
 	if (report.status === "revoked" || report.status === "draft") {
 		return REPORT_STATUS_LABELS[report.status];
 	}
@@ -51,7 +53,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 		try {
 			await operation();
 		} catch (cause) {
-			setError(convexErrorMessage(cause, "Kunne ikke lagre endringen. Prøv igjen."));
+			setError(getConvexErrorMessage(cause, "Kunne ikke lagre endringen. Prøv igjen."));
 		} finally {
 			setBusy(false);
 		}
@@ -62,11 +64,13 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 		onSubmit: async ({ value }) =>
 			perform(() => approve({ reportId: report._id, revision: report.revision, ...value })),
 	});
-	const status = reportStatusLabel(report);
+	const status = getReportLabel(report);
 	return (
 		<div className="w-full space-y-6">
-			<form
-				className="rounded-lg border bg-muted/40 p-5"
+			<Box
+				as="form"
+				tone="muted"
+				className="p-5"
 				onSubmit={(event) => {
 					event.preventDefault();
 					void form.handleSubmit();
@@ -77,19 +81,23 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 					<div className="flex flex-wrap items-end gap-4">
 						<form.Field name="recipientEmail">
 							{(field) => (
-								<Field className="w-full min-w-0 sm:w-auto sm:min-w-64 sm:flex-1">
-									<FieldLabel htmlFor="report-recipient">Send rapporten til</FieldLabel>
-									<Input
-										id="report-recipient"
-										type="email"
-										required
-										disabled={shared}
-										value={shared ? report.recipientEmail : field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(event) => field.handleChange(event.target.value)}
-									/>
-									<FieldError errors={field.state.meta.errors} />
-								</Field>
+								<LabeledField
+									field={field}
+									label="Send rapporten til"
+									fieldClassName="min-w-0 sm:w-auto sm:min-w-64 sm:flex-1"
+								>
+									{(control) => (
+										<Input
+											{...control}
+											type="email"
+											required
+											disabled={shared}
+											value={shared ? report.recipientEmail : field.state.value}
+											onBlur={field.handleBlur}
+											onChange={(event) => field.handleChange(event.target.value)}
+										/>
+									)}
+								</LabeledField>
 							)}
 						</form.Field>
 						<div className="flex flex-wrap items-center gap-3">
@@ -133,7 +141,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 						</div>
 					</div>
 				</fieldset>
-			</form>
+			</Box>
 			<div className="flex justify-end">
 				<Sheet>
 					<SheetTrigger asChild>
@@ -148,7 +156,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 						</SheetHeader>
 						<div className="p-4">
 							<div className="flex items-center justify-between gap-3">
-								<h2 className="font-semibold text-xl">Tekstsvar</h2>
+								<Heading size="xl">Tekstsvar</Heading>
 								<Badge variant="secondary">
 									{answers.filter((answer) => !answer.visible).length} skjult
 								</Badge>
@@ -160,7 +168,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 										<h3 className="mb-3 font-semibold">
 											{question.label}
 											{question.allowOther ? (
-												<span className="block font-normal text-muted-foreground text-sm">
+												<span className="block text-sm font-normal text-muted-foreground">
 													Annet
 												</span>
 											) : null}
@@ -175,7 +183,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 														!answer.visible && "bg-muted text-muted-foreground",
 													)}
 												>
-													<blockquote className="wrap-break-word min-w-0 flex-1 whitespace-pre-wrap">
+													<blockquote className="min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
 														{answer.text}
 													</blockquote>
 													<Button
@@ -215,9 +223,9 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 					</SheetContent>
 				</Sheet>
 			</div>
-			<div className="mx-auto max-w-[800px] overflow-hidden rounded-[10px] border bg-card">
+			<Box className="mx-auto max-w-[800px] overflow-hidden">
 				<FeedbackReportView report={report} answers={answers} allowExport={false} />
-			</div>
+			</Box>
 		</div>
 	);
 }

@@ -11,11 +11,10 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@clerk/localizations": "^4.24.4",
+		"@clerk/localizations": "^4.30.0",
 		"@clerk/nextjs": "catalog:",
 		"@sentry/nextjs": "catalog:",
 		"@tanstack/react-form": "catalog:",
-		"@tanstack/react-table": "catalog:",
 		"@workspace/auth": "workspace:*",
 		"@workspace/backend": "workspace:*",
 		"@workspace/next-config": "workspace:*",
@@ -23,26 +22,23 @@
 		"@workspace/ui": "workspace:*",
 		"convex": "catalog:",
 		"date-fns": "catalog:",
+		"embla-carousel-autoplay": "^8.6.0",
 		"lucide-react": "catalog:",
 		"next": "catalog:",
-		"next-themes": "catalog:",
 		"posthog-js": "catalog:",
 		"qrcode.react": "^4.2.0",
-		"radix-ui": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"sonner": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "catalog:",
 		"@tailwindcss/postcss": "catalog:",
-		"@tailwindcss/typography": "catalog:",
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
 		"@workspace/typescript-config": "workspace:*",
-		"tailwindcss": "catalog:",
+		"jsdom": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

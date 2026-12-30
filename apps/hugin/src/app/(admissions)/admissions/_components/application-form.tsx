@@ -7,31 +7,32 @@ import {
 	ADMISSION_CONSENT,
 	ADMISSION_UNSURE_GROUP,
 	type AvailabilityWindow,
+	hasValidHours,
 } from "@workspace/shared/admissions";
 import type { DEGREE_TYPES } from "@workspace/shared/constants";
-import { midgardUrl } from "@workspace/shared/constants/hugin-url";
+import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
 import {
-	calendarDaysBetween,
 	DATE_PATTERNS,
+	formatDay,
 	formatOsloDate,
-	minutesToClock as formatTime,
-	localDateAndMinute,
+	getLocalDateMinute,
+	listCalendarDays,
 } from "@workspace/shared/time";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import { Input } from "@workspace/ui/components/input";
+import { LabeledField, TextareaField } from "@workspace/ui/components/form-fields";
 import { SearchSelect } from "@workspace/ui/components/search-select";
+import { Spinner } from "@workspace/ui/components/spinner";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
-import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { CalendarDays, Check, LoaderCircle, ShieldCheck, UserRound } from "lucide-react";
+import { CalendarDays, Check, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { textareaClass } from "@/components/form-controls";
-import { FormRow } from "@/components/job-listing-order/form-row";
 import type { InitialApplication, Period } from "./application";
+import { AvailabilityFields } from "./availability-fields";
 
 const applicationSchema = z.object({
 	about: z.string().trim().min(10, "Skriv minst 10 tegn."),
@@ -57,21 +58,16 @@ export function ApplicationForm({
 		initialApplication?.availability ?? [],
 	);
 	const [studyProgram, setStudyProgram] = useState(profile.studyProgram);
-	const [degree, setDegree] = useState<(typeof DEGREE_TYPES)[number]>(
-		profile.degree as (typeof DEGREE_TYPES)[number],
-	);
+	const [degree, setDegree] = useState<(typeof DEGREE_TYPES)[number]>(profile.degree);
 	const [year, setYear] = useState(profile.year);
-	const [profileConfirmed, setProfileConfirmed] = useState(false);
-	const [editingProfile, setEditingProfile] = useState(false);
+	const [isProfileConfirmed, setProfileConfirmed] = useState(false);
+	const [isEditingProfile, setEditingProfile] = useState(false);
 	const [consent, setConsent] = useState(false);
 	const { pending: busy, error, run } = useAsyncAction();
 	const [message, setMessage] = useState("");
-	const [selectedDays, setSelectedDays] = useState<string[]>([]);
-	const [noSuitableTimes, setNoSuitableTimes] = useState(
+	const [hasNoSuitableTimes, setNoSuitableTimes] = useState(
 		initialApplication?.availability.length === 0,
 	);
-	const [start, setStart] = useState(period.dayStart);
-	const [end, setEnd] = useState(Math.min(period.dayStart + 60, period.dayEnd));
 	const form = useForm({
 		defaultValues: {
 			about: initialApplication?.about ?? "",
@@ -82,27 +78,16 @@ export function ApplicationForm({
 		onSubmit: ({ value }) => persistApplication(value, true),
 	});
 
-	const dates = interviewDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
-	const validTime =
-		start >= period.dayStart &&
-		end <= period.dayEnd &&
-		start < end &&
-		(start - period.dayStart) % 15 === 0 &&
-		(end - period.dayStart) % 15 === 0;
-	const selectedCount = availability.length;
+	const dates = listInterviewDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
+	const canSaveTimes =
+		hasNoSuitableTimes || (availability.length > 0 && hasValidHours(availability, period));
 	function perform(action: () => Promise<void>, fallback: string) {
 		setMessage("");
 		return run(action, undefined, fallback);
 	}
 
 	async function persistApplication(value: ApplicationValues, send = false) {
-		if (
-			!profileConfirmed ||
-			editingProfile ||
-			(!availability.length && !noSuitableTimes) ||
-			(send && !consent)
-		)
-			return;
+		if (!isProfileConfirmed || isEditingProfile || !canSaveTimes || (send && !consent)) return;
 		await perform(
 			async () => {
 				const saved = await saveApplication({
@@ -110,9 +95,10 @@ export function ApplicationForm({
 					expectedRevision: revision,
 					submit: send,
 					consent,
+					consentVersion: ADMISSION_CONSENT.version,
 					...value,
 					group: value.group as Id<"internalGroups"> | typeof ADMISSION_UNSURE_GROUP,
-					availability,
+					availability: hasNoSuitableTimes ? [] : availability,
 				});
 				setRevision(saved.revision);
 				setMessage(send ? "Søknaden din er sendt." : "Utkastet er lagret.");
@@ -130,24 +116,11 @@ export function ApplicationForm({
 		}, "Studentprofilen kunne ikke oppdateres. Prøv igjen.");
 	}
 
-	function addAvailability() {
-		if (!validTime || !selectedDays.length) return;
-		const merged = [...availability, ...selectedDays.map((day) => ({ day, start, end }))]
-			.sort((a, b) => a.day.localeCompare(b.day) || a.start - b.start)
-			.reduce<AvailabilityWindow[]>((result, item) => {
-				const previous = result.at(-1);
-				if (previous && previous.day === item.day && previous.end >= item.start) {
-					result[result.length - 1] = { ...previous, end: Math.max(previous.end, item.end) };
-				} else result.push(item);
-				return result;
-			}, []);
-		setAvailability(merged);
-		setNoSuitableTimes(false);
-	}
-
 	return (
 		<div className="mx-auto max-w-2xl py-10 text-left">
-			<h1 className="font-semibold text-3xl tracking-tight">Bli med i Navet</h1>
+			<Heading as="h1" size="3xl">
+				Bli med i Navet
+			</Heading>
 			<p className="mt-3 max-w-prose text-base leading-relaxed">
 				Så hyggelig at du vil bli med! Skriv med dine egne ord. Det trenger ikke være en formell
 				søknad.
@@ -175,25 +148,26 @@ export function ApplicationForm({
 						{profile.studyProgram}
 						<span className="mt-1 block text-sm">{profile.year}. år</span>
 					</p>
-					{editingProfile ? (
+					{isEditingProfile ? (
 						<div className="mt-5 flex flex-col gap-4">
 							<StudentProfileFields
 								studyProgram={{ state: { value: studyProgram }, handleChange: setStudyProgram }}
 								degree={{ state: { value: degree }, handleChange: setDegree }}
 								year={{ state: { value: year }, handleChange: setYear }}
 							/>
-							<Button
+							<ActionButton
+								hint="Lagre studieopplysningene i profilen og bruk dem i søknaden."
 								type="button"
 								disabled={busy || !studyProgram}
 								className="self-start"
 								onClick={() => void saveStudentProfile()}
 							>
 								Lagre og bekreft
-							</Button>
+							</ActionButton>
 						</div>
 					) : (
 						<div className="mt-4 flex flex-wrap items-center gap-3">
-							{profileConfirmed ? (
+							{isProfileConfirmed ? (
 								<output className="inline-flex items-center gap-2 text-sm">
 									<Check size={16} />
 									Bekreftet
@@ -201,12 +175,18 @@ export function ApplicationForm({
 							) : (
 								<>
 									<span className="text-sm">Stemmer dette?</span>
-									<Button type="button" size="sm" onClick={() => setProfileConfirmed(true)}>
+									<ActionButton
+										hint="Bekreft at studieopplysningene stemmer."
+										type="button"
+										size="sm"
+										onClick={() => setProfileConfirmed(true)}
+									>
 										Ja
-									</Button>
+									</ActionButton>
 								</>
 							)}
-							<Button
+							<ActionButton
+								hint="Rett studieopplysningene før du søker."
 								type="button"
 								variant="outline"
 								size="sm"
@@ -215,8 +195,8 @@ export function ApplicationForm({
 									setProfileConfirmed(false);
 								}}
 							>
-								{profileConfirmed ? "Endre" : "Nei, endre"}
-							</Button>
+								{isProfileConfirmed ? "Endre" : "Nei, endre"}
+							</ActionButton>
 						</div>
 					)}
 				</section>
@@ -236,164 +216,82 @@ export function ApplicationForm({
 				).map(([name, label, hint]) => (
 					<form.Field key={name} name={name}>
 						{(field) => (
-							<FormRow htmlFor={name} label={label} hint={hint}>
-								<Textarea
-									className={textareaClass()}
-									id={name}
-									required
-									minLength={10}
-									maxLength={3000}
-									rows={4}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-								/>
-							</FormRow>
+							<TextareaField
+								field={field}
+								label={label}
+								description={hint}
+								inputSize="lg"
+								required
+								minLength={10}
+								maxLength={3000}
+								rows={4}
+							/>
 						)}
 					</form.Field>
 				))}
 
-				<FormRow
-					htmlFor="admission-group"
-					label="Hvilken arbeidsgruppe vil du være med i?"
-					hint={
-						<span id="group-hint">
-							<a
-								href={`${midgardUrl()}/organization`}
-								target="_blank"
-								rel="noopener noreferrer"
-								className="text-primary underline underline-offset-4"
-							>
-								Les om arbeidsgruppene <span className="sr-only">(åpnes i ny fane)</span>
-							</a>{" "}
-							Usikker? Det går helt fint, vi kan finne ut av det sammen på intervjuet.
-						</span>
-					}
-				>
-					<form.Field name="group">
-						{(field) => (
-							<SearchSelect
-								id="admission-group"
-								aria-describedby="group-hint"
-								className="w-full"
-								disabled={groups === undefined}
-								value={field.state.value}
-								onChange={(value) => field.handleChange(value ?? "")}
-								placeholder="Velg arbeidsgruppe"
-								searchPlaceholder="Søk etter arbeidsgruppe"
-								items={
-									groups && [
-										...groups.map(({ _id, name }) => ({ id: _id, label: name })),
-										{ id: ADMISSION_UNSURE_GROUP, label: "Usikker ennå" },
-									]
-								}
-							/>
-						)}
-					</form.Field>
-				</FormRow>
-				<section>
-					<h2 className="font-semibold text-lg">Når kan du komme på intervju?</h2>
-					<p className="mt-2 mb-4 max-w-prose text-muted-foreground text-sm">
-						Velg dagene du kan, og legg til tidsrommene som passer. Du kan legge til flere tidsrom
-						for dagene du har valgt. Hvis ingen av tidene passer, kan du si fra her.
-					</p>
-					<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-						{dates.map((item) => (
-							<div
-								key={item.day}
-								className="flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm"
-							>
-								<Checkbox
-									id={`interview-day-${item.day}`}
-									aria-label={`Velg ${item.label}`}
-									checked={selectedDays.includes(item.day)}
-									onCheckedChange={(checked) =>
-										setSelectedDays(
-											checked
-												? [...selectedDays, item.day]
-												: selectedDays.filter((day) => day !== item.day),
-										)
+				<form.Field name="group">
+					{(field) => (
+						<LabeledField
+							field={field}
+							label="Hvilken arbeidsgruppe vil du være med i?"
+							description={
+								<>
+									<a
+										href={`${getMidgardUrl()}/organization`}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="text-primary underline underline-offset-4"
+									>
+										Les om arbeidsgruppene <span className="sr-only">(åpnes i ny fane)</span>
+									</a>{" "}
+									Usikker? Det går helt fint, vi kan finne ut av det sammen på intervjuet.
+								</>
+							}
+						>
+							{(control) => (
+								<SearchSelect
+									{...control}
+									className="w-full"
+									disabled={groups === undefined}
+									value={field.state.value}
+									onChange={(value) => field.handleChange(value ?? "")}
+									placeholder="Velg arbeidsgruppe"
+									searchPlaceholder="Søk etter arbeidsgruppe"
+									items={
+										groups && [
+											...groups.map(({ _id, name }) => ({ id: _id, label: name })),
+											{ id: ADMISSION_UNSURE_GROUP, label: "Usikker ennå" },
+										]
 									}
 								/>
-								<span>{item.label}</span>
-							</div>
-						))}
-					</div>
-					<div className="mt-4 flex flex-wrap items-end gap-3">
-						<FormRow htmlFor="availability-start" label="Fra">
-							<Input
-								id="availability-start"
-								type="time"
-								disabled={noSuitableTimes}
-								step={900}
-								min={formatTime(period.dayStart)}
-								max={formatTime(period.dayEnd - 15)}
-								value={Number.isFinite(start) ? formatTime(start) : ""}
-								onChange={(event) => {
-									const next = event.currentTarget.valueAsNumber / 60_000;
-									setStart(next);
-									if (end <= next) setEnd(Math.min(next + 60, period.dayEnd));
-								}}
-								className="w-32"
-							/>
-						</FormRow>
-						<FormRow htmlFor="availability-end" label="Til">
-							<Input
-								id="availability-end"
-								type="time"
-								disabled={noSuitableTimes}
-								step={900}
-								min={formatTime(start + 15)}
-								max={formatTime(period.dayEnd)}
-								value={Number.isFinite(end) ? formatTime(end) : ""}
-								onChange={(event) => setEnd(event.currentTarget.valueAsNumber / 60_000)}
-								className="w-32"
-							/>
-						</FormRow>
-						<Button
-							type="button"
-							variant="outline"
-							disabled={!selectedDays.length || !validTime}
-							onClick={addAvailability}
-						>
-							Legg til tidsrom på valgte dager
-						</Button>
-					</div>
-					<ul className="mt-4 flex flex-col gap-2 text-sm">
-						{availability.map((item) => (
-							<li
-								key={`${item.day}-${item.start}-${item.end}`}
-								className="flex items-center justify-between rounded-lg bg-muted px-3 py-2"
-							>
-								<span>
-									{formatDay(item.day)} kl. {formatTime(item.start)} til {formatTime(item.end)}
-								</span>
-								<Button
-									type="button"
-									size="sm"
-									variant="ghost"
-									aria-label={`Fjern ${formatDay(item.day)} klokken ${formatTime(item.start)}`}
-									onClick={() => setAvailability(availability.filter((window) => window !== item))}
-								>
-									Fjern
-								</Button>
-							</li>
-						))}
-					</ul>
-					<p className="mt-3 text-muted-foreground text-sm">
-						{noSuitableTimes ? "Ingen av tidene passer" : `${selectedCount} tidsrom valgt`}
+							)}
+						</LabeledField>
+					)}
+				</form.Field>
+				<section>
+					<Heading size="lg">Når kan du komme på intervju?</Heading>
+					<p className="mt-2 mb-4 max-w-prose text-sm text-muted-foreground">
+						Velg dagene du kan, og juster klokkeslettene for hver dag. Har du en forelesning midt på
+						dagen? Legg til ett tidsrom før og ett etter. Tidene gjelder norsk tid.
 					</p>
+					<AvailabilityFields
+						dates={dates}
+						hours={period}
+						windows={hasNoSuitableTimes ? [] : availability}
+						onChange={(times) => {
+							setAvailability(times);
+							setNoSuitableTimes(false);
+						}}
+					/>
+					<output className="mt-3 block text-sm text-muted-foreground">
+						{hasNoSuitableTimes ? "Ingen tider valgt" : `${availability.length} tidsrom valgt`}
+					</output>
 					<label htmlFor="no-suitable-times" className="mt-3 flex items-start gap-3 text-sm">
 						<Checkbox
 							id="no-suitable-times"
-							checked={noSuitableTimes}
-							onCheckedChange={(checked) => {
-								setNoSuitableTimes(checked === true);
-								if (checked) {
-									setAvailability([]);
-									setSelectedDays([]);
-								}
-							}}
+							checked={hasNoSuitableTimes}
+							onCheckedChange={(checked) => setNoSuitableTimes(checked === true)}
 						/>
 						<span>Ingen av tidene passer</span>
 					</label>
@@ -403,14 +301,15 @@ export function ApplicationForm({
 						<ShieldCheck size={18} />
 						{ADMISSION_CONSENT.title}
 					</h2>
-					<p className="max-w-prose text-sm leading-relaxed">
+					<p className="max-w-prose text-sm leading-relaxed">{ADMISSION_CONSENT.confidentiality}</p>
+					<p className="mt-2 max-w-prose text-sm leading-relaxed">
 						{ADMISSION_CONSENT.description(
 							formatOsloDate(period.retentionAt, DATE_PATTERNS.longDate),
 						)}
 					</p>
 					<label
 						htmlFor="admission-consent"
-						className="mt-5 flex items-start gap-3 font-medium text-sm"
+						className="mt-5 flex items-start gap-3 text-sm font-medium"
 					>
 						<Checkbox
 							id="admission-consent"
@@ -422,26 +321,29 @@ export function ApplicationForm({
 				</section>
 				<form.Subscribe selector={(state) => state.values}>
 					{(values) => {
-						const answersReady = applicationSchema.safeParse(values).success;
+						const hasValidAnswers = applicationSchema.safeParse(values).success;
 						const canSave =
-							answersReady &&
-							(availability.length > 0 || noSuitableTimes) &&
-							profileConfirmed &&
-							!editingProfile;
+							hasValidAnswers && canSaveTimes && isProfileConfirmed && !isEditingProfile;
 						const canSubmit = canSave && consent;
 						return (
 							<div className="flex flex-wrap items-center gap-3">
-								<Button
+								<ActionButton
+									hint="Lagre for å fortsette senere. Søknaden sendes ikke inn."
 									type="button"
 									variant="outline"
 									disabled={busy || !canSave}
 									onClick={() => void persistApplication(values)}
 								>
-									{busy ? <LoaderCircle className="animate-spin" /> : null}Lagre utkast
-								</Button>
-								<Button type="submit" size="lg" disabled={busy || !canSubmit}>
-									{busy ? <LoaderCircle className="animate-spin" /> : null}Send søknad
-								</Button>
+									{busy ? <Spinner aria-hidden /> : null}Lagre utkast
+								</ActionButton>
+								<ActionButton
+									hint="Send søknaden til styret i Navet."
+									type="submit"
+									size="lg"
+									disabled={busy || !canSubmit}
+								>
+									{busy ? <Spinner aria-hidden /> : null}Send søknad
+								</ActionButton>
 							</div>
 						);
 					}}
@@ -452,12 +354,11 @@ export function ApplicationForm({
 	);
 }
 
-function interviewDays(startAt: number, endAt: number, timeZone: string) {
-	const first = localDateAndMinute(startAt, timeZone).day;
-	const last = localDateAndMinute(endAt, timeZone).day;
-	return calendarDaysBetween(first, last, timeZone).map((day) => ({ day, label: formatDay(day) }));
-}
-
-function formatDay(day: string) {
-	return formatOsloDate(Date.parse(`${day}T12:00:00Z`), DATE_PATTERNS.shortDate);
+function listInterviewDays(startAt: number, endAt: number, timeZone: string) {
+	const first = getLocalDateMinute(startAt, timeZone).day;
+	const last = getLocalDateMinute(endAt, timeZone).day;
+	return listCalendarDays(first, last, timeZone).map((day) => ({
+		day,
+		label: formatDay(day, "dayMonthShort"),
+	}));
 }

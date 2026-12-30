@@ -1,12 +1,17 @@
 "use client";
 
-import type { Doc } from "@workspace/backend/convex/dataModel";
 import { MIDGARD_URL } from "@workspace/shared/constants/urls";
 import { Button } from "@workspace/ui/components/button";
 import Image from "next/image";
 import { usePostHog } from "posthog-js/react";
-import { type CalendarEvent, googleCalendarUrl, outlookCalendarUrl } from "@/utils/calendar-links";
-import createCalendarEventIcs from "@/utils/icsCalendarEvent";
+import { buildEventPath } from "@/lib/sitemap";
+import {
+	buildGoogleCalendarUrl,
+	buildOutlookCalendarUrl,
+	type CalendarEvent,
+} from "@/utils/calendar-links";
+import createCalendarEventIcs from "@/utils/ics-calendar-event";
+import type { PublishedEvent } from "@/utils/published-event";
 
 type Provider = "google" | "apple" | "outlook";
 
@@ -14,7 +19,7 @@ export default function CalendarLinks({
 	event,
 	source,
 }: Readonly<{
-	event: Doc<"events">;
+	event: PublishedEvent;
 	source: "registration-toast" | "edit-registration";
 }>) {
 	const postHog = usePostHog();
@@ -23,7 +28,7 @@ export default function CalendarLinks({
 		title: event.title,
 		location: event.location,
 		eventStart: event.eventStart,
-		url: `${MIDGARD_URL}/events/${event.slug ?? event._id}`,
+		url: `${MIDGARD_URL}${buildEventPath(event)}`,
 	};
 
 	const track = (provider: Provider) =>
@@ -39,7 +44,7 @@ export default function CalendarLinks({
 		<div className="flex flex-wrap gap-2">
 			<Button variant="outline" size="sm" asChild>
 				<a
-					href={googleCalendarUrl(calendarEvent)}
+					href={buildGoogleCalendarUrl(calendarEvent)}
 					target="_blank"
 					rel="noopener noreferrer"
 					onClick={() => track("google")}
@@ -68,7 +73,7 @@ export default function CalendarLinks({
 			</Button>
 			<Button variant="outline" size="sm" asChild>
 				<a
-					href={outlookCalendarUrl(calendarEvent)}
+					href={buildOutlookCalendarUrl(calendarEvent)}
 					target="_blank"
 					rel="noopener noreferrer"
 					onClick={() => track("outlook")}

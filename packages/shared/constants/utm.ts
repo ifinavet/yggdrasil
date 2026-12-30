@@ -22,7 +22,12 @@ export type UtmTags = {
 	content?: string;
 };
 
-export function utmParams({ source, medium, campaign, content }: UtmTags): Record<string, string> {
+export function buildUtmParams({
+	source,
+	medium,
+	campaign,
+	content,
+}: UtmTags): Record<string, string> {
 	return {
 		utm_source: source,
 		utm_medium: medium,

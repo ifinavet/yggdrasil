@@ -1,24 +1,31 @@
-import { osloDateTimeToEpoch, semesterSortKey } from "@workspace/shared/time";
+import { buildTermsPath } from "@workspace/shared/semester/application";
+import {
+	buildSemesterSortKey,
+	getDayTerm,
+	getOsloDay,
+	getSemesterPeriod,
+	hasSemesterEnded,
+	listPresentationDays,
+	type SemesterRef,
+} from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../functions";
+import { getHuginOrigin } from "../../lib/origins";
 
-/** Refuses a change to a closed semester with a Norwegian message. */
-export function refuseIfSemesterClosed(semester: Doc<"semesters">): void {
+export function buildTermsLink(semester: Doc<"semesters">): string | undefined {
+	if (semester.termsFileId) {
+		return new URL(buildTermsPath(semester._id), getHuginOrigin()).toString();
+	}
+	return semester.termsUrl;
+}
+
+export function requireEditableSemester(semester: Doc<"semesters">): void {
 	if (semester.status === "closed") {
 		throw new ConvexError("Semesteret er stengt og kan ikke endres.");
 	}
 }
 
-/**
- * Reads a semester or throws a Norwegian not-found error.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Id<"semesters">} semesterId - The semester to read.
- *
- * @throws - An error if the semester does not exist.
- * @returns {Promise<Doc<"semesters">>} - The semester.
- */
 export async function requireSemester(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
@@ -28,14 +35,6 @@ export async function requireSemester(
 	return semester;
 }
 
-/**
- * Lists a semester's dates in calendar order.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Id<"semesters">} semesterId - The semester whose dates to list.
- *
- * @returns {Promise<Doc<"semesterDates">[]>} - The dates, earliest first.
- */
 export async function listSemesterDates(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
@@ -46,15 +45,6 @@ export async function listSemesterDates(
 		.collect();
 }
 
-/**
- * Finds the semester for a year and term, if it exists.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {number} year - The year.
- * @param {Doc<"semesters">["term"]} term - Spring or autumn.
- *
- * @returns {Promise<Doc<"semesters"> | null>} - The semester, or null.
- */
 export async function findSemester(
 	ctx: QueryCtx | MutationCtx,
 	year: number,
@@ -66,15 +56,6 @@ export async function findSemester(
 		.first();
 }
 
-/**
- * Whether companies can apply to the semester on the given Oslo day: it is open, and a hard
- * deadline has not passed.
- *
- * @param {Doc<"semesters">} semester - The semester.
- * @param {string} today - Today's Oslo day, as YYYY-MM-DD.
- *
- * @returns {boolean} - Whether an application is accepted.
- */
 export function acceptsApplications(semester: Doc<"semesters">, today: string): boolean {
 	const deadlinePassed =
 		semester.hardDeadline === true &&
@@ -83,40 +64,32 @@ export function acceptsApplications(semester: Doc<"semesters">, today: string): 
 	return semester.status === "open" && !deadlinePassed;
 }
 
-/**
- * The settings a new semester inherits from the most recent one: information text, terms link,
- * whether the deadline is hard, start time for events and the confirmation email's text. Dates and
- * deadlines are never inherited; a human sets those.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- *
- * @returns {Promise<Partial<Doc<"semesters">>>} - The copied settings.
- */
-export async function settingsFromLatestSemester(
+export async function loadLatestSettings(
 	ctx: MutationCtx,
 ): Promise<
 	Pick<
 		Doc<"semesters">,
 		| "infoText"
 		| "termsUrl"
+		| "termsFileId"
 		| "hardDeadline"
 		| "defaultEventStartTime"
 		| "confirmEmailSubject"
 		| "confirmEmailText"
 	>
 > {
-	// The index sorts terms alphabetically, so read the newest few and order them properly.
 	const newest = await ctx.db
 		.query("semesters")
 		.withIndex("by_year_and_term")
 		.order("desc")
 		.take(3);
-	const latest = newest.sort((a, b) => semesterSortKey(b) - semesterSortKey(a))[0];
+	const latest = [...newest].sort((a, b) => buildSemesterSortKey(b) - buildSemesterSortKey(a))[0];
 	if (!latest) return {};
 
 	return {
 		...(latest.infoText !== undefined ? { infoText: latest.infoText } : {}),
 		...(latest.termsUrl !== undefined ? { termsUrl: latest.termsUrl } : {}),
+		...(latest.termsFileId !== undefined ? { termsFileId: latest.termsFileId } : {}),
 		...(latest.hardDeadline !== undefined ? { hardDeadline: latest.hardDeadline } : {}),
 		...(latest.defaultEventStartTime !== undefined
 			? { defaultEventStartTime: latest.defaultEventStartTime }
@@ -128,30 +101,60 @@ export async function settingsFromLatestSemester(
 	};
 }
 
-/** Well above how many events Navet holds in a semester; keeps the reads bounded. */
 export const SEMESTER_EVENTS_LIMIT = 500;
 
-/**
- * Every event that starts between the semester's first and last date, earliest first. Empty while
- * the semester has no dates.
- *
- * @param {QueryCtx | MutationCtx} ctx - The Convex query or mutation context.
- * @param {Doc<"semesters">} semester - The semester.
- *
- * @returns {Promise<Doc<"events">[]>} - The events in the period, at most SEMESTER_EVENTS_LIMIT.
- */
-export async function eventsInSemesterRange(
+export async function listSemesterEvents(
 	ctx: QueryCtx | MutationCtx,
-	semester: Pick<Doc<"semesters">, "firstDate" | "lastDate">,
+	semesterId: Id<"semesters">,
 ): Promise<Doc<"events">[]> {
-	const { firstDate, lastDate } = semester;
-	if (!firstDate || !lastDate) return [];
-	return ctx.db
+	return await ctx.db
 		.query("events")
-		.withIndex("by_eventStart", (q) =>
-			q
-				.gte("eventStart", osloDateTimeToEpoch(firstDate, "00:00"))
-				.lte("eventStart", osloDateTimeToEpoch(lastDate, "23:59")),
-		)
+		.withIndex("by_semesterId_and_eventStart", (q) => q.eq("semesterId", semesterId))
 		.take(SEMESTER_EVENTS_LIMIT);
+}
+
+export async function insertSemesterDates(
+	ctx: MutationCtx,
+	semesterId: Id<"semesters">,
+	ref: SemesterRef,
+): Promise<void> {
+	const { firstDate, lastDate } = getSemesterPeriod(ref);
+	await Promise.all(
+		listPresentationDays(firstDate, lastDate).map((date) =>
+			ctx.db.insert("semesterDates", { semesterId, date }),
+		),
+	);
+}
+
+export async function insertDraftSemester(
+	ctx: MutationCtx,
+	{ year, term }: SemesterRef,
+): Promise<Id<"semesters">> {
+	const semesterId = await ctx.db.insert("semesters", {
+		year,
+		term,
+		status: "draft",
+		...(await loadLatestSettings(ctx)),
+	});
+	await insertSemesterDates(ctx, semesterId, { year, term });
+	return semesterId;
+}
+
+export async function resolveEventSemester(
+	ctx: MutationCtx,
+	eventStart: number,
+): Promise<Id<"semesters">> {
+	return await findOrInsertSemester(ctx, getDayTerm(getOsloDay(eventStart)));
+}
+
+export async function findOrInsertSemester(
+	ctx: MutationCtx,
+	ref: SemesterRef,
+): Promise<Id<"semesters">> {
+	const existing = await findSemester(ctx, ref.year, ref.term);
+	if (existing) return existing._id;
+	if (hasSemesterEnded(ref, Date.now())) {
+		return ctx.db.insert("semesters", { ...ref, status: "closed" });
+	}
+	return insertDraftSemester(ctx, ref);
 }

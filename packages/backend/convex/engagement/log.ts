@@ -1,8 +1,8 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
 import { countRegistrationsWithStatus } from "../events/helper";
 import { registrationFullText } from "../events/slack/messages";
 import { queueEventNotification } from "../events/slack/state";
+import type { MutationCtx } from "../functions";
 import type { RegistrationChange } from "./schema";
 import { refreshEventStats } from "./stats";
 

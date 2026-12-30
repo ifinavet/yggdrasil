@@ -1,23 +1,24 @@
-export const PRIMARY_SERIES_COLOR = "var(--primary)";
+export const PRIMARY_SERIES_COLOR = "var(--primary-text)";
 export const MUTED_SERIES_COLOR = "var(--muted-foreground)";
-export const ACCENT_SERIES_COLOR = "var(--series-jobs)";
+export const INSIGHT_ACCENT_COLOR = "oklch(0.6 0.17 45)";
+export const INSIGHT_LIGHT_COLOR = "oklch(0.62 0.07 264)";
+export const INSIGHT_NEUTRAL_COLOR = "oklch(0.62 0.01 286)";
 
-const DIMMED_SHARE = 35;
-const MIN_HEAT_SHARE = 8;
-const LIGHT_TEXT_FROM_HEAT = 0.6;
-
-export function tinted(color: string, share: number) {
+export function buildTintColor(color: string, share: number) {
 	return `color-mix(in oklch, ${color} ${Math.round(share)}%, transparent)`;
 }
 
-export function dimmed(color: string) {
-	return tinted(color, DIMMED_SHARE);
-}
+export const RATING_SHADES = [55, 70, 80, 90, 100].map(
+	(share) => `color-mix(in oklch, ${PRIMARY_SERIES_COLOR} ${share}%, var(--card))`,
+);
 
-export function heatTint(color: string, heat: number) {
-	return tinted(color, Math.max(MIN_HEAT_SHARE, heat * 100));
-}
-
-export function needsLightText(heat: number) {
-	return heat >= LIGHT_TEXT_FROM_HEAT;
-}
+export const PRODUCT_COLORS = [
+	PRIMARY_SERIES_COLOR,
+	"oklch(0.6 0.17 45)",
+	"oklch(0.6 0.118 184.7)",
+	"oklch(0.58 0.2 298)",
+	"oklch(0.75 0.14 85)",
+	"oklch(0.58 0.16 350)",
+	"oklch(0.66 0.14 255)",
+	"oklch(0.52 0.04 60)",
+];

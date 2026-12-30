@@ -1,55 +1,66 @@
 import type { GatedFeature } from "@workspace/shared/feature-flags";
 import { describe, expect, it } from "vitest";
-import { type SidebarSection, sidebarNavigation, visibleSections } from "./sidebar-navigation";
+import { listVisibleSections, type SidebarSection, sidebarNavigation } from "./sidebar-navigation";
 
-function flags(overrides: Partial<Record<GatedFeature, boolean>> = {}) {
+function createFlags(overrides: Partial<Record<GatedFeature, boolean>> = {}) {
 	return {
+		assistant: false,
 		food: false,
 		...overrides,
 	};
 }
 
-function titles(sections: SidebarSection[]) {
+function listSectionTitles(sections: SidebarSection[]) {
 	return sections.map((section) => [section.title, section.items.map((item) => item.title)]);
 }
 
-describe("visibleSections", () => {
+describe("listVisibleSections", () => {
 	it("groups every admin page under a named subsection when all features are on", () => {
-		const sections = visibleSections("admin", flags({ food: true }));
+		const sections = listVisibleSections("admin", createFlags({ food: true }));
 
-		expect(titles(sections)).toEqual([
-			["Personer", ["Opptak", "Studenter", "Organisasjon"]],
+		expect(listSectionTitles(sections)).toEqual([
+			["Personer", ["Opptak", "Studenter"]],
 			["Bedrifter og økonomi", ["Bedrifter", "Produkter", "Fakturaer"]],
-			["Planlegging", ["Semesterplan", "Mat", "Skjemaer"]],
+			["Planlegging", ["Semesterplan", "Møter", "Mat", "Skjemaer"]],
 		]);
 	});
 
 	it("hides gated items while keeping the rest of their subsection", () => {
-		const sections = visibleSections("admin", flags());
+		const sections = listVisibleSections("admin", createFlags());
 
-		expect(titles(sections)).toEqual([
-			["Personer", ["Opptak", "Studenter", "Organisasjon"]],
+		expect(listSectionTitles(sections)).toEqual([
+			["Personer", ["Opptak", "Studenter"]],
 			["Bedrifter og økonomi", ["Bedrifter", "Produkter", "Fakturaer"]],
-			["Planlegging", ["Semesterplan", "Skjemaer"]],
+			["Planlegging", ["Semesterplan", "Møter", "Skjemaer"]],
 		]);
 	});
 
 	it("shows Mat only when the food flag is on", () => {
-		const items = (food: boolean) =>
-			visibleSections("admin", flags({ food })).flatMap((section) =>
+		const listItemTitles = (food: boolean) =>
+			listVisibleSections("admin", createFlags({ food })).flatMap((section) =>
 				section.items.map((item) => item.title),
 			);
 
-		expect(items(false)).not.toContain("Mat");
-		expect(items(true)).toContain("Mat");
+		expect(listItemTitles(false)).not.toContain("Mat");
+		expect(listItemTitles(true)).toContain("Mat");
 	});
 
-	it("always shows Innsikt", () => {
-		const titles = visibleSections("main", flags()).flatMap((section) =>
+	it("shows Spør Navet only when the assistant flag is on", () => {
+		const listItemTitles = (assistant: boolean) =>
+			listVisibleSections("main", createFlags({ assistant })).flatMap((section) =>
+				section.items.map((item) => item.title),
+			);
+
+		expect(listItemTitles(false)).not.toContain("Spør Navet");
+		expect(listItemTitles(true)).toContain("Spør Navet");
+	});
+
+	it("shows Innsikt and Organisasjon to everyone", () => {
+		const titles = listVisibleSections("main", createFlags()).flatMap((section) =>
 			section.items.map((item) => item.title),
 		);
 
-		expect(titles).toContain("Innsikt");
+		expect(titles).toEqual(expect.arrayContaining(["Innsikt", "Organisasjon"]));
 	});
 });
 

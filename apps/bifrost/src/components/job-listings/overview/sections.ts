@@ -2,7 +2,7 @@ import type { api } from "@workspace/backend/convex/api";
 import { MIDGARD_URL } from "@workspace/shared/constants";
 import type { FunctionReturnType } from "convex/server";
 import { addDays } from "date-fns";
-import { matchesAny } from "@/lib/search";
+import { matchesSearchText } from "@/lib/search";
 
 export type OverviewListing = FunctionReturnType<typeof api.jobListings.queries.getAll>[number];
 
@@ -14,11 +14,11 @@ export type ListingSections = {
 
 const DEADLINE_SOON_DAYS = 7;
 
-export function publicListingUrl(listing: Pick<OverviewListing, "_id">): string {
+export function buildPublicListingUrl(listing: Pick<OverviewListing, "_id">): string {
 	return `${MIDGARD_URL}/job-listings/${listing._id}`;
 }
 
-export function deadlineIsSoon(listing: Pick<OverviewListing, "deadline">, now: number): boolean {
+export function isDeadlineNear(listing: Pick<OverviewListing, "deadline">, now: number): boolean {
 	return listing.deadline < addDays(now, DEADLINE_SOON_DAYS).getTime();
 }
 
@@ -26,7 +26,7 @@ export function matchesSearch(
 	listing: Pick<OverviewListing, "title" | "companyName" | "type">,
 	search: string,
 ): boolean {
-	return matchesAny([listing.title, listing.companyName, listing.type], search);
+	return matchesSearchText([listing.title, listing.companyName, listing.type], search);
 }
 
 export function splitIntoSections(

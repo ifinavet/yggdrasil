@@ -1,7 +1,7 @@
 "use client";
 
 import type { api } from "@workspace/backend/convex/api";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Command,
@@ -11,13 +11,13 @@ import {
 	CommandItem,
 	CommandList,
 } from "@workspace/ui/components/command";
+import { FieldError } from "@workspace/ui/components/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import type { FunctionReturnType } from "convex/server";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { useState } from "react";
 import { type RegistryHit, useRegistrySearch } from "./use-registry-search";
 
-// Company-facing copy for the picker, shared by the Hugin order and application forms.
 export const companyPickerCopy = {
 	placeholder: "Velg bedrift",
 	search: "Søk etter bedrift",
@@ -26,6 +26,7 @@ export const companyPickerCopy = {
 	registrySearch: "Søk på navn eller organisasjonsnummer",
 	registrySearching: "Søker ...",
 	registryEmpty: "Ingen treff i Enhetsregisteret.",
+	noOrgNumber: "Har dere ikke norsk organisasjonsnummer? Send en e-post til",
 	registryTooShort: "Skriv minst to tegn.",
 	blocked: {
 		deleted: "Slettet fra registeret. Kan ikke velges.",
@@ -36,8 +37,7 @@ export const companyPickerCopy = {
 	backToList: "Velg fra listen i stedet",
 } as const;
 
-/** «924 773 189 · AS · OSLO»: the organization number and what else is known about the company. */
-export function hitMeta(hit: {
+export function formatHitMeta(hit: {
 	orgNumber: string;
 	organizationForm?: string;
 	city?: string;
@@ -49,15 +49,9 @@ export function hitMeta(hit: {
 
 export type CompanyOption = FunctionReturnType<typeof api.companies.queries.pickerOptions>[number];
 
-/** A company Navet already has, or one found in Enhetsregisteret. */
 export type PickedCompany =
-	| { kind: "existing"; company: CompanyOption }
-	| { kind: "registry"; hit: RegistryHit };
+	{ kind: "existing"; company: CompanyOption } | { kind: "registry"; hit: RegistryHit };
 
-/**
- * A combobox over the companies Navet has, with a search in Enhetsregisteret for a company that is
- * not on the list. Blocked registry companies are listed but cannot be chosen.
- */
 export function CompanyPicker({
 	id,
 	selectedName,
@@ -65,16 +59,16 @@ export function CompanyPicker({
 	companies,
 	invalid,
 	describedBy,
+	contactEmail,
 	onChange,
 }: Readonly<{
 	id: string;
-	/** The name on the button, or "" while nothing is picked. */
 	selectedName: string;
-	/** The listed company that is picked, if any. */
 	selectedId?: string;
 	companies: readonly CompanyOption[];
 	invalid: boolean;
 	describedBy?: string;
+	contactEmail: string;
 	onChange: (company: PickedCompany) => void;
 }>) {
 	const [open, setOpen] = useState(false);
@@ -114,8 +108,15 @@ export function CompanyPicker({
 			<PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-72 p-0">
 				{registryMode ? (
 					<RegistrySearch
+						contactEmail={contactEmail}
 						onBack={() => setRegistryMode(false)}
-						onSelect={(hit) => choose({ kind: "registry", hit })}
+						onSelect={(hit) =>
+							choose(
+								hit.company
+									? { kind: "existing", company: hit.company }
+									: { kind: "registry", hit },
+							)
+						}
 					/>
 				) : (
 					<Command>
@@ -126,7 +127,8 @@ export function CompanyPicker({
 								{companies.map((company) => (
 									<CommandItem
 										key={company._id}
-										value={`${company.name} ${company._id}`}
+										value={company._id}
+										keywords={[company.name]}
 										onSelect={() => choose({ kind: "existing", company })}
 									>
 										<Check className={selectedId === company._id ? "size-4" : "size-4 opacity-0"} />
@@ -155,9 +157,14 @@ export function CompanyPicker({
 }
 
 function RegistrySearch({
+	contactEmail,
 	onBack,
 	onSelect,
-}: Readonly<{ onBack: () => void; onSelect: (hit: RegistryHit) => void }>) {
+}: Readonly<{
+	contactEmail: string;
+	onBack: () => void;
+	onSelect: (hit: RegistryHit) => void;
+}>) {
 	const [query, setQuery] = useState("");
 	const { search: state, retry } = useRegistrySearch(query.trim());
 
@@ -171,28 +178,32 @@ function RegistrySearch({
 			/>
 			<CommandList>
 				{state.status === "idle" && (
-					<p className="px-3 py-4 text-muted-foreground text-sm">
+					<p className="px-3 py-4 text-sm text-muted-foreground">
 						{companyPickerCopy.registryTooShort}
 					</p>
 				)}
 				{state.status === "searching" && (
-					<p className="px-3 py-4 text-muted-foreground text-sm">
+					<p className="px-3 py-4 text-sm text-muted-foreground">
 						{companyPickerCopy.registrySearching}
 					</p>
 				)}
 				{state.status === "error" && (
 					<div className="flex flex-col items-start gap-2 px-3 py-4">
-						<p role="alert" className="text-destructive text-sm">
-							{state.message}
-						</p>
+						<FieldError>{state.message}</FieldError>
 						<Button type="button" variant="outline" size="sm" onClick={retry}>
 							{companyPickerCopy.registryRetry}
 						</Button>
 					</div>
 				)}
 				{state.status === "done" && state.hits.length === 0 && (
-					<p className="px-3 py-4 text-muted-foreground text-sm">
-						{companyPickerCopy.registryEmpty}
+					<p className="px-3 py-4 text-sm text-muted-foreground">
+						{companyPickerCopy.registryEmpty} {companyPickerCopy.noOrgNumber}{" "}
+						<a
+							href={`mailto:${contactEmail}`}
+							className="break-words underline underline-offset-[3px]"
+						>
+							{contactEmail}
+						</a>
 					</p>
 				)}
 				{state.status === "done" && state.hits.length > 0 && (
@@ -206,9 +217,9 @@ function RegistrySearch({
 							>
 								<div className="flex min-w-0 flex-col">
 									<span className="truncate">{hit.name}</span>
-									<span className="text-muted-foreground text-xs">
+									<span className="text-xs text-muted-foreground">
 										{[
-											hitMeta(hit),
+											formatHitMeta(hit),
 											hit.blockedReason && companyPickerCopy.blocked[hit.blockedReason],
 										]
 											.filter(Boolean)

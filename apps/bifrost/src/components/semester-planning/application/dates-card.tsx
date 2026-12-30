@@ -1,23 +1,26 @@
 "use client";
 
-import { closedDateLabel } from "@workspace/shared/semester/labels";
-import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/products/panel";
+import { formatClosedLabel, isActiveStatus } from "@workspace/shared/semester/labels";
+import { Button } from "@workspace/ui/components/button";
+import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, MessageCircle } from "lucide-react";
 import { useState } from "react";
-import { shortDayTitle } from "../format";
-import { isActiveStatus, STATUS_CHIP_CLASSES } from "../status";
-import { AssignDateDialog, replacesOffer, useAssignDate } from "./assign-date-dialog";
-import { type ApplicationDetails, canAssignDate, latestOffer, type SemesterContext } from "./model";
+import { formatShortDayTitle } from "../format";
+import { STATUS_CHIP_CLASSES } from "../status";
+import { AssignDateDialog, hasReplaceableOffer, useAssignDate } from "./assign-date-dialog";
+import {
+	type ApplicationDetails,
+	canAssignDate,
+	findLatestOffer,
+	getRequestedDates,
+	type SemesterContext,
+} from "./model";
 
 const CHIP =
-	"inline-flex h-6 items-center gap-1 rounded-full border px-2.5 font-medium text-[12px] tabular-nums";
+	"inline-flex h-6 items-center gap-1 rounded-full border px-2.5 font-medium text-xs tabular-nums";
 const UNAVAILABLE = "border-transparent bg-muted/60 text-muted-foreground line-through";
 
-/**
- * «Datoer de kan»: the days the company ticked, and the days it asked for instead. A free day
- * can be clicked to give it to the company; while an offer is open or accepted, that asks first.
- */
 export function DatesCard({
 	details,
 	context,
@@ -27,15 +30,12 @@ export function DatesCard({
 	const { assign, pending } = useAssignDate(application, companyName);
 	const [confirmDate, setConfirmDate] = useState<string>();
 
-	const offer = latestOffer(offers);
-	const requested = new Set(
-		application.status === "new_date_requested" && offer?.status === "new_date_requested"
-			? (offer.requestedDates ?? [])
-			: [],
-	);
+	const requested = new Set(getRequestedDates(application, findLatestOffer(offers)));
 	const closedLabels = new Map(
 		context.dates.flatMap((day) =>
-			day.closedLabel === undefined ? [] : [[day.date, closedDateLabel(day.closedLabel)] as const],
+			day.closedLabel === undefined
+				? []
+				: [[day.date, formatClosedLabel(day.closedLabel)] as const],
 		),
 	);
 	const openCount = context.dates.length - closedLabels.size;
@@ -46,7 +46,7 @@ export function DatesCard({
 	const clickable = canAssignDate(application, context.semester);
 
 	const pick = (date: string) => {
-		if (replacesOffer(application)) setConfirmDate(date);
+		if (hasReplaceableOffer(application)) setConfirmDate(date);
 		else void assign(date);
 	};
 
@@ -64,7 +64,7 @@ export function DatesCard({
 			<PanelBody>
 				<div className="flex flex-wrap gap-1.5">
 					{shown.map((date) => {
-						const label = shortDayTitle(date);
+						const label = formatShortDayTitle(date);
 						if (date === application.assignedDate && live) {
 							return (
 								<span
@@ -99,21 +99,20 @@ export function DatesCard({
 						const style = cn(
 							CHIP,
 							"bg-background text-foreground",
-							isRequested && "border-foreground/40 border-dashed",
+							isRequested && "border-dashed border-foreground/40",
 						);
 						return clickable ? (
-							<button
+							<Button
 								key={date}
+								variant={null}
+								size="inline"
 								type="button"
 								disabled={pending}
 								onClick={() => pick(date)}
-								className={cn(
-									style,
-									"transition-colors hover:border-foreground/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-								)}
+								className={cn(style, "hover:border-foreground/40 hover:bg-muted")}
 							>
 								{label}
-							</button>
+							</Button>
 						) : (
 							<span key={date} className={style}>
 								{label}
@@ -123,7 +122,7 @@ export function DatesCard({
 				</div>
 
 				{application.datePreferences && (
-					<p className="mt-3 flex items-start gap-1.5 text-[12.5px] text-attention">
+					<p className="mt-3 flex items-start gap-1.5 text-caption text-attention">
 						<MessageCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
 						<span className="break-words">{application.datePreferences}</span>
 					</p>

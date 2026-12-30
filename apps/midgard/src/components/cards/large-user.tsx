@@ -18,7 +18,7 @@ export default function LargeUserCard({
 		<div>
 			<div className="relative aspect-square max-h-36 w-full">
 				<div className="absolute top-0 left-0 h-1/2 w-full bg-transparent"></div>
-				<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-zinc-100 dark:bg-zinc-800"></div>
+				<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-muted"></div>
 				<div className="absolute inset-0 grid place-content-center rounded-full bg-transparent">
 					{(imageUrl && (
 						<Image
@@ -29,22 +29,19 @@ export default function LargeUserCard({
 							className="h-36 w-36 rounded-full"
 						/>
 					)) ?? (
-						<div className="m-0 grid h-36 w-36 place-content-center rounded-full bg-linear-to-br from-primary via-sky-800 to-emerald-800 p-0 font-bold text-5xl text-primary-foreground">
+						<div className="to-go-strong m-0 grid h-36 w-36 place-content-center rounded-full bg-linear-to-br from-primary p-0 text-5xl font-bold text-primary-foreground">
 							<span className="m-0 leading-0">{initials}</span>
 						</div>
 					)}
 				</div>
 			</div>
-			<div className="rounded-b-xl bg-zinc-100 px-8 pt-2 pb-8 dark:bg-zinc-800">
+			<div className="rounded-b-xl bg-muted px-8 pt-2 pb-8">
 				<div className="flex flex-col items-center gap-4">
 					<div className="w-full text-center">
-						<p className="font-semibold text-lg">{title}</p>
+						<p className="text-lg font-semibold">{title}</p>
 						<p>{fullName}</p>
 					</div>
-					<Button
-						asChild
-						className="w-1/2 text-primary-foreground dark:bg-primary-light dark:text-primary"
-					>
+					<Button asChild variant="contrast" className="w-1/2">
 						<a href={`mailto:${email}`}>Ta kontakt</a>
 					</Button>
 				</div>

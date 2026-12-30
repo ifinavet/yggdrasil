@@ -2,24 +2,82 @@ import { toBase64 } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
+	insertInternal,
 	insertOrganizer,
 	insertRegistration,
 	insertStudent,
 	insertUser,
-	refusalMessageFrom,
 	setup,
-	setupEventWithOneOfEachStatus,
+	setupEventWithStatuses,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
 
 const queries = api.events.registrations.queries;
 
+describe("getByStudentId", () => {
+	async function createViewer(
+		t: Awaited<ReturnType<typeof setup>>["t"],
+		role: "super-admin" | "admin" | "editor",
+		position?: string,
+	) {
+		const user = await insertUser(t, `${role}-${position}@example.com`);
+		await grantRole(t, user._id, role);
+		if (position) {
+			await insertInternal(t, user._id, position);
+		}
+		return asUser(t, user);
+	}
+
+	it("lists a student's events for the board, newest first", async () => {
+		const { t, companyId } = await setup();
+		const student = await insertUser(t, "student@example.com");
+		const studentId = await insertStudent(t, student._id);
+		const old = await insertEvent(t, companyId, { title: "Kurs", eventStart: 1_000 });
+		const recent = await insertEvent(t, companyId, { title: "Casekveld", eventStart: 2_000 });
+		const removed = await insertEvent(t, companyId, { eventStart: 3_000 });
+		const attended = await insertRegistration(t, old, student._id, "registered");
+		await insertRegistration(t, recent, student._id, "waitlist");
+		await insertRegistration(t, removed, student._id, "registered");
+		await t.run(async (ctx) => {
+			await ctx.db.patch(attended, { attendanceStatus: "late" });
+			await ctx.db.patch(removed, { deletedAt: 1 });
+		});
+		const board = await createViewer(t, "admin", "Leder");
+
+		expect(await board.query(queries.getByStudentId, { studentId })).toEqual([
+			{ eventId: recent, title: "Casekveld", eventStart: 2_000, status: "waitlist" },
+			{
+				eventId: old,
+				title: "Kurs",
+				eventStart: 1_000,
+				status: "registered",
+				attendanceStatus: "late",
+			},
+		]);
+
+		for (const [role, position] of [
+			["admin", "Intern"],
+			["admin", undefined],
+			["super-admin", undefined],
+		] as const) {
+			const viewer = await createViewer(t, role, position);
+			expect(await viewer.query(queries.getByStudentId, { studentId })).toBeNull();
+		}
+
+		const editor = await createViewer(t, "editor", "Leder");
+		expect(await getRefusalMessage(editor.query(queries.getByStudentId, { studentId }))).toContain(
+			"Unauthorized",
+		);
+	});
+});
+
 describe("getByEventId", () => {
 	it("groups outstanding offers together with the seated registrants", async () => {
-		const { t, eventId } = await setupEventWithOneOfEachStatus();
+		const { t, eventId } = await setupEventWithStatuses();
 		const organizer = await insertUser(t, "arrangor@example.com");
 		await insertOrganizer(t, eventId, organizer._id);
 
@@ -50,6 +108,27 @@ describe("getByEventId", () => {
 		});
 
 		expect(lists.registered[0].userName).toBe("Kari Nordmann");
+	});
+
+	it("gives the student profile to admins only", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId);
+		const profiledUser = await insertUser(t, "sitter@example.com");
+		const studentId = await insertStudent(t, profiledUser._id);
+		const unprofiledUser = await insertUser(t, "uten@example.com");
+		await insertRegistration(t, eventId, profiledUser._id, "registered", 1);
+		await insertRegistration(t, eventId, unprofiledUser._id, "registered", 2);
+		const admin = await insertUser(t, "admin@example.com");
+		await grantRole(t, admin._id, "admin");
+		const internal = await insertUser(t, "intern@example.com");
+		await grantRole(t, internal._id, "internal");
+		const listStudentIds = async (user: typeof admin) =>
+			(
+				await asUser(t, user).query(queries.getByEventId, { eventIdentifier: eventId })
+			).registered.map((entry) => entry.studentId);
+
+		expect(await listStudentIds(admin)).toEqual([studentId, undefined]);
+		expect(await listStudentIds(internal)).toEqual([undefined, undefined]);
 	});
 
 	it("falls back to placeholders when the registrant is gone", async () => {
@@ -101,7 +180,7 @@ describe("getByEventId", () => {
 		const eventId = await insertEvent(t, companyId);
 		const student = await insertUser(t, "student@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).query(queries.getByEventId, { eventIdentifier: eventId }),
 		);
 
@@ -112,7 +191,7 @@ describe("getByEventId", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			t.query(queries.getByEventId, { eventIdentifier: eventId }),
 		);
 
@@ -124,7 +203,7 @@ describe("getByEventId", () => {
 		await insertEvent(t, companyId);
 		const organizer = await insertUser(t, "arrangor@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, organizer).query(queries.getByEventId, { eventIdentifier: "finnes-ikke" }),
 		);
 
@@ -134,7 +213,7 @@ describe("getByEventId", () => {
 
 describe("getEventRegistrationSummary", () => {
 	it("counts outstanding offers as taken seats and reports the waitlist separately", async () => {
-		const { t, eventId } = await setupEventWithOneOfEachStatus();
+		const { t, eventId } = await setupEventWithStatuses();
 
 		const summary = await t.query(queries.getEventRegistrationSummary, {
 			eventIdentifier: eventId,
@@ -199,7 +278,7 @@ describe("getEventRegistrationSummary", () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { published: false });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			t.query(queries.getEventRegistrationSummary, { eventIdentifier: eventId }),
 		);
 
@@ -265,7 +344,7 @@ describe("getById", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 		const stranger = await insertUser(t, "fremmed@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, stranger).query(queries.getById, { id: registrationId }),
 		);
 
@@ -279,7 +358,7 @@ describe("getById", () => {
 		const registrationId = await insertRegistration(t, eventId, owner._id, "registered");
 		await t.run((ctx) => ctx.db.delete(registrationId));
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, owner).query(queries.getById, { id: registrationId }),
 		);
 
@@ -290,7 +369,7 @@ describe("getById", () => {
 		const { t } = await setup();
 		const owner = await insertUser(t, "eier@example.com");
 
-		const message = await refusalMessageFrom(asUser(t, owner).query(queries.getById, { id: "x" }));
+		const message = await getRefusalMessage(asUser(t, owner).query(queries.getById, { id: "x" }));
 
 		expect(message).toContain("ikke funnet");
 	});
@@ -317,7 +396,7 @@ describe("getCurrentUser", () => {
 	it("refuses an unauthenticated caller", async () => {
 		const { t } = await setup();
 
-		const message = await refusalMessageFrom(t.query(queries.getCurrentUser, {}));
+		const message = await getRefusalMessage(t.query(queries.getCurrentUser, {}));
 
 		expect(message).toContain("innlogget");
 	});
@@ -329,7 +408,7 @@ describe("getCurrentUser", () => {
 		await insertRegistration(t, eventId, student._id, "registered");
 		await t.run((ctx) => ctx.db.delete(eventId));
 
-		const message = await refusalMessageFrom(asUser(t, student).query(queries.getCurrentUser, {}));
+		const message = await getRefusalMessage(asUser(t, student).query(queries.getCurrentUser, {}));
 
 		expect(message).toContain("ble ikke funnet");
 	});
@@ -360,7 +439,7 @@ describe("getUserByRegistrationId", () => {
 		const attendee = await insertUser(t, "deltaker@example.com");
 		const registrationId = await insertRegistration(t, eventId, attendee._id, "registered");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, attendee).query(queries.getUserByRegistrationId, { id: registrationId }),
 		);
 
@@ -455,7 +534,7 @@ describe("getRegistrantsInfo", () => {
 		const eventId = await insertEvent(t, companyId);
 		const student = await insertUser(t, "student@example.com");
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, student).query(queries.getRegistrantsInfo, { eventIdentifier: eventId }),
 		);
 
@@ -468,7 +547,7 @@ describe("getRegistrantsInfo", () => {
 		const organizer = await insertUser(t, "arrangor@example.com");
 		await insertOrganizer(t, eventId, organizer._id);
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			asUser(t, organizer).query(queries.getRegistrantsInfo, { eventIdentifier: eventId }),
 		);
 
@@ -476,7 +555,7 @@ describe("getRegistrantsInfo", () => {
 	});
 });
 
-describe("myPendingOffers", () => {
+describe("listPendingOffers", () => {
 	it("lists the caller's open offers with the answer deadline", async () => {
 		const { t, companyId } = await setup();
 		const offeredAt = Date.now();
@@ -487,10 +566,10 @@ describe("myPendingOffers", () => {
 		const offerId = await insertRegistration(t, offeredEvent, student._id, "pending", offeredAt);
 		await insertRegistration(t, seatedEvent, student._id, "registered");
 		await insertRegistration(t, waitingEvent, student._id, "waitlist");
-		const other = await insertUser(t, "annen@example.com");
-		await insertRegistration(t, seatedEvent, other._id, "pending");
+		const otherUser = await insertUser(t, "annen@example.com");
+		await insertRegistration(t, seatedEvent, otherUser._id, "pending");
 
-		const offers = await asUser(t, student).query(queries.myPendingOffers, {});
+		const offers = await asUser(t, student).query(queries.listPendingOffers, {});
 
 		expect(offers).toEqual([
 			{
@@ -508,7 +587,7 @@ describe("myPendingOffers", () => {
 		const student = await insertUser(t, "student@example.com");
 		await insertRegistration(t, eventId, student._id, "pending");
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("hides offers whose answer window has closed", async () => {
@@ -523,7 +602,7 @@ describe("myPendingOffers", () => {
 			Date.now() - OFFER_ANSWER_WINDOW_MS - 1,
 		);
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("hides offers for events that have already started", async () => {
@@ -532,12 +611,12 @@ describe("myPendingOffers", () => {
 		const student = await insertUser(t, "student@example.com");
 		await insertRegistration(t, eventId, student._id, "pending");
 
-		expect(await asUser(t, student).query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await asUser(t, student).query(queries.listPendingOffers, {})).toEqual([]);
 	});
 
 	it("returns nothing for an anonymous visitor", async () => {
 		const { t } = await setup();
 
-		expect(await t.query(queries.myPendingOffers, {})).toEqual([]);
+		expect(await t.query(queries.listPendingOffers, {})).toEqual([]);
 	});
 });

@@ -1,37 +1,36 @@
 "use client";
 
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
+	calculateOrderPriceOre,
 	JOB_LISTING_ORDER_DEFAULTS,
 	type JobListingOrderSettings,
-	orderPriceOre,
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { osloToday } from "@workspace/shared/time";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getOsloDay } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { FieldError, FieldLabel } from "@workspace/ui/components/field";
-import { Textarea } from "@workspace/ui/components/textarea";
+import { TextareaField } from "@workspace/ui/components/form-fields";
+import { Heading } from "@workspace/ui/components/title";
 import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { CompanyOption } from "@/components/company-picker/company-picker";
-import { errorText } from "@/components/input-cards/question-block";
+import { formatErrorText } from "@/components/input-cards/question-block";
+import type { CompanyOnFile } from "@/lib/company-changes";
 import { orderPageCopy, submitCopy } from "@/lib/job-listing-order/copy";
 import { clearDraft, saveDraft } from "@/lib/job-listing-order/draft";
 import {
-	billingRequired,
-	type CompanyOnFile,
+	buildSubmissionAttempt,
 	type OrderContext,
 	type SubmissionAttempt,
-	submissionAttempt,
 	toOrderForm,
 } from "@/lib/job-listing-order/submit";
 import { CompanySection } from "./company-section";
 import { BillingFieldset, ContactFieldset } from "./contact-billing";
-import { FormRow } from "./form-row";
 import styles from "./order-form.module.css";
 import { type ListingProduct, PackagePicker } from "./package-picker";
 import { type OrderFormApi, useOrderForm } from "./use-order-form";
@@ -61,7 +60,7 @@ export function OrderForm({
 		onSubmit: async (values) => {
 			setSubmitError(undefined);
 			const orderForm = toOrderForm(values, context.current);
-			attempt.current = submissionAttempt(orderForm, attempt.current);
+			attempt.current = buildSubmissionAttempt(orderForm, attempt.current);
 			const { submissionId } = attempt.current;
 			try {
 				await submit({
@@ -72,13 +71,13 @@ export function OrderForm({
 				clearDraft();
 				onSubmitted({ email: values.contact.email, submissionId });
 			} catch (error) {
-				setSubmitError(convexErrorMessage(error, submitCopy.failed));
+				setSubmitError(getConvexErrorMessage(error, submitCopy.failed));
 			}
 		},
 	});
 
-	const values = useStore(form.store, (state) => state.values);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const values = useSelector(form.store, (state) => state.values);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 	const { company } = values;
 	const card = useQuery(
 		api.jobListingOrders.form.companyCard,
@@ -93,13 +92,19 @@ export function OrderForm({
 		saveDraft(values);
 	}, [values]);
 
-	const today = osloToday(Date.now());
+	const today = getOsloDay(Date.now());
+	const submitForm = async () => {
+		await form.handleSubmit();
+		if (form.state.isValid) return;
+		setSubmitError(submitCopy.invalid);
+		formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	};
 
 	return (
 		<div className={`${styles.form} mx-auto w-full max-w-3xl`}>
-			<h1 className="mb-2 font-bold text-2xl text-primary dark:text-primary-foreground">
+			<Heading as="h1" className="mb-2 text-primary">
 				{orderPageCopy.title}
-			</h1>
+			</Heading>
 			<p className="mb-8 text-muted-foreground">
 				{settings.intro === JOB_LISTING_ORDER_DEFAULTS.intro ? orderPageCopy.intro : settings.intro}
 			</p>
@@ -107,31 +112,29 @@ export function OrderForm({
 			<form
 				ref={formElement}
 				noValidate
-				onSubmit={async (event) => {
+				onSubmit={(event) => {
 					event.preventDefault();
-					await form.handleSubmit();
-					if (!form.state.isValid) {
-						setSubmitError(submitCopy.invalid);
-						formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-					}
+					void submitForm();
 				}}
 			>
 				<fieldset disabled={isSubmitting} className="relative flex min-w-0 flex-col gap-6">
 					<CompanySection form={form} companies={companies} card={card} />
 					<PackagePicker form={form} product={product} settings={settings} today={today} />
 					<ContactFieldset form={form} />
-					<BillingFieldset form={form} required={billingRequired(values, companyOnFile)} />
+					<BillingFieldset form={form} />
 					<SubmitSection
 						form={form}
-						price={formatNokFromOre(orderPriceOre(product, values.listings.length, values.startup))}
+						price={formatNokFromOre(
+							calculateOrderPriceOre(product, values.listings.length, values.startup),
+						)}
 					/>
 				</fieldset>
 				{submitError && (
-					<p role="alert" className="mt-6 text-destructive text-sm">
+					<p role="alert" className="mt-6 text-sm text-destructive">
 						{submitError}
 					</p>
 				)}
-				<Button type="submit" disabled={isSubmitting} className="mt-6 h-12 w-full font-semibold">
+				<Button type="submit" disabled={isSubmitting} size="xl" className="mt-6 w-full">
 					{isSubmitting ? submitCopy.submitting : submitCopy.submit}
 				</Button>
 			</form>
@@ -143,18 +146,7 @@ function SubmitSection({ form, price }: Readonly<{ form: OrderFormApi; price: st
 	return (
 		<div className="flex flex-col gap-5 border-t pt-8">
 			<form.Field name="note">
-				{(field) => (
-					<FormRow label={submitCopy.note} htmlFor="order-note" errors={field.state.meta.errors}>
-						<Textarea
-							id="order-note"
-							rows={3}
-							value={field.state.value}
-							aria-invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-					</FormRow>
-				)}
+				{(field) => <TextareaField field={field} label={submitCopy.note} rows={3} />}
 			</form.Field>
 			<form.Field name="website">
 				{(field) => (
@@ -184,7 +176,7 @@ function SubmitSection({ form, price }: Readonly<{ form: OrderFormApi; price: st
 								{submitCopy.confirmAmount(price)}
 							</FieldLabel>
 						</div>
-						<FieldError>{errorText(field.state.meta.errors)}</FieldError>
+						<FieldError>{formatErrorText(field.state.meta.errors)}</FieldError>
 					</div>
 				)}
 			</form.Field>

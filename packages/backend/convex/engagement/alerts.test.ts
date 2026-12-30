@@ -3,17 +3,17 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertOrganizer,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { describeAlert, slackText } from "./alerts";
+import { describeAlert, formatSlackText } from "./alerts";
 
 const OPENS = Date.UTC(2026, 8, 1, 10);
 const START = OPENS + 10 * DAY_MS;
@@ -33,12 +33,13 @@ const eventFields: Doc<"events"> = {
 	externalEvent: false,
 	externalUrl: "",
 	hostingCompany: "company" as Id<"companies">,
+	semesterId: "semester" as Id<"semesters">,
 	published: true,
 };
 
 type Snapshot = Parameters<typeof describeAlert>[3];
 
-function snapshotBase(): Snapshot {
+function createSnapshot(): Snapshot {
 	return {
 		registered: 4,
 		waitlist: 0,
@@ -48,11 +49,11 @@ function snapshotBase(): Snapshot {
 	};
 }
 
-function unregisteredAt(at: number) {
+function buildUnregistration(at: number) {
 	return { change: "unregistered" as const, fromStatus: "registered" as const, at };
 }
 
-async function alertsFor(t: TestBackend, eventId: Id<"events">) {
+async function listAlerts(t: TestBackend, eventId: Id<"events">) {
 	return t.run((ctx) =>
 		ctx.db
 			.query("engagementAlerts")
@@ -64,10 +65,10 @@ async function alertsFor(t: TestBackend, eventId: Id<"events">) {
 describe("describeAlert", () => {
 	it("describes an unregister wave with the span between the first and last unregistration", () => {
 		const snapshot = {
-			...snapshotBase(),
+			...createSnapshot(),
 			unregistrations: [
-				unregisteredAt(OPENS + 10 * MINUTE_MS),
-				unregisteredAt(OPENS + 40 * MINUTE_MS),
+				buildUnregistration(OPENS + 10 * MINUTE_MS),
+				buildUnregistration(OPENS + 40 * MINUTE_MS),
 			],
 		};
 		const result = describeAlert("unregisterWave", eventFields, "Bedrift AS", snapshot);
@@ -77,24 +78,24 @@ describe("describeAlert", () => {
 
 	it("rounds a near-instant wave up to at least one minute", () => {
 		const snapshot = {
-			...snapshotBase(),
-			unregistrations: [unregisteredAt(OPENS), unregisteredAt(OPENS + 1)],
+			...createSnapshot(),
+			unregistrations: [buildUnregistration(OPENS), buildUnregistration(OPENS + 1)],
 		};
 		const result = describeAlert("unregisterWave", eventFields, "Bedrift AS", snapshot);
 		expect(result.summary).toContain("på 1 min");
 	});
 
 	it("describes no registrations with the formatted opening date", () => {
-		const snapshot = snapshotBase();
+		const snapshot = createSnapshot();
 		const result = describeAlert("noRegistrations", eventFields, "Bedrift AS", snapshot);
 		expect(result.summary).toBe("Ingen påmeldinger på Kodekveld, Bedrift AS");
 		expect(result.detail).toBe("Påmeldingen åpnet 1. sep.");
 	});
 });
 
-describe("slackText", () => {
+describe("formatSlackText", () => {
 	it("explains the alert and links to the event and the insight page", () => {
-		const text = slackText(
+		const text = formatSlackText(
 			"noRegistrations",
 			"event123" as Id<"events">,
 			{ summary: "Ingen påmeldinger på Kodekveld, Acme", detail: "Påmeldingen åpnet 1. sep." },
@@ -113,7 +114,7 @@ describe("slackText", () => {
 
 	it("names the main organizer without tagging when the alert only informs", () => {
 		for (const rule of ["unregisterWave"] as const) {
-			const text = slackText(
+			const text = formatSlackText(
 				rule,
 				"event123" as Id<"events">,
 				{ summary: "Kodekveld, Acme", detail: "4 av 10 plasser." },
@@ -127,7 +128,7 @@ describe("slackText", () => {
 	});
 
 	it("escapes Slack control characters in event names", () => {
-		const text = slackText(
+		const text = formatSlackText(
 			"unregisterWave",
 			"event123" as Id<"events">,
 			{ summary: "Fest <3 & mat", detail: "4 av 10 plasser." },
@@ -140,7 +141,7 @@ describe("slackText", () => {
 	});
 
 	it("ends the summary line without a detail when the alert has none", () => {
-		const text = slackText(
+		const text = formatSlackText(
 			"unregisterWave",
 			"event123" as Id<"events">,
 			{ summary: "3 avmeldinger på 5 min på Kodekveld, Acme" },
@@ -165,7 +166,7 @@ describe("detectAlerts", () => {
 		const triggered = await t.mutation(internal.engagement.alerts.detectAlerts, {});
 		expect(triggered).toBe(1);
 
-		const alerts = await alertsFor(t, eventId);
+		const alerts = await listAlerts(t, eventId);
 		expect(alerts).toHaveLength(1);
 		expect(alerts[0]?.rule).toBe("noRegistrations");
 		expect(alerts[0]?.dismissedAt).toBeUndefined();
@@ -211,7 +212,6 @@ describe("detectAlerts", () => {
 					workspaceEmail: `${slackUserId}@ifinavet.no`,
 					firstName: "",
 					lastName: "",
-					group: "styret",
 					stage: "active",
 					google: "created",
 					slackUserId,
@@ -262,7 +262,7 @@ describe("detectAlerts", () => {
 
 		const triggered = await t.mutation(internal.engagement.alerts.detectAlerts, {});
 		expect(triggered).toBe(0);
-		expect(await alertsFor(t, eventId)).toHaveLength(0);
+		expect(await listAlerts(t, eventId)).toHaveLength(0);
 
 		vi.useRealTimers();
 	});
@@ -296,7 +296,7 @@ describe("detectAlerts", () => {
 		const triggered = await t.mutation(internal.engagement.alerts.detectAlerts, {});
 
 		expect(triggered).toBe(1);
-		expect(await alertsFor(t, eventId)).toHaveLength(2);
+		expect(await listAlerts(t, eventId)).toHaveLength(2);
 
 		vi.useRealTimers();
 	});
@@ -318,7 +318,7 @@ describe("dismissAlert", () => {
 		const stranger = await insertUser(t, "utenrolle@example.com");
 
 		await expect(
-			refusalMessageFrom(
+			getRefusalMessage(
 				asUser(t, stranger).mutation(api.engagement.alerts.dismissAlert, { alertId }),
 			),
 		).resolves.toContain("Unauthorized");

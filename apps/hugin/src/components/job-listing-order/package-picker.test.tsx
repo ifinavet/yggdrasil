@@ -6,7 +6,7 @@ import {
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { emptyListing } from "@/lib/job-listing-order/form-values";
+import { createEmptyListing } from "@/lib/job-listing-order/form-values";
 import { type ListingProduct, PackagePicker } from "./package-picker";
 import { type OrderFormApi, useOrderForm } from "./use-order-form";
 
@@ -81,7 +81,10 @@ it("shows one ad by default, adds on demand, and preserves extra text across no/
 
 it("recognizes restored multiple listings, caps additions, and updates startup pricing", () => {
 	act(() =>
-		form.setFieldValue("listings", Array.from({ length: MAX_LISTINGS_PER_ORDER }, emptyListing)),
+		form.setFieldValue(
+			"listings",
+			Array.from({ length: MAX_LISTINGS_PER_ORDER }, createEmptyListing),
+		),
 	);
 	expect(container.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe("Ja");
 	const add = [...container.querySelectorAll("button")].find(

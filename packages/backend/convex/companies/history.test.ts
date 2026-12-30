@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
 	grantRole,
 	insertApplication,
 	insertEvent,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
+import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
 
 describe("company history", () => {
 	it("combines company records in timestamp order with their saved statuses and links", async () => {
@@ -46,8 +47,9 @@ describe("company history", () => {
 			),
 		);
 
-		await t.run(async (ctx) => {
+		const eventId = await t.run(async (ctx) => {
 			const eventId = await ctx.db.insert("events", {
+				semesterId: await resolveEventSemester(ctx, 8_000),
 				title: "Vårarrangement",
 				teaser: "",
 				description: "",
@@ -60,7 +62,6 @@ describe("company history", () => {
 				externalEvent: false,
 				hostingCompany: companyId,
 				published: true,
-				slug: "testarrangement",
 			});
 			const reportCampaignId = await ctx.db.insert("feedbackCampaigns", {
 				eventId,
@@ -143,6 +144,7 @@ describe("company history", () => {
 				});
 			}
 			const unpublishedEventId = await ctx.db.insert("events", {
+				semesterId: await resolveEventSemester(ctx, 8_000),
 				title: "Kladd uten dato",
 				teaser: "",
 				description: "",
@@ -179,6 +181,7 @@ describe("company history", () => {
 				approvedAt: 4_500,
 			});
 			const eventWithoutCampaignId = await ctx.db.insert("events", {
+				semesterId: await resolveEventSemester(ctx, 8_000),
 				title: "Uten tilbakemelding",
 				teaser: "",
 				description: "",
@@ -214,6 +217,7 @@ describe("company history", () => {
 				retentionAt: 100_000,
 			});
 			await ctx.db.insert("events", {
+				semesterId: await resolveEventSemester(ctx, 8_000),
 				title: "Uten kampanje",
 				teaser: "",
 				description: "",
@@ -227,6 +231,7 @@ describe("company history", () => {
 				hostingCompany: companyId,
 				published: true,
 			});
+			return eventId;
 		});
 		const autumnSemester = await insertSemester(t, { year: 2026, term: "autumn" });
 		await insertApplication(t, autumnSemester, { orgNumber: "123456789" });
@@ -306,11 +311,11 @@ describe("company history", () => {
 		);
 		expect(history.filter(({ label }) => label.includes("JOB-2027-01"))).toHaveLength(1);
 		expect(history.find(({ label }) => label.startsWith("Arrangement:"))?.href).toBe(
-			"/events/testarrangement",
+			`/events/${eventId}`,
 		);
 		expect(history.find(({ label }) => label.startsWith("Tilbakemeldingsrapport"))).toMatchObject({
 			at: 9_000,
-			href: "/events/testarrangement/report",
+			href: `/events/${eventId}/report`,
 		});
 		expect(history.find(({ at }) => at === 6_000)?.at).toBe(6_000);
 		expect(history.find(({ at }) => at === 6_000)?.detail).toBe("Navn");
@@ -330,7 +335,7 @@ describe("company history", () => {
 		await grantRole(t, admin._id, "admin");
 		const student = await insertUser(t, "student@example.test");
 		expect(
-			await refusalMessageFrom(
+			await getRefusalMessage(
 				asUser(t, student).query(api.companies.history.getHistory, { companyId }),
 			),
 		).toContain("Unauthorized");

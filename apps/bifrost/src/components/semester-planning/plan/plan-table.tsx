@@ -1,11 +1,19 @@
-import { EVENT_TYPE_SHORT_LABELS } from "@workspace/shared/semester/labels";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
 import { Lock } from "lucide-react";
 import { Fragment } from "react";
 import { LIST_HEAD } from "@/components/common/table-classes";
-import { monthLabel } from "../format";
+import { ProductName } from "@/components/products/product-name";
+import { formatMonthLabel } from "../format";
 import type { PlanDay } from "./plan-days";
 import {
 	CompanyName,
@@ -18,14 +26,8 @@ import {
 	useOpenApplication,
 } from "./plan-parts";
 
-const HEAD = `${LIST_HEAD} text-left font-medium`;
+const CELL = "px-3 py-3 whitespace-normal";
 
-/**
- * The semester plan, one row per Tuesday and Thursday and per event in the plan: the company and
- * its status, and who from Navet runs it. Editors also see the organization number and the
- * company's contact person, open an application by clicking its row, and can take an event out of
- * the plan.
- */
 export function PlanTable({
 	days,
 	showContactDetails,
@@ -35,79 +37,85 @@ export function PlanTable({
 	const columns = showContactDetails ? 7 : 6;
 
 	return (
-		<table className="w-full border-separate border-spacing-0 text-[14px]">
-			<thead>
-				<tr>
-					<th className={cn(HEAD, "w-[76px] pl-4")}>Dato</th>
-					<th className={HEAD}>Bedrift</th>
-					<th className={HEAD}>Status</th>
-					{showContactDetails && <th className={HEAD}>Kontakt i bedriften</th>}
-					<th className={cn(HEAD, "border-l")}>Kontaktperson fra Navet</th>
-					<th className={HEAD}>Medhjelpere</th>
-					<th className={cn(HEAD, "pr-4")}>Org-ansvarlig</th>
-				</tr>
-			</thead>
-			<tbody>
+		<Table>
+			<TableHeader>
+				<TableRow className="hover:bg-transparent">
+					<TableHead className={cn(LIST_HEAD, "w-[76px] pl-4")}>Dato</TableHead>
+					<TableHead className={LIST_HEAD}>Bedrift</TableHead>
+					<TableHead className={LIST_HEAD}>Status</TableHead>
+					{showContactDetails && <TableHead className={LIST_HEAD}>Kontakt i bedriften</TableHead>}
+					<TableHead className={cn(LIST_HEAD, "border-l")}>Kontaktperson fra Navet</TableHead>
+					<TableHead className={LIST_HEAD}>Medhjelpere</TableHead>
+					<TableHead className={cn(LIST_HEAD, "pr-4")}>Org-ansvarlig</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
 				{days.map((day, index) => {
-					const month = monthLabel(day.date);
-					const newMonth = index === 0 || monthLabel(days[index - 1]?.date ?? day.date) !== month;
+					const month = formatMonthLabel(day.date);
+					const newMonth =
+						index === 0 || formatMonthLabel(days[index - 1]?.date ?? day.date) !== month;
 					const monthRow = newMonth && (
-						<tr>
-							<th
+						<TableRow className="hover:bg-transparent">
+							<TableHead
 								colSpan={columns}
 								scope="colgroup"
-								className="border-t bg-muted/50 px-4 py-1.5 text-left font-semibold text-[12px] text-muted-foreground uppercase tracking-wide"
+								className="h-auto bg-muted/50 px-4 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
 							>
 								{month}
-							</th>
-						</tr>
+							</TableHead>
+						</TableRow>
 					);
 
 					if (day.kind === "event") {
 						const { event } = day;
 						return (
-							<Fragment key={event._id}>
+							<Fragment key={event.eventId}>
 								{monthRow}
-								<tr>
-									<td className="border-t py-3 pl-4">
+								<TableRow className="hover:bg-transparent">
+									<TableCell className={cn(CELL, "pl-4")}>
 										<DateTile date={day.date} />
-									</td>
-									<td className="border-t px-3 py-3">
+									</TableCell>
+									<TableCell className={CELL}>
 										<div className="flex items-center gap-3">
 											<CompanyLogo name={event.companyName} url={event.logoUrl ?? null} />
 											<div className="min-w-0">
 												<EventTitle event={event} />
-												<div className="mt-0.5 text-[12.5px] text-muted-foreground">
+												<div className="mt-0.5 text-caption text-muted-foreground">
 													{event.companyName}
 												</div>
 											</div>
 										</div>
-									</td>
-									<td className="border-t px-3 py-3">
+									</TableCell>
+									<TableCell className={CELL}>
 										<EventKind extraDay={day.extraDay} />
-									</td>
-									{showContactDetails && <td className="border-t px-3 py-3" />}
-									<td className="border-t border-l px-3 py-3">
+									</TableCell>
+									{showContactDetails && <TableCell className={CELL} />}
+									<TableCell className={cn(CELL, "border-l")}>
 										{event.responsibleName && <Person name={event.responsibleName} />}
-									</td>
-									<td className="border-t px-3 py-3">
+									</TableCell>
+									<TableCell className={CELL}>
 										<div className="flex flex-col gap-1.5">
 											{event.helpers.map((helper) => (
 												<Person key={helper.userId} name={helper.name} small />
 											))}
 										</div>
-									</td>
-									<td className="border-t py-3 pr-4 pl-3">
+									</TableCell>
+									<TableCell className={cn(CELL, "pr-4")}>
 										<div className="flex items-start justify-between gap-2">
 											{event.orgResponsibleName ? (
 												<Person name={event.orgResponsibleName} />
 											) : (
 												<span />
 											)}
-											{canEdit && <RemovePlanEventButton event={event} />}
+											{canEdit && event.planEventId && (
+												<RemovePlanEventButton
+													planEventId={event.planEventId}
+													title={event.title}
+												/>
+											)}
 										</div>
-									</td>
-								</tr>
+									</TableCell>
+								</TableRow>
 							</Fragment>
 						);
 					}
@@ -117,11 +125,11 @@ export function PlanTable({
 						return (
 							<Fragment key={day.date}>
 								{monthRow}
-								<tr className="text-muted-foreground">
-									<td className="border-t py-1.5 pl-4">
+								<TableRow className="text-muted-foreground hover:bg-transparent">
+									<TableCell className="py-1.5 pl-4">
 										<DateTile date={day.date} muted />
-									</td>
-									<td colSpan={columns - 1} className="border-t px-3 py-1.5">
+									</TableCell>
+									<TableCell colSpan={columns - 1} className="px-3 py-1.5">
 										{closed ? (
 											<span className="inline-flex items-center gap-1.5">
 												<Lock className="size-3.5" aria-hidden />
@@ -130,8 +138,8 @@ export function PlanTable({
 										) : (
 											"Ledig"
 										)}
-									</td>
-								</tr>
+									</TableCell>
+								</TableRow>
 							</Fragment>
 						);
 					}
@@ -141,55 +149,55 @@ export function PlanTable({
 					return (
 						<Fragment key={day.date}>
 							{monthRow}
-							<tr onClick={open} className={cn(open && "cursor-pointer hover:bg-muted/50")}>
-								<td className="border-t py-3 pl-4">
+							<TableRow onClick={open} className={open ? "cursor-pointer" : "hover:bg-transparent"}>
+								<TableCell className={cn(CELL, "pl-4")}>
 									<DateTile date={day.date} />
-								</td>
-								<td className="border-t px-3 py-3">
+								</TableCell>
+								<TableCell className={CELL}>
 									<div className="flex items-center gap-3">
 										<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
 										<div className="min-w-0">
 											<CompanyName row={row} linkApplication={showContactDetails} />
-											<div className="mt-0.5 text-[12.5px] text-muted-foreground">
-												{EVENT_TYPE_SHORT_LABELS[row.eventType]}
+											<div className="mt-0.5 text-caption text-muted-foreground">
+												<ProductName row={row} />
 												{details && ` · ${formatOrgNumber(details.orgNumber)}`}
 											</div>
 										</div>
 									</div>
-								</td>
-								<td className="border-t px-3 py-3">
+								</TableCell>
+								<TableCell className={CELL}>
 									<PlanStatus status={row.status} />
-								</td>
+								</TableCell>
 								{showContactDetails && (
-									<td className="border-t px-3 py-3">
+									<TableCell className={CELL}>
 										{details && (
 											<>
 												{details.contact.name}
-												<div className="text-[12.5px] text-muted-foreground">
+												<div className="text-caption text-muted-foreground">
 													{details.contact.email}
 												</div>
 											</>
 										)}
-									</td>
+									</TableCell>
 								)}
-								<td className="border-t border-l px-3 py-3">
+								<TableCell className={cn(CELL, "border-l")}>
 									{row.responsibleName && <Person name={row.responsibleName} />}
-								</td>
-								<td className="border-t px-3 py-3">
+								</TableCell>
+								<TableCell className={CELL}>
 									<div className="flex flex-col gap-1.5">
 										{row.helpers.map((helper) => (
 											<Person key={helper.userId} name={helper.name} small />
 										))}
 									</div>
-								</td>
-								<td className="border-t py-3 pr-4 pl-3">
+								</TableCell>
+								<TableCell className={cn(CELL, "pr-4")}>
 									{row.orgResponsibleName && <Person name={row.orgResponsibleName} />}
-								</td>
-							</tr>
+								</TableCell>
+							</TableRow>
 						</Fragment>
 					);
 				})}
-			</tbody>
-		</table>
+			</TableBody>
+		</Table>
 	);
 }

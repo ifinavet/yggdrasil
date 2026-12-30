@@ -7,19 +7,25 @@ export const ORGANIZER_ROLE_CLASSES: Record<OrganizerRole, string> = {
 	medhjelper: "bg-primary-light text-primary",
 };
 
+const MARKER_CLASSES: Record<OrganizerRole, string> = {
+	hovedansvarlig: "bg-primary-text text-background",
+	organsvarlig: "bg-primary-text text-background",
+	medhjelper: "bg-primary-light text-primary dark:bg-series-external dark:text-black",
+};
+
 const ROLE_WORDS: Record<OrganizerRole, string> = {
 	hovedansvarlig: "ansvarlig",
 	organsvarlig: "org-ansvarlig",
 	medhjelper: "medansvarlig",
 };
 
-export function organizerMarker(
+export function buildOrganizerMarker(
 	role: OrganizerRole | null | undefined,
 	past: boolean,
 ): TableRowMarker | null {
 	if (!role) return null;
 	return {
 		label: `${past ? "Du var" : "Du er"} ${ROLE_WORDS[role]}`,
-		className: ORGANIZER_ROLE_CLASSES[role],
+		className: MARKER_CLASSES[role],
 	};
 }

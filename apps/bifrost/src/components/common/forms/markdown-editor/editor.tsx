@@ -5,7 +5,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Underline from "@tiptap/extension-underline";
 import { useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@workspace/ui/components/field";
+import { type FormField, LabeledField } from "@workspace/ui/components/form-fields";
 import { useCallback, useMemo } from "react";
 import ContentEditor from "@/components/common/forms/markdown-editor/markdown-editor";
 
@@ -16,22 +16,8 @@ export default function DescriptionEditor({
 }: Readonly<{
 	title?: string;
 	description?: string;
-	field: {
-		name: string;
-		state: {
-			value: string;
-			meta: {
-				isTouched: boolean;
-				isValid: boolean;
-				errors: Array<{ message?: string } | undefined>;
-			};
-		};
-		handleChange: (value: string) => void;
-		handleBlur: () => void;
-	};
+	field: FormField<string>;
 }>) {
-	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
 	const handleEditorUpdate = useCallback(
 		({ editor }: { editor: { getHTML: () => string } }) => {
 			field.handleChange(editor.getHTML());
@@ -69,7 +55,7 @@ export default function DescriptionEditor({
 		() => ({
 			attributes: {
 				class:
-					"prose prose-sm prose-base max-w-none sm:prose-sm m-5 focus:outline-none dark:prose-invert text-black dark:text-white",
+					"prose prose-sm prose-base max-w-none sm:prose-sm m-5 focus:outline-none dark:prose-invert text-foreground",
 			},
 		}),
 		[],
@@ -85,11 +71,8 @@ export default function DescriptionEditor({
 	});
 
 	return (
-		<Field data-invalid={isInvalid}>
-			<FieldLabel htmlFor={field.name}>{title}</FieldLabel>
-			<ContentEditor editor={editor} />
-			{description && <FieldDescription>{description}</FieldDescription>}
-			{isInvalid && <FieldError errors={field.state.meta.errors} />}
-		</Field>
+		<LabeledField field={field} label={title} description={description}>
+			{() => <ContentEditor editor={editor} />}
+		</LabeledField>
 	);
 }

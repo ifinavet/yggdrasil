@@ -1,46 +1,30 @@
 import { hasEditRights } from "@workspace/auth";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components//breadcrumb";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import NewResourceForm from "./new-resource-form";
 
-export default function NewResourcePage() {
+type Props = Readonly<{ searchParams: Promise<{ mappe?: string | string[] }> }>;
+
+export default function NewResourcePage({ searchParams }: Props) {
 	return (
 		<Suspense fallback={null}>
-			<NewResource />
+			<NewResource searchParams={searchParams} />
 		</Suspense>
 	);
 }
 
-async function NewResource() {
+async function NewResource({ searchParams }: Props) {
 	if (!(await hasEditRights())) redirect("/");
+	const { mappe } = await searchParams;
 
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/resources">Ressurser</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Ny ressurs</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={[{ label: "Ressurser", href: "/resources" }, { label: "Ny ressurs" }]}
+			/>
 
-			<NewResourceForm />
+			<NewResourceForm folder={typeof mappe === "string" ? mappe : undefined} />
 		</>
 	);
 }

@@ -1,13 +1,14 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { MIDGARD_LOCAL_URL, MIDGARD_URL } from "@workspace/shared/constants/urls";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalQuery, type QueryCtx, query } from "../../_generated/server";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser } from "../../auth/currentUser";
-import { isLocalDevelopment } from "../../auth/local";
-import { getEventByIdentifier } from "../helper";
+import { internalQuery, type QueryCtx, query } from "../../functions";
+import { getMidgardOrigin } from "../../lib/origins";
+import { loadHeldPosition } from "../../users/organization/heldPosition";
+import { findInternalByUser } from "../../users/organization/helper";
+import { findLeadOrganizer, getEventByIdentifier } from "../helper";
 import { REVIEWED_REMINDER_KIND } from "./schedule";
 
 type Signature = { name: string; position?: string; email: string };
@@ -21,8 +22,8 @@ export const getEventReminders = query({
 		const event = await ctx.db.get(eventId);
 		if (!event) throw new ConvexError("Arrangementet finnes ikke.");
 		const [reminder, info] = await Promise.all([
-			reviewedReminder(ctx, eventId),
-			reminderInfo(ctx, eventId),
+			findReviewedReminder(ctx, eventId),
+			loadReminderInfo(ctx, eventId),
 		]);
 		const approver = reminder?.approvedBy && (await ctx.db.get(reminder.approvedBy));
 		return {
@@ -30,12 +31,12 @@ export const getEventReminders = query({
 			info,
 			approvedAt: reminder?.queuedAt ?? null,
 			approvedBy: approver ? `${approver.firstName} ${approver.lastName}` : null,
-			delivered: reminder ? await reviewedReminderDelivered(ctx, eventId) : false,
+			delivered: reminder ? await hasDeliveredReviewedReminder(ctx, eventId) : false,
 		};
 	},
 });
 
-export function reviewedReminder(ctx: QueryCtx, eventId: Id<"events">) {
+export function findReviewedReminder(ctx: QueryCtx, eventId: Id<"events">) {
 	return ctx.db
 		.query("eventReminders")
 		.withIndex("by_eventId_and_kind", (q) =>
@@ -44,7 +45,7 @@ export function reviewedReminder(ctx: QueryCtx, eventId: Id<"events">) {
 		.unique();
 }
 
-export async function reviewedReminderDelivered(ctx: QueryCtx, eventId: Id<"events">) {
+export async function hasDeliveredReviewedReminder(ctx: QueryCtx, eventId: Id<"events">) {
 	const deliveries = await ctx.db
 		.query("eventReminderDeliveries")
 		.withIndex("by_eventId_and_kind_and_userId", (q) =>
@@ -54,7 +55,7 @@ export async function reviewedReminderDelivered(ctx: QueryCtx, eventId: Id<"even
 	return deliveries.some(({ sent }) => sent);
 }
 
-export async function reminderRecipients(ctx: QueryCtx, eventId: Id<"events">) {
+export async function listReminderRecipients(ctx: QueryCtx, eventId: Id<"events">) {
 	const registrations = await ctx.db
 		.query("registrations")
 		.withIndex("by_eventIdStatusAndRegistrationTime", (index) =>
@@ -67,7 +68,7 @@ export async function reminderRecipients(ctx: QueryCtx, eventId: Id<"events">) {
 	);
 }
 
-async function reminderInfo(ctx: QueryCtx, eventId: Id<"events">) {
+async function loadReminderInfo(ctx: QueryCtx, eventId: Id<"events">) {
 	const info = await ctx.db
 		.query("eventReminderInfo")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
@@ -86,12 +87,12 @@ export const getOwnReminderInfo = query({
 			.withIndex("by_eventId_and_userId", (q) => q.eq("eventId", event._id).eq("userId", user._id))
 			.first();
 		if (registration?.status !== "registered") return null;
-		return (await reminderInfo(ctx, event._id)) || null;
+		return (await loadReminderInfo(ctx, event._id)) || null;
 	},
 });
 
-function publicEventUrl(event: Doc<"events">) {
-	return `${isLocalDevelopment() ? MIDGARD_LOCAL_URL : MIDGARD_URL}/events/${event.slug ?? event._id}`;
+function buildPublicEventUrl(event: Doc<"events">) {
+	return `${getMidgardOrigin()}/events/${event._id}`;
 }
 
 export const emailContext = internalQuery({
@@ -118,28 +119,21 @@ async function loadEmailContext(ctx: QueryCtx, eventId: Id<"events">) {
 		eventStart: event.eventStart,
 		time: formatOsloDate(event.eventStart, DATE_PATTERNS.dateTime),
 		location: event.location,
-		info: await reminderInfo(ctx, eventId),
-		eventUrl: publicEventUrl(event),
-		signature: await reminderSignature(ctx, eventId),
-		recipients: await reminderRecipients(ctx, eventId),
+		info: await loadReminderInfo(ctx, eventId),
+		eventUrl: buildPublicEventUrl(event),
+		signature: await buildReminderSignature(ctx, eventId),
+		recipients: await listReminderRecipients(ctx, eventId),
 	};
 }
 
-async function reminderSignature(ctx: QueryCtx, eventId: Id<"events">): Promise<Signature> {
-	const organizers = await ctx.db
-		.query("eventOrganizers")
-		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
-		.take(20);
-	const lead = organizers.find(({ role }) => role === "hovedansvarlig");
-	const user = lead && (await ctx.db.get(lead.userId));
-	if (!user || user.deleted) return FALLBACK_SIGNATURE;
-	const internal = await ctx.db
-		.query("internals")
-		.withIndex("by_userId", (index) => index.eq("userId", user._id))
-		.first();
+async function buildReminderSignature(ctx: QueryCtx, eventId: Id<"events">): Promise<Signature> {
+	const user = await findLeadOrganizer(ctx, eventId);
+	if (!user) return FALLBACK_SIGNATURE;
+	const internal = await findInternalByUser(ctx, user._id);
+	const position = internal && (await loadHeldPosition(ctx, internal));
 	return {
 		name: `${user.firstName} ${user.lastName}`,
-		position: internal?.position,
-		email: internal?.positionEmail ?? user.email,
+		position: position?.name,
+		email: position?.email ?? user.email,
 	};
 }

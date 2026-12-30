@@ -1,26 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { refusalMessageFrom, setup } from "../../test/fixtures";
+import { getRefusalMessage, setup } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import type { Id } from "../_generated/dataModel";
-import { activeProductIn, eventProductFields, jobListingProductFields, snapshotOf } from "./sales";
+import {
+	findActiveProduct,
+	resolveEventProduct,
+	resolveJobListingProduct,
+	toProductSnapshot,
+} from "./sales";
 
-const eventProduct = {
-	name: "Ordinær bedriftspresentasjon",
-	shortDescription: "",
-	longDescription: "",
-	category: "event" as const,
-	unitPriceOre: 3_000_000,
-	vatRate: 25,
-	sortOrder: 0,
-	active: true,
-};
-
-describe("snapshotOf", () => {
+describe("toProductSnapshot", () => {
 	it("captures the id, name and price of a product", async () => {
 		const { t } = await setup();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		const product = await t.run((ctx) => ctx.db.get(productId));
 		if (!product) throw new Error("Missing fixture");
-		expect(snapshotOf(product)).toEqual({
+		expect(toProductSnapshot(product)).toEqual({
 			productId,
 			name: eventProduct.name,
 			unitPriceOre: eventProduct.unitPriceOre,
@@ -29,10 +24,10 @@ describe("snapshotOf", () => {
 	});
 });
 
-describe("eventProductFields", () => {
+describe("resolveEventProduct", () => {
 	it("returns nothing when no product id is given", async () => {
 		const { t } = await setup();
-		const fields = await t.run((ctx) => eventProductFields(ctx, undefined));
+		const fields = await t.run((ctx) => resolveEventProduct(ctx, undefined));
 		expect(fields).toEqual({});
 	});
 
@@ -43,14 +38,14 @@ describe("eventProductFields", () => {
 			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 			productGuessed: true,
 		};
-		const fields = await t.run((ctx) => eventProductFields(ctx, productId, current));
+		const fields = await t.run((ctx) => resolveEventProduct(ctx, productId, current));
 		expect(fields).toEqual({ product: current.product, productGuessed: undefined });
 	});
 
 	it("snapshots a new active event product", async () => {
 		const { t } = await setup();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
-		const fields = await t.run((ctx) => eventProductFields(ctx, productId));
+		const fields = await t.run((ctx) => resolveEventProduct(ctx, productId));
 		expect(fields).toEqual({
 			product: {
 				productId,
@@ -68,7 +63,7 @@ describe("eventProductFields", () => {
 			ctx.db.insert("products", { ...eventProduct, active: false }),
 		);
 		await expect(
-			refusalMessageFrom(t.run((ctx) => eventProductFields(ctx, productId))),
+			getRefusalMessage(t.run((ctx) => resolveEventProduct(ctx, productId))),
 		).resolves.toBe("Velg et aktivt produkt for arrangementer.");
 	});
 
@@ -78,37 +73,37 @@ describe("eventProductFields", () => {
 			ctx.db.insert("products", { ...eventProduct, category: "job_listing" }),
 		);
 		await expect(
-			refusalMessageFrom(t.run((ctx) => eventProductFields(ctx, productId))),
+			getRefusalMessage(t.run((ctx) => resolveEventProduct(ctx, productId))),
 		).resolves.toBe("Velg et aktivt produkt for arrangementer.");
 	});
 });
 
-describe("activeProductIn", () => {
+describe("findActiveProduct", () => {
 	it("returns the first active product in a category", async () => {
 		const { t } = await setup();
 		await t.run((ctx) => ctx.db.insert("products", { ...eventProduct, active: false }));
 		const activeId = await t.run((ctx) =>
 			ctx.db.insert("products", { ...eventProduct, name: "Aktivt", sortOrder: 1 }),
 		);
-		const found = await t.run((ctx) => activeProductIn(ctx, "event"));
-		expect(found?._id).toBe(activeId);
+		const activeProduct = await t.run((ctx) => findActiveProduct(ctx, "event"));
+		expect(activeProduct?._id).toBe(activeId);
 	});
 
 	it("returns null without an active product in the category", async () => {
 		const { t } = await setup();
 		await t.run((ctx) => ctx.db.insert("products", { ...eventProduct, active: false }));
-		const found = await t.run((ctx) => activeProductIn(ctx, "event"));
-		expect(found).toBeNull();
+		const activeProduct = await t.run((ctx) => findActiveProduct(ctx, "event"));
+		expect(activeProduct).toBeNull();
 	});
 });
 
-describe("jobListingProductFields", () => {
+describe("resolveJobListingProduct", () => {
 	it("snapshots the active job listing product", async () => {
 		const { t } = await setup();
 		const productId: Id<"products"> = await t.run((ctx) =>
 			ctx.db.insert("products", { ...eventProduct, category: "job_listing", name: "Annonse" }),
 		);
-		const fields = await t.run((ctx) => jobListingProductFields(ctx));
+		const fields = await t.run((ctx) => resolveJobListingProduct(ctx));
 		expect(fields).toEqual({
 			product: {
 				productId,
@@ -121,7 +116,7 @@ describe("jobListingProductFields", () => {
 
 	it("returns nothing without an active job listing product", async () => {
 		const { t } = await setup();
-		const fields = await t.run((ctx) => jobListingProductFields(ctx));
+		const fields = await t.run((ctx) => resolveJobListingProduct(ctx));
 		expect(fields).toEqual({});
 	});
 });

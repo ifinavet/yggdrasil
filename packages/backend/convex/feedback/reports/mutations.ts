@@ -2,10 +2,14 @@ import { reportRecipientSchema } from "@workspace/shared/feedback/report";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
+import { type MutationCtx, mutation } from "../../functions";
 import { requireReportAccess } from "./access";
 
-async function editableReport(ctx: MutationCtx, reportId: Id<"feedbackReports">, revision: number) {
+async function loadEditableReport(
+	ctx: MutationCtx,
+	reportId: Id<"feedbackReports">,
+	revision: number,
+) {
 	const report = await ctx.db.get(reportId);
 	if (!report) throw new ConvexError("Rapporten finnes ikke.");
 	const user = await requireReportAccess(ctx);
@@ -21,7 +25,7 @@ const reportArgs = { reportId: v.id("feedbackReports"), revision: v.number() };
 export const setAnswerVisibility = mutation({
 	args: { ...reportArgs, answerId: v.id("feedbackReportAnswers"), visible: v.boolean() },
 	handler: async (ctx, args) => {
-		const { report } = await editableReport(ctx, args.reportId, args.revision);
+		const { report } = await loadEditableReport(ctx, args.reportId, args.revision);
 		if (report.status !== "draft" && report.status !== "revoked")
 			throw new ConvexError("En godkjent rapport kan ikke endres.");
 		const answer = await ctx.db.get(args.answerId);
@@ -34,7 +38,7 @@ export const setAnswerVisibility = mutation({
 export const approve = mutation({
 	args: { ...reportArgs, recipientEmail: v.string() },
 	handler: async (ctx, args) => {
-		const { report, user } = await editableReport(ctx, args.reportId, args.revision);
+		const { report, user } = await loadEditableReport(ctx, args.reportId, args.revision);
 		if (report.totalResponses === 0)
 			throw new ConvexError("Rapporten har ingen svar og kan ikke sendes.");
 		if (report.status !== "draft" && report.status !== "revoked")
@@ -62,7 +66,7 @@ export const approve = mutation({
 export const retryDelivery = mutation({
 	args: reportArgs,
 	handler: async (ctx, args) => {
-		const { report } = await editableReport(ctx, args.reportId, args.revision);
+		const { report } = await loadEditableReport(ctx, args.reportId, args.revision);
 		if (report.status !== "approved" || report.deliveryStatus !== "failed")
 			throw new ConvexError("Rapporten kan ikke sendes på nytt nå.");
 		await ctx.db.patch(report._id, {
@@ -80,7 +84,7 @@ export const retryDelivery = mutation({
 export const revoke = mutation({
 	args: reportArgs,
 	handler: async (ctx, args) => {
-		const { report } = await editableReport(ctx, args.reportId, args.revision);
+		const { report } = await loadEditableReport(ctx, args.reportId, args.revision);
 		if (report.status !== "approved") throw new ConvexError("Rapporten er ikke delt.");
 		await ctx.db.patch(report._id, {
 			status: "revoked",

@@ -1,6 +1,7 @@
+import { getLogoProblem } from "@workspace/shared/logo";
 import { ConvexError, v } from "convex/values";
-import { mutation, type QueryCtx, query } from "../_generated/server";
 import { findCompanyLogoUrl } from "../companies/helper";
+import { mutation, type QueryCtx, query } from "../functions";
 import { volumeTier } from "../products/schema";
 import { orderRateLimiter } from "./rateLimits";
 
@@ -25,7 +26,6 @@ export const companyCard = query({
 			orgNumber: v.number(),
 			description: v.string(),
 			logoUrl: v.union(v.string(), v.null()),
-			hasBilling: v.boolean(),
 		}),
 	),
 	handler: async (ctx, { companyId }) => {
@@ -37,7 +37,6 @@ export const companyCard = query({
 			orgNumber: company.orgNumber,
 			description: company.description,
 			logoUrl: await findCompanyLogoUrl(ctx, company._id),
-			hasBilling: company.billing !== undefined,
 		};
 	},
 });
@@ -55,15 +54,26 @@ export const product = query({
 		}),
 	),
 	handler: async (ctx) => {
-		const found = await findListingProduct(ctx);
-		if (!found) return null;
+		const listingProduct = await findListingProduct(ctx);
+		if (!listingProduct) return null;
 		return {
-			_id: found._id,
-			name: found.name,
-			shortDescription: found.shortDescription,
-			volumeTiers: found.volumeTiers ?? [],
-			startupPriceOre: found.startupPriceOre,
+			_id: listingProduct._id,
+			name: listingProduct.name,
+			shortDescription: listingProduct.shortDescription,
+			volumeTiers: listingProduct.volumeTiers ?? [],
+			startupPriceOre: listingProduct.startupPriceOre,
 		};
+	},
+});
+
+export const uploadedLogoUrl = query({
+	args: { logo: v.string() },
+	returns: v.union(v.string(), v.null()),
+	handler: async (ctx, { logo }) => {
+		const storageId = ctx.db.system.normalizeId("_storage", logo);
+		const file = storageId && (await ctx.db.system.get("_storage", storageId));
+		if (!file || getLogoProblem(file.contentType, file.size)) return null;
+		return await ctx.storage.getUrl(file._id);
 	},
 });
 

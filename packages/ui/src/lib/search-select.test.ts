@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	creatableName,
+	getCreatableName,
 	createLatestGate,
 	filterSearchItems,
 	type SearchSelectItem,
@@ -69,7 +69,7 @@ describe("createLatestGate", () => {
 	});
 });
 
-describe("creatableName", () => {
+describe("getCreatableName", () => {
 	const foods: SearchSelectItem[] = [
 		{ id: "1", label: "🍕 Pizza" },
 		{ id: "2", label: "🥪 Bánh mì" },
@@ -79,10 +79,10 @@ describe("creatableName", () => {
 		["  Middag   fra kantina ", "Middag fra kantina"],
 		["Pizzasnurrer", "Pizzasnurrer"],
 	])("offers %j as %j", (query, name) => {
-		expect(creatableName(foods, query)).toBe(name);
+		expect(getCreatableName(foods, query)).toBe(name);
 	});
 
 	it.each(["", "   ", "🍕", "pizza", "BANH MI", "Bánh-mì"])("does not offer %j", (query) => {
-		expect(creatableName(foods, query)).toBeNull();
+		expect(getCreatableName(foods, query)).toBeNull();
 	});
 });

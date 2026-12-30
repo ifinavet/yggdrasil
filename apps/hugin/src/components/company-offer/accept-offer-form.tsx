@@ -1,28 +1,21 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import { Note } from "@workspace/ui/components/note";
+import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
-import { useState } from "react";
-import {
-	BusyLabel,
-	primaryButtonClass,
-	quietLinkButtonClass,
-	secondaryButtonClass,
-} from "@/components/form-buttons";
+import { CompanyForm, ServerError, useCompanySubmit } from "@/components/company-form";
+import { BusyLabel } from "@/components/form-buttons";
 import { CheckboxLine, linkClass } from "@/components/form-controls";
-import { fieldErrorText } from "@/components/input-cards/question-block";
-import { companyErrorMessage } from "@/lib/company-error-message";
+import { formatFieldError } from "@/components/input-cards/question-block";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
-import { offerSemesterName } from "@/lib/company-offer-format";
+import { formatOfferSemesterName } from "@/lib/company-offer-format";
 import { acceptOfferSchema } from "@/lib/schema/company-offer-schema";
 import type { KnownOffer } from "./company-offer";
-import { OFFER_TITLE_CLASS, OfferDayCard, OfferFacts } from "./offer-parts";
+import { OfferDayCard, OfferFacts, OfferTitle } from "./offer-parts";
 
 const COPY = COMPANY_OFFER_COPY.offer;
 
-/** The open offer: the facts, the terms box and the three answers. */
 export function AcceptOfferForm({
 	token,
 	offer,
@@ -35,39 +28,28 @@ export function AcceptOfferForm({
 	onDecline: () => void;
 }>) {
 	const accept = useMutation(api.semesterPlanning.offers.mutations.accept);
-	const [serverError, setServerError] = useState<string>();
+
+	const { serverError, onSubmit, clearServerError } = useCompanySubmit(
+		({ acceptTerms }: { acceptTerms: boolean }) => accept({ token, acceptTerms }),
+	);
 
 	const form = useForm({
 		defaultValues: { acceptTerms: false },
 		validators: { onSubmit: acceptOfferSchema },
-		onSubmit: async ({ value }) => {
-			setServerError(undefined);
-			try {
-				// The live query then moves the page to the accepted state.
-				await accept({ token, acceptTerms: value.acceptTerms });
-			} catch (error) {
-				setServerError(companyErrorMessage(error));
-			}
-		},
+		onSubmit,
 	});
 
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
-		<form
-			noValidate
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
-		>
-			<h1 className={`${OFFER_TITLE_CLASS} mt-[22px]`}>{COPY.title(offer.companyName)}</h1>
-			<p className="m-0 mt-[5px] text-[13.5px] text-muted-foreground">
-				{offerSemesterName(offer.date)}
+		<CompanyForm submit={form.handleSubmit}>
+			<OfferTitle className="mt-[22px]">{COPY.title(offer.companyName)}</OfferTitle>
+			<p className="m-0 mt-[5px] text-caption text-muted-foreground">
+				{formatOfferSemesterName(offer)}
 			</p>
 
 			<OfferDayCard date={offer.date} note={COPY.held} />
-			<p className="m-0 mt-2.5 text-[13.5px] text-muted-foreground">{COPY.confirmSoon}</p>
+			<p className="m-0 mt-2.5 text-caption text-muted-foreground">{COPY.confirmPrompt}</p>
 			<OfferFacts offer={offer} />
 
 			<form.Field name="acceptTerms">
@@ -78,9 +60,9 @@ export function AcceptOfferForm({
 							checked={field.state.value}
 							onChange={(checked) => {
 								field.handleChange(checked);
-								if (checked) setServerError(undefined);
+								if (checked) clearServerError();
 							}}
-							error={fieldErrorText(field)}
+							error={formatFieldError(field)}
 							errorId="accept-terms-error"
 						>
 							<label htmlFor="accept-terms" className="cursor-pointer">
@@ -101,33 +83,32 @@ export function AcceptOfferForm({
 				)}
 			</form.Field>
 
-			{serverError && (
-				<Note tone="bad" role="alert" className="mt-4">
-					{serverError}
-				</Note>
-			)}
+			<ServerError message={serverError} className="mt-4" />
 
 			<div className="mt-5 grid gap-2.5">
-				<button type="submit" disabled={isSubmitting} className={primaryButtonClass}>
+				<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
 					<BusyLabel busy={isSubmitting} idle={COPY.accept} busyText={COPY.accepting} />
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
 					disabled={isSubmitting}
 					onClick={onAskForNewDate}
-					className={secondaryButtonClass}
+					variant="outline"
+					size="xl"
+					className="w-full bg-card text-primary"
 				>
 					{COPY.askForNewDate}
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
 					disabled={isSubmitting}
 					onClick={onDecline}
-					className={quietLinkButtonClass}
+					variant="link"
+					className="mx-auto px-2 text-muted-foreground underline hover:text-foreground"
 				>
 					{COPY.decline}
-				</button>
+				</Button>
 			</div>
-		</form>
+		</CompanyForm>
 	);
 }

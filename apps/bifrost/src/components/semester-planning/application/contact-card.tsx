@@ -2,10 +2,9 @@
 
 import type { ReactNode } from "react";
 import { EditBilling, EditContact } from "./edit-details";
-import type { Application } from "./model";
+import type { Application, ApplicationDetails } from "./model";
 import { CardSection, DetailList } from "./section";
 
-/** «Kontakt»: the contact person, who gets the offer. */
 export function ContactCard({ application }: Readonly<{ application: Application }>) {
 	const { contact } = application;
 	const items: [string, ReactNode][] = [
@@ -30,9 +29,13 @@ export function ContactCard({ application }: Readonly<{ application: Application
 	);
 }
 
-/** «Faktura»: how the company wants the invoice, as it wrote it in the application. */
-export function BillingCard({ application }: Readonly<{ application: Application }>) {
-	const { billing } = application;
+export function BillingCard({
+	application,
+	billing,
+}: Readonly<{
+	application: Application;
+	billing: ApplicationDetails["billing"];
+}>) {
 	const items: [string, ReactNode][] = [];
 	if (billing.email) {
 		items.push([
@@ -42,18 +45,22 @@ export function BillingCard({ application }: Readonly<{ application: Application
 			</a>,
 		]);
 	}
-	if (billing.details) {
+	if (billing.address) {
 		items.push([
 			"Info",
-			<span key="details" className="whitespace-pre-line">
-				{billing.details}
+			<span key="address" className="whitespace-pre-line">
+				{billing.address}
 			</span>,
 		]);
 	}
-	if (billing.ehfInvoice) items.push(["EHF-faktura", "Ja"]);
+	if (billing.reference) items.push(["Referanse", billing.reference]);
+	if (application.billing.ehfInvoice) items.push(["EHF-faktura", "Ja"]);
 
 	return (
-		<CardSection title="Faktura" aside={<EditBilling application={application} />}>
+		<CardSection
+			title="Faktura"
+			aside={<EditBilling application={application} billing={billing} />}
+		>
 			{items.length > 0 ? (
 				<DetailList items={items} />
 			) : (

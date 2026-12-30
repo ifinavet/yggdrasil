@@ -1,10 +1,17 @@
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import type { FormEvent, ReactNode } from "react";
+import { EyeOff, Save, Send } from "lucide-react";
+import type { ReactNode, SubmitEvent } from "react";
 
 export type SubmitAction = "primary" | "secondary" | "tertiary";
 
-export function formSubmitOptions<T>(
+export type SubmitCallbacks<T> = Readonly<{
+	onPrimarySubmitAction: (values: T) => void | Promise<void>;
+	onSecondarySubmitAction: (values: T) => void | Promise<void>;
+	onTertiarySubmitAction?: (values: T) => void | Promise<void>;
+}>;
+
+export function buildFormSubmitOptions<T>(
 	actions: Partial<Record<SubmitAction, (value: T) => void | Promise<void>>>,
 ) {
 	return {
@@ -14,7 +21,7 @@ export function formSubmitOptions<T>(
 	};
 }
 
-export function handleFormSubmit(event: FormEvent, submit: () => void | Promise<void>) {
+export function handleFormSubmit(event: SubmitEvent, submit: () => void | Promise<void>) {
 	event.preventDefault();
 	event.stopPropagation();
 	return submit();
@@ -41,7 +48,7 @@ export default function FormSubmitActions({
 	className?: string;
 }>) {
 	return (
-		<div className={cn("flex gap-4", className)}>
+		<div className={cn("flex flex-wrap gap-4", className)}>
 			<Button type="button" disabled={isSubmitting} onClick={() => onSubmitAction("primary")}>
 				{primary.icon} {isSubmitting ? "Jobber..." : primary.label}
 			</Button>
@@ -64,5 +71,24 @@ export default function FormSubmitActions({
 				</Button>
 			)}
 		</div>
+	);
+}
+
+export function PublishActions({
+	canUnpublish,
+	...actions
+}: Readonly<{
+	isSubmitting: boolean;
+	onSubmitAction: (action: SubmitAction) => void;
+	canUnpublish: boolean;
+	className?: string;
+}>) {
+	return (
+		<FormSubmitActions
+			{...actions}
+			primary={{ label: "Lagre og publiser", icon: <Send /> }}
+			secondary={{ label: "Lagre", icon: <Save /> }}
+			tertiary={canUnpublish ? { label: "Lagre og avpubliser", icon: <EyeOff /> } : undefined}
+		/>
 	);
 }

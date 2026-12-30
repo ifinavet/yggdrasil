@@ -1,6 +1,6 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { humanReadableDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Card,
@@ -13,7 +13,52 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+import type { ReactNode } from "react";
+
+type Registration = FunctionReturnType<
+	typeof api.events.registrations.queries.getCurrentUser
+>[number];
+
+function formatAttendanceSummary({
+	status,
+	attendanceStatus,
+}: Pick<Registration, "status" | "attendanceStatus">) {
+	if (status === "waitlist") return "Du var på venteliste";
+	if (attendanceStatus === "confirmed") return "Du møtte tidsnok til arrangementet";
+	if (attendanceStatus === "late") return "Du møtte sent til arrangementet";
+	return "Du møtte ikke til arrangementet";
+}
+
+function formatRegistrationText({ status }: Pick<Registration, "status">) {
+	return status === "registered"
+		? "påmeldt dette arrangementet"
+		: "på venteliste til dette arrangementet";
+}
+
+function RegistrationCard({
+	registration,
+	children,
+}: Readonly<{ registration: Registration; children: ReactNode }>) {
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>{registration.eventTitle}</CardTitle>
+				<CardDescription>
+					Du registrerte deg til arrangementet{" "}
+					{formatOsloDate(registration.registrationTime, DATE_PATTERNS.weekdayDateTime)}.
+				</CardDescription>
+			</CardHeader>
+			{children}
+			<CardFooter>
+				<Button asChild className="text-primary-foreground">
+					<Link href={`/events/${registration.eventId}`}>Gå til arrangementet</Link>
+				</Button>
+			</CardFooter>
+		</Card>
+	);
+}
 
 export default async function Registrations({ className }: Readonly<{ className?: string }>) {
 	const token = await getAuthToken();
@@ -39,74 +84,35 @@ export default async function Registrations({ className }: Readonly<{ className?
 			<TabsContent value="upcoming">
 				<div className="grid gap-4">
 					{upcomingEvents.map((registration) => (
-						<Card key={registration._id}>
-							<CardHeader>
-								<CardTitle>{registration.eventTitle}</CardTitle>
-								<CardDescription>
-									Du registrerte deg til arrangementet{" "}
-									{humanReadableDateTime(new Date(registration.registrationTime))}.
-								</CardDescription>
-							</CardHeader>
+						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent>
-								<p className="text-balance font-semibold tracking-normal">
-									Du er{" "}
-									{registration.status === "registered"
-										? "påmeldt dette arrangementet"
-										: "på venteliste til dette arrangementet"}
-									.
+								<p className="font-semibold tracking-normal text-balance">
+									Du er {formatRegistrationText(registration)}.
 								</p>
 								<p className="text-balance">
-									Arragnementet starter {humanReadableDateTime(new Date(registration.eventStart))}
+									Arragnementet starter{" "}
+									{formatOsloDate(registration.eventStart, DATE_PATTERNS.weekdayDateTime)}
 								</p>
 							</CardContent>
-							<CardFooter>
-								<Button asChild className="text-primary-foreground">
-									<Link href={`/events/${registration.eventId}`}>Gå til arrangementet</Link>
-								</Button>
-							</CardFooter>
-						</Card>
+						</RegistrationCard>
 					))}
 				</div>
 			</TabsContent>
 			<TabsContent value="previous">
 				<div className="grid grid-cols-1 gap-4">
 					{previousEvents.map((registration) => (
-						<Card key={registration._id}>
-							<CardHeader>
-								<CardTitle>{registration.eventTitle}</CardTitle>
-								<CardDescription>
-									Du registrerte deg til arrangementet{" "}
-									{humanReadableDateTime(new Date(registration.registrationTime))}.
-								</CardDescription>
-							</CardHeader>
+						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent className="grid gap-2">
-								<p className="text-balance font-semibold tracking-normal">
-									Du var{" "}
-									{registration.status === "registered"
-										? "påmeldt dette arrangementet"
-										: "på venteliste til dette arrangementet"}
-									.
+								<p className="font-semibold tracking-normal text-balance">
+									Du var {formatRegistrationText(registration)}.
 								</p>
 								<p className="text-balance">
-									Arragnementet startet {humanReadableDateTime(new Date(registration.eventStart))}
+									Arragnementet startet{" "}
+									{formatOsloDate(registration.eventStart, DATE_PATTERNS.weekdayDateTime)}
 								</p>
-								<p className="text-balance">
-									{registration.status === "waitlist"
-										? "Du var på venteliste"
-										: registration.attendanceStatus === "confirmed"
-											? "Du møtte tidsnok til arrangementet"
-											: registration.attendanceStatus === "late"
-												? "Du møtte sent til arrangementet"
-												: "Du møtte ikke til arrangementet"}
-									.
-								</p>
+								<p className="text-balance">{formatAttendanceSummary(registration)}.</p>
 							</CardContent>
-							<CardFooter>
-								<Button asChild className="text-primary-foreground">
-									<Link href={`/events/${registration.eventId}`}>Gå til arrangementet</Link>
-								</Button>
-							</CardFooter>
-						</Card>
+						</RegistrationCard>
 					))}
 				</div>
 			</TabsContent>

@@ -3,16 +3,19 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
-	humanReadableFullDateTime,
-	jobListingLatestDeadline,
-	jobListingPublishedAt,
+	DATE_PATTERNS,
+	formatOsloDate,
+	getLatestListingDeadline,
+	getListingPublishTime,
 } from "@workspace/shared/time";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
 import JobListingFormSkeleton from "@/components/job-listings/job-listing-form-skeleton";
 import JobListingForm from "@/components/job-listings/job-listings-form/job-listing-form";
+import { toJobListingMutationArgs } from "@/components/job-listings/job-listings-form/to-job-listing-mutation-args";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
 
 export default function EditJobListingForm({
@@ -30,25 +33,10 @@ export default function EditJobListingForm({
 
 	const updateJobListing = useMutation(api.jobListings.mutations.update);
 	const handleUpdate = (values: JobListingFormValues, published: boolean) =>
-		updateJobListing({
-			id: listingId,
-			title: values.title,
-			teaser: values.teaser,
-			description: values.description,
-			deadline: values.deadline.getTime(),
-			type: values.type,
-			company: values.company.id as Id<"companies">,
-			contacts: values.contacts.map((contact) => ({
-				name: contact.name,
-				email: contact.email ?? undefined,
-				phone: contact.phone ?? undefined,
-			})),
-			applicationUrl: values.applicationUrl,
-			published,
-		})
+		updateJobListing({ id: listingId, ...toJobListingMutationArgs(values, published) })
 			.then(() => {
-				toast.success("Stillingsannonse opprettet!", {
-					description: `Annonse opprettet ${humanReadableFullDateTime(new Date())}`,
+				toast.success("Stillingsannonse oppdatert!", {
+					description: `Annonse oppdatert ${formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime)}`,
 				});
 				router.push("/job-listings");
 			})
@@ -59,12 +47,10 @@ export default function EditJobListingForm({
 			});
 
 	const deleteJobListing = useMutation(api.jobListings.mutations.remove);
-	const handleDelete = (id: Id<"jobListings">) =>
-		deleteJobListing({ id })
+	const undoableDelete = useUndoableDelete();
+	const handleDelete = (id: Id<"jobListings">, title: string) =>
+		undoableDelete(`Stillingsannonsen «${title}» er slettet`, () => deleteJobListing({ id }))
 			.then(() => {
-				toast.success("Stillingsannonse slettet!", {
-					description: `Annonse slettet ${humanReadableFullDateTime(new Date())}`,
-				});
 				router.push("/job-listings");
 			})
 			.catch((error) => {
@@ -96,14 +82,14 @@ export default function EditJobListingForm({
 		applicationUrl: jobListing.applicationUrl,
 	};
 
-	const publishedAt = jobListingPublishedAt(jobListing) ?? Date.now();
-	const latestDeadline = new Date(jobListingLatestDeadline(publishedAt));
+	const publishedAt = getListingPublishTime(jobListing) ?? Date.now();
+	const latestDeadline = new Date(getLatestListingDeadline(publishedAt));
 
 	const handlePrimaryFormSubmit = (values: JobListingFormValues) => handleUpdate(values, true);
 
 	const handleSecondaryFormSubmit = (values: JobListingFormValues) => handleUpdate(values, false);
 
-	const handleTertiaryFormSubmit = () => handleDelete(jobListing._id);
+	const handleTertiaryFormSubmit = () => handleDelete(jobListing._id, jobListing.title);
 
 	return (
 		<JobListingForm

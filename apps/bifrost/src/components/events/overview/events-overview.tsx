@@ -2,24 +2,25 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import type { EventsListGuideStep } from "@workspace/shared/events/guide";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Fold } from "@workspace/ui/components/fold";
 import { SearchField } from "@workspace/ui/components/search-field";
+import { Heading } from "@workspace/ui/components/title";
 import type { Preloaded } from "convex/react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useMemo, useState } from "react";
-import { searchFolds } from "@/lib/search";
-import { useFoodBackfill } from "../food/use-food-backfill";
+import { buildSearchFolds } from "@/lib/search";
 import { EventsListGuideHint, EventsListGuideProvider, EventsListGuideReplay } from "../guide";
 import SelectSemester from "../select-semester";
 import SelectedEvents from "../selected-events";
 import { EventsTable } from "./events-table";
-import { MyEventCard } from "./my-event-card";
+import { OrganizedEventCard } from "./my-event-card";
 import { type OverviewEvent, splitIntoSections } from "./sections";
 
 function SectionTitle({ children }: Readonly<{ children: ReactNode }>) {
-	return <h3 className="mt-7 mb-3 font-semibold text-base">{children}</h3>;
+	return <h3 className="mt-7 mb-3 text-base font-semibold">{children}</h3>;
 }
 
 export function EventsOverview({
@@ -32,13 +33,12 @@ export function EventsOverview({
 	preloadedPossibleSemesters: Preloaded<typeof api.events.queries.getPossibleSemesters>;
 }>) {
 	const [search, setSearch] = useState("");
-	useFoodBackfill();
 
 	const { mine, upcoming, past, unpublished } = useMemo(
 		() => splitIntoSections(events, now, search),
 		[events, now, search],
 	);
-	const folds = searchFolds(search);
+	const folds = buildSearchFolds(search);
 	const available = useMemo(() => {
 		const steps = new Set<EventsListGuideStep>(["search", "semester", "create"]);
 		if (mine.length > 0) steps.add("mine");
@@ -49,7 +49,7 @@ export function EventsOverview({
 	return (
 		<EventsListGuideProvider available={available}>
 			<div className="flex flex-wrap items-center gap-2">
-				<h2 className="font-semibold text-2xl tracking-[-0.015em]">Arrangementer</h2>
+				<Heading>Arrangementer</Heading>
 				<EventsListGuideReplay />
 				<span className="flex-1" />
 				<EventsListGuideHint step="search">
@@ -85,7 +85,7 @@ export function EventsOverview({
 					</EventsListGuideHint>
 					<div className="grid gap-6 sm:grid-cols-[repeat(auto-fill,22rem)]">
 						{mine.map((event) => (
-							<MyEventCard key={event._id} event={event} />
+							<OrganizedEventCard key={event._id} event={event} />
 						))}
 					</div>
 				</>
@@ -94,9 +94,9 @@ export function EventsOverview({
 			{upcoming.length > 0 ? (
 				<>
 					<SectionTitle>Andre bedriftspresentasjoner</SectionTitle>
-					<div className="overflow-hidden rounded-lg border bg-card">
+					<Box className="overflow-hidden">
 						<EventsTable events={upcoming} now={now} />
-					</div>
+					</Box>
 				</>
 			) : null}
 
@@ -111,7 +111,7 @@ export function EventsOverview({
 					}
 					open={folds.open}
 				>
-					<EventsTable events={past} now={now} withFeedback />
+					<EventsTable events={past} now={now} hasFeedbackColumn />
 				</Fold>
 			) : null}
 

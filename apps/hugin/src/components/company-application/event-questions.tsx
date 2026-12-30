@@ -1,57 +1,46 @@
-import { api } from "@workspace/backend/convex/api";
-import {
-	APPLICATION_EVENT_TYPES,
-	type ApplicationEventType,
-	EVENT_TYPE_LABELS,
-	type EventType,
-} from "@workspace/shared/semester/labels";
 import { CharacterCount } from "@workspace/ui/components/character-count";
-import { ChoiceGroup, type ChoiceOption } from "@workspace/ui/components/choice-group";
-import { useQuery } from "convex/react";
-import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
+import { ChoiceGroup } from "@workspace/ui/components/choice-group";
+import { buildQuestionIds, formatFieldError } from "@/components/input-cards/question-block";
 import { TEXT_LIMITS } from "@/lib/company-application";
-import { eventTypeDescription } from "@/lib/company-application-format";
+import { formatProductDescription } from "@/lib/company-application-format";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import {
 	ApplicationQuestion,
-	answerAria,
+	buildAnswerAria,
 	FormSection,
 	LongTextAnswer,
 	TextAnswer,
 } from "./application-question";
 import type { ApplicationFormApi } from "./use-application-form";
 
-function eventTypeOptions(
-	pricesOre: Partial<Record<EventType, number>>,
-): ChoiceOption<ApplicationEventType>[] {
-	return APPLICATION_EVENT_TYPES.map((type) => ({
-		value: type,
-		label: EVENT_TYPE_LABELS[type],
-		description: eventTypeDescription(type, pricesOre[type]),
-	}));
-}
-
-/** «Arrangementet»: the event type, the number of students and the description. */
-export function EventQuestions({ form }: Readonly<{ form: ApplicationFormApi }>) {
-	const pricesOre = useQuery(api.products.queries.eventTypePrices) ?? {};
-
+export function EventQuestions({
+	form,
+	products,
+}: Readonly<{
+	form: ApplicationFormApi;
+	products: readonly { _id: string; name: string; maxStudents?: number; unitPriceOre?: number }[];
+}>) {
 	return (
 		<>
 			<FormSection>{COPY.sections.event}</FormSection>
 
-			<form.Field name="eventType">
+			<form.Field name="productId">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
-						<ApplicationQuestion name="eventType" label={COPY.eventType.label} error={error}>
+						<ApplicationQuestion name="productId" label={COPY.product.label} error={error}>
 							<ChoiceGroup
-								name="eventType"
-								options={eventTypeOptions(pricesOre)}
+								name="productId"
+								options={products.map((product) => ({
+									value: product._id,
+									label: product.name,
+									description: formatProductDescription(product),
+								}))}
 								value={field.state.value}
 								onChange={field.handleChange}
 								invalid={Boolean(error)}
-								labelledBy={questionIds("eventType").promptId}
-								describedBy={answerAria("eventType", error)["aria-describedby"]}
+								labelledBy={buildQuestionIds("productId").promptId}
+								describedBy={buildAnswerAria("productId", error)["aria-describedby"]}
 							/>
 						</ApplicationQuestion>
 					);
@@ -60,12 +49,12 @@ export function EventQuestions({ form }: Readonly<{ form: ApplicationFormApi }>)
 
 			<form.Field name="students">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion
 							name="students"
 							label={COPY.students.label}
-							labelFor="students"
+							labelTargetId="students"
 							error={error}
 						>
 							<TextAnswer
@@ -73,7 +62,7 @@ export function EventQuestions({ form }: Readonly<{ form: ApplicationFormApi }>)
 								value={field.state.value}
 								onValueChange={field.handleChange}
 								invalid={Boolean(error)}
-								{...answerAria("students", error)}
+								{...buildAnswerAria("students", error)}
 							/>
 						</ApplicationQuestion>
 					);
@@ -82,13 +71,13 @@ export function EventQuestions({ form }: Readonly<{ form: ApplicationFormApi }>)
 
 			<form.Field name="description">
 				{(field) => {
-					const error = fieldErrorText(field);
-					const aria = answerAria("description", error);
+					const error = formatFieldError(field);
+					const aria = buildAnswerAria("description", error);
 					return (
 						<ApplicationQuestion
 							name="description"
 							label={COPY.description.label}
-							labelFor="description"
+							labelTargetId="description"
 							error={error}
 						>
 							<LongTextAnswer

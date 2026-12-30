@@ -1,7 +1,7 @@
 "use client";
 
 import { runTelemetry } from "@workspace/auth/telemetry";
-import { posthogPersistence } from "@workspace/auth/telemetry-client";
+import { getPostHogPersistence } from "@workspace/auth/telemetry-client";
 import posthog from "posthog-js";
 import { PostHogProvider as PHProvider } from "posthog-js/react";
 import { useEffect } from "react";
@@ -23,9 +23,7 @@ export default function PostHogProvider({
 				ui_host: "https://eu.posthog.com",
 				defaults: "2025-05-24",
 				capture_pageview: false,
-				// Cookies and local storage only after the visitor has said yes; see Consent.
-				persistence: posthogPersistence(),
-				// A visitor can move on to a token page in the same tab; nothing from there is sent.
+				persistence: getPostHogPersistence(),
 				before_send: (event) =>
 					event && isPrivateUrl(event.properties?.$current_url) ? null : event,
 			});

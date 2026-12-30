@@ -1,20 +1,18 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { query } from "../../_generated/server";
-import { latestCampaign } from "../delivery/campaigns";
+import { query } from "../../functions";
+import { findLatestCampaign } from "../delivery/campaigns";
 import { canViewReport, requireReportAccess } from "./access";
+import { findCampaignReport } from "./helpers";
 
 export const getEventReport = query({
 	args: { eventId: v.id("events") },
 	handler: async (ctx, { eventId }) => {
 		const canView = await canViewReport(ctx);
 		if (!canView) return { enabled: false, canView } as const;
-		const campaign = await latestCampaign(ctx, eventId);
+		const campaign = await findLatestCampaign(ctx, eventId);
 		if (!campaign) return null;
-		const report = await ctx.db
-			.query("feedbackReports")
-			.withIndex("by_campaignId", (index) => index.eq("campaignId", campaign._id))
-			.unique();
+		const report = await findCampaignReport(ctx, campaign._id);
 		return {
 			enabled: true as const,
 			campaignId: campaign._id,

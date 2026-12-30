@@ -1,5 +1,7 @@
+import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { buildLiteralUnion } from "../lib/validators";
 
 export const feedbackField = v.object({
 	key: v.string(),
@@ -101,17 +103,6 @@ export const feedbackSchema = {
 	})
 		.index("by_tokenHash", ["tokenHash"])
 		.index("by_inviteId", ["inviteId"]),
-	feedbackSummaries: defineTable({
-		campaignId: v.id("feedbackCampaigns"),
-		finalized: v.boolean(),
-		invited: v.number(),
-		responded: v.number(),
-		sent: v.number(),
-		delivered: v.number(),
-		bounced: v.number(),
-		complained: v.number(),
-		distributions: v.record(v.string(), v.record(v.string(), v.number())),
-	}).index("by_campaignId", ["campaignId"]),
 	feedbackDeliveries: defineTable({
 		campaignId: v.id("feedbackCampaigns"),
 		inviteId: v.id("feedbackInvites"),
@@ -127,6 +118,13 @@ export const feedbackSchema = {
 		.index("by_campaignId", ["campaignId"])
 		.index("by_emailId", ["emailId"])
 		.index("by_callbackAt_and_queuedAt", ["callbackAt", "queuedAt"]),
+	giftCardDraws: defineTable({
+		semester: buildLiteralUnion(EVENT_SEMESTERS),
+		year: v.number(),
+		winnerId: v.id("users"),
+		drawnBy: v.id("users"),
+		drawnAt: v.number(),
+	}).index("by_year_and_semester", ["year", "semester"]),
 	// Only local development can create/read this capture. Production never stores plaintext token URLs here.
 	feedbackLocalEmails: defineTable({
 		deliveryId: v.id("feedbackDeliveries"),

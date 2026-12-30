@@ -1,44 +1,43 @@
-import { cn } from "@workspace/ui/lib/utils";
+import { Input } from "@workspace/ui/components/input";
+import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import type { ComponentProps, ReactNode } from "react";
-import { inputClass, textareaClass } from "@/components/form-controls";
-import { QuestionBlock, questionDescribedBy } from "@/components/input-cards/question-block";
-import { isOptionalQuestion, type QuestionKey, questionNumber } from "@/lib/company-application";
+import { getQuestionDescriptionIds, QuestionBlock } from "@/components/input-cards/question-block";
+import { getQuestionNumber, isOptionalQuestion, type QuestionKey } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 
-/** A section heading in the application form: «Bedriften», «Arrangementet» and so on. */
 export function FormSection({ children }: Readonly<{ children: ReactNode }>) {
 	return (
-		<h2 className="m-0 mt-[26px] font-bold text-[17px] text-primary leading-tight tracking-[-0.01em] dark:text-primary-foreground">
+		<Heading size="lg" className="mt-[26px] text-primary">
 			{children}
-		</h2>
+		</Heading>
 	);
 }
 
-/** One numbered question of the application form, with its message after a failed send. */
 export function ApplicationQuestion({
 	name,
 	label,
 	error,
 	hint,
-	labelFor,
+	labelTargetId,
 	children,
 }: Readonly<{
 	name: QuestionKey;
 	label: string;
 	error?: string;
 	hint?: ReactNode;
-	labelFor?: string;
+	labelTargetId?: string;
 	children: ReactNode;
 }>) {
 	return (
 		<QuestionBlock
 			name={name}
-			number={questionNumber(name)}
+			number={getQuestionNumber(name)}
 			label={label}
 			invalid={Boolean(error)}
 			error={error}
 			hint={hint}
-			labelFor={labelFor}
+			labelTargetId={labelTargetId}
 			optional={isOptionalQuestion(name) ? COPY.optional : undefined}
 			className="pt-0"
 		>
@@ -47,15 +46,17 @@ export function ApplicationQuestion({
 	);
 }
 
-/** `aria-invalid` and `aria-describedby` for a control in the question `name`. */
-export function answerAria(name: QuestionKey, error: string | undefined, { hint = false } = {}) {
+export function buildAnswerAria(
+	name: QuestionKey,
+	error: string | undefined,
+	{ hint = false } = {},
+) {
 	return {
 		"aria-invalid": error ? true : undefined,
-		"aria-describedby": questionDescribedBy(name, { hint, invalid: Boolean(error) }),
+		"aria-describedby": getQuestionDescriptionIds(name, { hint, invalid: Boolean(error) }),
 	};
 }
 
-/** A one-line text answer. */
 export function TextAnswer({
 	invalid,
 	onValueChange,
@@ -68,16 +69,16 @@ export function TextAnswer({
 	}
 >) {
 	return (
-		<input
-			type="text"
+		<Input
+			inputSize="lg"
+			aria-invalid={invalid || undefined}
 			{...props}
 			onChange={(event) => onValueChange(event.target.value)}
-			className={cn(inputClass(invalid), className)}
+			className={className}
 		/>
 	);
 }
 
-/** A text answer over several lines. */
 export function LongTextAnswer({
 	invalid,
 	onValueChange,
@@ -90,15 +91,16 @@ export function LongTextAnswer({
 	}
 >) {
 	return (
-		<textarea
+		<Textarea
+			inputSize="lg"
+			aria-invalid={invalid || undefined}
 			{...props}
 			onChange={(event) => onValueChange(event.target.value)}
-			className={cn(textareaClass(invalid), className)}
+			className={className}
 		/>
 	);
 }
 
-/** A small visible label above one of several fields in a question. */
 export function FieldLabel({
 	htmlFor,
 	label,
@@ -106,7 +108,7 @@ export function FieldLabel({
 }: Readonly<{ htmlFor: string; label: string; children: ReactNode }>) {
 	return (
 		<div className="grid gap-1">
-			<label htmlFor={htmlFor} className="font-semibold text-[12.5px] text-muted-foreground">
+			<label htmlFor={htmlFor} className="text-caption font-semibold text-muted-foreground">
 				{label}
 			</label>
 			{children}

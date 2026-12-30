@@ -5,13 +5,14 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { LOGO_ACCEPT, LOGO_CONTENT_TYPES } from "@workspace/shared/logo";
 import { Button } from "@workspace/ui/components/button";
-import { Field, FieldError, FieldLabel, FieldSet } from "@workspace/ui/components/field";
+import { FieldSet } from "@workspace/ui/components/field";
+import { LabeledField, TextField } from "@workspace/ui/components/form-fields";
 import { Input } from "@workspace/ui/components/input";
-import { logoUploadErrorMessage, uploadLogo } from "@workspace/ui/lib/logo-upload";
+import { formatLogoUploadError, uploadLogo } from "@workspace/ui/lib/logo-upload";
 import { useMutation } from "convex/react";
 import { Send, X } from "lucide-react";
 import { toast } from "sonner";
-import z from "zod/v4";
+import z from "zod";
 
 const schema = z.object({
 	image: z
@@ -47,15 +48,13 @@ export default function CompanyImageUploader({
 			onSubmit: schema,
 		},
 		onSubmit: async ({ value }) => {
-			console.log("Upload image called with:", value);
-
 			if (!value.image) {
 				toast.error("Vennligst velg et bilde");
 				return;
 			}
 
 			try {
-				const { storageId } = await uploadLogo(value.image, generateUploadUrl);
+				const storageId = await uploadLogo(value.image, generateUploadUrl);
 
 				const logoId = await storeCompanyImage({
 					id: storageId as Id<"_storage">,
@@ -71,7 +70,7 @@ export default function CompanyImageUploader({
 			} catch (error) {
 				console.error("Error uploading image:", error);
 				toast.error(
-					logoUploadErrorMessage(
+					formatLogoUploadError(
 						error,
 						"Noe gikk galt under opplastingen av bildet. Vennligst prøv igjen.",
 					),
@@ -84,57 +83,37 @@ export default function CompanyImageUploader({
 		<form
 			className="space-y-8"
 			onSubmit={(e) => {
-				console.log("Form submit intercepted");
 				e.preventDefault();
 				e.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 		>
 			<FieldSet>
 				<form.Field name="image">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Velg bilde som skal lastes opp.</FieldLabel>
+					{(field) => (
+						<LabeledField field={field} label="Velg bilde som skal lastes opp.">
+							{(control) => (
 								<Input
-									id={field.name}
+									{...control}
 									type="file"
 									accept={LOGO_ACCEPT}
 									name={field.name}
 									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									onChange={(event) => {
-										const file = event.target.files?.[0];
-										field.handleChange(file);
-									}}
+									onChange={(event) => field.handleChange(event.target.files?.[0])}
 								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+							)}
+						</LabeledField>
+					)}
 				</form.Field>
 
 				<form.Field name="name">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Navn på bildet</FieldLabel>
-								<Input
-									id={field.name}
-									type="text"
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									placeholder="Skriv inn navnet på selskapet"
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Navn på bildet"
+							placeholder="Skriv inn navnet på selskapet"
+						/>
+					)}
 				</form.Field>
 			</FieldSet>
 

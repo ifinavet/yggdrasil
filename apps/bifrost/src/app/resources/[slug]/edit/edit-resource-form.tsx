@@ -1,5 +1,6 @@
 "use client";
 
+import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatOsloToday } from "@workspace/shared/time";
@@ -15,7 +16,8 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 
 	const posthog = usePostHog();
 
-	const resource = useQuery(api.pages.queries.getResourceById, { id: id });
+	const { isAuthenticated } = useConvexAuth();
+	const resource = useQuery(api.pages.queries.getResourceById, isAuthenticated ? { id } : "skip");
 	const updateResource = useMutation(api.pages.mutations.updateResource);
 
 	if (!resource) {
@@ -27,8 +29,10 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 		content: resource.content,
 		excerpt: resource.excerpt,
 		tag: resource.tag ?? "",
+		owner: resource.owner ?? "",
+		reviewed: false,
+		favorite: resource.favorite ?? false,
 		icon: resource.icon ?? "",
-		gradient: resource.gradient ?? "",
 	};
 	const handleUpdateResource = async (values: ResourceFormValues, published: boolean) => {
 		await updateResource({
@@ -37,12 +41,15 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 			excerpt: values.excerpt,
 			content: values.content,
 			tag: values.tag,
+			owner: values.owner || undefined,
+			reviewed: values.reviewed,
+			favorite: values.favorite,
 			icon: values.icon,
 			published,
 		})
 			.then(() => {
-				toast.success("Ressurs opprettet!", {
-					description: `Ressurs opprettet, ${formatOsloToday()}`,
+				toast.success("Ressurs oppdatert!", {
+					description: `Ressurs oppdatert, ${formatOsloToday()}`,
 				});
 
 				posthog.capture("bifrost-resource_updated", {
@@ -50,7 +57,7 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 					resource_published: published,
 				});
 
-				router.push("/resources");
+				router.push(`/resources/${id}`);
 			})
 			.catch((error) => {
 				console.error("Noe gikk galt!", error);

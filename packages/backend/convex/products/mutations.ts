@@ -1,17 +1,18 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { mutation } from "../functions";
+import { isCompleteOrdering } from "../lib/ordering";
 import {
 	diffProduct,
+	getNextSortOrder,
 	getProductOrThrow,
 	MAX_PRODUCTS,
-	nextSortOrder,
 	parseProductInput,
 	recordChange,
 	requireUniqueName,
 } from "./helpers";
-import { seedAndBackfillProducts } from "./migrations";
 import { productFields } from "./schema";
+import { seedMissingProducts } from "./seed";
 
 const clearedOptionalFields = {
 	unitPriceOre: undefined,
@@ -31,7 +32,7 @@ export const create = mutation({
 		const input = parseProductInput(args);
 		await requireUniqueName(ctx, input.name);
 
-		const product = { ...input, sortOrder: await nextSortOrder(ctx), active: true };
+		const product = { ...input, sortOrder: await getNextSortOrder(ctx), active: true };
 		const productId = await ctx.db.insert("products", product);
 		await recordChange(ctx, {
 			productId,
@@ -48,7 +49,7 @@ export const update = mutation({
 	args: { id: v.id("products"), ...productFields },
 	handler: async (ctx, { id, ...args }) => {
 		const admin = await requireRole(ctx, adminRoles);
-		const before = await getProductOrThrow(ctx, id);
+		const currentProduct = await getProductOrThrow(ctx, id);
 		const input = parseProductInput(args);
 		await requireUniqueName(ctx, input.name, id);
 
@@ -58,7 +59,7 @@ export const update = mutation({
 			productId: id,
 			changedBy: admin._id,
 			action: "updated",
-			changes: diffProduct(before, { ...before, ...replacement }),
+			changes: diffProduct(currentProduct, { ...currentProduct, ...replacement }),
 		});
 	},
 });
@@ -67,15 +68,15 @@ export const setActive = mutation({
 	args: { id: v.id("products"), active: v.boolean() },
 	handler: async (ctx, { id, active }) => {
 		const admin = await requireRole(ctx, adminRoles);
-		const before = await getProductOrThrow(ctx, id);
-		if (before.active === active) return;
+		const currentProduct = await getProductOrThrow(ctx, id);
+		if (currentProduct.active === active) return;
 
 		await ctx.db.patch(id, { active });
 		await recordChange(ctx, {
 			productId: id,
 			changedBy: admin._id,
 			action: active ? "restored" : "archived",
-			changes: diffProduct(before, { ...before, active }),
+			changes: diffProduct(currentProduct, { ...currentProduct, active }),
 		});
 	},
 });
@@ -85,24 +86,19 @@ export const reorder = mutation({
 	handler: async (ctx, { ids }) => {
 		const admin = await requireRole(ctx, adminRoles);
 		const products = await ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS);
-		const byId = (a: string, b: string) => a.localeCompare(b);
-		const knownIds = products.map((product) => product._id).sort(byId);
-		const givenIds = [...ids].sort(byId);
-		const coversAllProducts =
-			givenIds.length === knownIds.length && givenIds.every((id, index) => id === knownIds[index]);
-		if (!coversAllProducts) {
+		if (!isCompleteOrdering(ids, products)) {
 			throw new ConvexError("Rekkefølgen må inneholde alle produktene nøyaktig én gang.");
 		}
 
-		for (const before of products) {
-			const sortOrder = ids.indexOf(before._id);
-			if (before.sortOrder === sortOrder) continue;
-			await ctx.db.patch(before._id, { sortOrder });
+		for (const existingProduct of products) {
+			const sortOrder = ids.indexOf(existingProduct._id);
+			if (existingProduct.sortOrder === sortOrder) continue;
+			await ctx.db.patch(existingProduct._id, { sortOrder });
 			await recordChange(ctx, {
-				productId: before._id,
+				productId: existingProduct._id,
 				changedBy: admin._id,
 				action: "reordered",
-				changes: diffProduct(before, { ...before, sortOrder }),
+				changes: diffProduct(existingProduct, { ...existingProduct, sortOrder }),
 			});
 		}
 	},
@@ -112,6 +108,6 @@ export const setup = mutation({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
-		return await seedAndBackfillProducts(ctx);
+		return await seedMissingProducts(ctx);
 	},
 });

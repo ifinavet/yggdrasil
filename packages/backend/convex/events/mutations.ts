@@ -1,28 +1,28 @@
-import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
 import { EVENT_CHECKLIST } from "@workspace/shared/events/checklist";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
-import { isLocalDevelopment } from "../auth/local";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
+import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { enqueueSystemMessage } from "../iam/notifications";
-import { eventProductFields } from "../products/sales";
+import { getBifrostOrigin } from "../lib/origins";
+import { resolveEventProduct } from "../products/sales";
 import { syncApplicationWithEvent } from "../semesterPlanning/events";
 import { requireFoodItem } from "./food";
 import {
-	eventSlug,
 	insertEventWithOrganizers,
 	saveRegistrationPhase,
 	scheduleRegistrationPhase,
 	setEventOrganizers,
 } from "./helper";
+import { patchEventTrackingChanges } from "./history";
 import { makeStatusPending } from "./registrations/mutations";
 import { editableEventFields, organizerRoleValidator } from "./schema";
 import { queueEventNotification } from "./slack/state";
+import { ensureEventSlug } from "./slugs";
 
 async function scheduleRegistrationOpenAlert(
 	ctx: MutationCtx,
@@ -63,28 +63,6 @@ const eventMutationArgs = {
 	),
 };
 
-/**
- * Updates an existing event and synchronizes its organizers and waitlist.
- *
- * @param {Id<"events">} id - The id of the event to update.
- * @param {string} title - The updated event title.
- * @param {string} teaser - The updated event teaser.
- * @param {string} description - The updated event description.
- * @param {number} eventStart - The event start time as a timestamp.
- * @param {number} registrationOpens - The registration opening time as a timestamp.
- * @param {number} participationLimit - The maximum number of participants.
- * @param {string} location - The event location.
- * @param {Id<"foodItems">} foodItem - The food served at the event.
- * @param {string} language - The event language.
- * @param {string} ageRestriction - The event age restriction.
- * @param {string | undefined} externalUrl - The optional external registration URL.
- * @param {Id<"companies">} hostingCompany - The hosting company id.
- * @param {boolean} published - Whether the event should be published.
- * @param {{ userId: Id<"users">, role: "hovedansvarlig" | "medhjelper" }[]} organizers - The organizer assignments.
- *
- * @throws - An error if the caller is unauthenticated or the event cannot be found.
- * @returns {null} - Returns null when the event is updated successfully.
- */
 export const update = mutation({
 	args: { id: v.id("events"), ...eventMutationArgs },
 	handler: async (
@@ -117,29 +95,32 @@ export const update = mutation({
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
-		// Create a slug if it doesn't exist
-		const slug = event.slug || eventSlug(title, eventStart);
+		const slug = await ensureEventSlug(ctx, event, { title, eventStart });
 
-		// Update the event details
-		await ctx.db.patch(eventId, {
-			title,
-			teaser,
-			description,
-			eventStart,
-			registrationOpens,
-			participationLimit,
-			location,
-			foodItem,
-			foodGuessed: undefined,
-			language,
-			ageRestriction,
-			externalEvent,
-			externalUrl,
-			hostingCompany,
-			published,
-			slug,
-			...(await eventProductFields(ctx, productId, event)),
-		});
+		await patchEventTrackingChanges(
+			ctx,
+			event,
+			{
+				title,
+				teaser,
+				description,
+				eventStart,
+				registrationOpens,
+				participationLimit,
+				location,
+				foodItem,
+				language,
+				ageRestriction,
+				externalEvent,
+				externalUrl,
+				hostingCompany,
+				published,
+				wasPublished: event.published || event.wasPublished,
+				slug,
+				...(await resolveEventProduct(ctx, productId, event)),
+			},
+			user._id,
+		);
 		if (event.registrationOpens !== registrationOpens || (!event.published && published)) {
 			await scheduleRegistrationOpenAlert(ctx, {
 				_id: eventId,
@@ -156,8 +137,7 @@ export const update = mutation({
 		await syncFeedbackCampaign(ctx, eventId);
 
 		await setEventOrganizers(ctx, eventId, organizers);
-		// A semester plan application follows its event: the same date and the same team.
-		await syncApplicationWithEvent(ctx, eventId, { type: "internal", userId: user._id });
+		await syncApplicationWithEvent(ctx, event, { type: "internal", userId: user._id });
 
 		const waitlistLength = await ctx.db
 			.query("registrations")
@@ -171,16 +151,6 @@ export const update = mutation({
 	},
 });
 
-/**
- * Promotes waitlisted registrations into pending status.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Id<"events">} eventId - The id of the event to update.
- * @param {number} numOfNewPlaces - The number of new places to offer.
- *
- * @throws - An error if the event cannot be found.
- * @returns {Promise<void>} - Resolves when the waitlist has been updated.
- */
 export const updateWaitlist = async (
 	ctx: MutationCtx,
 	eventId: Id<"events">,
@@ -204,15 +174,6 @@ export const updateWaitlist = async (
 	}
 };
 
-/**
- * Updates the published status for multiple events.
- *
- * @param {Id<"events">[]} ids - The ids of the events to update.
- * @param {boolean} newPublishedStatus - The published status to assign.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the events are updated successfully.
- */
 export const updatePublishedStatus = mutation({
 	args: {
 		ids: v.array(v.id("events")),
@@ -221,36 +182,19 @@ export const updatePublishedStatus = mutation({
 	handler: async (ctx, { ids, newPublishedStatus }) => {
 		await requireRole(ctx, internalRoles);
 
-		await Promise.all(
-			ids.map(async (id) => {
-				await ctx.db.patch(id, { published: newPublishedStatus });
-				await syncFeedbackCampaign(ctx, id);
-			}),
-		);
+		for (const id of ids) {
+			const event = await ctx.db.get(id);
+			if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
+			await ctx.db.patch(id, {
+				published: newPublishedStatus,
+				wasPublished: event.published || event.wasPublished,
+				...(newPublishedStatus ? { slug: await ensureEventSlug(ctx, event) } : {}),
+			});
+			await syncFeedbackCampaign(ctx, id);
+		}
 	},
 });
 
-/**
- * Creates a new event and stores its organizer assignments.
- *
- * @param {string} title - The event title.
- * @param {string} teaser - The event teaser.
- * @param {string} description - The event description.
- * @param {number} eventStart - The event start time as a timestamp.
- * @param {number} registrationOpens - The registration opening time as a timestamp.
- * @param {number} participationLimit - The maximum number of participants.
- * @param {string} location - The event location.
- * @param {Id<"foodItems">} foodItem - The food served at the event.
- * @param {string} language - The event language.
- * @param {string} ageRestriction - The event age restriction.
- * @param {string | undefined} externalUrl - The optional external registration URL.
- * @param {Id<"companies">} hostingCompany - The hosting company id.
- * @param {boolean} published - Whether the event should be published.
- * @param {{ userId: Id<"users">, role: "hovedansvarlig" | "medhjelper" }[]} organizers - The organizer assignments.
- *
- * @throws - An error if the caller is unauthenticated.
- * @returns {null} - Returns null when the event is created successfully.
- */
 export const create = mutation({
 	args: eventMutationArgs,
 	handler: async (
@@ -294,7 +238,7 @@ export const create = mutation({
 				externalUrl,
 				hostingCompany,
 				published,
-				...(await eventProductFields(ctx, productId)),
+				...(await resolveEventProduct(ctx, productId)),
 			},
 			organizers,
 		);
@@ -341,7 +285,7 @@ export const sendRegistrationOpenAlert = internalMutation({
 				`registration-open:${registrationOpens}`,
 				"Påmeldingen er åpen! 🎉",
 			);
-			const origin = isLocalDevelopment() ? BIFROST_LOCAL_URL : BIFROST_URL;
+			const origin = getBifrostOrigin();
 			const title = event.title
 				.replaceAll("&", "&amp;")
 				.replaceAll("<", "&lt;")
@@ -353,7 +297,7 @@ export const sendRegistrationOpenAlert = internalMutation({
 				text: [
 					"🔔 *Påmeldingen har åpnet*",
 					`*Arrangement:* ${title}`,
-					`*Tidspunkt:* ${humanReadableFullDateTime(new Date(registrationOpens))}`,
+					`*Tidspunkt:* ${formatOsloDate(registrationOpens, DATE_PATTERNS.fullDateTime)}`,
 					`<${origin}/events/${eventId}|Åpne arrangementet>`,
 				].join("\n"),
 			});
@@ -378,7 +322,6 @@ export const syncRegistrationPhase = internalMutation({
 	},
 });
 
-/** Catch up openings whose scheduled job was never created, including pre-existing events. */
 export const catchUpRegistrationOpenAlerts = internalMutation({
 	args: { cursor: v.optional(v.string()), now: v.optional(v.number()) },
 	returns: v.null(),

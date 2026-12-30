@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { formSubmitOptions } from "./form-submit-actions";
+import { buildFormSubmitOptions } from "./form-submit-actions";
 
 it.each(["primary", "secondary", "tertiary"] as const)(
 	"waits for the %s action before finishing the submission",
@@ -13,7 +13,7 @@ it.each(["primary", "secondary", "tertiary"] as const)(
 			secondary: vi.fn(() => save),
 			tertiary: vi.fn(() => save),
 		};
-		const options = formSubmitOptions(actions);
+		const options = buildFormSubmitOptions(actions);
 		const value = { title: "Page" };
 		let completed = false;
 		const submission = Promise.resolve(options.onSubmit({ value, meta: { submitAction } })).then(
@@ -37,7 +37,7 @@ it.each(["primary", "secondary", "tertiary"] as const)(
 	"propagates errors from the %s action to the form",
 	async (submitAction) => {
 		const error = new Error("Save failed");
-		const options = formSubmitOptions({ [submitAction]: () => Promise.reject(error) });
+		const options = buildFormSubmitOptions({ [submitAction]: () => Promise.reject(error) });
 		await expect(options.onSubmit({ value: {}, meta: { submitAction } })).rejects.toBe(error);
 	},
 );

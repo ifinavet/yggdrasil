@@ -11,13 +11,11 @@ import { useEmailLinkToken } from "@/lib/use-email-link-token";
 
 type Panel = { readonly title: string; readonly body: string };
 
-/** The words on the confirm page, in the feature's own nouns: «bestillingen», «søknaden». */
 export type EmailLinkConfirmCopy = Panel & {
 	readonly button: string;
 	readonly confirming: string;
 	readonly backToForm: string;
 	readonly retry: string;
-	/** The heading when the server refuses the confirmation and says why. */
 	readonly refusedTitle?: string;
 	readonly expired: Panel;
 	readonly invalid: Panel;
@@ -25,9 +23,7 @@ export type EmailLinkConfirmCopy = Panel & {
 };
 
 type ClosedLink<Receipt> =
-	| { state: "confirmed"; receipt: Receipt }
-	| { state: "expired" }
-	| { state: "invalid" };
+	{ state: "confirmed"; receipt: Receipt } | { state: "expired" } | { state: "invalid" };
 
 type TokenArgs = { token: string };
 
@@ -38,29 +34,23 @@ type LinkQuery = FunctionReference<
 	{ state: "pending" } | ClosedLink<unknown>
 >;
 
-/** The receipt a confirmed link shows, as the feature's `link` query returns it. */
-type ReceiptOf<Query extends LinkQuery> = Extract<
+type LinkReceipt<Query extends LinkQuery> = Extract<
 	FunctionReturnType<Query>,
 	{ state: "confirmed" }
 >["receipt"];
 
-/** The feature's link and confirm functions, its copy, and the component that shows the receipt. */
 type LinkProps<Query extends LinkQuery> = {
 	link: Query;
 	confirm: FunctionReference<
 		"mutation",
 		"public",
 		TokenArgs,
-		ClosedLink<ReceiptOf<Query>> | { state: "refused"; message: string }
+		ClosedLink<LinkReceipt<Query>> | { state: "refused"; message: string }
 	>;
 	copy: EmailLinkConfirmCopy;
-	Receipt: ComponentType<{ receipt: ReceiptOf<Query>; token: string }>;
+	Receipt: ComponentType<{ receipt: LinkReceipt<Query>; token: string }>;
 };
 
-/**
- * Where the link in a confirmation email leads (`…/bekreft#token=…`). The company presses confirm
- * to send what it filled in to Navet; after that, the link shows the receipt.
- */
 export function EmailLinkConfirmPage<Query extends LinkQuery>({
 	link,
 	confirm,
@@ -69,7 +59,6 @@ export function EmailLinkConfirmPage<Query extends LinkQuery>({
 	Receipt,
 }: Readonly<
 	LinkProps<Query> & {
-		/** The form to start over from when the link no longer works. */
 		formPath: string;
 	}
 >) {
@@ -107,11 +96,10 @@ function ConfirmLink<Query extends LinkQuery>({
 	backToForm,
 	Receipt,
 }: Readonly<LinkProps<Query> & { token: string; backToForm: ReactNode }>) {
-	// A generic query reference hides its argument type from `useQuery`; every link query takes the token.
 	const current = useQuery(link as LinkQuery, { token }) as FunctionReturnType<Query> | undefined;
 	const runConfirm = useMutation(confirm);
-	const [attempt, setAttempt] = useState<Attempt<ReceiptOf<Query>>>({ state: "idle" });
-	const result: Attempt<ReceiptOf<Query>> =
+	const [attempt, setAttempt] = useState<Attempt<LinkReceipt<Query>>>({ state: "idle" });
+	const result: Attempt<LinkReceipt<Query>> =
 		attempt.state === "idle" && current && current.state !== "pending" ? current : attempt;
 
 	const onConfirm = async () => {
@@ -142,7 +130,7 @@ function ConfirmLink<Query extends LinkQuery>({
 			<FormStatePanel
 				{...copy.error}
 				action={
-					<Button type="button" onClick={onConfirm}>
+					<Button type="button" onClick={() => void onConfirm()}>
 						{copy.retry}
 					</Button>
 				}
@@ -158,7 +146,7 @@ function ConfirmLink<Query extends LinkQuery>({
 				<Button
 					type="button"
 					disabled={result.state === "confirming"}
-					onClick={onConfirm}
+					onClick={() => void onConfirm()}
 					className="h-[52px] w-full rounded-[13px] font-semibold"
 				>
 					{result.state === "confirming" ? copy.confirming : copy.button}

@@ -15,10 +15,10 @@ export default function EventsList({
 					<EventCard key={event._id} event={event} />
 				))}
 				{past.length > 0 && (
-					<div className="flex items-center gap-4 pt-4 font-semibold text-zinc-500 dark:text-zinc-400">
-						<hr className="flex-1 border-zinc-300 dark:border-zinc-700" />
+					<div className="flex items-center gap-4 pt-4 font-semibold text-muted-foreground">
+						<hr className="flex-1" />
 						Tidligere arrangementer
-						<hr className="flex-1 border-zinc-300 dark:border-zinc-700" />
+						<hr className="flex-1" />
 					</div>
 				)}
 				{past.map((event) => (

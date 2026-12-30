@@ -1,12 +1,8 @@
 "use client";
 
-import type {
-	FeedbackReport,
-	ReportQuestion,
-	ReportTextAnswer,
-} from "@workspace/shared/feedback/report";
-import { reportHighlights } from "@workspace/shared/feedback/report";
-import { formatOsloDate } from "@workspace/shared/time";
+import type { FeedbackReport, ReportQuestion, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import { buildReportHighlights } from "@workspace/shared/feedback/report";
+import { DATE_PATTERNS, formatOsloDate, getOsloDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Download } from "lucide-react";
@@ -58,12 +54,12 @@ export function FeedbackReportView({
 	async function downloadCsv() {
 		setExporting(true);
 		try {
-			const { feedbackReportCsv } = await import("@workspace/shared/feedback/report-csv");
+			const { buildFeedbackReportCsv: feedbackReportCsv } = await import("@workspace/shared/feedback/report-csv");
 			const csv = feedbackReportCsv(report, answers);
 			const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
 			const link = document.createElement("a");
 			link.href = url;
-			link.download = `rapport-bedriftspresentasjon-${formatOsloDate(report.eventStart, "yyyy-MM-dd")}.csv`;
+			link.download = `rapport-bedriftspresentasjon-${getOsloDay(report.eventStart)}.csv`;
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(url), 1000);
 		} catch {
@@ -91,13 +87,13 @@ export function FeedbackReportView({
 			</div>
 			<h2 className={styles.heading}>Rapport fra bedriftspresentasjon</h2>
 			<div className={styles.actions}>
-				<p>{formatOsloDate(report.eventStart, "d. MMMM yyyy")}</p>
+				<p>{formatOsloDate(report.eventStart, DATE_PATTERNS.dayMonthYear)}</p>
 				{allowExport ? (
 					<Button
 						variant="outline"
 						size="sm"
 						className={styles.csvButton}
-						onClick={downloadCsv}
+						onClick={() => void downloadCsv()}
 						disabled={exporting}
 					>
 						<Download aria-hidden="true" />
@@ -119,7 +115,7 @@ export function FeedbackReportResponses({
 	report,
 	answers,
 }: Readonly<{ report: FeedbackReport; answers: ReportTextAnswer[] }>) {
-	const highlights = reportHighlights(report);
+	const highlights = buildReportHighlights(report);
 	return (
 		<>
 			{" "}

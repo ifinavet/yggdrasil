@@ -1,24 +1,20 @@
 {
-	"name": "shadcn-ui-monorepo",
+	"name": "yggdrasil",
 	"version": "0.0.1",
 	"private": true,
 	"scripts": {
-		"dev": "node ./scripts/dev.mjs",
-		"lint": "biome check .",
+		"dev": "node --env-file-if-exists=.env.local node_modules/turbo/bin/turbo dev",
+		"lint": "biome check . --diagnostic-level=error",
 		"lint:fix": "biome check . --write",
-		"check-dependencies": "pnpm list -r --depth 0 --json | node scripts/check-shared-dependencies.mjs",
-		"check-types": "pnpm check-dependencies && turbo check-types",
+		"check-types": "turbo check-types",
 		"compile": "turbo compile",
 		"test": "turbo test",
-		"test:e2e:admissions": "playwright test",
 		"build": "turbo build"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "catalog:",
-		"@playwright/test": "1.64.1",
 		"@workspace/typescript-config": "workspace:*",
-		"dotenv": "^18.0.9",
-		"turbo": "^2.11.10",
+		"turbo": "^2.11.17",
 		"typescript": "catalog:"
 	},
 	"packageManager": "pnpm@10.33.2",

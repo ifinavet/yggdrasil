@@ -1,11 +1,12 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { semesterName } from "@workspace/shared/semester/labels";
+import { formatSemesterName, isActiveStatus } from "@workspace/shared/semester/labels";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
-import { Panel } from "@workspace/ui/components/products/panel";
+import { Panel } from "@workspace/ui/components/panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
+import { Heading } from "@workspace/ui/components/title";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import { CalendarDays, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
@@ -14,7 +15,6 @@ import { useMemo, useState } from "react";
 import { EventChecklistById } from "@/components/events/event-checklist-panel";
 import { formatMoment } from "../format";
 import { SemesterplanBreadcrumb } from "../semesterplan-breadcrumb";
-import { isActiveStatus } from "../status";
 import { AssignDateDialog } from "./assign-date-dialog";
 import { CompanyCard } from "./company-card";
 import { BillingCard, ContactCard } from "./contact-card";
@@ -30,7 +30,6 @@ import {
 import { PlanningCard } from "./planning-card";
 import { StatusCard, WithdrawButton } from "./status-card";
 
-/** The Søknad page in Bifrost: one application, its status and what to do next. Editors only. */
 export function ApplicationPage({
 	preloadedDetails,
 }: Readonly<{
@@ -76,9 +75,11 @@ export function ApplicationPage({
 			<div className="mb-5 flex flex-wrap items-center gap-3">
 				<CompanyLogo name={companyName} url={details.logoUrl} size="lg" />
 				<div className="min-w-0">
-					<h1 className="break-words font-semibold text-[22px]">{companyName}</h1>
-					<p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
-						{context && `${semesterName(context.semester.term, context.semester.year)} · `}
+					<Heading as="h1" className="break-words">
+						{companyName}
+					</Heading>
+					<p className="mt-0.5 text-caption text-muted-foreground tabular-nums">
+						{context && `${formatSemesterName(context.semester.term, context.semester.year)} · `}
 						søkte {formatMoment(application._creationTime, "longDay")} via Hugin
 					</p>
 				</div>
@@ -107,11 +108,10 @@ export function ApplicationPage({
 						)}
 					</div>
 					<div className="flex min-w-0 flex-col gap-4">
-						{/* The company, who to talk to and how to invoice: reference, in one card. */}
 						<Panel className="divide-y">
 							<CompanyCard details={details} />
 							<ContactCard application={application} />
-							<BillingCard application={application} />
+							<BillingCard application={application} billing={details.billing} />
 						</Panel>
 						<PlanningCard application={application} />
 						<HistoryCard details={details} memberNames={context.memberNames} />
@@ -124,7 +124,6 @@ export function ApplicationPage({
 	);
 }
 
-/** «Endre dato» once the offer card has given way to the checklist, which has no date button. */
 function ChangeDateButton({
 	details,
 	context,
@@ -150,11 +149,6 @@ function ChangeDateButton({
 	);
 }
 
-/**
- * «Opprett arrangement» once the application is confirmed: the backend makes an unpublished draft
- * event from the application, and the event page opens to fill it in. «Åpne arrangementet» once
- * the event exists.
- */
 function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application } = details;
 	const router = useRouter();
@@ -176,7 +170,7 @@ function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 			<Button
 				disabled={pending}
 				onClick={() =>
-					run(
+					void run(
 						() => createEvent({ applicationId: application._id }),
 						(eventId) => router.push(`/events/${eventId}`),
 					)

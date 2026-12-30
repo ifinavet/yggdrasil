@@ -8,9 +8,11 @@ import {
 	REJECTION_MAX_LENGTH,
 } from "@workspace/shared/job-listing-orders";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
+import { formatDay } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import {
@@ -29,16 +31,9 @@ import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { CompanyUpdateReview } from "./company-update-review";
 import { OrderItemEditor } from "./order-item-editor";
-import {
-	approveBlocker,
-	type CompanyChangeRow,
-	type CompanyUpdate,
-	companyChangeRows,
-	formatBilling,
-	formatDeadline,
-	type ReviewOrder as Order,
-} from "./order-review";
+import { approveBlocker, formatBilling, type ReviewOrder as Order } from "./order-review";
 
 type OrderItem = Order["items"][number];
 
@@ -87,7 +82,7 @@ function OrderReview({
 	onClose,
 }: Readonly<{ order: Order; settings: JobListingOrderSettings; onClose: () => void }>) {
 	const companyName = order.company?.name ?? order.reference;
-	const billing = order.billing ?? order.company?.billing;
+	const billing = formatBilling(order.billing);
 
 	return (
 		<>
@@ -107,7 +102,7 @@ function OrderReview({
 						.filter(Boolean)
 						.join(", ")}
 				</Detail>
-				{billing && <Detail label="Faktura">{formatBilling(billing)}</Detail>}
+				{billing && <Detail label="Faktura">{billing}</Detail>}
 				{order.ehfInvoice && <Detail label="EHF-faktura">Ja</Detail>}
 				{order.company && order.isNewCompany && (
 					<Detail label="Organisasjonsnummer">
@@ -152,84 +147,6 @@ function Detail({ label, children }: Readonly<{ label: string; children: ReactNo
 	);
 }
 
-const UPDATE_STATUS_LABELS = {
-	approved: "Endring godkjent",
-	rejected: "Endring avvist",
-} as const;
-
-function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate }>) {
-	const decideUpdate = useMutation(api.jobListingOrders.admin.decideUpdate);
-	const [deciding, setDeciding] = useState(false);
-
-	async function decide(approve: boolean) {
-		setDeciding(true);
-		try {
-			await decideUpdate({ requestId: update._id, approve });
-			toast.success(approve ? "Endringen er godkjent" : "Endringen er avvist");
-		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke behandle endringen."));
-		} finally {
-			setDeciding(false);
-		}
-	}
-
-	return (
-		<div className="flex flex-col gap-4 rounded-lg border p-4">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<p className="font-medium text-sm">Endring i bedriftsinformasjonen</p>
-				{update.status === "pending" ? (
-					<Badge variant="outline">Endring venter</Badge>
-				) : (
-					<Badge variant="muted">{UPDATE_STATUS_LABELS[update.status]}</Badge>
-				)}
-			</div>
-			<div className="grid grid-cols-[max-content_1fr_1fr] gap-x-6 gap-y-4 text-sm">
-				<span />
-				<span className="text-muted-foreground">Før</span>
-				<span className="text-muted-foreground">Etter</span>
-				{companyChangeRows(update).map((row) => (
-					<ChangeRow key={row.key} row={row} />
-				))}
-			</div>
-			{update.status === "pending" && (
-				<div className="flex justify-end gap-2">
-					<Button variant="outline" disabled={deciding} onClick={() => void decide(false)}>
-						Avvis endring
-					</Button>
-					<Button disabled={deciding} onClick={() => void decide(true)}>
-						Godkjenn endring
-					</Button>
-				</div>
-			)}
-		</div>
-	);
-}
-
-function ChangeRow({ row }: Readonly<{ row: CompanyChangeRow }>) {
-	return (
-		<>
-			<span className="font-medium">{row.label}</span>
-			<div className="min-w-0 text-muted-foreground">
-				<ChangeValue row={row} value={row.before} />
-			</div>
-			<div className="min-w-0">
-				<ChangeValue row={row} value={row.after} />
-			</div>
-		</>
-	);
-}
-
-function ChangeValue({
-	row,
-	value,
-}: Readonly<{ row: CompanyChangeRow; value: CompanyChangeRow["after"] }>) {
-	if (value === undefined || value === null) return <span>Ikke satt</span>;
-	if (typeof value === "object") return <span>{formatBilling(value)}</span>;
-	if (row.key === "logoUrl") return <CompanyLogo name={row.label} url={value} size="lg" />;
-	if (row.key === "description") return <SafeHtml html={value} className="prose prose-sm" />;
-	return <span>{value}</span>;
-}
-
 function OrderItemReview({
 	item,
 	settings,
@@ -244,27 +161,27 @@ function OrderItemReview({
 	editable: boolean;
 }>) {
 	const [editing, setEditing] = useState(false);
-	const { _id, position: _position, ...listing } = item;
+	const { _id, position, ...listing } = item;
 
 	if (editing) {
 		return (
-			<div className="rounded-lg border p-4">
+			<Box tone="plain" className="p-4">
 				<OrderItemEditor
 					itemId={_id}
 					listing={listing}
 					settings={settings}
 					onDone={() => setEditing(false)}
 				/>
-			</div>
+			</Box>
 		);
 	}
 
 	return (
-		<article className="overflow-hidden rounded-lg border">
+		<Box as="article" tone="plain" className="overflow-hidden">
 			<div
 				className={cn(
-					"px-4 py-2 font-semibold text-primary-foreground text-sm",
-					LISTING_COLORS[item.type] ?? "bg-gray-400",
+					"bg-white px-4 py-2 text-sm font-semibold text-black",
+					LISTING_COLORS[item.type],
 				)}
 			>
 				{item.type}
@@ -274,10 +191,8 @@ function OrderItemReview({
 					<div className="flex items-center gap-3">
 						<CompanyLogo name={companyName} url={logoUrl} size="lg" />
 						<div className="flex flex-col">
-							<span className="font-semibold text-lg text-primary dark:text-primary-light">
-								{item.title}
-							</span>
-							<span className="text-muted-foreground text-sm">{companyName}</span>
+							<span className="text-lg font-semibold text-primary">{item.title}</span>
+							<span className="text-sm text-muted-foreground">{companyName}</span>
 						</div>
 					</div>
 					{editable && (
@@ -289,19 +204,19 @@ function OrderItemReview({
 				<p>{item.teaser}</p>
 				<p className="text-sm">
 					<span className="text-muted-foreground">Søknadsfrist: </span>
-					{formatDeadline(item.deadline)}
+					{formatDay(item.deadline, "dayMonthYear")}
 				</p>
 				<SafeHtml html={item.description} className="prose prose-sm dark:prose-invert max-w-none" />
 				<a
 					href={item.applicationUrl}
 					target="_blank"
 					rel="noreferrer"
-					className="break-all text-primary text-sm underline dark:text-primary-light"
+					className="text-sm break-all text-primary underline"
 				>
 					{item.applicationUrl}
 				</a>
 			</div>
-		</article>
+		</Box>
 	);
 }
 
@@ -322,7 +237,7 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 			onClose();
 			router.refresh();
 		} catch (error) {
-			toast.error(convexErrorMessage(error, fallback));
+			toast.error(getConvexErrorMessage(error, fallback));
 		} finally {
 			setSubmitting(false);
 		}
@@ -363,7 +278,7 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 
 	return (
 		<DialogFooter className="items-center">
-			{blocker && <p className="mr-auto text-muted-foreground text-sm">{blocker}</p>}
+			{blocker && <p className="mr-auto text-sm text-muted-foreground">{blocker}</p>}
 			<Button variant="outline" disabled={submitting} onClick={() => setRejecting(true)}>
 				Avvis
 			</Button>

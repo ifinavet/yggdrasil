@@ -3,30 +3,30 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import {
-	countedSales,
 	formatNokFromOre,
-	productSalesSummary,
-	semesterLabel,
-	statsWindow,
+	formatSemesterLabel,
+	listCountedSales,
+	listStatsWindow,
+	summarizeProductSales,
 } from "@workspace/shared/products";
 import { Button } from "@workspace/ui/components/button";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { ProductStatusBadge } from "@workspace/ui/components/products/product-badges";
 import { Switch } from "@workspace/ui/components/switch";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo } from "react";
 import { notifyProductMutation } from "./notify-product-mutation";
 import ProductForm from "./product-form";
-import { existingSalesNote, toProductFormValues, toProductInput } from "./product-form-values";
+import { formatSalesNote, toProductFormValues, toProductInput } from "./product-form-values";
 import { ChangesPanel, SalesPanel } from "./product-panels";
 import { ProductsBreadcrumb } from "./products-breadcrumb";
-import { currentSemester } from "./semester-select";
+import { getCurrentSemester } from "./semester-select";
 
-function priceNoteFor(product: Doc<"products">, soldThisSemester: number) {
+function createPriceNote(product: Doc<"products">, semesterSalesCount: number) {
 	if (product.category === "job_listing" || product.unitPriceOre === undefined) return null;
-	return existingSalesNote(
-		soldThisSemester,
-		semesterLabel(currentSemester()).toLowerCase(),
+	return formatSalesNote(
+		semesterSalesCount,
+		formatSemesterLabel(getCurrentSemester()).toLowerCase(),
 		formatNokFromOre(product.unitPriceOre),
 	);
 }
@@ -37,7 +37,9 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 	const update = useMutation(api.products.mutations.update);
 	const setActive = useMutation(api.products.mutations.setActive);
 	const summary = useMemo(
-		() => sales && productSalesSummary(countedSales(sales), statsWindow(currentSemester()), id),
+		() =>
+			sales &&
+			summarizeProductSales(listCountedSales(sales), listStatsWindow(getCurrentSemester()), id),
 		[sales, id],
 	);
 
@@ -60,22 +62,26 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 				title={product.name}
 				badge={<ProductStatusBadge active={product.active} />}
 				actions={
-					<Button type="button" variant="outline" onClick={toggleActive}>
+					<Button type="button" variant="outline" onClick={() => void toggleActive()}>
 						{product.active ? "Arkiver" : "Gjenopprett"}
 					</Button>
 				}
 				defaultValues={toProductFormValues(product)}
 				submitLabel="Lagre endringer"
 				priceNote={
-					summary && priceNoteFor(product, summary.quantityBySemester.at(-1)?.quantity ?? 0)
+					summary && createPriceNote(product, summary.quantityBySemester.at(-1)?.quantity ?? 0)
 				}
 				statusPanel={
 					<Panel>
 						<PanelBody className="flex items-center gap-3">
-							<Switch id="product-active" checked={product.active} onCheckedChange={toggleActive} />
+							<Switch
+								id="product-active"
+								checked={product.active}
+								onCheckedChange={() => void toggleActive()}
+							/>
 							<label htmlFor="product-active">
 								<div className="font-medium">Aktiv</div>
-								<div className="text-[13px] text-muted-foreground">
+								<div className="text-caption text-muted-foreground">
 									Arkiverte produkter vises ikke på ifinavet.no og kan ikke velges på nye
 									arrangementer.
 								</div>

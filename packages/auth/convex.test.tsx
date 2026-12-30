@@ -9,7 +9,7 @@ const client = new ConvexReactClient("https://example.convex.cloud", {
 	unsavedChangesWarning: false,
 });
 
-const settledAnonymousAuth = () => ({
+const createSettledAnonymousAuth = () => ({
 	isLoading: false,
 	isAuthenticated: false,
 	fetchAccessToken: async () => null,
@@ -17,7 +17,7 @@ const settledAnonymousAuth = () => ({
 
 function render(children: ReactNode) {
 	return renderToString(
-		<ConvexProviderWithAuth client={client} useAuth={settledAnonymousAuth}>
+		<ConvexProviderWithAuth client={client} useAuth={createSettledAnonymousAuth}>
 			{children}
 		</ConvexProviderWithAuth>,
 	);

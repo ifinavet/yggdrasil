@@ -2,7 +2,7 @@ import type { SVGProps } from "react";
 
 type MarkProps = Omit<SVGProps<SVGSVGElement>, "viewBox" | "role">;
 
-export function GoogleMark(props: MarkProps) {
+export function GoogleMark(props: Readonly<MarkProps>) {
 	return (
 		<svg viewBox="0 0 48 48" role="img" {...props}>
 			<title>Google Workspace</title>
@@ -26,7 +26,7 @@ export function GoogleMark(props: MarkProps) {
 	);
 }
 
-export function SlackMark(props: MarkProps) {
+export function SlackMark(props: Readonly<MarkProps>) {
 	return (
 		<svg viewBox="0 0 124 124" role="img" {...props}>
 			<title>Slack</title>

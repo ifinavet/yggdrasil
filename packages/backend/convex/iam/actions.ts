@@ -1,42 +1,44 @@
 "use node";
 
-import { Resend } from "@convex-dev/resend";
 import { pretty, render } from "@react-email/render";
 import WorkspaceWelcomeEmail from "@workspace/emails/workspace-welcome-email";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
-import { components, internal } from "../_generated/api";
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type ActionCtx, internalAction } from "../_generated/server";
+import { type ActionCtx, internalAction } from "../functions";
+import { transactionalEmail } from "../lib/transactionalEmail";
 import {
-	directoriesDisabled,
-	googleConfig,
+	getWorkspaceDomain,
+	isDirectoryDisabled,
+	isFakeDirectory,
 	isWorkspaceEmail,
-	slackConfig,
-	slackInviteLink,
-	usesFakeDirectory,
-	workspaceDomain,
+	readGoogleConfig,
+	readSlackConfig,
+	readSlackInviteLink,
 } from "./config";
 import { computeDrift, type DriftKind } from "./drift";
-import { type GoogleUser, googleClient } from "./google";
+import { createGoogleClient, type GoogleUser } from "./google";
 import { runJob } from "./jobs";
-import { type SlackMember, slackClient } from "./slack";
+import { createSlackClient, type SlackMember } from "./slack";
 
-function connectedGoogle(ctx: ActionCtx, config: Parameters<typeof googleClient>[0]) {
-	return googleClient(config, (message, startedAt) =>
+function createTrackedGoogleClient(
+	ctx: ActionCtx,
+	config: Parameters<typeof createGoogleClient>[0],
+) {
+	return createGoogleClient(config, (message, startedAt) =>
 		ctx.runMutation(internal.iam.internal.recordGoogleConnection, { message, startedAt }),
 	);
 }
 
-export const iamResend: Resend = new Resend(components.resend, { testMode: false });
-
 const PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PASSWORD_LENGTH = 16;
 
-type Account = Doc<"memberAccounts"> & { inviterEmail?: string };
+type Account = Doc<"memberAccounts"> &
+	Pick<Doc<"users">, "firstName" | "lastName"> & { inviterEmail?: string };
 
-export function temporaryPassword() {
+export function generateTemporaryPassword() {
 	return Array.from(
 		crypto.getRandomValues(new Uint32Array(PASSWORD_LENGTH)),
 		(value) => PASSWORD_ALPHABET[value % PASSWORD_ALPHABET.length],
@@ -49,7 +51,7 @@ class UnconfirmedGoogleAccount extends Error {
 	}
 }
 
-function unconfirmedMessage(account: Account, owner: string) {
+function formatUnconfirmedMessage(account: Account, owner: string) {
 	const holder = owner ? ` med navnet ${owner}` : "";
 	return `${account.workspaceEmail} finnes allerede i Google Workspace${holder}. Bruk den bare hvis den tilhører ${account.firstName} ${account.lastName}.`;
 }
@@ -58,7 +60,7 @@ function describe(error: unknown) {
 	return error instanceof Error ? error.message : "Ukjent feil.";
 }
 
-function comparableName(name: string) {
+function normalizeName(name: string) {
 	return name
 		.normalize("NFKD")
 		.replaceAll(/\p{M}/gu, "")
@@ -67,10 +69,8 @@ function comparableName(name: string) {
 		.trim();
 }
 
-export function belongsToSamePerson(existing: GoogleUser, account: Account) {
-	return (
-		comparableName(existing.name) === comparableName(`${account.firstName} ${account.lastName}`)
-	);
+export function isSamePerson(existing: GoogleUser, account: Account) {
+	return normalizeName(existing.name) === normalizeName(`${account.firstName} ${account.lastName}`);
 }
 
 async function loadAccount(
@@ -88,15 +88,15 @@ async function sendWelcome(ctx: ActionCtx, account: Account, password?: string) 
 				firstName: account.firstName,
 				workspaceEmail: account.workspaceEmail,
 				temporaryPassword: password,
-				slackInviteLink: slackInviteLink(),
+				slackInviteLink: readSlackInviteLink(),
 			}),
 		),
 	);
-	if (usesFakeDirectory()) {
+	if (isFakeDirectory()) {
 		console.log(`Local welcome email to ${account.uioEmail}, ${html.length} characters`);
 		return;
 	}
-	await iamResend.sendEmail(ctx, {
+	await transactionalEmail.sendEmail(ctx, {
 		from: `Navet <${INFO_EMAIL}>`,
 		replyTo: account.inviterEmail ? [account.inviterEmail] : undefined,
 		to: account.uioEmail,
@@ -105,7 +105,7 @@ async function sendWelcome(ctx: ActionCtx, account: Account, password?: string) 
 	});
 }
 
-function googleKey(account: Account) {
+function getGoogleKey(account: Account) {
 	return account.googleUserId ?? account.workspaceEmail;
 }
 
@@ -124,20 +124,21 @@ async function rememberGoogleUser(
 }
 
 async function ensureGoogleAccount(ctx: ActionCtx, account: Account) {
-	const config = googleConfig();
+	const config = readGoogleConfig();
 	if (!config) throw new Error("Google Workspace er ikke koblet til ennå.");
-	const google = connectedGoogle(ctx, config);
-	const password = temporaryPassword();
+	const google = createTrackedGoogleClient(ctx, config);
+	const password = generateTemporaryPassword();
 	const recoveryEmail = account.uioEmail;
 
 	if (account.google === "created") {
-		const found = await google.updateUser(googleKey(account), {
+		const updatedUser = await google.updateUser(getGoogleKey(account), {
 			password,
 			suspended: false,
 			recoveryEmail,
 		});
-		if (!found) throw new Error("Kontoen vi opprettet finnes ikke lenger i Google Workspace.");
-		await rememberGoogleUser(ctx, account, found);
+		if (!updatedUser)
+			throw new Error("Kontoen vi opprettet finnes ikke lenger i Google Workspace.");
+		await rememberGoogleUser(ctx, account, updatedUser);
 		return { state: "created" as const, password };
 	}
 
@@ -158,14 +159,14 @@ async function ensureGoogleAccount(ctx: ActionCtx, account: Account) {
 		return { state: "created" as const, password };
 	}
 
-	const existing = await google.getUser(googleKey(account));
+	const existing = await google.getUser(getGoogleKey(account));
 	if (!existing)
 		throw new Error(`Google sier at ${account.workspaceEmail} finnes, men fant den ikke.`);
-	const inUseBySamePerson =
-		existing.hasSignedIn && !existing.suspended && belongsToSamePerson(existing, account);
+	const isActiveSamePerson =
+		existing.hasSignedIn && !existing.suspended && isSamePerson(existing, account);
 	const reactivating = account.googleConfirmed && existing.suspended;
 	await rememberGoogleUser(ctx, account, existing, reactivating ? true : undefined);
-	if (inUseBySamePerson) return { state: "existing" as const, password: undefined };
+	if (isActiveSamePerson) return { state: "existing" as const, password: undefined };
 	if (!account.googleConfirmed) throw new UnconfirmedGoogleAccount(existing.name);
 	if (existing.hasSignedIn) {
 		if (existing.suspended)
@@ -179,7 +180,7 @@ async function ensureGoogleAccount(ctx: ActionCtx, account: Account) {
 export const provision = internalAction({
 	args: { accountId: v.id("memberAccounts") },
 	handler: async (ctx, { accountId }) => {
-		if (directoriesDisabled()) return;
+		if (isDirectoryDisabled()) return;
 		const account = await loadAccount(ctx, accountId);
 		if (!account || account.welcomeSentAt) return;
 		if (account.stage !== "onboarding" && account.stage !== "active") return;
@@ -202,7 +203,7 @@ export const provision = internalAction({
 			const unconfirmed = error instanceof UnconfirmedGoogleAccount;
 			await ctx.runMutation(internal.iam.internal.recordFailure, {
 				accountId,
-				message: unconfirmed ? unconfirmedMessage(account, error.owner) : describe(error),
+				message: unconfirmed ? formatUnconfirmedMessage(account, error.owner) : describe(error),
 				googleOwner: unconfirmed ? error.owner : undefined,
 			});
 		}
@@ -216,30 +217,33 @@ async function suspendGoogle(
 	if (account.google === "suspended" || account.google === "not_applicable") return account.google;
 	if (account.stage === "cancelled" && account.google !== "created" && !account.googleReactivated)
 		return account.google;
-	const config = googleConfig();
+	const config = readGoogleConfig();
 	if (!config) return account.google;
 	if (!isWorkspaceEmail(account.workspaceEmail, config.domain)) return "not_applicable";
-	const found = await connectedGoogle(ctx, config).updateUser(googleKey(account), {
-		suspended: true,
-	});
-	if (!found) return "not_applicable";
-	await rememberGoogleUser(ctx, account, found);
+	const suspendedUser = await createTrackedGoogleClient(ctx, config).updateUser(
+		getGoogleKey(account),
+		{
+			suspended: true,
+		},
+	);
+	if (!suspendedUser) return "not_applicable";
+	await rememberGoogleUser(ctx, account, suspendedUser);
 	return "suspended";
 }
 
 async function findSlackUser(account: Account) {
-	const config = slackConfig();
+	const config = readSlackConfig();
 	if (!config) return null;
-	const slack = slackClient(config);
+	const slack = createSlackClient(config);
 	if (account.slackUserId) return account.slackUserId;
-	if (!isWorkspaceEmail(account.workspaceEmail, workspaceDomain())) return null;
+	if (!isWorkspaceEmail(account.workspaceEmail, getWorkspaceDomain())) return null;
 	return slack.lookupByEmail(account.workspaceEmail);
 }
 
 export const offboard = internalAction({
 	args: { accountId: v.id("memberAccounts") },
 	handler: async (ctx, { accountId }) => {
-		if (directoriesDisabled()) return;
+		if (isDirectoryDisabled()) return;
 		const account = await loadAccount(ctx, accountId);
 		if (account?.stage !== "offboarding" && account?.stage !== "cancelled") return;
 		const errors: string[] = [];
@@ -253,7 +257,7 @@ export const offboard = internalAction({
 
 		let slackUserId = account.slackUserId;
 		try {
-			if (slackConfig()) slackUserId = (await findSlackUser(account)) ?? undefined;
+			if (readSlackConfig()) slackUserId = (await findSlackUser(account)) ?? undefined;
 		} catch (error) {
 			errors.push(describe(error));
 		}
@@ -270,7 +274,7 @@ export const offboard = internalAction({
 export const linkSlack = internalAction({
 	args: { accountId: v.id("memberAccounts") },
 	handler: async (ctx, { accountId }) => {
-		if (directoriesDisabled()) return;
+		if (isDirectoryDisabled()) return;
 		const account = await loadAccount(ctx, accountId);
 		if (!account || account.slackUserId) return;
 		const slackUserId = await findSlackUser(account).catch(() => null);
@@ -280,7 +284,7 @@ export const linkSlack = internalAction({
 	},
 });
 
-async function optional<T>(load: (() => Promise<T>) | null) {
+async function loadOptional<T>(load: (() => Promise<T>) | null) {
 	if (!load) return null;
 	try {
 		return await load();
@@ -293,16 +297,16 @@ async function optional<T>(load: (() => Promise<T>) | null) {
 export const reconcile = internalAction({
 	args: {},
 	handler: async (ctx) => {
-		if (directoriesDisabled()) return;
-		const google = googleConfig();
-		const slack = slackConfig();
+		if (isDirectoryDisabled()) return;
+		const google = readGoogleConfig();
+		const slack = readSlackConfig();
 		if (!google && !slack) return;
 
 		await ctx.runMutation(internal.iam.internal.ensureAccounts, {});
 		const directory = await ctx.runQuery(internal.iam.internal.directory, {});
 		const [googleUsers, slackMembers] = await Promise.all([
-			optional(google && (() => connectedGoogle(ctx, google).listUsers())),
-			optional(slack && (() => slackClient(slack).listMembers())),
+			loadOptional(google && (() => createTrackedGoogleClient(ctx, google).listUsers())),
+			loadOptional(slack && (() => createSlackClient(slack).listMembers())),
 		]);
 
 		const reserved = new Set([
@@ -333,7 +337,7 @@ export const reconcile = internalAction({
 			...(googleUsers ? (["google_without_member", "member_google_suspended"] as const) : []),
 			...(slackMembers ? (["slack_without_member"] as const) : []),
 		];
-		const { slackLinks, slackDeactivated, slackStillActive } = matchSlack(
+		const { slackLinks, slackDeactivated, activeSlackAccountIds } = matchSlack(
 			directory.slackCandidates,
 			slackMembers,
 		);
@@ -342,7 +346,7 @@ export const reconcile = internalAction({
 			googleLinks,
 			slackLinks,
 			slackDeactivated,
-			slackStillActive,
+			activeSlackAccountIds,
 			checkedKinds,
 		});
 	},
@@ -359,12 +363,12 @@ export function matchGoogle(
 	users: readonly GoogleUser[] | null,
 ) {
 	if (!users) return [];
-	const byId = new Map(users.map((user) => [user.id, user]));
-	const byEmail = new Map(users.map((user) => [user.email, user]));
+	const googleUserById = new Map(users.map((user) => [user.id, user]));
+	const googleUserByEmail = new Map(users.map((user) => [user.email, user]));
 	return candidates.flatMap((candidate) => {
 		const user = candidate.googleUserId
-			? byId.get(candidate.googleUserId)
-			: byEmail.get(candidate.workspaceEmail);
+			? googleUserById.get(candidate.googleUserId)
+			: googleUserByEmail.get(candidate.workspaceEmail);
 		if (!user) return [];
 		if (user.id === candidate.googleUserId && user.email === candidate.workspaceEmail) return [];
 		return [{ accountId: candidate.accountId, googleUserId: user.id, workspaceEmail: user.email }];
@@ -385,14 +389,14 @@ export function matchSlack(
 ) {
 	const slackLinks: { accountId: Id<"memberAccounts">; slackUserId: string }[] = [];
 	const slackDeactivated: Id<"memberAccounts">[] = [];
-	const slackStillActive: Id<"memberAccounts">[] = [];
-	if (!members) return { slackLinks, slackDeactivated, slackStillActive };
-	const byId = new Map(members.map((member) => [member.id, member]));
-	const byEmail = new Map(members.map((member) => [member.email, member]));
+	const activeSlackAccountIds: Id<"memberAccounts">[] = [];
+	if (!members) return { slackLinks, slackDeactivated, activeSlackAccountIds };
+	const slackMemberById = new Map(members.map((member) => [member.id, member]));
+	const slackMemberByEmail = new Map(members.map((member) => [member.email, member]));
 	for (const candidate of candidates) {
 		const member = candidate.slackUserId
-			? byId.get(candidate.slackUserId)
-			: byEmail.get(normalizeEmail(candidate.email));
+			? slackMemberById.get(candidate.slackUserId)
+			: slackMemberByEmail.get(normalizeEmail(candidate.email));
 		if (!member) continue;
 		if (!candidate.slackUserId)
 			slackLinks.push({ accountId: candidate.accountId, slackUserId: member.id });
@@ -401,7 +405,7 @@ export function matchSlack(
 			member.deactivated === (candidate.markedDeactivated ?? false)
 		)
 			continue;
-		(member.deactivated ? slackDeactivated : slackStillActive).push(candidate.accountId);
+		(member.deactivated ? slackDeactivated : activeSlackAccountIds).push(candidate.accountId);
 	}
-	return { slackLinks, slackDeactivated, slackStillActive };
+	return { slackLinks, slackDeactivated, activeSlackAccountIds };
 }

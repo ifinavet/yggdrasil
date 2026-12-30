@@ -2,38 +2,24 @@
 
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
+import type { Id } from "@workspace/backend/convex/dataModel";
 import { JOB_TYPES } from "@workspace/shared/constants";
-import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldSeparator,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { Textarea } from "@workspace/ui/components/textarea";
+import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
+import { SelectField, TextareaField, TextField } from "@workspace/ui/components/form-fields";
 import { useQuery } from "convex/react";
 import { Save, Send, Trash2 } from "lucide-react";
 import { useRef, useTransition } from "react";
 import CompanySelectField from "@/components/common/forms/company-select-field";
 import DateTimePicker from "@/components/common/forms/date-time-picker";
 import FormSubmitActions, {
-	formSubmitOptions,
+	buildFormSubmitOptions,
 	handleFormSubmit,
+	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
 import DescriptionEditor from "@/components/common/forms/markdown-editor/editor";
 import {
+	buildJobListingFormSchema,
 	type JobListingFormValues,
-	jobListingFormSchema,
 } from "@/constants/schemas/job-listing-form-schema";
 import { JobTypeLabel } from "../job-type-label";
 import ContactsSection from "./contacts-section";
@@ -44,13 +30,8 @@ export default function JobListingForm({
 	onTertiarySubmitAction,
 	defaultValues,
 	latestDeadline,
-}: Readonly<{
-	onPrimarySubmitAction: (values: JobListingFormValues) => void | Promise<void>;
-	onSecondarySubmitAction: (values: JobListingFormValues) => void | Promise<void>;
-	onTertiarySubmitAction?: (values: JobListingFormValues) => void | Promise<void>;
-	defaultValues: JobListingFormValues;
-	latestDeadline: Date;
-}>) {
+}: Readonly<{ defaultValues: JobListingFormValues; latestDeadline: Date }> &
+	SubmitCallbacks<JobListingFormValues>) {
 	const settings = useQuery(api.jobListingOrders.settings.current);
 	const jobTypes = [...new Set([...(settings?.jobTypes ?? JOB_TYPES), defaultValues.type])].filter(
 		Boolean,
@@ -62,10 +43,10 @@ export default function JobListingForm({
 		validators: {
 			onSubmit: ({ formApi }) =>
 				formApi.parseValuesWithSchema(
-					jobListingFormSchema(publishing.current ? latestDeadline : undefined),
+					buildJobListingFormSchema(publishing.current ? latestDeadline : undefined),
 				),
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onPrimarySubmitAction,
 			secondary: onSecondarySubmitAction,
 		}),
@@ -74,7 +55,7 @@ export default function JobListingForm({
 	return (
 		<form
 			onSubmit={(event) =>
-				handleFormSubmit(event, () => {
+				void handleFormSubmit(event, () => {
 					publishing.current = true;
 					return form.handleSubmit({ submitAction: "primary" });
 				})
@@ -83,40 +64,20 @@ export default function JobListingForm({
 			<FieldSet>
 				<FieldGroup>
 					<form.Field name="title">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Tittel</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Stillingsannonse med Navet"
-										className="truncate"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>Dette er hva stillingsannonsen skal hete.</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Tittel"
+								description="Dette er hva stillingsannonsen skal hete."
+								placeholder="Stillingsannonse med Navet"
+								className="truncate"
+							/>
+						)}
 					</form.Field>
 				</FieldGroup>
 				<FieldSeparator />
 				<FieldGroup className="flex flex-col gap-4 md:flex-row">
-					<form.Field name="company">
-						{(field) => (
-							<CompanySelectField
-								company={field.state.value}
-								onCompanyChange={(company) => field.handleChange(company)}
-								errors={field.state.meta.errors}
-								isInvalid={field.state.meta.isTouched && !field.state.meta.isValid}
-							/>
-						)}
-					</form.Field>
+					<form.Field name="company">{(field) => <CompanySelectField field={field} />}</form.Field>
 
 					<form.Field name="deadline">
 						{(field) => (
@@ -130,60 +91,31 @@ export default function JobListingForm({
 					</form.Field>
 
 					<form.Field name="type">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Type</FieldLabel>
-									<Select
-										onValueChange={(value) => field.handleChange(value ?? "")}
-										value={field.state.value}
-									>
-										<SelectTrigger>
-											<SelectValue placeholder="Velg type">
-												{field.state.value ? <JobTypeLabel type={field.state.value} /> : null}
-											</SelectValue>
-										</SelectTrigger>
-										<SelectContent>
-											{jobTypes.map((type) => (
-												<SelectItem key={type} textValue={type} value={type}>
-													<JobTypeLabel type={type} />
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>Velg hvilken type annonsen skal være</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<SelectField
+								field={field}
+								label="Type"
+								description="Velg hvilken type annonsen skal være"
+								options={jobTypes}
+								optionLabel={(type) => <JobTypeLabel type={type} />}
+								placeholder="Velg type"
+							/>
+						)}
 					</form.Field>
 				</FieldGroup>
 
 				<FieldSeparator />
 
 				<form.Field name="teaser">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Teaser</FieldLabel>
-								<Textarea
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									className="truncate"
-									placeholder="eks. Har du lyst til å jobbe med Navet?"
-								/>
-								<FieldDescription>Dette er en liten teaser av stillingsannonsen.</FieldDescription>
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextareaField
+							field={field}
+							label="Teaser"
+							description="Dette er en liten teaser av stillingsannonsen."
+							className="truncate"
+							placeholder="eks. Har du lyst til å jobbe med Navet?"
+						/>
+					)}
 				</form.Field>
 
 				<form.Field name="description">
@@ -198,31 +130,31 @@ export default function JobListingForm({
 
 				<FieldSeparator />
 
-				<form.Field name="contacts">{(field) => <ContactsSection field={field} />}</form.Field>
+				<form.Subscribe selector={({ values }) => values.company?.id}>
+					{(companyId) => (
+						<form.Field name="contacts">
+							{(field) => (
+								<ContactsSection
+									companyId={(companyId || undefined) as Id<"companies"> | undefined}
+									field={field}
+								/>
+							)}
+						</form.Field>
+					)}
+				</form.Subscribe>
 
 				<FieldSeparator />
 
 				<form.Field name="applicationUrl">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>Annonselenke</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									placeholder="eks. https://ifinavet.no/ny-intern"
-									className="truncate"
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								<FieldDescription>Lenken til stillingsannonsen.</FieldDescription>
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField
+							field={field}
+							label="Annonselenke"
+							description="Lenken til stillingsannonsen."
+							placeholder="eks. https://ifinavet.no/ny-intern"
+							className="truncate"
+						/>
+					)}
 				</form.Field>
 			</FieldSet>
 
@@ -240,7 +172,7 @@ export default function JobListingForm({
 								return;
 							}
 							publishing.current = submitAction === "primary";
-							return form.handleSubmit({ submitAction });
+							void form.handleSubmit({ submitAction });
 						}}
 						primary={{ label: "Lagre og publiser", icon: <Send /> }}
 						secondary={{ label: "Lagre og avpubliser", icon: <Save /> }}

@@ -3,33 +3,18 @@
 import { render } from "@react-email/render";
 import FeedbackEmail from "@workspace/emails/feedback-email";
 import FeedbackReportEmail from "@workspace/emails/feedback-report-email";
-import {
-	HUGIN_LOCAL_URL,
-	HUGIN_URL,
-	UTM_CAMPAIGN,
-	UTM_MEDIUM,
-	UTM_SOURCE,
-	utmParams,
-} from "@workspace/shared/constants";
-import { formatOsloDate } from "@workspace/shared/time";
+import { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "@workspace/shared/constants";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
-import { isLocalDevelopment } from "../../auth/local";
+import { getHuginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
-import { reportEmailSubject } from "../reports/messages";
+import { buildReportSubject } from "../reports/messages";
 import type { FeedbackEmailContext } from "./emailContext";
 import { deliveryArgs } from "./messages";
 
 type FeedbackRound = Infer<typeof deliveryArgs.round>;
 
-function huginOrigin() {
-	return new URL(isLocalDevelopment() ? HUGIN_LOCAL_URL : HUGIN_URL);
-}
-
-function linkWithTokenOutsideHttpRequests(
-	origin: URL,
-	path: string,
-	query: Record<string, string> = {},
-) {
+function buildTokenLink(origin: string, path: string, query: Record<string, string> = {}) {
 	const token = generateLinkToken();
 	const url = new URL(path, origin);
 	url.search = new URLSearchParams(query).toString();
@@ -37,7 +22,7 @@ function linkWithTokenOutsideHttpRequests(
 	return { token, url: url.toString() };
 }
 
-function feedbackSubjectPrefix(round: FeedbackRound, firstName: string) {
+function formatSubjectPrefix(round: FeedbackRound, firstName: string) {
 	const rounds = deliveryArgs.round.members;
 	const index = rounds.findIndex(({ value }) => value === round);
 	if (index === 0) return "Tilbakemelding";
@@ -48,14 +33,14 @@ function feedbackSubjectPrefix(round: FeedbackRound, firstName: string) {
 		: "Vi mangler tilbakemeldingen din";
 }
 
-export async function feedbackEmailContent(
+export async function buildFeedbackEmail(
 	{ title, firstName, companyName, signature }: FeedbackEmailContext,
 	round: FeedbackRound,
 ) {
-	const { token, url } = linkWithTokenOutsideHttpRequests(
-		huginOrigin(),
+	const { token, url } = buildTokenLink(
+		getHuginOrigin(),
 		"/feedback",
-		utmParams({
+		buildUtmParams({
 			source: UTM_SOURCE.EMAIL,
 			medium: UTM_MEDIUM.EMAIL,
 			campaign: UTM_CAMPAIGN.FEEDBACK_REMINDER,
@@ -66,12 +51,12 @@ export async function feedbackEmailContent(
 	return {
 		token,
 		url,
-		subject: `${feedbackSubjectPrefix(round, firstName)}: ${title}`,
+		subject: `${formatSubjectPrefix(round, firstName)}: ${title}`,
 		html: await render(FeedbackEmail({ firstName, companyName, signature, url, reminder })),
 	};
 }
 
-export async function reportEmailContent({
+export async function buildReportEmail({
 	eventTitle,
 	eventStart,
 	signature,
@@ -80,15 +65,15 @@ export async function reportEmailContent({
 	eventStart: number;
 	signature: FeedbackEmailContext["signature"];
 }>) {
-	const origin = huginOrigin();
-	const { token, url } = linkWithTokenOutsideHttpRequests(origin, "/report");
+	const origin = getHuginOrigin();
+	const { token, url } = buildTokenLink(origin, "/report");
 	return {
 		token,
 		url,
-		subject: reportEmailSubject(eventTitle),
+		subject: buildReportSubject(eventTitle),
 		html: await render(
 			FeedbackReportEmail({
-				eventDate: formatOsloDate(eventStart, "d. MMMM"),
+				eventDate: formatOsloDate(eventStart, DATE_PATTERNS.dayMonth),
 				url,
 				signature,
 			}),

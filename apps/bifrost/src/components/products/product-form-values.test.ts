@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	calculateGrossOre,
+	calculateListingOre,
 	emptyProductFormValues,
-	existingSalesNote,
-	perListingOre,
-	priceWithVatOre,
+	formatSalesNote,
 	toProductFormValues,
 	toProductInput,
 	validateProductForm,
@@ -77,24 +77,24 @@ describe("product form values", () => {
 	});
 
 	it("adds mva to the price", () => {
-		expect(priceWithVatOre({ unitPrice: "30 000", vatRate: "25" })).toBe(3_750_000);
-		expect(priceWithVatOre({ unitPrice: "", vatRate: "25" })).toBeUndefined();
-		expect(priceWithVatOre({ unitPrice: "30 000", vatRate: "x" })).toBeUndefined();
+		expect(calculateGrossOre({ unitPrice: "30 000", vatRate: "25" })).toBe(3_750_000);
+		expect(calculateGrossOre({ unitPrice: "", vatRate: "25" })).toBeUndefined();
+		expect(calculateGrossOre({ unitPrice: "30 000", vatRate: "x" })).toBeUndefined();
 	});
 
 	it("splits a tier price per listing", () => {
-		expect(perListingOre({ quantity: "2", totalPrice: "5 500" })).toBe(275_000);
-		expect(perListingOre({ quantity: "0", totalPrice: "5 500" })).toBeUndefined();
-		expect(perListingOre({ quantity: "", totalPrice: "5 500" })).toBeUndefined();
-		expect(perListingOre({ quantity: "2", totalPrice: "abc" })).toBeUndefined();
+		expect(calculateListingOre({ quantity: "2", totalPrice: "5 500" })).toBe(275_000);
+		expect(calculateListingOre({ quantity: "0", totalPrice: "5 500" })).toBeUndefined();
+		expect(calculateListingOre({ quantity: "", totalPrice: "5 500" })).toBeUndefined();
+		expect(calculateListingOre({ quantity: "2", totalPrice: "abc" })).toBeUndefined();
 	});
 
 	it("explains that earlier sales keep their price", () => {
-		expect(existingSalesNote(0, "høst 2026", "30 000 kr")).toBeNull();
-		expect(existingSalesNote(1, "høst 2026", "30 000 kr")).toBe(
+		expect(formatSalesNote(0, "høst 2026", "30 000 kr")).toBeNull();
+		expect(formatSalesNote(1, "høst 2026", "30 000 kr")).toBe(
 			"En ny pris gjelder bare nye salg: arrangementet som allerede er solgt i høst 2026 beholder 30 000 kr.",
 		);
-		expect(existingSalesNote(5, "høst 2026", "30 000 kr")).toBe(
+		expect(formatSalesNote(5, "høst 2026", "30 000 kr")).toBe(
 			"En ny pris gjelder bare nye salg: de 5 arrangementene som allerede er solgt i høst 2026 beholder 30 000 kr.",
 		);
 	});

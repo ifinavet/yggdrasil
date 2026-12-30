@@ -1,32 +1,33 @@
 import type { OrganizerRole } from "@workspace/shared/constants";
-import { validContactEmail } from "@workspace/shared/events/planning";
+import { isValidContactEmail } from "@workspace/shared/events/planning";
 import { normalizeEmail } from "@workspace/shared/iam";
-import { EVENT_SEMESTERS, eventSemesterOf, osloMonthName } from "@workspace/shared/time";
+import { EVENT_SEMESTERS, formatOsloMonthName, getEventSemester } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalQuery, type QueryCtx, query } from "../_generated/server";
-import { currentUserHasRole, internalRoles, requireRole } from "../auth/accessRights";
-import { eventFeedbackStatus } from "../feedback/eventStatus";
-import { accountForUser } from "../iam/accounts";
+import {
+	adminRoles,
+	hasCurrentUserRole,
+	hasUserRole,
+	internalRoles,
+	requireRole,
+} from "../auth/accessRights";
+import { loadEventFeedbackStatus } from "../feedback/eventStatus";
+import { internalQuery, type QueryCtx, query } from "../functions";
+import { findUserAccount } from "../iam/accounts";
+import { getPlanRights } from "../semesterPlanning/access";
 import {
 	countRegistrationsWithStatus,
-	eventsInSemester,
 	getEventByIdentifier,
-	leadingRole,
+	getLeadingRole,
+	loadSemesterEvents,
+	pickPublicEventFields,
 } from "./helper";
 
 export const eventSemesterValidator = v.union(
 	...EVENT_SEMESTERS.map((semester) => v.literal(semester)),
 );
 
-/**
- * Fetches the next published events from the current week onward.
- *
- * @param {number} n - The maximum number of events to return.
- *
- * @returns {Array<Doc<"events"> & { organizers: Awaited<ReturnType<typeof getOrganizers>> }>} - The upcoming events with organizer details.
- */
 export const getLatest = query({
 	args: {
 		n: v.number(),
@@ -47,7 +48,10 @@ export const getLatest = query({
 			events.map(async (event) => {
 				const organizers = await getOrganizers(ctx, event._id);
 
-				return { ...event, organizers };
+				return {
+					...pickPublicEventFields(event),
+					organizers: organizers.map(pickPublicOrganizerFields),
+				};
 			}),
 		);
 
@@ -55,13 +59,6 @@ export const getLatest = query({
 	},
 });
 
-/**
- * Fetches the next published upcoming events.
- *
- * @param {number} n - The maximum number of events to return.
- *
- * @returns {Array<Doc<"events"> & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null }>} - The upcoming published events with hosting company names and logo urls.
- */
 export const getUpcoming = query({
 	args: {
 		n: v.number(),
@@ -74,17 +71,17 @@ export const getUpcoming = query({
 			.order("asc")
 			.take(n);
 
-		return withHostingCompanyLogo(ctx, events);
+		return attachHostingCompany(ctx, events);
 	},
 });
 
-async function withHostingCompanyLogo<T extends Doc<"events">>(ctx: QueryCtx, events: T[]) {
-	const companyOf = companyLoader(ctx);
+async function attachHostingCompany(ctx: QueryCtx, events: Doc<"events">[]) {
+	const loadCompany = createCompanyLoader(ctx);
 	return Promise.all(
 		events.map(async (event) => {
-			const company = await companyOf(event.hostingCompany);
+			const company = await loadCompany(event.hostingCompany);
 			return {
-				...event,
+				...pickPublicEventFields(event),
 				hostingCompanyName: company.name,
 				hostingCompanyLogoUrl: company.logoUrl,
 			};
@@ -92,15 +89,6 @@ async function withHostingCompanyLogo<T extends Doc<"events">>(ctx: QueryCtx, ev
 	);
 }
 
-/**
- * Fetches all events for a given semester and year.
- *
- * @param {EventSemester} semester - The semester, "vår" or "høst".
- * @param {number} year - The year to fetch events for.
- * @param {string | undefined} status - An unused optional status parameter.
- *
- * @returns {Array<Doc<"events"> & { hostingCompanyName: string }>} - All events in the semester with hosting company names.
- */
 export const getAllEvents = internalQuery({
 	args: {
 		semester: eventSemesterValidator,
@@ -108,7 +96,7 @@ export const getAllEvents = internalQuery({
 		status: v.optional(v.string()),
 	},
 	handler: async (ctx, { semester, year }) => {
-		const events = await eventsInSemester(ctx, semester, year);
+		const events = await loadSemesterEvents(ctx, semester, year);
 
 		const eventsWithCompany = await Promise.all(
 			events.map(async (event) => {
@@ -121,16 +109,6 @@ export const getAllEvents = internalQuery({
 	},
 });
 
-/**
- * Fetches every event in a semester with what the internal overview needs.
- *
- * @param {EventSemester} semester - The semester, "vår" or "høst".
- * @param {number} year - The year to fetch events for.
- *
- * @throws - An error if the caller does not have an internal role.
- *
- * @returns - The semester's events sorted by start, with company, organizers, registration counts and feedback status.
- */
 export const getAll = query({
 	args: {
 		semester: eventSemesterValidator,
@@ -138,24 +116,24 @@ export const getAll = query({
 	},
 	handler: async (ctx, { semester, year }) => {
 		const user = await requireRole(ctx, internalRoles);
-		const events = await eventsInSemester(ctx, semester, year);
+		const events = await loadSemesterEvents(ctx, semester, year);
 
-		const companyOf = companyLoader(ctx);
+		const loadCompany = createCompanyLoader(ctx);
 
 		return await Promise.all(
 			events.map(async (event) => {
 				const organizers = await getOrganizers(ctx, event._id);
-				const myRole = leadingRole(
+				const viewerRole = getLeadingRole(
 					organizers
 						.filter((organizer) => organizer.userId === user._id)
 						.map((organizer) => organizer.role),
 				);
 				const [company, registered, pending, waitlist, feedbackStatus] = await Promise.all([
-					companyOf(event.hostingCompany),
+					loadCompany(event.hostingCompany),
 					countRegistrationsWithStatus(ctx, event._id, "registered"),
 					countRegistrationsWithStatus(ctx, event._id, "pending"),
 					countRegistrationsWithStatus(ctx, event._id, "waitlist"),
-					eventFeedbackStatus(ctx, event._id),
+					loadEventFeedbackStatus(ctx, event._id),
 				]);
 
 				return {
@@ -165,6 +143,7 @@ export const getAll = query({
 					eventStart: event.eventStart,
 					registrationOpens: event.registrationOpens,
 					registrationPhase: event.registrationPhase,
+					location: event.location,
 					participationLimit: event.participationLimit,
 					externalEvent: event.externalEvent,
 					published: event.published,
@@ -172,7 +151,8 @@ export const getAll = query({
 					companyLogoUrl: company.logoUrl,
 					leadName:
 						organizers.find((organizer) => organizer.role === "hovedansvarlig")?.name ?? null,
-					myRole,
+					viewerRole,
+					myRole: viewerRole,
 					registeredCount: registered + pending,
 					waitlistCount: waitlist,
 					feedbackStatus,
@@ -182,36 +162,29 @@ export const getAll = query({
 	},
 });
 
-export async function companyWithLogo(ctx: QueryCtx, companyId: Id<"companies">) {
+export async function loadCompanyWithLogo(ctx: QueryCtx, companyId: Id<"companies">) {
 	const company = await ctx.db.get(companyId);
 	if (!company) return { name: "Ukjent", logoUrl: null };
 	const logo = await ctx.db.get(company.logo);
 	return { name: company.name, logoUrl: logo ? await ctx.storage.getUrl(logo.image) : null };
 }
 
-export function companyLoader(ctx: QueryCtx) {
-	const companies = new Map<Id<"companies">, ReturnType<typeof companyWithLogo>>();
+export function createCompanyLoader(ctx: QueryCtx) {
+	const companies = new Map<Id<"companies">, ReturnType<typeof loadCompanyWithLogo>>();
 	return (companyId: Id<"companies">) => {
-		const loaded = companies.get(companyId) ?? companyWithLogo(ctx, companyId);
+		const loaded = companies.get(companyId) ?? loadCompanyWithLogo(ctx, companyId);
 		companies.set(companyId, loaded);
 		return loaded;
 	};
 }
 
-/**
- * Fetches the current semester's published events grouped by month.
- *
- * @param {boolean} isExternal - Whether to only include events with an external URL.
- *
- * @returns {Record<string, Array<Doc<"events"> & { hostingCompanyName: string, hostingCompanyLogoUrl: string | null, participationCount: number }>>} - Current semester events grouped by month name.
- */
 export const getCurrentSemester = query({
 	args: {
 		isExternal: v.boolean(),
 	},
 	handler: async (ctx, { isExternal }) => {
 		const events: Array<Doc<"events"> & { hostingCompanyName: string }> = (
-			await ctx.runQuery(internal.events.queries.getAllEvents, eventSemesterOf(Date.now()))
+			await ctx.runQuery(internal.events.queries.getAllEvents, getEventSemester(Date.now()))
 		).filter((q) => q.published === true);
 
 		const filteredEvents = events.filter((event) => {
@@ -220,7 +193,7 @@ export const getCurrentSemester = query({
 		});
 
 		const [eventsWithLogo, participationCounts] = await Promise.all([
-			withHostingCompanyLogo(ctx, filteredEvents),
+			attachHostingCompany(ctx, filteredEvents),
 			Promise.all(
 				filteredEvents.map(async (event) => {
 					const registrations = await ctx.db
@@ -244,11 +217,9 @@ export const getCurrentSemester = query({
 		const eventsByMonth: Record<string, typeof eventsWithParticipationCount> = {};
 
 		eventsWithParticipationCount.forEach((event) => {
-			const monthName = osloMonthName(event.eventStart);
+			const monthName = formatOsloMonthName(event.eventStart);
 
-			if (!eventsByMonth[monthName]) {
-				eventsByMonth[monthName] = [];
-			}
+			eventsByMonth[monthName] ??= [];
 			eventsByMonth[monthName].push(event);
 		});
 
@@ -256,14 +227,6 @@ export const getCurrentSemester = query({
 	},
 });
 
-/**
- * Fetches an event by id or slug with hosting company and organizer data.
- *
- * @param {string} identifier - Either the event id or event slug.
- *
- * @throws - An error if the event or hosting company cannot be resolved.
- * @returns {Doc<"events"> & { hostingCompanyName: string, hostingCompanyDescription: string, hostingCompanyLogoUrl: string | null, organizers: Awaited<ReturnType<typeof getOrganizers>> }} - The resolved event payload.
- */
 export const getEvent = query({
 	args: {
 		identifier: v.string(),
@@ -271,38 +234,59 @@ export const getEvent = query({
 	handler: async (ctx, { identifier }) => {
 		const event = await getEventByIdentifier(ctx, identifier);
 
-		if (!event.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		const mayViewInternalFields = await hasCurrentUserRole(ctx, internalRoles);
+		if (!event.published && !mayViewInternalFields) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
 		const company = await ctx.db.get(event.hostingCompany);
-		if (!company) throw new ConvexError("Fant ikke bedriften som er vert for arrangementet.");
-
 		const [organizers, foodItem, logo] = await Promise.all([
 			getOrganizers(ctx, event._id),
 			event.foodItem ? ctx.db.get(event.foodItem) : null,
-			ctx.db.get(company.logo),
+			company ? ctx.db.get(company.logo) : null,
 		]);
 
+		const visibleEvent: Omit<Doc<"events">, "semesterId"> = mayViewInternalFields
+			? event
+			: pickPublicEventFields(event);
+
 		return {
-			...event,
+			...visibleEvent,
 			foodName: foodItem?.name ?? null,
-			hostingCompanyName: company.name,
-			hostingCompanyDescription: company.description,
+			hostingCompanyName: company?.name ?? "Ukjent",
+			hostingCompanyDescription: company?.description ?? "",
 			hostingCompanyLogoUrl: logo ? await ctx.storage.getUrl(logo.image) : null,
-			organizers,
+			organizers: organizers.map(pickPublicOrganizerFields),
 		};
 	},
 });
 
-/**
- * Resolves organizer records for an event into display data.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Id<"events">} eventId - The event id to fetch organizers for.
- *
- * @returns {Promise<Array<{ id: Id<"eventOrganizers">, name: string, role: OrganizerRole, userId: Id<"users">, imageUrl: string, email: string }>>} - Organizer display data for the event.
- */
+export const getLinks = query({
+	args: { identifier: v.string() },
+	returns: v.object({
+		companyId: v.optional(v.id("companies")),
+		applicationId: v.optional(v.id("companyApplications")),
+	}),
+	handler: async (ctx, { identifier }) => {
+		const user = await requireRole(ctx, internalRoles);
+		const event = await getEventByIdentifier(ctx, identifier);
+		const [isAdmin, { canPlan }] = await Promise.all([
+			hasUserRole(ctx, user._id, adminRoles),
+			getPlanRights(ctx, user._id),
+		]);
+		const [company, application] = await Promise.all([
+			isAdmin ? ctx.db.get(event.hostingCompany) : null,
+			canPlan
+				? ctx.db
+						.query("companyApplications")
+						.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+						.first()
+				: null,
+		]);
+		return { companyId: company?._id, applicationId: application?._id };
+	},
+});
+
 export async function getOrganizers(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await ctx.db
 		.query("eventOrganizers")
@@ -346,6 +330,12 @@ export async function getOrganizers(ctx: QueryCtx, eventId: Id<"events">) {
 	return organizersWithName;
 }
 
+type Organizer = Awaited<ReturnType<typeof getOrganizers>>[number];
+
+function pickPublicOrganizerFields({ id, name, role, userId, imageUrl, email }: Organizer) {
+	return { id, name, role, userId, imageUrl, email };
+}
+
 export async function getOrganizerEmails(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
@@ -356,32 +346,27 @@ export async function getOrganizerEmails(
 		organizers
 			.filter((organizer) => organizer.email)
 			.map(async (organizer) => {
-				const account = await accountForUser(ctx, organizer.userId, organizer.email);
+				const account = await findUserAccount(ctx, organizer.userId, organizer.email);
 				return account?.stage === "active" ? account.workspaceEmail : organizer.email;
 			}),
 	);
 	const excluded = new Set([except].flat().map((address) => normalizeEmail(address)));
 	return [...new Set(addresses)].filter(
-		(address) => validContactEmail(address) && !excluded.has(normalizeEmail(address)),
+		(address) => isValidContactEmail(address) && !excluded.has(normalizeEmail(address)),
 	);
 }
 
-/**
- * Fetches all semester options covered by the stored events.
- *
- * @returns {Array<{ year: number, semester: EventSemester }>} - The available semesters.
- */
 export const getPossibleSemesters = query({
 	handler: async (ctx) => {
 		const firstEvent = await ctx.db.query("events").withIndex("by_eventStart").order("asc").first();
 		const lastEvent = await ctx.db.query("events").withIndex("by_eventStart").order("desc").first();
 
 		if (!firstEvent || !lastEvent) {
-			return [eventSemesterOf(Date.now())];
+			return [getEventSemester(Date.now())];
 		}
 
-		const firstYear = eventSemesterOf(firstEvent.eventStart).year;
-		const lastYear = eventSemesterOf(lastEvent.eventStart).year;
+		const firstYear = getEventSemester(firstEvent.eventStart).year;
+		const lastYear = getEventSemester(lastEvent.eventStart).year;
 
 		const possibleSemesters = [];
 		for (let year = firstYear; year <= lastYear; year++) {
@@ -392,13 +377,6 @@ export const getPossibleSemesters = query({
 	},
 });
 
-/**
- * Fetches organizers for an event by id.
- *
- * @param {Id<"events">} id - The id of the event to inspect.
- *
- * @returns {Array<Doc<"eventOrganizers"> & { name: string }>} - The organizers with resolved names.
- */
 export const getOrganizersByEventId = query({
 	args: {
 		id: v.id("events"),
@@ -409,7 +387,7 @@ export const getOrganizersByEventId = query({
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 
-		if (!event.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		if (!event.published && !(await hasCurrentUserRole(ctx, internalRoles))) {
 			throw new ConvexError("Arrangementet ble ikke funnet.");
 		}
 

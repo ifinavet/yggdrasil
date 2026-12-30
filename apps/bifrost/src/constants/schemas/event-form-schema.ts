@@ -1,8 +1,8 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { OrganizerRole } from "@workspace/shared/constants";
-import z from "zod/v4";
+import z from "zod";
 
-export const formSchema = z.object({
+const formSchema = z.object({
 	title: z.string("").min(1, "Tittel er påkrevd"),
 	teaser: z
 		.string()
@@ -36,7 +36,7 @@ export const formSchema = z.object({
 	productId: z.string().optional(),
 });
 
-export function eventFormSchema(productRequired: boolean) {
+export function buildEventFormSchema(productRequired: boolean) {
 	return formSchema.refine((values) => !productRequired || Boolean(values.productId), {
 		message: "Velg et produkt",
 		path: ["productId"],

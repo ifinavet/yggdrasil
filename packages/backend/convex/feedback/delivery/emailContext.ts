@@ -1,20 +1,15 @@
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { QueryCtx } from "../../_generated/server";
-import { FEEDBACK_REPLY_TO } from "./messages";
+import { findLeadOrganizer } from "../../events/helper";
+import type { QueryCtx } from "../../functions";
+import { FEEDBACK_REPLY_TO } from "./queue";
 
-export async function feedbackSignature(ctx: QueryCtx, eventId: Id<"events">) {
-	const organizers = await ctx.db
-		.query("eventOrganizers")
-		.withIndex("by_eventId", (index) => index.eq("eventId", eventId))
-		.take(20);
-	const lead = organizers.find(({ role }) => role === "hovedansvarlig");
-	const user = lead && (await ctx.db.get(lead.userId));
-	if (user && !user.deleted)
-		return { name: `${user.firstName} ${user.lastName}`, email: user.email };
+export async function loadFeedbackSignature(ctx: QueryCtx, eventId: Id<"events">) {
+	const user = await findLeadOrganizer(ctx, eventId);
+	if (user) return { name: `${user.firstName} ${user.lastName}`, email: user.email };
 	return { name: "Navet", email: FEEDBACK_REPLY_TO };
 }
 
-export async function feedbackEmailContext(
+export async function loadFeedbackEmailContext(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	recipient: Doc<"users">,
@@ -25,8 +20,10 @@ export async function feedbackEmailContext(
 		title: event.title,
 		firstName: recipient.firstName.trim(),
 		companyName: company.name,
-		signature: await feedbackSignature(ctx, event._id),
+		signature: await loadFeedbackSignature(ctx, event._id),
 	};
 }
 
-export type FeedbackEmailContext = NonNullable<Awaited<ReturnType<typeof feedbackEmailContext>>>;
+export type FeedbackEmailContext = NonNullable<
+	Awaited<ReturnType<typeof loadFeedbackEmailContext>>
+>;

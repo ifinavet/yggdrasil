@@ -8,7 +8,7 @@ import * as React from "react";
 const tabsListVariants = cva("flex w-fit items-center text-muted-foreground", {
 	variants: {
 		variant: {
-			pill: "inline-flex h-9 justify-center rounded-lg bg-muted p-[3px]",
+			pill: "inline-flex h-9 justify-center max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap rounded-lg bg-muted p-[3px]",
 			underline: "items-end gap-1 border-b",
 		},
 	},
@@ -16,11 +16,11 @@ const tabsListVariants = cva("flex w-fit items-center text-muted-foreground", {
 });
 
 const tabsTriggerVariants = cva(
-	"inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium text-sm transition-[color,box-shadow] focus-visible:outline-1 focus-visible:outline-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+	"inline-flex max-sm:min-h-11 items-center justify-center gap-1.5 whitespace-nowrap font-medium text-sm transition-[color,box-shadow] focus-visible:outline-1 focus-visible:outline-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 	{
 		variants: {
 			variant: {
-				pill: "h-[calc(100%-1px)] flex-1 rounded-md border border-transparent px-2 py-1 text-foreground focus-visible:border-ring data-[state=active]:bg-background data-[state=active]:shadow-sm dark:text-muted-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
+				pill: "h-[calc(100%-1px)] max-sm:h-auto flex-1 rounded-md border border-transparent px-2 py-1 text-foreground focus-visible:border-ring data-[state=active]:bg-background data-[state=active]:shadow-sm dark:text-muted-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
 				underline:
 					"-mb-px border-transparent border-b-2 px-4 py-2.5 hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground",
 			},

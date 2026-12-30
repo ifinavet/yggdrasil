@@ -1,128 +1,84 @@
 "use client";
 
-import { api } from "@workspace/backend/convex/api";
-import type { Id } from "@workspace/backend/convex/dataModel";
-import type { ACCESS_RIGHTS } from "@workspace/shared/constants";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import { SearchField } from "@workspace/ui/components/search-field";
-import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
-import { Plus } from "lucide-react";
-import { usePostHog } from "posthog-js/react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { DataTable } from "@/components/common/tables/table";
-import { GuideHint } from "../guide";
-import { AccessList } from "./access/access-list";
-import type { OnboardingPrefill } from "./access/access-status";
-import { createColumns } from "./columns";
-import { InternalDetails } from "./internal-details";
-import { filterMembers } from "./member-search";
-import { OnboardMemberDialog } from "./onboard-member/onboard-member-dialog";
+import { copyText } from "@workspace/ui/lib/copy-text";
+import { Copy } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import type { Viewer } from "./member-details";
+import { MemberList } from "./member-list";
+import { filterMembers } from "./members";
+import { buildMembersTable } from "./members-table";
+import { type PreloadedMembers, useMembers } from "./use-members";
+
+const MEMBER: Viewer = { isAdmin: false, isSuperAdmin: false };
 
 export default function Internals({
-	preloadedInternals,
-	preloadedAccess,
+	preloadedMembers,
+	viewer = MEMBER,
+	action,
+	notices,
+	entry,
+	footer,
 }: Readonly<{
-	preloadedInternals: Preloaded<typeof api.users.organization.queries.getAllInternals>;
-	preloadedAccess: Preloaded<typeof api.iam.queries.overview>;
+	preloadedMembers: PreloadedMembers;
+	viewer?: Viewer;
+	action?: ReactNode;
+	notices?: ReactNode;
+	entry?: ReactNode;
+	footer?: ReactNode;
 }>) {
-	const internals = usePreloadedQuery(preloadedInternals);
-	const access = usePreloadedQuery(preloadedAccess);
+	const members = useMembers(preloadedMembers);
 	const [search, setSearch] = useState("");
-	const [onboarding, setOnboarding] = useState<{ prefill: OnboardingPrefill | null }>();
+	const [openId, setOpenId] = useState<string>();
 
-	const postHog = usePostHog();
+	const matches = new Set(filterMembers(members, search));
+	const visibleMembers = members.filter((member) => matches.has(member) || member._id === openId);
 
-	const deleteInternal = useMutation(api.users.organization.mutations.removeInternal);
-	const deleteInternalAction = (internalsId: Id<"internals">) =>
-		deleteInternal({ id: internalsId })
-			.then(() => {
-				toast("Personen er fjernet", {
-					description: "Google-kontoen suspenderes. Husk å deaktivere Slack-kontoen.",
-				});
-
-				postHog.capture("delete-internal-member", {
-					internalId: internalsId,
-				});
-			})
-			.catch((error) => {
-				toast.error("Kunne ikke fjerne personen", {
-					description: "Denne hendelsen er logget. Skulle den vedvare ta kontakt med webansvarlig",
-				});
-				postHog.capture("delete-internal-member-error", {
-					error: error,
-					internalId: internalsId,
-				});
-			});
-
-	const updateGroup = useMutation(api.users.organization.mutations.updateInternal);
-	const updateGroupAction = (internalsId: Id<"internals">, group: string) =>
-		updateGroup({ id: internalsId, group }).catch((error) => {
-			toast.error("Kunne ikke oppdatere intern medlem", {
-				description: "Denne hendelsen er logget. Skulle den vedvare ta kontakt med webansvarlig",
-			});
-
-			postHog.capture("update-internal-member-error", {
-				error: error,
-				internalId: internalsId,
-				group: group,
-			});
-		});
-
-	const upsertRole = useMutation(api.auth.accessRights.upsertAccessRights);
-	const upsertRoleAction = (userId: Id<"users">, role: (typeof ACCESS_RIGHTS)[number]) =>
-		upsertRole({
-			userId,
-			role,
-		});
-
-	const columns = createColumns(deleteInternalAction, updateGroupAction, upsertRoleAction);
-
-	const data = internals.map((internal) => ({
-		userId: internal.userId,
-		internalId: internal._id,
-		fullName: internal.fullName,
-		email: internal.email,
-		group: internal.group,
-		role: internal.role as (typeof ACCESS_RIGHTS)[number],
-		connections: internal.connections,
-	}));
+	const copyLabel = `Kopier ${visibleMembers.length} som tabell`;
 
 	return (
-		<div className="grid gap-4">
-			<GuideHint step="add">
-				<Button className="w-fit justify-self-end" onClick={() => setOnboarding({ prefill: null })}>
-					<Plus aria-hidden />
-					Legg til medlem
-				</Button>
-			</GuideHint>
-			<AccessList overview={access} onAdd={(prefill) => setOnboarding({ prefill })} />
-			<SearchField
-				value={search}
-				onChange={setSearch}
-				placeholder="Navn, Navet-e-post eller UiO-e-post"
-				className="sm:w-96"
-			/>
-			<DataTable
-				columns={columns}
-				data={filterMembers(data, search)}
-				empty_message={search.trim() ? "Fant ingen medlemmer som passer søket." : undefined}
-				className="overflow-clip rounded-lg"
-				renderExpanded={(row) => (
-					<InternalDetails
-						internalId={row.original.internalId}
-						connections={row.original.connections}
+		<div id="interne" className="ph-no-capture flex scroll-m-20 flex-col gap-4">
+			<div className="flex flex-wrap items-center justify-between gap-3 max-sm:contents">
+				<div className="flex items-center gap-1 max-sm:w-full">
+					<SearchField
+						value={search}
+						onChange={(next) => {
+							setSearch(next);
+							setOpenId(undefined);
+						}}
+						placeholder="Søk etter navn eller gruppe"
+						className="max-sm:flex-1 sm:w-96 max-sm:[&_kbd]:hidden"
 					/>
+					<ActionButton
+						hint={copyLabel}
+						aria-label={copyLabel}
+						variant="ghost"
+						size="icon"
+						className="text-muted-foreground"
+						disabled={visibleMembers.length === 0}
+						onClick={() => copyText(buildMembersTable(visibleMembers), "Tabellen er kopiert")}
+					>
+						<Copy aria-hidden />
+					</ActionButton>
+				</div>
+				{action && <div className="max-sm:order-1 max-sm:grid">{action}</div>}
+			</div>
+			{!search.trim() && notices}
+			<div className="grid grid-cols-1 gap-5 max-sm:order-2">
+				{entry}
+				<MemberList
+					members={visibleMembers}
+					viewer={viewer}
+					openId={openId}
+					onOpenChange={setOpenId}
+				/>
+				{visibleMembers.length === 0 && (
+					<EmptyState>Fant ingen medlemmer som passer søket.</EmptyState>
 				)}
-			/>
-			<OnboardMemberDialog
-				open={onboarding !== undefined}
-				onOpenChange={(open) => {
-					if (!open) setOnboarding(undefined);
-				}}
-				prefill={onboarding?.prefill ?? null}
-				domain={access.domain}
-			/>
+				{footer}
+			</div>
 		</div>
 	);
 }

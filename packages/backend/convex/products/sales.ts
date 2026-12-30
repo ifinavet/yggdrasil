@@ -1,13 +1,13 @@
 import { isEventProduct, type ProductCategory } from "@workspace/shared/products";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../functions";
 import { MAX_PRODUCTS } from "./helpers";
 import type { ProductSnapshot } from "./schema";
 
 type SoldProduct = { product?: ProductSnapshot; productGuessed?: boolean };
 
-export function snapshotOf(product: Doc<"products">): ProductSnapshot {
+export function toProductSnapshot(product: Doc<"products">): ProductSnapshot {
 	return {
 		productId: product._id,
 		name: product.name,
@@ -16,7 +16,7 @@ export function snapshotOf(product: Doc<"products">): ProductSnapshot {
 	};
 }
 
-export async function eventProductFields(
+export async function resolveEventProduct(
 	ctx: MutationCtx,
 	productId: Id<"products"> | undefined,
 	current: SoldProduct = {},
@@ -30,10 +30,10 @@ export async function eventProductFields(
 	if (!product?.active || !isEventProduct(product)) {
 		throw new ConvexError("Velg et aktivt produkt for arrangementer.");
 	}
-	return { product: snapshotOf(product), productGuessed: undefined };
+	return { product: toProductSnapshot(product), productGuessed: undefined };
 }
 
-export async function activeProductIn(ctx: MutationCtx, category: ProductCategory) {
+export async function findActiveProduct(ctx: MutationCtx, category: ProductCategory) {
 	const candidates = await ctx.db
 		.query("products")
 		.withIndex("by_category", (q) => q.eq("category", category))
@@ -41,7 +41,7 @@ export async function activeProductIn(ctx: MutationCtx, category: ProductCategor
 	return candidates.find((product) => product.active) ?? null;
 }
 
-export async function jobListingProductFields(ctx: MutationCtx): Promise<SoldProduct> {
-	const product = await activeProductIn(ctx, "job_listing");
-	return product ? { product: snapshotOf(product) } : {};
+export async function resolveJobListingProduct(ctx: MutationCtx): Promise<SoldProduct> {
+	const product = await findActiveProduct(ctx, "job_listing");
+	return product ? { product: toProductSnapshot(product) } : {};
 }

@@ -1,10 +1,11 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { Checkbox } from "@workspace/ui/components/checkbox";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { fieldErrorText, isFieldInvalid, QuestionBlock, questionIds } from "./question-block";
+import { buildQuestionIds, formatFieldError, QuestionBlock } from "./question-block";
 
 const ROW_CLASS =
 	"relative flex cursor-pointer items-center gap-3 rounded-xl border px-[14px] py-[13px] transition-[background-color,border-color] duration-150";
@@ -31,7 +32,7 @@ export function MultipleOptionsCard({
 	const [otherChecked, setOtherChecked] = useState(otherValue !== undefined);
 	const [otherText, setOtherText] = useState(otherValue ?? "");
 
-	const { promptId, errorId } = questionIds(field.name);
+	const { promptId, errorId } = buildQuestionIds(field.name);
 
 	const otherIndex = values.findIndex((value) => !options.includes(value));
 
@@ -45,8 +46,6 @@ export function MultipleOptionsCard({
 		if (index > -1) field.removeValue(index);
 	};
 
-	// Only carry a value once the field has content, so an unanswered "Annet"
-	// can never satisfy the required "pick at least one" rule.
 	const changeOtherText = (text: string) => {
 		setOtherText(text);
 
@@ -64,7 +63,7 @@ export function MultipleOptionsCard({
 		field.removeValue(otherIndex);
 	};
 
-	const toggleOther = (checked: boolean) => {
+	const toggleOtherAnswer = (checked: boolean) => {
 		setOtherChecked(checked);
 
 		if (checked) {
@@ -82,7 +81,7 @@ export function MultipleOptionsCard({
 			number={number}
 			label={label}
 			invalid={invalid}
-			error={fieldErrorText(field)}
+			error={formatFieldError(field)}
 		>
 			<fieldset
 				aria-labelledby={promptId}
@@ -100,7 +99,7 @@ export function MultipleOptionsCard({
 							className={cn(
 								ROW_CLASS,
 								checked
-									? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))]"
+									? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))] dark:bg-accent"
 									: "border-input bg-card",
 							)}
 						>
@@ -120,9 +119,7 @@ export function MultipleOptionsCard({
 							>
 								<Check className="size-3.5" strokeWidth={3.2} />
 							</span>
-							<span className={cn("text-[15px] leading-[1.3]", checked && "font-semibold")}>
-								{option}
-							</span>
+							<span className={cn("text-base", checked && "font-semibold")}>{option}</span>
 						</label>
 					);
 				})}
@@ -133,14 +130,14 @@ export function MultipleOptionsCard({
 						className={cn(
 							ROW_CLASS,
 							otherChecked
-								? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))]"
+								? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))] dark:bg-accent"
 								: "border-input bg-card",
 						)}
 					>
 						<Checkbox
 							id={`${field.name}_other`}
 							checked={otherChecked}
-							onCheckedChange={(next) => toggleOther(next === true)}
+							onCheckedChange={(next) => toggleOtherAnswer(next === true)}
 							className="peer sr-only"
 						/>
 						<span
@@ -153,9 +150,7 @@ export function MultipleOptionsCard({
 						>
 							<Check className="size-3.5" strokeWidth={3.2} />
 						</span>
-						<span className={cn("text-[15px] leading-[1.3]", otherChecked && "font-semibold")}>
-							Annet
-						</span>
+						<span className={cn("text-base", otherChecked && "font-semibold")}>Annet</span>
 					</label>
 				)}
 				{allowOther && otherChecked && (
@@ -166,7 +161,7 @@ export function MultipleOptionsCard({
 							placeholder="Hva da?"
 							aria-label={`Annet: ${label}`}
 							onChange={(event) => changeOtherText(event.target.value)}
-							className="block min-h-[56px] w-full resize-none rounded-xl border-input bg-card px-[14px] py-[13px] text-[15px] leading-[1.45] transition-[border-color,box-shadow] contain-inline-size placeholder:text-[color-mix(in_oklab,var(--muted-foreground)_78%,var(--card))] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none"
+							className="block min-h-[56px] w-full resize-none rounded-xl border-input bg-card px-[14px] py-[13px] text-base transition-[border-color,box-shadow] contain-inline-size placeholder:text-[color-mix(in_oklab,var(--muted-foreground)_78%,var(--card))] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none"
 						/>
 					</div>
 				)}

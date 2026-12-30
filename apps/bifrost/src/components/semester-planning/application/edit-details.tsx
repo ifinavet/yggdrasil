@@ -3,18 +3,17 @@
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
-import { applicationFormSchema } from "@workspace/shared/semester/application";
+import { matchRowProduct } from "@workspace/shared/products";
+import { applicationEditSchema } from "@workspace/shared/semester/application";
 import {
-	APPLICATION_EVENT_TYPES,
 	APPLICATION_VENUES,
 	ESCAPE_ANSWERS,
 	ESCAPE_LABELS,
-	EVENT_TYPE_LABELS,
 	FOOD_PURCHASER_LABELS,
 	FOOD_PURCHASERS,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -23,30 +22,27 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
-import { Field, FieldLabel } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import { SearchSelect } from "@workspace/ui/components/search-select";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { Switch } from "@workspace/ui/components/switch";
-import { Textarea } from "@workspace/ui/components/textarea";
+	LabeledField,
+	SelectField,
+	SwitchField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
+import { OptionSelect } from "@workspace/ui/components/option-select";
+import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 import { Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import type { Application } from "./model";
+import { useEventProducts } from "@/components/products/product-name";
+import type { Application, ApplicationDetails } from "./model";
 
 type Details = FunctionArgs<
 	typeof api.semesterPlanning.applications.mutations.updateDetails
 >["details"];
 
-/** «Rediger» on a card, and the dialog that saves the changed details of the application. */
 function EditDialog({
 	title,
 	application,
@@ -57,7 +53,6 @@ function EditDialog({
 	title: string;
 	application: Application;
 	toDetails: () => Details;
-	/** Puts the saved values back in the form, so a cancelled edit is gone the next time. */
 	reset: () => void;
 	children: ReactNode;
 }>) {
@@ -65,12 +60,18 @@ function EditDialog({
 	const [open, setOpen] = useState(false);
 	const [error, setError] = useState<string>();
 	const [pending, setPending] = useState(false);
+	const products = useEventProducts();
 
 	const save = async () => {
 		setError(undefined);
 		const details = toDetails();
-		// The same rules as the Hugin form and the backend, on the application as it will be saved.
-		const checked = applicationFormSchema.safeParse({ ...application, ...details, consent: true });
+		const checked = applicationEditSchema.safeParse({
+			...application,
+			...details,
+			billing: details.billing,
+			productId: details.productId ?? matchRowProduct(products, application)?._id,
+			consent: true,
+		});
 		if (!checked.success) return setError(checked.error.issues[0]?.message);
 		setPending(true);
 		try {
@@ -78,7 +79,7 @@ function EditDialog({
 			toast.success("Søknaden er lagret.");
 			setOpen(false);
 		} catch (cause) {
-			setError(convexErrorMessage(cause, "Kunne ikke lagre søknaden."));
+			setError(getConvexErrorMessage(cause, "Kunne ikke lagre søknaden."));
 		} finally {
 			setPending(false);
 		}
@@ -115,7 +116,7 @@ function EditDialog({
 					}}
 				>
 					{children}
-					{error && <p className="text-destructive text-sm">{error}</p>}
+					{error && <p className="text-sm text-destructive">{error}</p>}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={() => setOpen(false)}>
 							Avbryt
@@ -130,71 +131,10 @@ function EditDialog({
 	);
 }
 
-function Choice<T extends string>({
-	id,
-	label,
-	value,
-	options,
-	labels,
-	onChange,
-}: Readonly<{
-	id: string;
-	label: string;
-	value: T;
-	options: readonly T[];
-	labels: Record<T, string>;
-	onChange: (value: T) => void;
-}>) {
-	return (
-		<Field>
-			<FieldLabel htmlFor={id}>{label}</FieldLabel>
-			<Select value={value} onValueChange={(next) => onChange(next as T)}>
-				<SelectTrigger id={id} className="w-full">
-					<SelectValue />
-				</SelectTrigger>
-				<SelectContent>
-					{options.map((option) => (
-						<SelectItem key={option} value={option}>
-							{labels[option]}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
-		</Field>
-	);
-}
-
-function TextField({
-	id,
-	label,
-	value,
-	onChange,
-	multiline = false,
-	type,
-}: Readonly<{
-	id: string;
-	label: string;
-	value: string;
-	onChange: (value: string) => void;
-	multiline?: boolean;
-	type?: string;
-}>) {
-	return (
-		<Field>
-			<FieldLabel htmlFor={id}>{label}</FieldLabel>
-			{multiline ? (
-				<Textarea id={id} value={value} rows={4} onChange={(e) => onChange(e.target.value)} />
-			) : (
-				<Input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
-			)}
-		</Field>
-	);
-}
-
-/** «Rediger» on «Søknaden»: the event the company asked for. */
 export function EditEventInfo({ application }: Readonly<{ application: Application }>) {
+	const products = useEventProducts();
 	const defaultValues = {
-		eventType: application.eventType,
+		productId: application.productId,
 		minStudents: String(application.minStudents),
 		maxStudents: String(application.maxStudents),
 		venue: application.venue,
@@ -224,153 +164,117 @@ export function EditEventInfo({ application }: Readonly<{ application: Applicati
 			toDetails={toDetails}
 			reset={() => form.reset(defaultValues)}
 		>
-			<form.Field name="eventType">
-				{(field) => (
-					<Choice
-						id="edit-event-type"
-						label="Type"
-						value={field.state.value}
-						options={APPLICATION_EVENT_TYPES}
-						labels={EVENT_TYPE_LABELS}
-						onChange={field.handleChange}
-					/>
-				)}
+			<form.Field name="productId">
+				{(field) => {
+					const value = field.state.value ?? matchRowProduct(products, application)?._id;
+					const offered = products.filter(
+						(product) =>
+							(product.active && product.unitPriceOre !== undefined) || product._id === value,
+					);
+					return (
+						<LabeledField field={field} label="Type">
+							{(control) => (
+								<OptionSelect
+									{...control}
+									value={value}
+									options={offered.map((product) => product._id)}
+									optionLabel={(id) => offered.find((product) => product._id === id)?.name}
+									onChange={field.handleChange}
+								/>
+							)}
+						</LabeledField>
+					);
+				}}
 			</form.Field>
 			<div className="grid grid-cols-2 gap-3">
 				<form.Field name="minStudents">
-					{(field) => (
-						<TextField
-							id="edit-min-students"
-							label="Minst studenter"
-							type="number"
-							value={field.state.value}
-							onChange={field.handleChange}
-						/>
-					)}
+					{(field) => <TextField field={field} label="Minst studenter" type="number" />}
 				</form.Field>
 				<form.Field name="maxStudents">
-					{(field) => (
-						<TextField
-							id="edit-max-students"
-							label="Flest studenter"
-							type="number"
-							value={field.state.value}
-							onChange={field.handleChange}
-						/>
-					)}
+					{(field) => <TextField field={field} label="Flest studenter" type="number" />}
 				</form.Field>
 			</div>
 			<div className="grid grid-cols-2 gap-3">
 				<form.Field name="venue">
 					{(field) => (
-						<Choice
-							id="edit-venue"
+						<SelectField
+							field={field}
 							label="Sted"
-							value={field.state.value}
 							options={APPLICATION_VENUES}
-							labels={VENUE_LABELS}
-							onChange={field.handleChange}
+							optionLabel={(option) => VENUE_LABELS[option]}
 						/>
 					)}
 				</form.Field>
 				<form.Field name="wantsToUseEscape">
 					{(field) => (
-						<Choice
-							id="edit-escape"
+						<SelectField
+							field={field}
 							label="Escape"
-							value={field.state.value}
 							options={ESCAPE_ANSWERS}
-							labels={ESCAPE_LABELS}
-							onChange={field.handleChange}
+							optionLabel={(option) => ESCAPE_LABELS[option]}
 						/>
 					)}
 				</form.Field>
 			</div>
 			<div className="grid grid-cols-2 items-end gap-3">
 				<form.Field name="foodAndDrinks">
-					{(field) => (
-						<Field orientation="horizontal">
-							<Switch
-								id="edit-food"
-								checked={field.state.value}
-								onCheckedChange={field.handleChange}
-							/>
-							<FieldLabel htmlFor="edit-food">Mat og drikke</FieldLabel>
-						</Field>
-					)}
+					{(field) => <SwitchField field={field} label="Mat og drikke" />}
 				</form.Field>
 				<form.Field name="foodPurchasedBy">
 					{(field) => (
-						<Choice
-							id="edit-food-purchaser"
+						<SelectField
+							field={field}
 							label="Innkjøp"
-							value={field.state.value}
 							options={FOOD_PURCHASERS}
-							labels={FOOD_PURCHASER_LABELS}
-							onChange={field.handleChange}
+							optionLabel={(option) => FOOD_PURCHASER_LABELS[option]}
 						/>
 					)}
 				</form.Field>
 			</div>
 			<form.Field name="targetDegrees">
 				{(field) => (
-					<Field>
-						<FieldLabel>Grader</FieldLabel>
-						<SearchSelect
-							multiple
-							aria-label="Grader"
-							className="w-full"
-							placeholder="Alle"
-							value={field.state.value}
-							onChange={(ids) => field.handleChange(ids as typeof field.state.value)}
-							items={DEGREE_TYPES.map((degree) => ({ id: degree, label: degree }))}
-						/>
-					</Field>
+					<LabeledField field={field} label="Grader">
+						{(control) => (
+							<SearchSelect
+								{...control}
+								multiple
+								className="w-full"
+								placeholder="Alle"
+								value={field.state.value}
+								onChange={(ids) => field.handleChange(ids as typeof field.state.value)}
+								items={DEGREE_TYPES.map((degree) => ({ id: degree, label: degree }))}
+							/>
+						)}
+					</LabeledField>
 				)}
 			</form.Field>
 			<form.Field name="targetStudyPrograms">
 				{(field) => (
-					<Field>
-						<FieldLabel>Studieprogram</FieldLabel>
-						<SearchSelect
-							multiple
-							aria-label="Studieprogram"
-							className="w-full"
-							placeholder="Alle"
-							value={field.state.value}
-							onChange={(ids) => field.handleChange(ids as typeof field.state.value)}
-							items={STUDY_PROGRAMS.map((program) => ({ id: program, label: program }))}
-						/>
-					</Field>
+					<LabeledField field={field} label="Studieprogram">
+						{(control) => (
+							<SearchSelect
+								{...control}
+								multiple
+								className="w-full"
+								placeholder="Alle"
+								value={field.state.value}
+								onChange={(ids) => field.handleChange(ids)}
+								items={STUDY_PROGRAMS.map((program) => ({ id: program, label: program }))}
+							/>
+						)}
+					</LabeledField>
 				)}
 			</form.Field>
 			<form.Field name="description">
-				{(field) => (
-					<TextField
-						id="edit-description"
-						label="Beskrivelse"
-						multiline
-						value={field.state.value}
-						onChange={field.handleChange}
-					/>
-				)}
+				{(field) => <TextareaField field={field} label="Beskrivelse" rows={4} />}
 			</form.Field>
 			<form.Field name="additionalInfo">
-				{(field) => (
-					<TextField
-						id="edit-additional-info"
-						label="Annet fra bedriften"
-						multiline
-						value={field.state.value}
-						onChange={field.handleChange}
-					/>
-				)}
+				{(field) => <TextareaField field={field} label="Annet fra bedriften" rows={4} />}
 			</form.Field>
 		</EditDialog>
 	);
 }
 
-/** «Rediger» on «Kontaktperson»: who gets the offer. */
 export function EditContact({ application }: Readonly<{ application: Application }>) {
 	const form = useForm({ defaultValues: application.contact });
 
@@ -381,56 +285,38 @@ export function EditContact({ application }: Readonly<{ application: Application
 			toDetails={() => ({ contact: form.state.values })}
 			reset={() => form.reset(application.contact)}
 		>
-			<form.Field name="name">
-				{(field) => (
-					<TextField
-						id="edit-contact-name"
-						label="Navn"
-						value={field.state.value}
-						onChange={field.handleChange}
-					/>
-				)}
-			</form.Field>
+			<form.Field name="name">{(field) => <TextField field={field} label="Navn" />}</form.Field>
 			<form.Field name="email">
-				{(field) => (
-					<TextField
-						id="edit-contact-email"
-						label="E-post"
-						type="email"
-						value={field.state.value}
-						onChange={field.handleChange}
-					/>
-				)}
+				{(field) => <TextField field={field} label="E-post" type="email" />}
 			</form.Field>
 			<form.Field name="phone">
-				{(field) => (
-					<TextField
-						id="edit-contact-phone"
-						label="Telefon"
-						type="tel"
-						value={field.state.value}
-						onChange={field.handleChange}
-					/>
-				)}
+				{(field) => <TextField field={field} label="Telefon" type="tel" />}
 			</form.Field>
 		</EditDialog>
 	);
 }
 
-/** «Rediger» on «Faktura»: how the company wants the invoice. */
-export function EditBilling({ application }: Readonly<{ application: Application }>) {
+export function EditBilling({
+	application,
+	billing,
+}: Readonly<{ application: Application; billing: ApplicationDetails["billing"] }>) {
 	const defaultValues = {
-		email: application.billing.email ?? "",
-		details: application.billing.details ?? "",
+		email: billing.email ?? "",
+		address: billing.address ?? "",
+		reference: billing.reference ?? "",
 		ehfInvoice: application.billing.ehfInvoice ?? false,
 	};
 	const form = useForm({ defaultValues });
 	const toDetails = (): Details => {
-		const { email, details, ehfInvoice } = form.state.values;
+		const { email, address, reference, ehfInvoice } = form.state.values;
+		const { addressId } = application.billing;
+		const isAddressUnchanged = email === defaultValues.email && address === defaultValues.address;
 		return {
 			billing: {
-				email: email.trim() || undefined,
-				details: details.trim() || undefined,
+				...(isAddressUnchanged && addressId
+					? { addressId }
+					: { email: email.trim() || undefined, address: address.trim() || undefined }),
+				reference: reference.trim() || undefined,
 				ehfInvoice,
 			},
 		};
@@ -444,38 +330,16 @@ export function EditBilling({ application }: Readonly<{ application: Application
 			reset={() => form.reset(defaultValues)}
 		>
 			<form.Field name="email">
-				{(field) => (
-					<TextField
-						id="edit-billing-email"
-						label="E-post"
-						type="email"
-						value={field.state.value}
-						onChange={field.handleChange}
-					/>
-				)}
+				{(field) => <TextField field={field} label="E-post" type="email" />}
 			</form.Field>
-			<form.Field name="details">
-				{(field) => (
-					<TextField
-						id="edit-billing-details"
-						label="Info"
-						multiline
-						value={field.state.value}
-						onChange={field.handleChange}
-					/>
-				)}
+			<form.Field name="address">
+				{(field) => <TextareaField field={field} label="Info" rows={4} />}
+			</form.Field>
+			<form.Field name="reference">
+				{(field) => <TextField field={field} label="Referanse" />}
 			</form.Field>
 			<form.Field name="ehfInvoice">
-				{(field) => (
-					<Field orientation="horizontal">
-						<Switch
-							id="edit-billing-ehf"
-							checked={field.state.value}
-							onCheckedChange={field.handleChange}
-						/>
-						<FieldLabel htmlFor="edit-billing-ehf">EHF-faktura</FieldLabel>
-					</Field>
-				)}
+				{(field) => <SwitchField field={field} label="EHF-faktura" />}
 			</form.Field>
 		</EditDialog>
 	);

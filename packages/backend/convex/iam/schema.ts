@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
+import { contactFields, membershipFields } from "../users/organization/schema";
 
 export const accountStages = v.union(
 	v.literal("onboarding"),
@@ -32,9 +33,9 @@ export const iamSchema = {
 	memberAccounts: defineTable({
 		workspaceEmail: v.string(),
 		uioEmail: v.optional(v.string()),
-		firstName: v.string(),
-		lastName: v.string(),
-		group: v.string(),
+		firstName: v.optional(v.string()),
+		lastName: v.optional(v.string()),
+		...membershipFields,
 		stage: accountStages,
 		google: googleStates,
 		googleUserId: v.optional(v.string()),
@@ -42,11 +43,13 @@ export const iamSchema = {
 		googleConfirmed: v.optional(v.boolean()),
 		googleReactivated: v.optional(v.boolean()),
 		welcomeSentAt: v.optional(v.number()),
+		pendingAdmissionNotice: v.optional(v.id("admissionPeriods")),
 		slackUserId: v.optional(v.string()),
 		slackDeactivatedAt: v.optional(v.number()),
 		userId: v.optional(v.id("users")),
 		invitedBy: v.optional(v.id("users")),
 		lastError: v.optional(v.string()),
+		...contactFields,
 		updatedAt: v.number(),
 	})
 		.index("by_workspaceEmail", ["workspaceEmail"])

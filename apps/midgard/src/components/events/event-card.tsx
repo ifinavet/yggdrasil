@@ -1,4 +1,6 @@
-import { humanReadableDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { Box } from "@workspace/ui/components/box";
+import { Heading } from "@workspace/ui/components/title";
 import { CalendarDays, Users } from "lucide-react";
 import Image from "next/image";
 
@@ -13,8 +15,8 @@ export type EventCardType = {
 
 export default function EventCard({ event }: Readonly<{ event: EventCardType }>) {
 	return (
-		<div className="flex h-100 flex-col overflow-clip rounded-lg border border-primary/10 shadow-md">
-			<div className="relative grid h-32 place-content-center px-8 py-6 md:h-48 lg:h-52 dark:bg-white/95">
+		<Box tone="plain" className="flex h-100 flex-col overflow-clip border-primary/10 shadow-md">
+			<div className="dark:bg-logo relative grid h-32 place-content-center px-8 py-6 md:h-48 lg:h-52">
 				{event.companyImage && (
 					<Image
 						src={event.companyImage}
@@ -25,9 +27,9 @@ export default function EventCard({ event }: Readonly<{ event: EventCardType }>)
 					/>
 				)}
 			</div>
-			<div className="flex flex-1 flex-col justify-between gap-4 bg-primary p-6 text-primary-foreground dark:bg-gray-800">
+			<div className="flex flex-1 flex-col justify-between gap-4 bg-primary p-6 text-primary-foreground">
 				<div className="flex flex-col gap-4">
-					<h2 className="font-bold text-xl tracking-tight">{event.title}</h2>
+					<Heading size="xl">{event.title}</Heading>
 					<p className="line-clamp-2 whitespace-normal">{event.teaser}</p>
 				</div>
 				{!!(event.eventDate && event.participationLimit) && (
@@ -36,11 +38,12 @@ export default function EventCard({ event }: Readonly<{ event: EventCardType }>)
 							<Users /> {event.participationLimit}
 						</p>
 						<p className="flex gap-2">
-							<CalendarDays /> {humanReadableDate(event.eventDate)}
+							<CalendarDays />{" "}
+							{formatOsloDate(event.eventDate.getTime(), DATE_PATTERNS.weekdayDate)}
 						</p>
 					</div>
 				)}
 			</div>
-		</div>
+		</Box>
 	);
 }

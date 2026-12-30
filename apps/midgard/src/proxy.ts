@@ -2,7 +2,7 @@ import { type ClerkMiddlewareAuth, clerkMiddleware } from "@clerk/nextjs/server"
 import { isLocalDevelopment } from "@workspace/auth/local";
 import { type NextRequest, NextResponse } from "next/server";
 
-const searchParamsMiddleware = (request: NextRequest) => {
+const forwardSearchParams = (request: NextRequest) => {
 	return NextResponse.next({
 		headers: {
 			"x-searchParams": request.nextUrl.searchParams.toString(),
@@ -12,16 +12,11 @@ const searchParamsMiddleware = (request: NextRequest) => {
 };
 
 export default isLocalDevelopment
-	? searchParamsMiddleware
+	? forwardSearchParams
 	: clerkMiddleware((_auth: ClerkMiddlewareAuth, req: NextRequest) => {
-			return searchParamsMiddleware(req);
+			return forwardSearchParams(req);
 		});
 
 export const config = {
-	matcher: [
-		// Run on all routes except Next.js internals so Clerk middleware is detected on error/asset/404 requests
-		"/((?!_next).*)",
-		// Always run for API routes
-		"/(api|trpc)(.*)",
-	],
+	matcher: ["/((?!_next).*)", "/(api|trpc)(.*)"],
 };

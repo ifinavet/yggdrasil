@@ -1,14 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
-	applicationFields,
-	firstAdmissionOperation,
-	interviewFields,
-	periodFields,
+	buildApplicationFields,
+	buildInterviewFields,
+	buildPeriodFields,
+	findAdmissionOperation,
 } from "../../../test/admissions-fixtures";
 import {
-	deliveryContext,
+	findOperationByKey,
 	finishOperation,
-	operationByKey,
+	loadDeliveryContext,
 	stageOperation,
 } from "../../../test/admissions-workflow";
 import { asUser, grantRole, insertUser, setup, type TestBackend } from "../../../test/fixtures";
@@ -34,10 +34,10 @@ async function seedClosingPeriod(
 	period: Partial<Doc<"admissionPeriods">> = {},
 ) {
 	return await t.run(async (ctx) => {
-		const periodId = await ctx.db.insert("admissionPeriods", periodFields(adminId, period));
+		const periodId = await ctx.db.insert("admissionPeriods", buildPeriodFields(adminId, period));
 		const applicationId = await ctx.db.insert(
 			"admissionApplications",
-			applicationFields(periodId, applicantId),
+			buildApplicationFields(periodId, applicantId),
 		);
 		await stage(ctx, periodId, applicationId);
 		await ctx.db.patch(periodId, { status: "closing" });
@@ -45,7 +45,7 @@ async function seedClosingPeriod(
 	});
 }
 
-async function expectCloseBlocked(t: TestBackend, periodId: Id<"admissionPeriods">) {
+async function expectBlockedClose(t: TestBackend, periodId: Id<"admissionPeriods">) {
 	expect(
 		await t.run(async (ctx) => {
 			const period = await ctx.db.get(periodId);
@@ -55,7 +55,11 @@ async function expectCloseBlocked(t: TestBackend, periodId: Id<"admissionPeriods
 	).toBe(false);
 }
 
-async function failedArchive(ctx: MutationCtx, periodId: Id<"admissionPeriods">, key: string) {
+async function insertFailedArchive(
+	ctx: MutationCtx,
+	periodId: Id<"admissionPeriods">,
+	key: string,
+) {
 	await stageOperation(ctx, {
 		kind: "archive_channel",
 		periodId,
@@ -76,13 +80,13 @@ it("preserves closing data while a failed archive still needs retry", async () =
 		t,
 		admin._id,
 		applicant._id,
-		(ctx, id) => failedArchive(ctx, id, "archive-retryable"),
+		(ctx, id) => insertFailedArchive(ctx, id, "archive-retryable"),
 	);
 
-	await expectCloseBlocked(t, periodId);
+	await expectBlockedClose(t, periodId);
 	expect(await t.run((ctx) => ctx.db.get(periodId))).not.toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
-	expect(await t.run((ctx) => operationByKey(ctx, "archive-retryable"))).toMatchObject({
+	expect(await t.run((ctx) => findOperationByKey(ctx, "archive-retryable"))).toMatchObject({
 		state: "failed",
 	});
 
@@ -90,7 +94,10 @@ it("preserves closing data while a failed archive still needs retry", async () =
 		idempotencyKey: "archive-retryable",
 	});
 	await finishOperation(t, "archive-retryable");
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 });
 
@@ -104,17 +111,20 @@ it("rechecks a failed archive at retention and then purges closing data", async 
 		t,
 		admin._id,
 		applicant._id,
-		(ctx, id) => failedArchive(ctx, id, "archive-expires-at-retention"),
+		(ctx, id) => insertFailedArchive(ctx, id, "archive-expires-at-retention"),
 		{ retentionAt },
 	);
 
-	await expectCloseBlocked(t, periodId);
+	await expectBlockedClose(t, periodId);
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 	vi.setSystemTime(retentionAt);
 	expect(await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId })).toBe(
 		true,
 	);
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 });
 
@@ -131,7 +141,7 @@ it("waits for a failed interview cancellation before queueing archive", async ()
 		async (ctx, periodId, applicationId) => {
 			const interviewId = await ctx.db.insert(
 				"admissionInterviews",
-				interviewFields(periodId, applicationId, { status: "cancelled", revision: 2 }),
+				buildInterviewFields(periodId, applicationId, { status: "cancelled", revision: 2 }),
 			);
 			await stageOperation(ctx, {
 				kind: "cancel_interview",
@@ -146,10 +156,10 @@ it("waits for a failed interview cancellation before queueing archive", async ()
 		},
 	);
 
-	await expectCloseBlocked(t, periodId);
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
+	await expectBlockedClose(t, periodId);
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
-	expect(await t.run((ctx) => operationByKey(ctx, "cancel-retryable"))).toMatchObject({
+	expect(await t.run((ctx) => findOperationByKey(ctx, "cancel-retryable"))).toMatchObject({
 		state: "failed",
 	});
 
@@ -157,10 +167,10 @@ it("waits for a failed interview cancellation before queueing archive", async ()
 		idempotencyKey: "cancel-retryable",
 	});
 	await finishOperation(t, "cancel-retryable");
-	expect(await firstAdmissionOperation(t, periodId, "cancel_interview")).toMatchObject({
+	expect(await findAdmissionOperation(t, periodId, "cancel_interview")).toMatchObject({
 		state: "success",
 	});
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
 		state: "inProgress",
 	});
 });
@@ -173,11 +183,11 @@ it("keeps closing data until an already-running decision and reminder settle", a
 	const { periodId, applicationId } = await t.run(async (ctx) => {
 		const periodId = await ctx.db.insert(
 			"admissionPeriods",
-			periodFields(admin._id, { status: "closing" }),
+			buildPeriodFields(admin._id, { status: "closing" }),
 		);
 		const applicationId = await ctx.db.insert(
 			"admissionApplications",
-			applicationFields(periodId, applicant._id, {
+			buildApplicationFields(periodId, applicant._id, {
 				decisionRevision: 1,
 				decision: "accepted",
 				offerStatus: "pending",
@@ -212,7 +222,10 @@ it("keeps closing data until an already-running decision and reminder settle", a
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).not.toBeNull();
 
 	await finishOperation(t, "reminder-running");
-	expect(await t.run((ctx) => ctx.db.get(periodId))).toBeNull();
+	expect(await t.run((ctx) => ctx.db.get(periodId))).toMatchObject({
+		deletedAt: expect.any(Number),
+		roundHistory: [],
+	});
 	expect(await t.run((ctx) => ctx.db.get(applicationId))).toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(applicant._id))).not.toBeNull();
 	expect(await t.run((ctx) => ctx.db.get(membership))).toMatchObject({ role: "internal" });
@@ -225,10 +238,10 @@ it("sends a declined-offer notice before archiving the channel during close", as
 	const applicant = await insertUser(t, "applicant@uio.no");
 	const { periodId, applicationId } = await t.run(async (ctx) => {
 		const now = Date.now();
-		const periodId = await ctx.db.insert("admissionPeriods", periodFields(admin._id));
+		const periodId = await ctx.db.insert("admissionPeriods", buildPeriodFields(admin._id));
 		const applicationId = await ctx.db.insert(
 			"admissionApplications",
-			applicationFields(periodId, applicant._id, {
+			buildApplicationFields(periodId, applicant._id, {
 				revision: 2,
 				decisionRevision: 3,
 				decision: "accepted",
@@ -248,20 +261,23 @@ it("sends a declined-offer notice before archiving the channel during close", as
 		return { periodId, applicationId };
 	});
 
-	await asUser(t, admin).mutation(api.admissions.mutations.closePeriod, {
+	const client = asUser(t, admin);
+	const overview = await client.query(api.admissions.queries.adminOverview, { periodId });
+	await client.mutation(api.admissions.mutations.closePeriod, {
 		periodId,
+		expectedReview: overview?.closeReview,
 		force: true,
 	});
-	const claimed = await deliveryContext(t, "declined-before-close");
+	const claimed = await loadDeliveryContext(t, "declined-before-close");
 	expect(claimed?.job.idempotencyKey).toBe("declined-before-close");
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toBeNull();
 
 	await finishOperation(t, "declined-before-close");
-	expect(await firstAdmissionOperation(t, periodId, "offer_declined")).toMatchObject({
+	expect(await findAdmissionOperation(t, periodId, "offer_declined")).toMatchObject({
 		applicationId,
 		state: "success",
 	});
-	expect(await firstAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
+	expect(await findAdmissionOperation(t, periodId, "archive_channel")).toMatchObject({
 		kind: "archive_channel",
 		state: "inProgress",
 	});

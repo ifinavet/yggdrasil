@@ -1,19 +1,23 @@
 import {
-	orderDeadlineSchema,
-	orderListingSchema,
+	buildOrderDeadlineSchema,
+	buildOrderListingSchema,
 	REJECTION_MAX_LENGTH,
 } from "@workspace/shared/job-listing-orders";
-import { osloDateTimeToEpoch, osloToday } from "@workspace/shared/time";
+import { convertOsloDateTime, getOsloDay } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { type MutationCtx, mutation, type QueryCtx, query } from "../_generated/server";
 import { internalRoles, requireRole } from "../auth/accessRights";
+import { claimBilling, resolveBilling, resolvedBilling } from "../companies/billingAddresses";
+import { upsertContact } from "../companies/contacts";
 import { findCompanyLogoUrl } from "../companies/helper";
-import { companyBilling } from "../companies/schema";
+import { registerCompany } from "../companies/newCompany";
+import { updateRequestView, viewUpdateRequest } from "../companies/updateRequests";
+import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { scheduleInvoice } from "../invoicing/schedule";
-import { jobListingProductFields, snapshotOf } from "../products/sales";
-import { listOrderItems, orderCompanyName } from "./orders";
+import { parseOrThrow } from "../lib/validators";
+import { resolveJobListingProduct, toProductSnapshot } from "../products/sales";
+import { findOrderCompanyName, listOrderItems } from "./orders";
 import { sanitizeRichText } from "./sanitize";
 import { orderContact, orderItemFields, orderStatus } from "./schema";
 import { loadOrderSettings } from "./settings";
@@ -21,7 +25,7 @@ import { loadOrderSettings } from "./settings";
 const PENDING_LIMIT = 50;
 const DEADLINE_CLOCK = "23:59";
 
-async function pendingUpdateFor(ctx: QueryCtx, orderId: Id<"jobListingOrders">) {
+async function findPendingUpdate(ctx: QueryCtx, orderId: Id<"jobListingOrders">) {
 	const requests = await ctx.db
 		.query("companyUpdateRequests")
 		.withIndex("by_orderId", (q) => q.eq("orderId", orderId))
@@ -52,10 +56,10 @@ export const listPending = query({
 			orders.map(async (order) => ({
 				_id: order._id,
 				reference: order.reference,
-				companyName: await orderCompanyName(ctx, order),
+				companyName: await findOrderCompanyName(ctx, order),
 				quantity: order.quantity,
 				confirmedAt: order.confirmedAt,
-				updatePending: (await pendingUpdateFor(ctx, order._id)) !== null,
+				updatePending: (await findPendingUpdate(ctx, order._id)) !== null,
 				newCompany: order.newCompany !== undefined,
 			})),
 		);
@@ -68,24 +72,7 @@ const companyView = v.object({
 	orgNumber: v.string(),
 	description: v.string(),
 	logoUrl: v.union(v.string(), v.null()),
-	billing: v.optional(companyBilling),
 });
-
-const changesView = v.object({
-	displayName: v.optional(v.string()),
-	description: v.optional(v.string()),
-	logoUrl: v.optional(v.union(v.string(), v.null())),
-	billing: v.optional(companyBilling),
-});
-
-async function viewChanges(ctx: QueryCtx, changes: Doc<"companyUpdateRequests">["changes"]) {
-	return {
-		displayName: changes.displayName,
-		description: changes.description,
-		logoUrl: changes.logo ? await ctx.storage.getUrl(changes.logo) : undefined,
-		billing: changes.billing,
-	};
-}
 
 async function viewCompany(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 	if (order.newCompany) {
@@ -95,7 +82,6 @@ async function viewCompany(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 			orgNumber: order.newCompany.orgNumber,
 			description: order.newCompany.description,
 			logoUrl: await ctx.storage.getUrl(order.newCompany.logo),
-			billing: order.billing,
 		};
 	}
 	const company = order.companyId ? await ctx.db.get(order.companyId) : null;
@@ -106,7 +92,6 @@ async function viewCompany(ctx: QueryCtx, order: Doc<"jobListingOrders">) {
 		orgNumber: String(company.orgNumber),
 		description: company.description,
 		logoUrl: await findCompanyLogoUrl(ctx, company._id),
-		billing: company.billing,
 	};
 }
 
@@ -123,22 +108,14 @@ export const getOrder = query({
 			quantity: v.number(),
 			priceOre: v.number(),
 			contact: orderContact,
-			billing: v.optional(companyBilling),
+			billing: resolvedBilling,
 			ehfInvoice: v.boolean(),
 			note: v.optional(v.string()),
 			feedback: v.optional(v.string()),
 			confirmedAt: v.optional(v.number()),
 			isNewCompany: v.boolean(),
 			company: v.union(v.null(), companyView),
-			update: v.union(
-				v.null(),
-				v.object({
-					_id: v.id("companyUpdateRequests"),
-					status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
-					changes: changesView,
-					previous: changesView,
-				}),
-			),
+			update: v.union(v.null(), updateRequestView),
 			items: v.array(
 				v.object({
 					_id: v.id("jobListingOrderItems"),
@@ -167,21 +144,14 @@ export const getOrder = query({
 			quantity: order.quantity,
 			priceOre: order.priceOre,
 			contact: order.contact,
-			billing: order.billing,
+			billing: await resolveBilling(ctx, order.billing),
 			ehfInvoice: order.ehfInvoice ?? false,
 			note: order.note,
 			feedback: order.feedback,
 			confirmedAt: order.confirmedAt,
 			isNewCompany: order.newCompany !== undefined,
 			company: await viewCompany(ctx, order),
-			update: request
-				? {
-						_id: request._id,
-						status: request.status,
-						changes: await viewChanges(ctx, request.changes),
-						previous: await viewChanges(ctx, request.previous),
-					}
-				: null,
+			update: await viewUpdateRequest(ctx, request),
 			items: items.map(
 				({ _id, position, title, teaser, description, applicationUrl, deadline, type }) => ({
 					_id,
@@ -209,7 +179,7 @@ async function requireConfirmedOrder(ctx: MutationCtx, orderId: Id<"jobListingOr
 async function applyCompanyChanges(ctx: MutationCtx, request: Doc<"companyUpdateRequests">) {
 	const company = await ctx.db.get(request.companyId);
 	if (!company) throw new ConvexError("Fant ikke bedriften.");
-	const { displayName, description, logo, billing } = request.changes;
+	const { displayName, description, logo } = request.changes;
 	const logoId = logo
 		? await ctx.db.insert("companyLogos", { name: `${company.name} logo`, image: logo })
 		: undefined;
@@ -217,7 +187,6 @@ async function applyCompanyChanges(ctx: MutationCtx, request: Doc<"companyUpdate
 		...(displayName === undefined ? {} : { name: displayName }),
 		...(description === undefined ? {} : { description }),
 		...(logoId === undefined ? {} : { logo: logoId }),
-		...(billing === undefined ? {} : { billing }),
 	});
 }
 
@@ -229,13 +198,6 @@ export const decideUpdate = mutation({
 		const request = await ctx.db.get(requestId);
 		if (request?.status !== "pending") throw new ConvexError("Endringen er allerede behandlet.");
 		if (approve) await applyCompanyChanges(ctx, request);
-		else if (request.changes.billing) {
-			const company = await ctx.db.get(request.companyId);
-			await ctx.db.patch(request.orderId, {
-				billing: company?.billing ?? request.previous.billing,
-			});
-		}
-		// Keep requested logos for review history; another order can reference the same upload.
 		await ctx.db.patch(requestId, {
 			status: approve ? "approved" : "rejected",
 			decidedAt: Date.now(),
@@ -245,36 +207,15 @@ export const decideUpdate = mutation({
 	},
 });
 
-async function companyForPublishing(ctx: MutationCtx, order: Doc<"jobListingOrders">) {
+async function resolveCompanyId(ctx: MutationCtx, order: Doc<"jobListingOrders">) {
 	if (order.companyId) {
 		const company = await ctx.db.get(order.companyId);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
-		if (!company.billing && order.billing) {
-			await ctx.db.patch(company._id, { billing: order.billing });
-		}
 		return company._id;
 	}
 	const draft = order.newCompany;
 	if (!draft) throw new ConvexError("Bestillingen mangler bedrift.");
-	const orgNumber = Number(draft.orgNumber);
-	const registered = await ctx.db
-		.query("companies")
-		.withIndex("by_orgNumber", (q) => q.eq("orgNumber", orgNumber))
-		.first();
-	if (registered) return registered._id;
-	const logo = await ctx.db.insert("companyLogos", {
-		name: `${draft.displayName} logo`,
-		image: draft.logo,
-	});
-	return await ctx.db.insert("companies", {
-		orgNumber,
-		name: draft.displayName,
-		registryName: draft.registryName,
-		description: draft.description,
-		mainSponsor: false,
-		logo,
-		billing: order.billing,
-	});
+	return await registerCompany(ctx, draft);
 }
 
 export const approve = mutation({
@@ -283,21 +224,19 @@ export const approve = mutation({
 	handler: async (ctx, { orderId }) => {
 		const user = await requireRole(ctx, internalRoles);
 		const order = await requireConfirmedOrder(ctx, orderId);
-		if (await pendingUpdateFor(ctx, orderId)) {
+		if (await findPendingUpdate(ctx, orderId)) {
 			throw new ConvexError("Godkjenn eller avvis endringen i bedriftsinformasjonen først.");
 		}
-		const companyId = await companyForPublishing(ctx, order);
+		const companyId = await resolveCompanyId(ctx, order);
+		const contactId = await upsertContact(ctx, companyId, order.contact);
 		const orderedProduct = await ctx.db.get(order.productId);
 		const productFields = orderedProduct
-			? { product: snapshotOf(orderedProduct) }
-			: await jobListingProductFields(ctx);
+			? { product: toProductSnapshot(orderedProduct) }
+			: await resolveJobListingProduct(ctx);
 		const publishedAt = Date.now();
-		const deadlineSchema = orderDeadlineSchema(osloToday(publishedAt));
+		const deadlineSchema = buildOrderDeadlineSchema(getOsloDay(publishedAt));
 		for (const item of await listOrderItems(ctx, orderId)) {
-			const deadline = deadlineSchema.safeParse(item.deadline);
-			if (!deadline.success) {
-				throw new ConvexError(deadline.error.issues[0]?.message ?? "Velg en søknadsfrist.");
-			}
+			parseOrThrow(deadlineSchema, item.deadline, "Velg en søknadsfrist.");
 			const listingId = await ctx.db.insert("jobListings", {
 				...productFields,
 				title: item.title,
@@ -307,14 +246,11 @@ export const approve = mutation({
 				applicationUrl: item.applicationUrl,
 				published: true,
 				publishedAt,
+				orderId,
+				orderTotalOre: order.priceOre,
+				contactIds: contactId ? [contactId] : [],
 				company: companyId,
-				deadline: osloDateTimeToEpoch(item.deadline, DEADLINE_CLOCK),
-			});
-			await ctx.db.insert("jobListingContacts", {
-				listingId,
-				name: order.contact.name,
-				email: order.contact.email,
-				phone: order.contact.phone,
+				deadline: convertOsloDateTime(item.deadline, DEADLINE_CLOCK),
 			});
 			await ctx.db.patch(item._id, { jobListingId: listingId });
 		}
@@ -322,11 +258,14 @@ export const approve = mutation({
 		await ctx.db.patch(orderId, {
 			status: "published",
 			companyId,
+			...(order.billing ? { billing: await claimBilling(ctx, companyId, order.billing) } : {}),
 			decidedAt,
 			decidedBy: user._id,
 		});
 		await scheduleInvoice(ctx, { kind: "jobListingOrder", orderId }, decidedAt);
-		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendPublished, { orderId });
+		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendPublicationNotice, {
+			orderId,
+		});
 		return null;
 	},
 });
@@ -343,7 +282,7 @@ export const reject = mutation({
 			throw new ConvexError(`Begrunnelsen kan ha høyst ${REJECTION_MAX_LENGTH} tegn.`);
 		}
 		const now = Date.now();
-		const pending = await pendingUpdateFor(ctx, orderId);
+		const pending = await findPendingUpdate(ctx, orderId);
 		if (pending) {
 			await ctx.db.patch(pending._id, { status: "rejected", decidedAt: now, decidedBy: user._id });
 		}
@@ -353,7 +292,9 @@ export const reject = mutation({
 			decidedAt: now,
 			decidedBy: user._id,
 		});
-		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendRejected, { orderId });
+		await ctx.scheduler.runAfter(0, internal.jobListingOrders.emails.sendRejectionNotice, {
+			orderId,
+		});
 		return null;
 	},
 });
@@ -367,13 +308,14 @@ export const updateItem = mutation({
 		if (!item) throw new ConvexError("Fant ikke annonsen.");
 		await requireConfirmedOrder(ctx, item.orderId);
 		const settings = await loadOrderSettings(ctx);
-		const parsed = orderListingSchema(settings, osloToday(Date.now())).safeParse(fields);
-		if (!parsed.success) {
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Annonsen er ugyldig.");
-		}
+		const listing = parseOrThrow(
+			buildOrderListingSchema(settings, getOsloDay(Date.now())),
+			fields,
+			"Annonsen er ugyldig.",
+		);
 		await ctx.db.patch(itemId, {
-			...parsed.data,
-			description: sanitizeRichText(parsed.data.description),
+			...listing,
+			description: sanitizeRichText(listing.description),
 		});
 		return null;
 	},

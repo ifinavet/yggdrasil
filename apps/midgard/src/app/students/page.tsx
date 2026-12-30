@@ -4,8 +4,9 @@ import {
 	COORDINATOR_CONTACT_EMAIL,
 	WEB_CONTACT_EMAIL,
 } from "@workspace/shared/constants/contact";
+import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
@@ -23,7 +24,7 @@ export default async function StudentsPage() {
 	cacheLife("max");
 
 	const coordinator = await fetchQuery(api.users.organization.queries.getBoardMemberByPosition, {
-		position: "Koordinator",
+		position: WEBSITE_POSITIONS.students,
 	});
 
 	return (
@@ -32,11 +33,11 @@ export default async function StudentsPage() {
 			<TwoColumns
 				main={
 					<div className="grid gap-6">
-						<ContainerCard className="bg-primary text-primary-foreground dark:bg-primary">
-							<h2 className="scroll-m-20 pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+						<ContainerCard className="bg-primary text-primary-foreground">
+							<Heading size="3xl" className="pb-2">
 								Hei IFI-Student! 👋
-							</h2>
-							<p className="not-first:mt-6 leading-7">
+							</Heading>
+							<p className="leading-7 not-first:mt-6">
 								Her har vi forsøkt å samle de mest vanlige spørsmålene om Navet. Hvis du har et
 								spørsmål du ikke finner svar på her, kontakt oss gjerne på våre SoMe-kanaler eller
 								send en mail til{" "}
@@ -72,11 +73,11 @@ export default async function StudentsPage() {
 							imageUrl={coordinator?.image}
 							initials="KO"
 						/>
-						<ContainerCard className="bg-primary-light">
-							<h3 className="scroll-m-20 text-center font-semibold text-4xl text-primary tracking-tight dark:text-primary-foreground">
+						<ContainerCard className="bg-primary-light dark:bg-muted">
+							<Heading as="h3" size="4xl" className="text-center text-primary">
 								Ny student?
-							</h3>
-							<p className="not-first:mt-6 leading-7">
+							</Heading>
+							<p className="leading-7 not-first:mt-6">
 								For deg som ny student er det bare å opprette en ny bruker.
 								<br />
 								Brukeren registreres med din epost. Ved førstegangs registrering vil du måtte

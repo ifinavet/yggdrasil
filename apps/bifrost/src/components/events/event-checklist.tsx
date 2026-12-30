@@ -5,6 +5,7 @@ import {
 	type ChecklistStep,
 	EVENT_CHECKLIST,
 } from "@workspace/shared/events/checklist";
+import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -44,7 +45,7 @@ export function EventChecklist({
 	const allSteps = EVENT_CHECKLIST.flatMap((item) => [...item.steps]);
 	const completedCount = allSteps.filter((step) => completed.has(step.id)).length;
 
-	const countFor = (id: ChecklistPhase) => {
+	const formatPhaseProgress = (id: ChecklistPhase) => {
 		const steps = EVENT_CHECKLIST.find((entry) => entry.id === id)?.steps ?? [];
 		return `${steps.filter((step) => completed.has(step.id)).length}/${steps.length}`;
 	};
@@ -54,21 +55,23 @@ export function EventChecklist({
 				<EventGuideHint step="checklist">
 					<div className="flex items-baseline gap-3">
 						<h2 className={styles.title}>Sjekkliste</h2>
-						<span className="text-muted-foreground text-xs tabular-nums">
+						<span className="text-xs text-muted-foreground tabular-nums">
 							{completedCount} av {allSteps.length} fullført
 						</span>
 					</div>
 				</EventGuideHint>
-				<button
+				<Button
 					type="button"
+					variant="link"
+					size="inline"
 					aria-expanded={expanded}
 					aria-controls={panelId}
 					onClick={() => setExpanded(!expanded)}
-					className="inline-flex items-center gap-1 rounded-sm text-muted-foreground text-xs hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					className="gap-1 text-xs text-muted-foreground hover:text-foreground"
 				>
 					{expanded ? "Skjul" : "Vis"}
 					{expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-				</button>
+				</Button>
 			</div>
 
 			<div id={panelId} hidden={!expanded}>
@@ -90,7 +93,7 @@ export function EventChecklist({
 										styles.overdue,
 								)}
 							>
-								{countFor(item.id)}
+								{formatPhaseProgress(item.id)}
 							</span>
 						</button>
 					))}

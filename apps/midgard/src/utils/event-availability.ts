@@ -1,13 +1,13 @@
-import { humanReadableDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { formatDistanceStrict } from "date-fns";
 import { nb } from "date-fns/locale";
 import type { EventWithParticipationCount } from "@/constants/event-types";
 
-export function spotsLabel(availableSpots: number): string {
+export function formatSpotsLabel(availableSpots: number): string {
 	return `${availableSpots} ${availableSpots === 1 ? "plass" : "plasser"} igjen`;
 }
 
-export function countdownLabel(eventStart: number, now: number): string | null {
+export function formatCountdownLabel(eventStart: number, now: number): string | null {
 	if (eventStart <= now) return null;
 	return formatDistanceStrict(eventStart, now, { addSuffix: true, locale: nb });
 }
@@ -57,7 +57,7 @@ export function registrationStatus(
 		registrationOpensDate < tomorrowStart;
 
 	const statusMessage = !registrationHasOpened
-		? `Påmeldingen åpner ${humanReadableDateTime(registrationOpensDate)}`
+		? `Påmeldingen åpner ${formatOsloDate(event.registrationOpens, DATE_PATTERNS.weekdayDateTime)}`
 		: participants >= participantsLimit
 			? "Påmeldingen er full, sett deg på venteliste!"
 			: registrationOpenToday
@@ -68,9 +68,9 @@ export function registrationStatus(
 		showBanner,
 		statusMessage,
 		cardColor: isDayAfterEvent
-			? "border-zinc-400 bg-zinc-400"
+			? "border-idle-surface bg-idle-surface"
 			: registrationHasOpened
-				? "border-emerald-700 bg-emerald-700"
-				: "border-zinc-400 bg-zinc-400",
+				? "border-go-strong bg-go-strong"
+				: "border-idle-surface bg-idle-surface",
 	};
 }

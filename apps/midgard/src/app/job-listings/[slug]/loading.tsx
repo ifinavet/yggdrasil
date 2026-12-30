@@ -6,7 +6,6 @@ import TitleSkeleton from "@/components/loaders/title-skeleton";
 export default function JobListingLoading() {
 	return (
 		<ResponsiveCenterContainer>
-			{/* Title skeleton */}
 			<Title>
 				<TitleSkeleton />
 			</Title>

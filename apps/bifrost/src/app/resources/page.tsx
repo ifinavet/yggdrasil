@@ -1,40 +1,36 @@
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@workspace/ui/components/breadcrumb";
 import { Button } from "@workspace/ui/components/button";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import ResourcesGrid from "@/components/resources/resources-grid";
 
-export default function Resources() {
+export const instant = false;
+
+export default async function Resources({
+	searchParams,
+}: Readonly<{ searchParams: Promise<{ mappe?: string | string[] }> }>) {
+	const { mappe } = await searchParams;
+	const folder = typeof mappe === "string" ? mappe : undefined;
+
 	return (
 		<>
-			<Breadcrumb>
-				<BreadcrumbList>
-					<BreadcrumbItem>
-						<BreadcrumbLink href="/">Hjem</BreadcrumbLink>
-					</BreadcrumbItem>
-					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>Ressurser</BreadcrumbPage>
-					</BreadcrumbItem>
-				</BreadcrumbList>
-			</Breadcrumb>
+			<PageBreadcrumb
+				trail={
+					folder
+						? [{ label: "Ressurser", href: "/resources" }, { label: folder }]
+						: [{ label: "Ressurser" }]
+				}
+			/>
 
 			<div className="flex justify-end">
 				<Button asChild>
-					<Link href="/resources/new-resource">
+					<Link href={{ pathname: "/resources/new-resource", query: folder && { mappe: folder } }}>
 						<Plus className="size-4" /> Lag en ny ressurs
 					</Link>
 				</Button>
 			</div>
 
-			<ResourcesGrid />
+			<ResourcesGrid key={folder} folder={folder} />
 		</>
 	);
 }

@@ -2,19 +2,15 @@
 
 import type { JobListingOrderSettings } from "@workspace/shared/job-listing-orders";
 import { CharacterCount } from "@workspace/ui/components/character-count";
-import { Input } from "@workspace/ui/components/input";
-import { RichTextEditor } from "@workspace/ui/components/rich-text-editor";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { Textarea } from "@workspace/ui/components/textarea";
+	LabeledField,
+	SelectField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
+import { RichTextEditor } from "@workspace/ui/components/rich-text-editor";
 import type { ReactNode } from "react";
 import { listingCopy } from "@/lib/job-listing-order/copy";
-import { FormRow } from "./form-row";
 import type { OrderFormApi } from "./use-order-form";
 
 export function ListingFieldset({
@@ -42,126 +38,69 @@ export function ListingFieldset({
 			</div>
 			<form.Field name={`listings[${index}].title`}>
 				{(field) => (
-					<FormRow label={listingCopy.title} htmlFor={id("title")} errors={field.state.meta.errors}>
-						<Input
-							id={id("title")}
-							value={field.state.value}
-							maxLength={settings.titleMaxLength}
-							aria-describedby={id("title-count")}
-							aria-invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-						<CharacterCount
-							id={id("title-count")}
-							length={field.state.value.length}
-							max={settings.titleMaxLength}
-						/>
-					</FormRow>
+					<TextField
+						field={field}
+						label={listingCopy.title}
+						description={
+							<CharacterCount length={field.state.value.length} max={settings.titleMaxLength} />
+						}
+						maxLength={settings.titleMaxLength}
+					/>
 				)}
 			</form.Field>
 			<form.Field name={`listings[${index}].teaser`}>
 				{(field) => (
-					<FormRow
+					<TextareaField
+						field={field}
 						label={listingCopy.teaser}
-						htmlFor={id("teaser")}
-						errors={field.state.meta.errors}
-					>
-						<Textarea
-							id={id("teaser")}
-							rows={2}
-							value={field.state.value}
-							maxLength={settings.teaserMaxLength}
-							aria-describedby={id("teaser-count")}
-							aria-invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-						<CharacterCount
-							id={id("teaser-count")}
-							length={field.state.value.length}
-							max={settings.teaserMaxLength}
-						/>
-					</FormRow>
+						description={
+							<CharacterCount length={field.state.value.length} max={settings.teaserMaxLength} />
+						}
+						maxLength={settings.teaserMaxLength}
+						rows={2}
+					/>
 				)}
 			</form.Field>
 			<form.Field name={`listings[${index}].description`}>
 				{(field) => (
-					<FormRow
-						label={listingCopy.description}
-						htmlFor={id("description")}
-						errors={field.state.meta.errors}
-					>
-						<RichTextEditor
-							id={id("description")}
-							value={field.state.value}
-							invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={field.handleChange}
-						/>
-					</FormRow>
+					<LabeledField field={field} label={listingCopy.description}>
+						{({ id, "aria-invalid": invalid }) => (
+							<RichTextEditor
+								id={id}
+								value={field.state.value}
+								invalid={invalid}
+								onBlur={field.handleBlur}
+								onChange={field.handleChange}
+							/>
+						)}
+					</LabeledField>
 				)}
 			</form.Field>
 			<form.Field name={`listings[${index}].applicationUrl`}>
 				{(field) => (
-					<FormRow
+					<TextField
+						field={field}
 						label={listingCopy.applicationUrl}
-						htmlFor={id("url")}
-						errors={field.state.meta.errors}
-					>
-						<Input
-							id={id("url")}
-							type="url"
-							inputMode="url"
-							placeholder={listingCopy.applicationUrlPlaceholder}
-							value={field.state.value}
-							aria-invalid={field.state.meta.errors.length > 0}
-							onBlur={field.handleBlur}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-					</FormRow>
+						type="url"
+						inputMode="url"
+						placeholder={listingCopy.applicationUrlPlaceholder}
+					/>
 				)}
 			</form.Field>
 			<div className="grid gap-5 sm:grid-cols-2">
 				<form.Field name={`listings[${index}].deadline`}>
 					{(field) => (
-						<FormRow
-							label={listingCopy.deadline}
-							htmlFor={id("deadline")}
-							errors={field.state.meta.errors}
-						>
-							<Input
-								id={id("deadline")}
-								type="date"
-								min={today}
-								value={field.state.value}
-								aria-invalid={field.state.meta.errors.length > 0}
-								onBlur={field.handleBlur}
-								onChange={(event) => field.handleChange(event.target.value)}
-							/>
-						</FormRow>
+						<TextField field={field} label={listingCopy.deadline} type="date" min={today} />
 					)}
 				</form.Field>
 				<form.Field name={`listings[${index}].type`}>
 					{(field) => (
-						<FormRow label={listingCopy.type} htmlFor={id("type")} errors={field.state.meta.errors}>
-							<Select value={field.state.value} onValueChange={field.handleChange}>
-								<SelectTrigger
-									id={id("type")}
-									className="w-full"
-									aria-invalid={field.state.meta.errors.length > 0}
-								>
-									<SelectValue placeholder={listingCopy.typePlaceholder} />
-								</SelectTrigger>
-								<SelectContent>
-									{settings.jobTypes.map((type) => (
-										<SelectItem key={type} value={type}>
-											{type}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</FormRow>
+						<SelectField
+							field={field}
+							label={listingCopy.type}
+							options={settings.jobTypes}
+							placeholder={listingCopy.typePlaceholder}
+						/>
 					)}
 				</form.Field>
 			</div>

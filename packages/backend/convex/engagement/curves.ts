@@ -2,9 +2,9 @@ import { HOUR_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { REMINDER_KINDS } from "../events/reminders/schedule";
-import { demandCurve, type ForecastTimeline } from "./metrics";
+import { internalMutation, type MutationCtx, type QueryCtx } from "../functions";
+import { buildDemandCurve, type ForecastTimeline } from "./metrics";
 
 export const UNREGISTRATION_HISTORY_START = Date.UTC(2025, 7, 10);
 export const MAX_LOG_ENTRIES = 1000;
@@ -62,7 +62,7 @@ async function computeCurve(ctx: QueryCtx, event: Doc<"events">): Promise<CurveR
 		participationLimit: event.participationLimit,
 		remindersEnabled: event.remindersEnabled,
 		reminderTimes: timeline.reminderTimes ?? {},
-		curve: usable ? demandCurve(event, event.participationLimit, log) : null,
+		curve: usable ? buildDemandCurve(event, event.participationLimit, log) : null,
 	};
 }
 
@@ -80,7 +80,7 @@ function matchesEvent(row: CurveInputs, event: CurveInputs) {
 	);
 }
 
-function pastCurveFrom(row: CurveRow): PastCurve | null {
+function toPastCurve(row: CurveRow): PastCurve | null {
 	if (!row.curve) return null;
 	return {
 		eventId: row.eventId,
@@ -95,17 +95,11 @@ function pastCurveFrom(row: CurveRow): PastCurve | null {
 	};
 }
 
-async function curveRowOf(ctx: QueryCtx, eventId: Id<"events">) {
+async function findCurveRow(ctx: QueryCtx, eventId: Id<"events">) {
 	return await ctx.db
 		.query("eventCurves")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
 		.unique();
-}
-
-export async function curveOf(ctx: QueryCtx, event: Doc<"events">) {
-	const stored = await curveRowOf(ctx, event._id);
-	if (stored && matchesEvent(stored, event)) return pastCurveFrom(stored);
-	return pastCurveFrom(await computeCurve(ctx, event));
 }
 
 // A pace query also reads the company baseline and the selected event's history.
@@ -113,24 +107,24 @@ export async function curveOf(ctx: QueryCtx, event: Doc<"events">) {
 // supplies the remaining samples without making the first query exceed its budget.
 const MAX_COLD_CURVES = 6;
 
-export async function curvesOf(
+export async function loadCurves(
 	ctx: QueryCtx,
 	events: readonly Doc<"events">[],
 ): Promise<PastCurve[]> {
-	const rows = await Promise.all(events.map((event) => curveRowOf(ctx, event._id)));
+	const rows = await Promise.all(events.map((event) => findCurveRow(ctx, event._id)));
 	let cold = 0;
 	const curves = await Promise.all(
 		events.map(async (event, index) => {
 			const stored = rows[index];
-			if (stored && matchesEvent(stored, event)) return pastCurveFrom(stored);
+			if (stored && matchesEvent(stored, event)) return toPastCurve(stored);
 			if (cold++ >= MAX_COLD_CURVES) return null;
-			return pastCurveFrom(await computeCurve(ctx, event));
+			return toPastCurve(await computeCurve(ctx, event));
 		}),
 	);
 	return curves.filter((curve) => curve !== null);
 }
 
-function sameCurve(stored: CurveRow, computed: CurveRow) {
+function isSameCurve(stored: CurveRow, computed: CurveRow) {
 	return (
 		matchesEvent(stored, computed) &&
 		JSON.stringify(stored.reminderTimes) === JSON.stringify(computed.reminderTimes) &&
@@ -138,28 +132,28 @@ function sameCurve(stored: CurveRow, computed: CurveRow) {
 	);
 }
 
-async function curveRowToKeep(ctx: MutationCtx, event: Doc<"events">, now: number) {
-	const stored = await curveRowOf(ctx, event._id);
+async function pruneCurveRow(ctx: MutationCtx, event: Doc<"events">, now: number) {
+	const stored = await findCurveRow(ctx, event._id);
 	if (hasComparableHistory(event) && event.eventStart <= now) return { keep: true, stored };
 	if (stored) await ctx.db.delete(stored._id);
 	return { keep: false, stored: null };
 }
 
 export async function refreshEventCurve(ctx: MutationCtx, event: Doc<"events">, now: number) {
-	const { keep, stored } = await curveRowToKeep(ctx, event, now);
+	const { keep, stored } = await pruneCurveRow(ctx, event, now);
 	if (!keep) return;
 	const computed = await computeCurve(ctx, event);
 	if (!stored) await ctx.db.insert("eventCurves", computed);
-	else if (!sameCurve(stored, computed)) await ctx.db.replace(stored._id, computed);
+	else if (!isSameCurve(stored, computed)) await ctx.db.replace(stored._id, computed);
 }
 
-export async function dropEventCurve(ctx: MutationCtx, eventId: Id<"events">) {
-	const stored = await curveRowOf(ctx, eventId);
+async function dropEventCurve(ctx: MutationCtx, eventId: Id<"events">) {
+	const stored = await findCurveRow(ctx, eventId);
 	if (stored) await ctx.db.delete(stored._id);
 }
 
 export async function queueCurveRefresh(ctx: MutationCtx, event: Doc<"events">, now: number) {
-	const { keep, stored } = await curveRowToKeep(ctx, event, now);
+	const { keep, stored } = await pruneCurveRow(ctx, event, now);
 	if (!keep || (stored && matchesEvent(stored, event))) return;
 	await ctx.scheduler.runAfter(0, internal.engagement.curves.refreshCurve, { eventId: event._id });
 }

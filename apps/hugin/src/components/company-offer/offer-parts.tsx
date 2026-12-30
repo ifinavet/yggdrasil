@@ -1,20 +1,29 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
+import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
-import { EVENT_TYPE_LABELS, VENUE_LABELS } from "@workspace/shared/semester/labels";
+import { matchRowProduct } from "@workspace/shared/products";
+import { VENUE_LABELS } from "@workspace/shared/semester/labels";
 import { MAX_OFFER_COMMENT_LENGTH } from "@workspace/shared/semester/limits";
+import { Box } from "@workspace/ui/components/box";
+import { Button } from "@workspace/ui/components/button";
+import { Textarea } from "@workspace/ui/components/textarea";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
+import { useQuery } from "convex/react";
 import { ChevronLeft } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
-import { ErrorLine, FOCUS_RING, linkClass, textareaClass } from "@/components/form-controls";
-import { fieldErrorText } from "@/components/input-cards/question-block";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
+import { ErrorLine, linkClass } from "@/components/form-controls";
+import { formatFieldError } from "@/components/input-cards/question-block";
 import { COMPANY_OFFER_COPY as COPY } from "@/lib/company-offer-copy";
-import { offerDayHeading } from "@/lib/company-offer-format";
+import { formatOfferDayHeading } from "@/lib/company-offer-format";
 import type { KnownOffer } from "./company-offer";
 
-export const OFFER_TITLE_CLASS =
-	"m-0 font-bold text-[21px] text-primary leading-[1.22] tracking-[-0.015em] outline-none dark:text-primary-foreground";
+export function OfferTitle({ className, ...props }: ComponentProps<typeof Heading>) {
+	return (
+		<Heading as="h1" size="xl" className={cn("text-primary outline-none", className)} {...props} />
+	);
+}
 
-/** The offered day as a coloured block, with one line under it. */
 export function OfferDayCard({
 	date,
 	note,
@@ -32,15 +41,15 @@ export function OfferDayCard({
 		>
 			<p
 				className={cn(
-					"m-0 font-bold text-[22px] tabular-nums leading-tight tracking-[-0.015em]",
+					"m-0 text-xl leading-tight font-bold tabular-nums",
 					tone === "replaced" && "line-through",
 				)}
 			>
-				{offerDayHeading(date)}
+				{formatOfferDayHeading(date)}
 			</p>
 			<p
 				className={cn(
-					"m-0 mt-[3px] text-[13.5px]",
+					"m-0 mt-[3px] text-caption",
 					tone === "open" ? "text-[oklch(0.88_0.02_274)]" : "text-muted-foreground",
 				)}
 			>
@@ -50,13 +59,14 @@ export function OfferDayCard({
 	);
 }
 
-/** Type, students, venue and terms, as the offer email listed them. */
 export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 	const { facts } = COPY;
 	return (
-		<dl className="m-0 mt-3 rounded-[14px] border border-border bg-card px-4 py-1">
-			<Fact label={facts.type}>{EVENT_TYPE_LABELS[offer.eventType]}</Fact>
-			<Fact label={facts.students}>{facts.upTo(offer.maxStudents)}</Fact>
+		<Box as="dl" className="m-0 mt-3 rounded-xl px-4 py-1">
+			<Fact label={facts.type}>
+				{matchRowProduct(useQuery(api.products.queries.listEvent) ?? [], offer)?.name}
+			</Fact>
+			<Fact label={facts.students}>{facts.formatStudentLimit(offer.maxStudents)}</Fact>
 			<Fact label={facts.venue}>{VENUE_LABELS[offer.venue]}</Fact>
 			{offer.termsUrl && (
 				<Fact label={facts.terms}>
@@ -64,19 +74,19 @@ export function OfferFacts({ offer }: Readonly<{ offer: KnownOffer }>) {
 						href={offer.termsUrl}
 						target="_blank"
 						rel="noreferrer"
-						className={cn(linkClass, "whitespace-nowrap font-semibold text-[13.5px]")}
+						className={cn(linkClass, "text-caption font-semibold whitespace-nowrap")}
 					>
 						{facts.termsLink}
 					</a>
 				</Fact>
 			)}
-		</dl>
+		</Box>
 	);
 }
 
 function Fact({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
 	return (
-		<div className="flex justify-between gap-3 border-border border-t py-[11px] text-[14px] first:border-t-0">
+		<div className="flex justify-between gap-3 border-t border-border py-[11px] text-sm first:border-t-0">
 			<dt className="text-muted-foreground">{label}</dt>
 			<dd className="m-0 min-w-0 text-right">{children}</dd>
 		</div>
@@ -91,10 +101,6 @@ export function ContactLink() {
 	);
 }
 
-/**
- * The top of an answer step: a way back to the offer, the heading and a short lede. The step
- * replaces the offer in place, so focus (and the view) moves to its heading.
- */
 export function StepHeader({
 	title,
 	onBack,
@@ -108,42 +114,40 @@ export function StepHeader({
 
 	return (
 		<>
-			<button
+			<Button
+				variant="link"
+				size="inline"
 				type="button"
 				onClick={onBack}
-				className={cn(
-					"mt-3 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-1 font-semibold text-[14px] text-primary dark:text-primary-foreground",
-					FOCUS_RING,
-					"focus-visible:outline-offset-0",
-				)}
+				className="mt-3 -ml-1 px-1 font-semibold"
 			>
 				<ChevronLeft className="size-4" aria-hidden />
 				{COPY.back}
-			</button>
-			<h1 ref={heading} tabIndex={-1} className={cn(OFFER_TITLE_CLASS, "mt-2")}>
+			</Button>
+			<OfferTitle ref={heading} tabIndex={-1} className="mt-2">
 				{title}
-			</h1>
-			<p className="m-0 mt-2 text-[14.5px] leading-normal">{children}</p>
+			</OfferTitle>
+			<p className="m-0 mt-2 text-sm leading-normal">{children}</p>
 		</>
 	);
 }
 
-/** The optional comment box on the answer steps. */
 export function CommentField({
 	field,
 	id,
 	label,
 }: Readonly<{ field: AnyFieldApi; id: string; label: string }>) {
-	const error = fieldErrorText(field);
+	const error = formatFieldError(field);
 	const errorId = `${id}-error`;
 
 	return (
 		<div className="mt-[22px]">
-			<label htmlFor={id} className="mb-2.5 block font-semibold text-[15px] leading-[1.35]">
+			<label htmlFor={id} className="mb-2.5 block text-base font-semibold">
 				{label}{" "}
-				<span className="font-normal text-[13px] text-muted-foreground">{COPY.optional}</span>
+				<span className="text-caption font-normal text-muted-foreground">{COPY.optional}</span>
 			</label>
-			<textarea
+			<Textarea
+				inputSize="lg"
 				id={id}
 				value={field.state.value}
 				onBlur={field.handleBlur}
@@ -151,7 +155,7 @@ export function CommentField({
 				maxLength={MAX_OFFER_COMMENT_LENGTH}
 				aria-invalid={Boolean(error) || undefined}
 				aria-describedby={error ? errorId : undefined}
-				className={cn(textareaClass(Boolean(error)), "min-h-[96px]")}
+				className="min-h-[96px] max-sm:min-h-[96px]"
 			/>
 			{error && <ErrorLine id={errorId}>{error}</ErrorLine>}
 		</div>

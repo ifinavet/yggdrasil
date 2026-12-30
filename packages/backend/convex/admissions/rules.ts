@@ -1,15 +1,40 @@
-import { overlapsLunch } from "@workspace/shared/admissions";
-import { coversWindow, localWindow, overlaps } from "@workspace/shared/time";
+import { buildRoomKey, MIN_INTERVIEW_NOTICE_MS, overlapsLunch } from "@workspace/shared/admissions";
+import {
+	buildLocalWindow,
+	DAY_MS,
+	isWindowCovered,
+	MINUTE_MS,
+	overlaps,
+} from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 
 export const MAX_APPLICATIONS = 200;
 export const MAX_INTERVIEWERS = 30;
 export const MAX_ROUNDS = 20;
-export const DAY_MS = 24 * 60 * 60 * 1000;
 export const RETENTION_DAYS = 60;
 
-export function periodRetentionAt(interviewEndAt: number) {
+export function findDueBoardReminder(period: Doc<"admissionPeriods">, now: number) {
+	if (
+		period.deletedAt !== undefined ||
+		period.status === "closing" ||
+		now <= period.applicationEndAt ||
+		now >= period.retentionAt
+	)
+		return;
+	if (period.retentionAt - now <= DAY_MS) return "retention";
+	if (now - period.applicationEndAt <= DAY_MS) return "deadline";
+}
+
+export function acceptsApplications(period: Doc<"admissionPeriods">, now: number) {
+	return (
+		(period.status === "open" || period.status === "published") &&
+		period.applicationStartAt <= now &&
+		now <= period.applicationEndAt
+	);
+}
+
+export function calculateRetentionTime(interviewEndAt: number) {
 	return interviewEndAt + RETENTION_DAYS * DAY_MS;
 }
 
@@ -42,7 +67,7 @@ export function validatePeriodWindow(input: PeriodWindowInput, now = Date.now())
 	}
 	if (
 		input.applicationEndAt > input.interviewStartAt ||
-		periodRetentionAt(input.interviewEndAt) <= now
+		calculateRetentionTime(input.interviewEndAt) <= now
 	) {
 		throw new ConvexError(
 			"Søknadsfrist, intervjutid og slettefrist overlapper eller står i feil rekkefølge.",
@@ -56,6 +81,7 @@ export function validateSettings(settings: {
 	breakEvery: number;
 	breakMinutes: number;
 	room: string;
+	additionalRooms?: string[];
 	dayStart: number;
 	dayEnd: number;
 }) {
@@ -79,22 +105,26 @@ export function validateSettings(settings: {
 	if (settings.dayStart + settings.duration + settings.buffer > settings.dayEnd) {
 		throw new ConvexError("Arbeidsdagen må romme intervjuet og pausen mellom intervjuer.");
 	}
-	if (!settings.room.trim() || settings.room.length > 100)
-		throw new ConvexError("Velg et gyldig intervjuerom.");
+	const rooms = [settings.room, ...(settings.additionalRooms ?? [])];
+	if (
+		rooms.length > MAX_INTERVIEWERS / 2 ||
+		new Set(rooms.map((room) => buildRoomKey(room))).size !== rooms.length
+	)
+		throw new ConvexError(`Velg opptil ${MAX_INTERVIEWERS / 2} ulike rom.`);
+	for (const room of rooms) validateRoom(room);
 }
 
-export function validateInterviewWindow(
-	startAt: number,
-	period: Doc<"admissionPeriods">,
-	app: Doc<"admissionApplications">,
-	confirmedOutsideForm = false,
-) {
+export function validateRoom(room: string) {
+	if (!room.trim() || room.length > 100) throw new ConvexError("Velg et gyldig intervjuerom.");
+}
+
+export function validateInterviewHours(startAt: number, period: Doc<"admissionPeriods">) {
 	if (
 		startAt < period.interviewStartAt ||
-		startAt + period.duration * 60000 > period.interviewEndAt
+		startAt + period.duration * MINUTE_MS > period.interviewEndAt
 	)
 		throw new ConvexError("Intervjutiden er utenfor perioden.");
-	const window = localWindow(startAt, period.duration, period.timezone);
+	const window = buildLocalWindow(startAt, period.duration, period.timezone);
 	const meeting = { ...window, end: window.start + period.duration + period.buffer };
 	if (meeting.start < period.dayStart || meeting.end > period.dayEnd)
 		throw new ConvexError("Intervjutiden er utenfor arbeidsdagen.");
@@ -102,14 +132,24 @@ export function validateInterviewWindow(
 		throw new ConvexError("Intervjutiden kolliderer med lunsjpausen.");
 	if (period.breaks.some((pause) => overlaps(pause, meeting)))
 		throw new ConvexError("Intervjutiden kolliderer med en pause.");
+	return window;
+}
+
+export function validateInterviewWindow(
+	startAt: number,
+	period: Doc<"admissionPeriods">,
+	app: Doc<"admissionApplications">,
+	isManuallyConfirmed = false,
+) {
+	const window = validateInterviewHours(startAt, period);
 	if (
 		app.status !== "submitted" ||
-		(!coversWindow(app.availability, meeting) && !confirmedOutsideForm)
+		(!isWindowCovered(app.availability, window) && !isManuallyConfirmed)
 	)
 		throw new ConvexError("Søkeren er ikke tilgjengelig på dette tidspunktet.");
 }
 
-export function interviewCalendarIds(
+export function listInterviewCalendarIds(
 	period: Doc<"admissionPeriods">,
 	interviewerIds: Id<"users">[],
 ) {
@@ -124,7 +164,7 @@ export function interviewCalendarIds(
 	].sort((a, b) => a.localeCompare(b));
 }
 
-export function sameInterviewSchedule(
+export function isSameInterviewSchedule(
 	previous: Pick<
 		Doc<"admissionInterviews">,
 		"startAt" | "endAt" | "room" | "interviewerIds" | "selectedCalendarIds"
@@ -152,12 +192,16 @@ export function assertNoScheduleConflicts(
 		scheduled.slice(index + 1).some((other, nextIndex) => {
 			const otherIndex = index + 1 + nextIndex;
 			if (index < fixedCount && otherIndex < fixedCount) return false;
-			return (
-				other.startAt < assignment.endAt + buffer * 60_000 &&
-				assignment.startAt < other.endAt + buffer * 60_000 &&
-				(other.room === assignment.room ||
-					(!roomsOnly && other.interviewerIds.some((id) => assignment.interviewerIds.includes(id))))
-			);
+			const roomOverlap =
+				other.startAt < assignment.endAt &&
+				assignment.startAt < other.endAt &&
+				buildRoomKey(other.room) === buildRoomKey(assignment.room);
+			const panelOverlap =
+				!roomsOnly &&
+				other.startAt < assignment.endAt + buffer * MINUTE_MS &&
+				assignment.startAt < other.endAt + buffer * MINUTE_MS &&
+				other.interviewerIds.some((id) => assignment.interviewerIds.includes(id));
+			return roomOverlap || panelOverlap;
 		}),
 	);
 	if (conflict)
@@ -166,4 +210,30 @@ export function assertNoScheduleConflicts(
 				? "Rommet er allerede i bruk av et annet intervju på samme tid."
 				: "Intervjuer eller rom er allerede opptatt i denne tiden.",
 		);
+}
+
+export function hasReply(app: Doc<"admissionApplications">) {
+	return (
+		app.decisionQueuedAt !== undefined ||
+		app.decisionSentAt !== undefined ||
+		app.offerStatus !== "none"
+	);
+}
+
+export function canWithdraw(app: Doc<"admissionApplications">) {
+	return app.status === "submitted" && !hasReply(app);
+}
+
+export function requireReconciledInterview(interview: Doc<"admissionInterviews">) {
+	if (
+		interview.status === "scheduled" &&
+		interview.publishedAt === undefined &&
+		interview.calendarEventId
+	)
+		throw new ConvexError("Fullfør publiseringen av kalenderavtalen før du endrer intervjuet.");
+}
+
+export function requireInterviewNotice(startAt: number) {
+	if (startAt < Date.now() + MIN_INTERVIEW_NOTICE_MS)
+		throw new ConvexError("Nye intervjuer må planlegges minst 48 timer fram i tid.");
 }

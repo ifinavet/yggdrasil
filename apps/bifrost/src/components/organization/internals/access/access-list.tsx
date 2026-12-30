@@ -2,12 +2,15 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
+import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
 import {
+	ChevronDown,
 	CircleAlert,
 	ClipboardCheck,
 	Clock,
@@ -19,18 +22,25 @@ import {
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { GuideHint } from "../../guide";
+import { OnboardMemberForm } from "../onboard-member-form";
 import {
 	type AccessAccount,
 	type AccessAction,
 	type AccessDrift,
 	type AccessOverview,
 	type AccessTone,
-	accountStatus,
-	driftText,
-	missingIntegrations,
-	type OnboardingPrefill,
+	formatDriftText,
+	getAccountStatus,
+	listMissingIntegrations,
 	prefillFromDrift,
 } from "./access-status";
+
+const SHOWN_ROWS = 3;
+const SHOWN_ROWS_ON_MOBILE = 1;
+const TONES_BY_URGENCY: readonly AccessTone[] = ["failed", "todo", "waiting", "working"];
+
+const getUrgencyRank = (account: AccessAccount) =>
+	TONES_BY_URGENCY.indexOf(getAccountStatus(account).tone);
 
 const TONE_ICONS: Record<AccessTone, LucideIcon> = {
 	working: LoaderCircle,
@@ -58,8 +68,8 @@ function formatList(items: readonly string[]) {
 	return `${items.slice(0, -1).join(", ")} og ${items.at(-1)}`;
 }
 
-function refusal(error: unknown) {
-	return error instanceof ConvexError ? String(error.data) : "Prøv igjen om litt.";
+function formatRefusal(error: unknown) {
+	return getConvexErrorMessage(error, "Prøv igjen om litt.");
 }
 
 function Row({
@@ -71,8 +81,8 @@ function Row({
 	return (
 		<li className="grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] md:items-center">
 			<div className="min-w-0">
-				<p className="truncate font-medium text-sm">{title}</p>
-				{detail && <p className="truncate text-muted-foreground text-xs">{detail}</p>}
+				<p className="truncate text-sm font-medium">{title}</p>
+				{detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
 			</div>
 			{status}
 			<div className="flex flex-wrap gap-2 md:justify-end">{children}</div>
@@ -98,7 +108,7 @@ function Status({
 }
 
 function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guided: boolean }>) {
-	const status = accountStatus(account);
+	const status = getAccountStatus(account);
 	const [pending, setPending] = useState<AccessAction>();
 	const retry = useMutation(api.iam.mutations.retry);
 	const cancel = useMutation(api.iam.mutations.cancelOnboarding);
@@ -117,7 +127,7 @@ function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guid
 		run[action]({ accountId: account._id })
 			.catch((error) =>
 				toast.error(`Kunne ikke ${ACTION_LABELS[action].toLowerCase()}`, {
-					description: refusal(error),
+					description: formatRefusal(error),
 				}),
 			)
 			.finally(() => setPending(undefined));
@@ -153,26 +163,32 @@ function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guid
 	);
 }
 
-function DriftRow({
-	drift,
-	onAdd,
-}: Readonly<{ drift: AccessDrift; onAdd: (prefill: OnboardingPrefill) => void }>) {
+function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: string | null }>) {
 	const ignore = useMutation(api.iam.mutations.ignoreDrift);
 	const [ignoring, setIgnoring] = useState(false);
+	const [adding, setAdding] = useState(false);
 	const prefill = prefillFromDrift(drift);
+
+	if (adding && prefill) {
+		return (
+			<li className="p-4">
+				<OnboardMemberForm prefill={prefill} domain={domain} onClose={() => setAdding(false)} />
+			</li>
+		);
+	}
 
 	return (
 		<Row
 			title={drift.name || drift.email}
 			detail={drift.name ? drift.email : undefined}
-			status={<Status tone="todo" icon={UserRoundSearch} text={driftText(drift)} />}
+			status={<Status tone="todo" icon={UserRoundSearch} text={formatDriftText(drift)} />}
 		>
 			{prefill && (
 				<Button
 					size="sm"
 					variant="outline"
 					aria-label={`Legg til ${drift.email} som medlem`}
-					onClick={() => onAdd(prefill)}
+					onClick={() => setAdding(true)}
 				>
 					Legg til som medlem
 				</Button>
@@ -185,7 +201,7 @@ function DriftRow({
 				onClick={() => {
 					setIgnoring(true);
 					ignore({ email: drift.email }).catch((error) => {
-						toast.error("Kunne ikke ignorere", { description: refusal(error) });
+						toast.error("Kunne ikke ignorere", { description: formatRefusal(error) });
 						setIgnoring(false);
 					});
 				}}
@@ -196,25 +212,24 @@ function DriftRow({
 	);
 }
 
-function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
-	const checkNow = useMutation(api.iam.mutations.checkNow);
+export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
+	const accessCheckMutation = useMutation(api.iam.mutations.requestReconciliation);
 	const [checking, setChecking] = useState(false);
 
 	return (
 		<Button
-			size="sm"
 			variant="outline"
 			disabled={disabled || checking}
 			onClick={() => {
 				setChecking(true);
-				checkNow({})
+				accessCheckMutation({})
 					.then(() =>
 						toast.success("Sjekker Google og Slack", {
 							description: "Koblingene oppdateres om noen sekunder.",
 						}),
 					)
 					.catch((error) =>
-						toast.error("Kunne ikke starte sjekken", { description: refusal(error) }),
+						toast.error("Kunne ikke starte sjekken", { description: formatRefusal(error) }),
 					)
 					.finally(() => setChecking(false));
 			}}
@@ -225,30 +240,42 @@ function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
 	);
 }
 
-export function AccessList({
-	overview,
-	onAdd,
-}: Readonly<{ overview: AccessOverview; onAdd: (prefill: OnboardingPrefill) => void }>) {
-	const missing = missingIntegrations(overview);
-	const hasRows = overview.accounts.length > 0 || overview.drift.length > 0;
+export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>) {
+	const missing = listMissingIntegrations(overview);
+	const [expanded, setExpanded] = useState(false);
 	const guidedAccountId = overview.accounts.find((account) =>
-		accountStatus(account).actions.includes("slackDeactivated"),
+		getAccountStatus(account).actions.includes("slackDeactivated"),
 	)?._id;
+	const isMobile = useIsMobile();
+	const shown = isMobile ? SHOWN_ROWS_ON_MOBILE : SHOWN_ROWS;
+	const accounts = overview.accounts
+		.slice()
+		.sort((a, b) => getUrgencyRank(a) - getUrgencyRank(b))
+		.map((account) => ({
+			urgent: getUrgencyRank(account) < TONES_BY_URGENCY.indexOf("waiting"),
+			row: (
+				<AccountRow key={account._id} account={account} guided={account._id === guidedAccountId} />
+			),
+		}));
+	const rows = [
+		...accounts.filter(({ urgent }) => urgent).map(({ row }) => row),
+		...overview.drift.map((drift) => (
+			<DriftRow key={drift._id} drift={drift} domain={overview.domain} />
+		)),
+		...accounts.filter(({ urgent }) => !urgent).map(({ row }) => row),
+	];
 
 	return (
 		<>
-			<div className="flex justify-end">
-				<CheckNowButton disabled={!overview.google && !overview.slack} />
-			</div>
 			{overview.googleConnectionError && (
 				<Note tone="bad" role="alert">
 					<p>Google Workspace kan ikke kobles til</p>
-					<p className="mt-1 max-w-prose font-normal">
+					<p className="mt-1 max-w-prose">
 						Kontroller Google-oppsettet og bruk «Sjekk Google og Slack nå» for å teste igjen.
 					</p>
-					<details className="mt-2 font-normal">
+					<details className="mt-2">
 						<summary className="cursor-pointer">Tekniske detaljer</summary>
-						<p className="mt-2 max-w-prose whitespace-pre-wrap break-words">
+						<p className="mt-2 max-w-prose break-words whitespace-pre-wrap">
 							{overview.googleConnectionError}
 						</p>
 					</details>
@@ -260,22 +287,28 @@ export function AccessList({
 					kontoene der må du opprette og fjerne selv.
 				</Note>
 			)}
-			{hasRows && (
-				<ul
-					aria-label="Tilganger som trenger oppfølging"
-					className="divide-y rounded-lg border bg-card"
-				>
-					{overview.accounts.map((account) => (
-						<AccountRow
-							key={account._id}
-							account={account}
-							guided={account._id === guidedAccountId}
-						/>
-					))}
-					{overview.drift.map((drift) => (
-						<DriftRow key={drift._id} drift={drift} onAdd={onAdd} />
-					))}
-				</ul>
+			{rows.length > 0 && (
+				<section className="grid gap-2">
+					<h3 id="access-followup" className="flex gap-2 text-sm font-medium">
+						<span>Trenger oppfølging</span>
+						<span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+					</h3>
+					<Box as="ul" divided aria-labelledby="access-followup">
+						{expanded ? rows : rows.slice(0, shown)}
+					</Box>
+					{rows.length > shown && (
+						<Button
+							variant="ghost"
+							size="sm"
+							className="w-fit text-muted-foreground"
+							aria-expanded={expanded}
+							onClick={() => setExpanded(!expanded)}
+						>
+							<ChevronDown aria-hidden className={cn(expanded && "rotate-180")} />
+							{expanded ? "Vis færre" : `Vis ${rows.length - shown} til`}
+						</Button>
+					)}
+				</section>
 			)}
 		</>
 	);

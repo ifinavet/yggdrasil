@@ -1,6 +1,4 @@
-// Company-facing copy for the Hugin application form (/bestill-bedpres), the email confirmation
-// (/bestill-bedpres/bekreft) and the receipt.
-// Validation messages live in the shared schema (packages/shared/semester/application.ts).
+import { billingCopy } from "./job-listing-order/copy";
 
 export const COMPANY_APPLICATION_COPY = {
 	title: "Søk om bedriftsarrangement",
@@ -25,7 +23,6 @@ export const COMPANY_APPLICATION_COPY = {
 	},
 	optional: "Valgfritt",
 	yesNo: { yes: "Ja", no: "Nei" },
-	/** The label of the hidden field only bots fill in. */
 	honeypot: "La dette feltet stå tomt",
 	company: {
 		label: "Hvilken bedrift gjelder det?",
@@ -36,7 +33,7 @@ export const COMPANY_APPLICATION_COPY = {
 		email: "E-post",
 		phone: "Telefon",
 	},
-	eventType: {
+	product: {
 		label: "Hva slags arrangement?",
 		capped: (cap: number) => `Inntil ${cap} studenter`,
 		uncapped: "Over 40 studenter",
@@ -70,9 +67,7 @@ export const COMPANY_APPLICATION_COPY = {
 	},
 	billing: {
 		label: "Hvordan vil dere få fakturaen?",
-		emailLabel: "E-post for faktura",
-		detailsLabel: "Annen fakturainformasjon",
-		ehfLabel: "Send fakturaen som EHF",
+		...billingCopy,
 	},
 	additionalInfo: {
 		label: "Noe dere vil legge til?",

@@ -4,18 +4,12 @@ import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import { DEGREE_TYPES, refineStudentProfile, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
-import {
-	Field,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { FieldGroup, FieldSet } from "@workspace/ui/components/field";
+import { TextField } from "@workspace/ui/components/form-fields";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { toast } from "sonner";
-import { z } from "zod/v4";
+import { z } from "zod";
 
 const formSchema = z
 	.object({
@@ -44,7 +38,7 @@ export default function UpdateStudentForm({
 			year: student.year,
 			email: student.email,
 			studyProgram: student.studyProgram as (typeof STUDY_PROGRAMS)[number],
-			degree: student.degree as (typeof DEGREE_TYPES)[number],
+			degree: student.degree,
 		},
 		validators: {
 			onSubmit: formSchema,
@@ -53,8 +47,8 @@ export default function UpdateStudentForm({
 			return updateStudent({
 				id: student.id,
 				year: value.year,
-				studyProgram: value.studyProgram as (typeof STUDY_PROGRAMS)[number],
-				degree: value.degree as (typeof DEGREE_TYPES)[number],
+				studyProgram: value.studyProgram,
+				degree: value.degree,
 			})
 				.then(() => {
 					toast.success("Student updated successfully");
@@ -71,76 +65,26 @@ export default function UpdateStudentForm({
 			onSubmit={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 		>
 			<FieldSet>
 				<FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<form.Field name="firstName">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Fornavn</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Ola"
-										disabled
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+						{(field) => <TextField field={field} label="Fornavn" placeholder="Ola" disabled />}
 					</form.Field>
 
 					<form.Field name="lastName">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Etternavn</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Nordmann"
-										disabled
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField field={field} label="Etternavn" placeholder="Nordmann" disabled />
+						)}
 					</form.Field>
 				</FieldGroup>
 
 				<form.Field name="email">
-					{(field) => {
-						const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-						return (
-							<Field>
-								<FieldLabel htmlFor={field.name}>E-post</FieldLabel>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={isInvalid}
-									placeholder="eks. olanord@uio.no"
-									disabled
-								/>
-								{isInvalid && <FieldError errors={field.state.meta.errors} />}
-							</Field>
-						);
-					}}
+					{(field) => (
+						<TextField field={field} label="E-post" placeholder="eks. olanord@uio.no" disabled />
+					)}
 				</form.Field>
 
 				<form.Field name="studyProgram">

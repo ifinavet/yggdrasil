@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { SemesterPlanner } from "@/components/semester-planning/semester-planner";
 import { SemesterplanBreadcrumb } from "@/components/semester-planning/semesterplan-breadcrumb";
 
-// Shown behind the semester planning gate, which only renders in the browser.
 export const instant = false;
 
 export default function SemesterPlanPage() {
@@ -14,7 +13,6 @@ export default function SemesterPlanPage() {
 		<>
 			<SemesterplanBreadcrumb />
 
-			{/* Rights and data need the request, so they stream in; the page shell shows at once. */}
 			<Suspense fallback={<SemesterPlannerSkeleton />}>
 				<LoadedSemesterPlanner />
 			</Suspense>
@@ -25,7 +23,7 @@ export default function SemesterPlanPage() {
 async function LoadedSemesterPlanner() {
 	const token = await getAuthToken();
 	const [rights, preloadedSemesters] = await Promise.all([
-		fetchQuery(api.semesterPlanning.access.myRights, {}, { token }),
+		fetchQuery(api.semesterPlanning.access.getPlanningRights, {}, { token }),
 		preloadQuery(api.semesterPlanning.semesters.queries.list, {}, { token }),
 	]);
 

@@ -10,7 +10,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@workspace/ui/components/alert-dialog";
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Textarea } from "@workspace/ui/components/textarea";
 import type { ReactNode } from "react";
@@ -18,11 +18,10 @@ import { z } from "zod";
 
 type CommentField = {
 	label: string;
-	/** Makes the comment required, with this message when it is empty. */
 	requiredMessage?: string;
 };
 
-function commentSchema(comment: CommentField | undefined) {
+function buildCommentSchema(comment: CommentField | undefined) {
 	const text = z
 		.string()
 		.trim()
@@ -32,10 +31,6 @@ function commentSchema(comment: CommentField | undefined) {
 	});
 }
 
-/**
- * Asks before a status change that cannot simply be undone, optionally with a comment for the
- * history. `onConfirm` returns whether it worked; the dialog stays open on an error.
- */
 export function ConfirmDialog({
 	open,
 	onOpenChange,
@@ -44,6 +39,7 @@ export function ConfirmDialog({
 	comment,
 	error,
 	confirmLabel,
+	confirmHint,
 	destructive = false,
 	disabled = false,
 	cancelLabel = "Avbryt",
@@ -57,6 +53,7 @@ export function ConfirmDialog({
 	comment?: CommentField;
 	error?: string;
 	confirmLabel: string;
+	confirmHint?: string;
 	destructive?: boolean;
 	disabled?: boolean;
 	cancelLabel?: string;
@@ -65,7 +62,7 @@ export function ConfirmDialog({
 }>) {
 	const form = useForm({
 		defaultValues: { comment: "" },
-		validators: { onSubmit: commentSchema(comment) },
+		validators: { onSubmit: buildCommentSchema(comment) },
 		onSubmit: async ({ value, formApi }) => {
 			if (disabled) return;
 			const trimmed = value.comment.trim();
@@ -128,18 +125,24 @@ export function ConfirmDialog({
 						</p>
 					)}
 					<AlertDialogFooter>
-						<Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+						<ActionButton
+							hint={confirmHint ? "Lukk uten å bekrefte." : ""}
+							type="button"
+							variant="outline"
+							onClick={() => onOpenChange(false)}
+						>
 							{cancelLabel}
-						</Button>
+						</ActionButton>
 						<form.Subscribe selector={(state) => state.isSubmitting}>
 							{(isSubmitting) => (
-								<Button
+								<ActionButton
+									hint={confirmHint ?? ""}
 									type="submit"
 									variant={destructive ? "destructive" : "default"}
 									disabled={disabled || isSubmitting}
 								>
 									{isSubmitting ? "Jobber..." : confirmLabel}
-								</Button>
+								</ActionButton>
 							)}
 						</form.Subscribe>
 					</AlertDialogFooter>

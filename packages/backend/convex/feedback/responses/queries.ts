@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { internalQuery, query } from "../../_generated/server";
 import { getCurrentUser } from "../../auth/currentUser";
+import { internalQuery, query } from "../../functions";
 import {
 	type FeedbackAccess,
 	getFeedbackInviteAccess,
@@ -18,7 +18,7 @@ export const getOwnInviteForm = internalQuery({
 	handler: getOwnFeedbackInviteForm,
 });
 
-export const myPendingFeedback = query({
+export const listPendingFeedback = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const user = await getCurrentUser(ctx);
@@ -45,3 +45,5 @@ export const myPendingFeedback = query({
 		};
 	},
 });
+
+export { listPendingFeedback as myPendingFeedback };

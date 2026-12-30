@@ -4,7 +4,7 @@ Welcome to the Yggdrasil monorepo! We are happy to have you here and happy to he
 
 ## The project and the technology used 🛠️
 
-The Yggdrasil project is the underlying code powering the student association IFI-Navet at the Institute of Informatics at the University of Oslo. We work hard to give students a best-in-class experience when attending company events and possibly, in the future, others as well. The repository contains the source code for our 2/3 core services and makes up the heart of your association, ifinavet.no. The services are as follows:
+The Yggdrasil project is the underlying code powering the student association IFI-Navet at the Institute of Informatics at the University of Oslo. We work hard to give students a best-in-class experience when attending company events and possibly, in the future, others as well. The repository contains the source code for our three core services and makes up the heart of your association, ifinavet.no. The services are as follows:
 
 ### 🌈 Bifrost
 
@@ -16,7 +16,7 @@ Midgard is what the users interact with and what we normally refer to as ifinave
 
 ### 📝 Hugin
 
-Hugin is our form service, it hosts our feedback and orderering forms. This is the newest addition to the realm. Hugin is built with the same stack as the other services.
+Hugin is our form service. Students give event feedback and apply to join Navet there. Companies apply for events, answer offers, plan their event, order job listings and read their event reports. Hugin is built with the same stack as the other services.
 
 ### 🗄️ Convex + Clerk
 
@@ -30,7 +30,7 @@ The project uses Turborepo to manage the different services and is structured li
 🌳 yggdrasil/
 ├── 📁 apps/
 │   ├── 🌈 bifrost/      # Admin dashboard
-│   ├── 📝 hugin/        # Feedback and ordering forms
+│   ├── 📝 hugin/        # Forms for students and companies
 │   └── 🌍 midgard/      # Main website for ifinavet.no
 ├── 📦 packages/
 │   ├── 🔐 auth/            # Shared authentication code
@@ -40,16 +40,13 @@ The project uses Turborepo to manage the different services and is structured li
 │   ├── 🧩 shared/          # Shared constants, validation and rules
 │   ├── 🔧 typescript-config/ # Shared TypeScript configuration
 │   └── 🎨 ui/           # Shared React component library
-├── 📁 docs/               # Documentation files
 ├── 📜 package.json      # Monorepo-level scripts and dependencies
 └── ...
 ```
 
 ## Running the projects locally 💻
 
-**Follow this guide first, then use the per-project READMEs for application-specific information.**
-
-You need [Node.js](https://nodejs.org/) 20.9 or later and [pnpm](https://pnpm.io/).
+You need [pnpm](https://pnpm.io/) and [Node.js](https://nodejs.org/) 22.12 or later in the 22 series, 24, or 26 and later (`engines` in [`package.json`](package.json)).
 
 Clone the repository and move into its root:
 
@@ -83,9 +80,11 @@ NEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3210
 
 Leave `APP_ENV` unset to run the normal app with configured external services. Restart after changing the flag.
 
-`pnpm dev` sets `APP_ENV=local` on the isolated local deployment before starting. To do it manually:
+Create the isolated local deployment and set `APP_ENV` on it once, before the first `pnpm dev`:
 
 ```bash
+export CONVEX_AGENT_MODE=anonymous
+pnpm --dir packages/backend exec convex init
 pnpm --dir packages/backend exec convex env set APP_ENV local
 ```
 
@@ -93,7 +92,7 @@ pnpm --dir packages/backend exec convex env set APP_ENV local
 
 Clerk development instances use publishable keys that are safe to commit, so a Clerk dev instance can replace the local auth mocks entirely: remove `APP_ENV=local` from `.env.local` and uncomment the `CLERK_*` variables. The apps will sign in for real while the local `convex dev` backend validates JWTs against `CLERK_FRONTEND_API_URL`.
 
-`pnpm dev` removes `APP_ENV` and syncs `CLERK_FRONTEND_API_URL` to the deployment when the variable is set in `.env.local`. To do it manually:
+Remove `APP_ENV` from the deployment and set `CLERK_FRONTEND_API_URL` on it:
 
 ```bash
 pnpm --dir packages/backend exec convex env remove APP_ENV
@@ -110,24 +109,30 @@ This starts the local backend, Midgard at `http://localhost:3000`, Bifrost at `h
 
 ## Checks ✅
 
-Every pull request runs [the same four commands you can run locally](.github/workflows/ci.yml):
+Every pull request runs [these four commands](.github/workflows/ci.yml), which you can also run locally:
 
 ```bash
-pnpm lint          # biome in one pass (pnpm lint:fix writes the fixes)
+pnpm lint          # biome (pnpm lint:fix writes the fixes)
 pnpm check-types   # tsc --noEmit in every package
 pnpm compile       # next build in compile mode, no backend needed
-pnpm test          # vitest, per package
+pnpm test          # vitest per package
 ```
 
-`pnpm lint` covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm compile`
+CI also checks that the email preview server renders a template and that the production deploy workflow never
+calls `convex run`.
+
+`pnpm --filter @workspace/backend eval` asks the assistant in Bifrost made-up questions with the real model. It needs
+`OPENROUTER_API_KEY` in the shell and never runs in CI.
+
+Biome covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm lint` prints errors only; `pnpm exec biome check .` adds the warnings. `pnpm compile`
 skips prerendering, so it needs no Convex deployment and works on forks; midgard's prerendered pages
 fetch from Convex at build time and nothing checks them until the production deploy. `pnpm build` is
-that real production build and needs a reachable `NEXT_PUBLIC_CONVEX_URL`, as do `check-types` and
-`compile` when you run them by hand.
+that real production build and needs a reachable `NEXT_PUBLIC_CONVEX_URL`. `check-types` and `compile`
+only need the variable to be set, to any URL.
 
 ## Deployments 🚀
 
-Pushes to `main` [deploy Convex first, then all three apps on Vercel](.github/workflows/deploy-production.yml). PR previews still use Vercel's Git integration.
+Pushes to `main` [deploy Convex first, then all three apps on Vercel](.github/workflows/deploy-production.yml). Vercel's Git integration is turned off in each app's `vercel.json`, so pull requests get no preview deployment.
 
 - **Secrets:** `CONVEX_DEPLOY_KEY` (production) and `VERCEL_TOKEN` (access to all three projects).
 - **Variables:** `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_MIDGARD`, `VERCEL_PROJECT_ID_BIFROST`, and `VERCEL_PROJECT_ID_HUGIN`, from Vercel's settings.
@@ -146,7 +151,7 @@ That's great! We love any and all contributions, but sadly, as we are students, 
 2. **Found an existing approved issue or got your issue approved?**
    - Great! You can now start contributing to the codebase. Before starting, we would highly appreciate it if you read the [`CONTRIBUTING.md`](CONTRIBUTING.md), as it describes how to contribute. After reading the contribution documentation, you can get set up. Since this project consists of multiple applications, there are quite a few steps to get everything ready, but we are actively working to make it easier.
 3. **Get started and set up the project for local development.**
-   - Since not all issues require all services to run, we have separated the “getting started” documentation for each service. Go to the service that you want to set up and read through its README. For most issues, the most common services that need to be set up are Convex and Midgard.
+   - Since not all issues require all services to run, you only need to set up the services your issue touches. For most issues, the most common services that need to be set up are Convex and Midgard.
 4. **Finished with your contribution and want to merge?**
    - Great work! You are almost at the finish line. Create a PR with your contribution following the guidelines written in the [`CONTRIBUTING.md`](CONTRIBUTING.md) file and wait for the primary maintainer to approve and merge your PR. If “webansvarlig-ifinavet” is not automatically selected to approve the PR, you can select it manually. If the account is not requested for approval, the primary maintainer will not be notified and it will cause a delay in merging.
    - Should your PR, in an unfortunate event, be declined, you will be provided with an explanation of what you need to change in order for it to be approved. Should you have any questions about the explanation, feel free to comment on the comment.

@@ -2,13 +2,12 @@ import { type ApplicationStatus, STATUS_LABELS } from "@workspace/shared/semeste
 import { cn } from "@workspace/ui/lib/utils";
 import { STATUS_DOT_CLASSES, STATUS_ICONS } from "./status";
 
-/** One quiet dot and the Norwegian label for an application status. */
 export function StatusBadge({
 	status,
 	className,
 }: Readonly<{ status: ApplicationStatus; className?: string }>) {
 	return (
-		<span className={cn("inline-flex items-center gap-2 whitespace-nowrap text-sm", className)}>
+		<span className={cn("inline-flex items-center gap-2 text-sm whitespace-nowrap", className)}>
 			<span
 				aria-hidden
 				className={cn("size-2 shrink-0 rounded-full", STATUS_DOT_CLASSES[status])}
@@ -18,7 +17,6 @@ export function StatusBadge({
 	);
 }
 
-/** The symbol for an application status, in its colour. */
 export function StatusIcon({
 	status,
 	className,

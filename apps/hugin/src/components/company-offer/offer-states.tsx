@@ -1,12 +1,17 @@
+import { splitOrList } from "@workspace/shared/utils";
+import { Button } from "@workspace/ui/components/button";
 import { NOTE_TONES, Note } from "@workspace/ui/components/note";
 import { cn } from "@workspace/ui/lib/utils";
 import { CalendarClock, Check, CircleAlert, Mail, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { quietLinkButtonClass } from "@/components/form-buttons";
 import { COMPANY_OFFER_COPY } from "@/lib/company-offer-copy";
-import { dayInSentence, offerSemesterName, osloDayAndTime } from "@/lib/company-offer-format";
+import {
+	formatOfferSemesterName,
+	formatOsloDayTime,
+	formatSentenceDay,
+} from "@/lib/company-offer-format";
 import type { KnownOffer } from "./company-offer";
-import { ContactLink, OFFER_TITLE_CLASS, OfferDayCard, OfferFacts } from "./offer-parts";
+import { ContactLink, OfferDayCard, OfferFacts, OfferTitle } from "./offer-parts";
 
 const COPY = COMPANY_OFFER_COPY.states;
 
@@ -24,32 +29,21 @@ function StateHeading({
 				className={cn(
 					"mt-[26px] grid size-[52px] place-items-center rounded-[14px] [&_svg]:size-[26px]",
 					NOTE_TONES[tone],
-					"border-0",
 				)}
 				aria-hidden
 			>
 				{icon}
 			</div>
-			<h1 className={cn(OFFER_TITLE_CLASS, "mt-[22px]")}>{title}</h1>
-			<p className="m-0 mt-2.5 text-[14.5px] leading-normal">{children}</p>
+			<OfferTitle className="mt-[22px]">{title}</OfferTitle>
+			<p className="m-0 mt-2.5 text-sm leading-normal">{children}</p>
 		</>
 	);
 }
 
-/** What goes before the label at `index`: nothing, a comma, or «eller» before the last one. */
-function separatorBefore(index: number, count: number): string {
-	if (index === 0) return "";
-	return index === count - 1 ? COPY.or : ", ";
-}
-
-/** Bold labels joined as «a», «a eller b» or «a, b eller c». */
-function orList(labels: string[]): ReactNode {
-	return labels.map((label, index) => (
-		<span key={label}>
-			{separatorBefore(index, labels.length)}
-			<b>{label}</b>
-		</span>
-	));
+function renderOrList(labels: string[]): ReactNode {
+	return splitOrList(labels).map(({ type, value }) =>
+		type === "element" ? <b key={value}>{value}</b> : value,
+	);
 }
 
 export function UnknownOffer() {
@@ -75,11 +69,11 @@ export function AcceptedOffer({ offer }: Readonly<{ offer: KnownOffer }>) {
 				tone="accepted"
 				date={offer.date}
 				note={
-					offer.respondedAt ? COPY.acceptedAt(osloDayAndTime(offer.respondedAt)) : COPY.accepted
+					offer.respondedAt ? COPY.acceptedAt(formatOsloDayTime(offer.respondedAt)) : COPY.accepted
 				}
 			/>
 			<OfferFacts offer={offer} />
-			<p className="m-0 mt-4 text-[13.5px] text-muted-foreground">{COPY.acceptedNext}</p>
+			<p className="m-0 mt-4 text-caption text-muted-foreground">{COPY.nextStepNote}</p>
 		</>
 	);
 }
@@ -95,16 +89,21 @@ export function NewDateRequested({
 			<StateHeading tone="info" icon={<CalendarClock />} title={COPY.newDateTitle}>
 				{requested.length > 0 && (
 					<>
-						{COPY.newDateAskedFor} {orList(requested.map(dayInSentence))}.{" "}
+						{COPY.requestedDatesLabel} {renderOrList(requested.map(formatSentenceDay))}.{" "}
 					</>
 				)}
 				{COPY.newDateBody}
 			</StateHeading>
 			<OfferDayCard tone="replaced" date={offer.date} note={COPY.newDateCard} />
 			<div className="mt-4 flex">
-				<button type="button" onClick={onDecline} className={quietLinkButtonClass}>
+				<Button
+					type="button"
+					onClick={onDecline}
+					variant="link"
+					className="mx-auto px-2 text-muted-foreground underline hover:text-foreground"
+				>
 					{COPY.newDateDecline}
-				</button>
+				</Button>
 			</div>
 		</>
 	);
@@ -128,7 +127,7 @@ export function DeclinedOffer({ offer }: Readonly<{ offer: KnownOffer }>) {
 	return (
 		<>
 			<StateHeading tone="info" icon={<Undo2 />} title={COPY.declinedTitle}>
-				{COPY.declinedBody(offerSemesterName(offer.date, { inSentence: true }))}
+				{COPY.declinedBody(formatOfferSemesterName(offer, { inSentence: true }))}
 			</StateHeading>
 			<Note className="mt-[18px]">
 				{COPY.declinedNote} <ContactLink />.
@@ -141,7 +140,7 @@ export function InactiveOffer({ offer }: Readonly<{ offer: KnownOffer }>) {
 	return (
 		<>
 			<StateHeading tone="bad" icon={<CircleAlert />} title={COPY.inactiveTitle}>
-				{COPY.inactiveBody(offer.companyName, offerSemesterName(offer.date, { inSentence: true }))}
+				{COPY.inactiveBody(offer.companyName, formatOfferSemesterName(offer, { inSentence: true }))}
 			</StateHeading>
 			<Note tone="bad" className="mt-[18px]">
 				{COPY.inactiveNote} <ContactLink />.

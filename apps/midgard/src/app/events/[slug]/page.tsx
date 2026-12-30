@@ -1,24 +1,30 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
-import { BIFROST_URL } from "@workspace/shared/constants";
+import { BIFROST_LOCAL_URL, BIFROST_URL } from "@workspace/shared/constants";
+import { isLocalConvexUrl } from "@workspace/shared/local";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery, preloadedQueryResult, preloadQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { cache, Suspense } from "react";
 import ContainerCard from "@/components/cards/container-card";
 import LargeUserCard from "@/components/cards/large-user";
+import { JsonLd } from "@/components/common/json-ld";
 import { EventMetadata } from "@/components/events/event-metadata";
 import TwoColumnsLoading from "@/components/loaders/two-columns-loading";
-import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
+import { rethrowAsNotFound } from "@/lib/not-found-on-convex-error";
+import { buildEventPath } from "@/lib/sitemap";
+import { buildEventJsonLd } from "@/lib/structured-data";
 
-const loadAuthToken = cache(getAuthToken);
+const bifrostOrigin = isLocalConvexUrl(process.env.NEXT_PUBLIC_CONVEX_URL)
+	? BIFROST_LOCAL_URL
+	: BIFROST_URL;
 
 const preloadEvent = cache(async (identifier: string) => {
-	const token = await loadAuthToken();
+	const token = await getAuthToken();
 	return preloadQuery(api.events.queries.getEvent, { identifier }, { token });
 });
 
@@ -50,6 +56,7 @@ export async function generateMetadata({
 		},
 		title: event.title,
 		description: event.teaser,
+		alternates: { canonical: buildEventPath(event) },
 	};
 }
 
@@ -74,24 +81,25 @@ export default function EventPage(props: Props) {
 async function Event({ params }: Props) {
 	const { slug: identifier } = await params;
 
-	const token = await loadAuthToken();
+	const token = await getAuthToken();
 	const [hasAdminAccess, preloadedEvent, preloadedRegistrationSummary] = await Promise.all([
 		fetchQuery(
 			api.auth.accessRights.checkRights,
 			{ right: ["internal", "editor", "admin", "super-admin"] },
 			{ token },
 		),
-		preloadEvent(identifier).catch(notFoundOnConvexError),
+		preloadEvent(identifier).catch(rethrowAsNotFound),
 		preloadQuery(
 			api.events.registrations.queries.getEventRegistrationSummary,
 			{ eventIdentifier: identifier },
 			{ token },
-		).catch(notFoundOnConvexError),
+		).catch(rethrowAsNotFound),
 	]);
 	const event = preloadedQueryResult(preloadedEvent);
 
 	return (
 		<ResponsiveCenterContainer>
+			<JsonLd data={buildEventJsonLd(event)} />
 			<Title>{event.title}</Title>
 			<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 				<main className="gap-4 md:col-span-3">
@@ -100,9 +108,9 @@ async function Event({ params }: Props) {
 						preloadedRegistrationSummary={preloadedRegistrationSummary}
 					/>
 					<ContainerCard>
-						<h1 className="scroll-m-20 text-balance pb-2 font-bold text-3xl tracking-normal">
+						<Heading as="h1" size="3xl" className="pb-2">
 							{event.teaser}
-						</h1>
+						</Heading>
 						<SafeHtml html={event.description} className="prose dark:prose-invert" />
 					</ContainerCard>
 				</main>
@@ -110,8 +118,8 @@ async function Event({ params }: Props) {
 					<div>
 						<div className="relative aspect-square w-full">
 							<div className="absolute top-0 left-0 h-1/2 w-full bg-transparent"></div>
-							<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-zinc-100 dark:bg-zinc-800"></div>
-							<div className="absolute inset-12 grid place-content-center rounded-full border-2 border-neutral-300 bg-white dark:bg-white/90">
+							<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-muted"></div>
+							<div className="border-logo-border bg-logo absolute inset-12 grid place-content-center rounded-full border-2">
 								{event.hostingCompanyLogoUrl && (
 									<Image
 										src={event.hostingCompanyLogoUrl}
@@ -124,7 +132,7 @@ async function Event({ params }: Props) {
 								)}
 							</div>
 						</div>
-						<div className="rounded-b-xl bg-zinc-100 px-8 pb-8 dark:bg-zinc-800">
+						<div className="rounded-b-xl bg-muted px-8 pb-8">
 							<SafeHtml
 								html={event.hostingCompanyDescription}
 								className="prose-lg dark:prose-invert"
@@ -132,7 +140,7 @@ async function Event({ params }: Props) {
 						</div>
 					</div>
 					<div className="grid grid-cols-1 gap-4">
-						{event.organizers
+						{[...event.organizers]
 							.sort((a, b) => {
 								if (a.role === "hovedansvarlig" && b.role !== "hovedansvarlig") return -1;
 								if (a.role !== "hovedansvarlig" && b.role === "hovedansvarlig") return 1;
@@ -150,7 +158,7 @@ async function Event({ params }: Props) {
 								) : (
 									<div
 										key={organizer.id}
-										className="flex flex-wrap items-center gap-4 rounded-xl bg-zinc-100 px-6 py-4 dark:bg-zinc-800"
+										className="flex flex-wrap items-center gap-4 rounded-xl bg-muted px-6 py-4"
 									>
 										<Image
 											src={organizer.imageUrl}
@@ -162,13 +170,10 @@ async function Event({ params }: Props) {
 										/>
 										<div className="flex flex-col justify-between">
 											<div>
-												<p className="font-semibold text-lg">Medhjelper</p>
+												<p className="text-lg font-semibold">Medhjelper</p>
 												<p>{organizer.name}</p>
 											</div>
-											<Button
-												asChild
-												className="text-primary-foreground dark:bg-primary-light dark:text-primary"
-											>
+											<Button asChild variant="contrast">
 												<a href={`mailto:${organizer.email}`} rel="noopener" target="_blank">
 													Ta kontakt
 												</a>
@@ -182,11 +187,11 @@ async function Event({ params }: Props) {
 						<Button
 							variant={"outline"}
 							type="button"
-							className="h-18 rounded-xl border-primary font-semibold text-lg text-primary dark:text-primary-foreground"
+							className="h-18 rounded-xl border-primary text-lg font-semibold text-primary"
 							asChild
 						>
 							<a
-								href={`${BIFROST_URL}/events/${event.slug ?? event._id}/registrations`}
+								href={`${bifrostOrigin}/events/${event._id}/registrations`}
 								rel="nofollow noopener noreferrer external"
 								target="_blank"
 							>

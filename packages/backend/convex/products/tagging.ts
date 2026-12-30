@@ -1,19 +1,20 @@
 import { EVENT_SEMESTERS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "../_generated/server";
 import { adminRoles, requireRole } from "../auth/accessRights";
-import { eventsInSemester } from "../events/helper";
-import { oneOf } from "../lib/validators";
+import { isActiveSponsor } from "../companies/sponsorship";
+import { loadSemesterEvents } from "../events/helper";
+import { mutation, query } from "../functions";
+import { buildLiteralUnion } from "../lib/validators";
 import { recordChange } from "./helpers";
-import { eventProductFields } from "./sales";
+import { resolveEventProduct } from "./sales";
 
 export const MAX_TAGGED_PER_BATCH = 200;
 
 export const eventsForTagging = query({
-	args: { semester: oneOf(EVENT_SEMESTERS), year: v.number() },
+	args: { semester: buildLiteralUnion(EVENT_SEMESTERS), year: v.number() },
 	handler: async (ctx, { semester, year }) => {
 		await requireRole(ctx, adminRoles);
-		const events = await eventsInSemester(ctx, semester, year);
+		const events = await loadSemesterEvents(ctx, semester, year);
 		return await Promise.all(
 			events
 				.filter((event) => event.published)
@@ -25,7 +26,7 @@ export const eventsForTagging = query({
 						eventStart: event.eventStart,
 						participationLimit: event.participationLimit,
 						companyName: company?.name ?? null,
-						mainSponsor: company?.mainSponsor ?? false,
+						mainSponsor: isActiveSponsor(company, event.eventStart),
 						product: event.product ?? null,
 						productGuessed: event.productGuessed ?? false,
 					};
@@ -42,11 +43,14 @@ export const bulkAssignEventProduct = mutation({
 			throw new ConvexError(`Velg mellom 1 og ${MAX_TAGGED_PER_BATCH} arrangementer.`);
 		}
 
-		const fields = await eventProductFields(ctx, productId);
+		const fields = await resolveEventProduct(ctx, productId);
 		for (const eventId of eventIds) {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new ConvexError("Arrangementet ble ikke funnet.");
-			await ctx.db.patch(eventId, fields);
+			await ctx.db.patch(
+				eventId,
+				event.product?.productId === productId ? { productGuessed: undefined } : fields,
+			);
 		}
 
 		await recordChange(ctx, {

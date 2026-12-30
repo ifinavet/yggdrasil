@@ -2,15 +2,15 @@ import { getAuthToken } from "@workspace/auth";
 import { auth } from "@workspace/auth/server";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { notFoundOnConvexError } from "@/lib/notFoundOnConvexError";
-import { withRedirect } from "@/utils/auth-redirect";
+import { rethrowAsNotFound } from "@/lib/not-found-on-convex-error";
+import { appendRedirect } from "@/utils/auth-redirect";
 import Register from "./register";
 
 type Props = Readonly<{
@@ -32,24 +32,28 @@ async function Registration({ params }: Props) {
 	const headerList = await headers();
 	const pathname = headerList.get("x-pathname") || "/";
 
-	if (!isAuthenticated) return redirect(withRedirect("/sign-in", pathname));
+	if (!isAuthenticated) return redirect(appendRedirect("/sign-in", pathname));
 
 	const token = await getAuthToken();
 	const event = await fetchQuery(
 		api.events.queries.getEvent,
 		{ identifier: eventId },
 		{ token },
-	).catch(notFoundOnConvexError);
+	).catch(rethrowAsNotFound);
 
 	return (
 		<ResponsiveCenterContainer>
 			<Title>Det har blitt en ledig plass til deg!</Title>
-			<h2 className="mb-4 scroll-m-20 pb-2 text-center font-semibold text-3xl tracking-tight first:mt-0">
-				Arrangement: {event.title} den {humanReadableDate(new Date(event.eventStart))}
-			</h2>
+			<Heading size="3xl" className="mb-4 pb-2 text-center">
+				Arrangement: {event.title} den {formatOsloDate(event.eventStart, DATE_PATTERNS.weekdayDate)}
+			</Heading>
 
 			<Suspense fallback={null}>
-				<RegistrationStatusHandler registrationId={registrationId} eventId={eventId} />
+				<RegistrationStatusHandler
+					registrationId={registrationId}
+					eventId={eventId}
+					eventStart={event.eventStart}
+				/>
 			</Suspense>
 		</ResponsiveCenterContainer>
 	);
@@ -58,16 +62,21 @@ async function Registration({ params }: Props) {
 async function RegistrationStatusHandler({
 	registrationId,
 	eventId,
-}: Readonly<{ registrationId: Id<"registrations">; eventId: Id<"events"> }>) {
+	eventStart,
+}: Readonly<{
+	registrationId: Id<"registrations">;
+	eventId: Id<"events">;
+	eventStart: number;
+}>) {
 	const token = await getAuthToken();
 	const registration = await fetchQuery(
 		api.events.registrations.queries.getById,
 		{ id: registrationId },
 		{ token },
-	).catch(notFoundOnConvexError);
+	).catch(rethrowAsNotFound);
 
 	if (registration.status === "pending") {
-		return <Register registrationId={registration._id} eventId={eventId} />;
+		return <Register registrationId={registration._id} eventId={eventId} eventStart={eventStart} />;
 	}
 
 	if (registration.status === "registered") {

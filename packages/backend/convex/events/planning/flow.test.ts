@@ -1,8 +1,10 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
-import { DAY_MS, eventPlanningAt } from "@workspace/shared/time";
+import { DAY_MS, getEventPlanningTime } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	getProductId,
+	getRefusalMessage,
 	grantRole,
 	insertEvent,
 	insertFoodItem,
@@ -14,14 +16,14 @@ import {
 import { api, internal } from "../../_generated/api";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { getOrganizerEmails } from "../queries";
-import { prepareDue } from "./lifecycle";
-import { planningResponseSummary } from "./notifications";
+import { prepareDuePlanning } from "./lifecycle";
+import { formatPlanningResponse } from "./notifications";
 
 const NOW = Date.parse("2026-10-01T10:00:00Z");
 const START = NOW + 30 * DAY_MS;
-const tokenFrom = (url: string) =>
+const extractToken = (url: string) =>
 	present(new URLSearchParams(new URL(url).hash.slice(1)).get("token"));
-async function fixture() {
+async function createPlanningScenario() {
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, { eventStart: START, published: false });
 	const lead = await insertUser(t, "lead@ifinavet.no");
@@ -36,7 +38,7 @@ async function fixture() {
 		...initial.initial,
 		contactName: "Bedrift",
 		contactEmail: "contact@example.com",
-		eventType: "standard_presentation" as const,
+		productId: await getProductId(t, "regularEvent"),
 		answers: {
 			...initial.initial.answers,
 			title: "Bli kjent med oss",
@@ -56,20 +58,20 @@ async function fixture() {
 	const data = await editor.query(api.events.planning.admin.get, { eventId });
 	return { t, eventId, editor, data, preparation };
 }
-async function invited() {
-	const f = await fixture();
+async function createInvitedPlanning() {
+	const f = await createPlanningScenario();
 	await f.editor.mutation(api.events.planning.admin.send, {
 		eventId: f.eventId,
 		revision: present(f.data.planning).revision,
 		fingerprint: present(f.data.preview).fingerprint,
 	});
 	const mail = present((await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect()))[0]);
-	const token = tokenFrom(present(mail.url));
+	const token = extractToken(present(mail.url));
 	const form = present(await f.t.mutation(api.events.planning.public.get, { token }));
 	return { ...f, mail, token, form };
 }
-async function submitted() {
-	const f = await invited();
+async function createSubmittedPlanning() {
+	const f = await createInvitedPlanning();
 	const submissionId = crypto.randomUUID();
 	const input = {
 		token: f.token,
@@ -80,7 +82,7 @@ async function submitted() {
 	await f.t.mutation(api.events.planning.public.submit, input);
 	const emails = await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
 	const confirmation = present(emails.find((e) => e.kind === "confirmation"));
-	return { ...f, input, confirmation, confirmationToken: tokenFrom(present(confirmation.url)) };
+	return { ...f, input, confirmation, confirmationToken: extractToken(present(confirmation.url)) };
 }
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -96,7 +98,7 @@ afterEach(() => {
 
 describe("company event planning", () => {
 	it("does not tag organizers in system planning notices", async () => {
-		const f = await fixture();
+		const f = await createPlanningScenario();
 		await f.t.run(async (ctx) => {
 			const organizers = await ctx.db.query("eventOrganizers").collect();
 			for (const [index, organizer] of organizers.entries()) {
@@ -105,14 +107,13 @@ describe("company event planning", () => {
 					workspaceEmail: `organizer${index}@ifinavet.no`,
 					firstName: "Test",
 					lastName: "Person",
-					group: "Bedrift",
 					stage: "active",
 					google: "created",
 					slackUserId: `UORGANIZER${index}`,
 					updatedAt: NOW,
 				});
 			}
-			await prepareDue(ctx, present(await ctx.db.get(f.eventId)), NOW);
+			await prepareDuePlanning(ctx, present(await ctx.db.get(f.eventId)), NOW);
 		});
 		const notices = await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 		expect(notices).toHaveLength(1);
@@ -124,7 +125,7 @@ describe("company event planning", () => {
 		);
 	});
 	it("records who approved sending in the system channel without claiming delivery", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		const notices = await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 		expect(notices).toHaveLength(1);
 		expect(notices[0]?.text).toContain(
@@ -145,15 +146,16 @@ describe("company event planning", () => {
 		expect(await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect())).toHaveLength(1);
 	});
 	it("keeps a requested package change for review without increasing the agreed capacity", async () => {
-		const f = await invited();
-		const before = await f.t.run((ctx) => ctx.db.get(f.eventId));
+		const f = await createInvitedPlanning();
+		const originalEvent = await f.t.run((ctx) => ctx.db.get(f.eventId));
+		const requestedProductId = await getProductId(f.t, "largeEvent");
 		const input = {
 			token: f.token,
 			submissionId: crypto.randomUUID(),
 			revision: f.form.revision,
 			answers: {
 				...f.form.answers,
-				requestedEventType: "large_presentation" as const,
+				requestedProductId,
 				capacity: 80,
 			},
 		};
@@ -163,28 +165,28 @@ describe("company event planning", () => {
 			answers: { ...input.answers, capacity: 40 },
 		});
 		const submission = await f.t.run((ctx) => ctx.db.query("eventPlanningSubmissions").first());
-		expect(submission?.answers.requestedEventType).toBe("large_presentation");
-		expect(submission?.draft.requestedEventType).toBe("large_presentation");
+		expect(submission?.answers.requestedProductId).toBe(requestedProductId);
+		expect(submission?.draft.requestedProductId).toBe(requestedProductId);
 		expect(
 			(await f.t.mutation(api.events.planning.public.get, { token: f.token }))?.capacityLimit,
 		).toBe(40);
 		const event = await f.t.run((ctx) => ctx.db.get(f.eventId));
-		expect(event?.participationLimit).toBe(before?.participationLimit);
+		expect(event?.participationLimit).toBe(originalEvent?.participationLimit);
 	});
 
 	it("prepares orderless events five weeks before and queues each Slack notice only once, without emailing", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { eventStart: START });
-		const due = eventPlanningAt(START, 35);
+		const due = getEventPlanningTime(START, 35);
 		await t.run(async (ctx) => {
 			const event = present(await ctx.db.get(eventId));
-			await prepareDue(ctx, event, due - 1);
+			await prepareDuePlanning(ctx, event, due - 1);
 		});
 		expect(await t.run((ctx) => ctx.db.query("eventPlanning").collect())).toHaveLength(0);
 		await t.run(async (ctx) => {
 			const event = present(await ctx.db.get(eventId));
-			await prepareDue(ctx, event, due);
-			await prepareDue(ctx, event, due);
+			await prepareDuePlanning(ctx, event, due);
+			await prepareDuePlanning(ctx, event, due);
 		});
 		expect(await t.run((ctx) => ctx.db.query("eventPlanning").collect())).toHaveLength(1);
 		expect(await t.run((ctx) => ctx.db.query("eventPlanningEmails").collect())).toHaveLength(0);
@@ -192,7 +194,7 @@ describe("company event planning", () => {
 		expect(await t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect())).toHaveLength(1);
 	});
 	it("requires internal authorization and rejects changed invitation previews", async () => {
-		const f = await fixture();
+		const f = await createPlanningScenario();
 		await expect(
 			f.t.query(api.events.planning.admin.get, { eventId: f.eventId }),
 		).rejects.toThrow();
@@ -206,7 +208,7 @@ describe("company event planning", () => {
 		expect(await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect())).toHaveLength(0);
 	});
 	it("uses organizer CC and Reply-To and suppresses duplicate send actions", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		expect(f.mail.envelope.cc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
 		expect(f.mail.envelope.replyTo).toEqual(["lead@ifinavet.no"]);
 		expect(f.mail.envelope.text).toContain(f.preparation.signature);
@@ -228,7 +230,7 @@ describe("company event planning", () => {
 		expect(await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect())).toHaveLength(1);
 	});
 	it("bcc's organizers on the confirmation and not on the invitation that copies them", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		vi.stubEnv("APP_ENV", "test");
 		const sendEmail = vi
 			.spyOn(trackedEmail, "sendEmail")
@@ -248,7 +250,7 @@ describe("company event planning", () => {
 		expect(confirmation?.bcc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
 	});
 	it("leaves out organizers who are the recipient or have no usable address", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		vi.stubEnv("APP_ENV", "test");
 		const sendEmail = vi
 			.spyOn(trackedEmail, "sendEmail")
@@ -268,7 +270,7 @@ describe("company event planning", () => {
 		expect(options.bcc).toEqual(["lead@ifinavet.no"]);
 	});
 	it("uses workspace addresses but skips a deleted organizer with an active account", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		vi.stubEnv("APP_ENV", "test");
 		const sendEmail = vi
 			.spyOn(trackedEmail, "sendEmail")
@@ -287,7 +289,6 @@ describe("company event planning", () => {
 					workspaceEmail,
 					firstName: "Test",
 					lastName: "Person",
-					group: "Bedrift",
 					stage: "active",
 					google: "created",
 					updatedAt: NOW,
@@ -301,12 +302,12 @@ describe("company event planning", () => {
 		expect(options.bcc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no", "member@ifinavet.no"]);
 	});
 	it("returns every organizer address when no recipient is excluded", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		const emails = await f.t.run((ctx) => getOrganizerEmails(ctx, f.eventId));
 		expect(emails).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
 	});
 	it("sends the confirmation with an empty bcc when the event has no organizers", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		vi.stubEnv("APP_ENV", "test");
 		const sendEmail = vi
 			.spyOn(trackedEmail, "sendEmail")
@@ -323,29 +324,32 @@ describe("company event planning", () => {
 		expect(options.bcc).toEqual([]);
 	});
 	it("summarizes practical answers safely and keeps lengthy answers bounded", async () => {
-		const f = await fixture();
-		const text = planningResponseSummary("Bedrift <@everyone>", {
-			...f.preparation.answers,
-			foodAndDrinks: "yes",
-			food: "Pizza",
-			foodPurchasedBy: "company",
-			stand: "yes",
-			standDetails: "Kaffe kl. 12",
-			requestedEventType: "large_presentation",
-			notes: "a".repeat(2000),
-			description: "<p></p>",
-			language: "",
-		});
+		const f = await createPlanningScenario();
+		const text = formatPlanningResponse(
+			"Bedrift <@everyone>",
+			{
+				...f.preparation.answers,
+				foodAndDrinks: "yes",
+				food: "Pizza",
+				foodPurchasedBy: "company",
+				stand: "yes",
+				standDetails: "Kaffe kl. 12",
+				notes: "a".repeat(2000),
+				description: "<p></p>",
+				language: "",
+			},
+			"Stor <!channel>",
+		);
 		expect(text).toContain("Bedrift &lt;@everyone&gt; har svart");
 		expect(text).not.toContain("<@everyone>");
 		expect(text).toContain("Servering: Pizza");
 		expect(text).toContain("Hvem ordner serveringen: Bedriften");
 		expect(text).toContain("Ønsker for stand: Kaffe kl. 12");
-		expect(text).toContain("Ønsket arrangementstype:");
+		expect(text).toContain("Ønsket arrangementstype: Stor &lt;!channel&gt;");
 		expect(text).toContain("Beskrivelse: Ikke oppgitt");
 		expect(text).toContain("Språk: Ikke oppgitt");
 		expect(text).not.toContain("a".repeat(181));
-		const without = planningResponseSummary("Bedrift", {
+		const without = formatPlanningResponse("Bedrift", {
 			...f.preparation.answers,
 			foodAndDrinks: "no",
 			food: "Old food",
@@ -356,7 +360,7 @@ describe("company event planning", () => {
 		expect(without).not.toContain("Old stand");
 	});
 	it("keeps verified content unpublished until an internal approves, preserving draft edits", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		expect(f.confirmation.envelope.to).toBe("contact@example.com");
 		expect(f.confirmation.envelope.cc).toEqual([]);
 		await f.t.mutation(api.events.planning.public.submit, f.input);
@@ -418,7 +422,7 @@ describe("company event planning", () => {
 		).rejects.toThrow();
 	});
 	it("rejects review and approval after the hosting company changes", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken });
 		await f.t.run(async (ctx) => {
 			const original = present(await ctx.db.get(present(f.data.planning).companyId));
@@ -450,13 +454,57 @@ describe("company event planning", () => {
 		).rejects.toThrow("Bedriften er endret");
 		expect((await f.t.run((ctx) => ctx.db.get(f.eventId)))?.published).toBe(false);
 	});
+	it("refuses to review or approve answers that are no longer the ones shown", async () => {
+		const f = await createSubmittedPlanning();
+		await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken });
+		const review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
+		const submission = present(review.submission);
+		const foodItem = await insertFoodItem(f.t);
+		const collectRefusalMessages = (revision: number) =>
+			Promise.all([
+				getRefusalMessage(
+					f.editor.mutation(api.events.planning.admin.saveReview, {
+						submissionId: submission._id,
+						revision,
+						answers: submission.draft,
+					}),
+				),
+				getRefusalMessage(
+					f.editor.mutation(api.events.planning.admin.approve, {
+						submissionId: submission._id,
+						revision,
+						expectedEvent: review.snapshot,
+						acknowledgeChanges: true,
+						foodItem,
+						registrationOpens: NOW + DAY_MS,
+					}),
+				),
+			]);
+		const changed = "Svarene har endret seg. Åpne gjennomgangen på nytt.";
+		const superseded = ["Det finnes nyere svar.", "Svarene gjelder ikke lenger."];
+
+		expect(await collectRefusalMessages(submission.revision + 1)).toEqual([changed, changed]);
+
+		const planningId = present(review.planning)._id;
+		const { generation } = submission;
+		await f.t.run((ctx) => ctx.db.patch(planningId, { generation: generation + 1 }));
+		expect(await collectRefusalMessages(submission.revision)).toEqual(superseded);
+
+		await f.t.run((ctx) => ctx.db.patch(planningId, { generation, latestSubmissionId: undefined }));
+		expect(await collectRefusalMessages(submission.revision)).toEqual(superseded);
+
+		await f.t.run((ctx) =>
+			ctx.db.patch(planningId, { latestSubmissionId: submission._id, status: "manual" }),
+		);
+		expect(await collectRefusalMessages(submission.revision)).toEqual(superseded);
+	});
 	it("expires public reads at event start using server time", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		vi.setSystemTime(START);
 		expect(await f.t.mutation(api.events.planning.public.get, { token: f.token })).toBeNull();
 	});
 	it("clears both invitation and confirmation URLs after handoff", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		for (const email of [f.mail, f.confirmation]) {
 			await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
 				id: email._id,
@@ -470,7 +518,7 @@ describe("company event planning", () => {
 		).toEqual({ state: "confirmed" });
 	});
 	it("keeps the URL for automatic retries but clears it on terminal failure", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		for (let attempt = 1; attempt <= 5; attempt++) {
 			await f.t.mutation(internal.events.planning.delivery.recordFailure, {
 				id: f.mail._id,
@@ -481,7 +529,7 @@ describe("company event planning", () => {
 		}
 	});
 	it("enforces package capacity server-side", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		await expect(
 			f.t.mutation(api.events.planning.public.submit, {
 				token: f.token,
@@ -496,7 +544,7 @@ describe("company event planning", () => {
 		["no", "none"],
 		["unsure", "unsure"],
 	] as const)("derives age restriction from alcohol %s", async (alcohol, ageRestriction) => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		await f.t.mutation(api.events.planning.public.submit, {
 			token: f.token,
 			revision: f.form.revision,
@@ -512,7 +560,7 @@ describe("company event planning", () => {
 		expect(present(submissions[0]).answers.ageRestriction).toBe(ageRestriction);
 	});
 	it("exposes the main organizer email as the company contact", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		expect(f.form.organizerEmail).toBe("lead@ifinavet.no");
 		expect(f.form.organizers).toEqual(
 			expect.arrayContaining([
@@ -522,7 +570,7 @@ describe("company event planning", () => {
 		);
 	});
 	it("expires a used confirmation link after a day", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		const sentAt = await f.t.run(async () => Date.now());
 		expect(
 			await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken }),
@@ -533,7 +581,7 @@ describe("company event planning", () => {
 		).toEqual({ state: "expired" });
 	});
 	it("expires confirmation links and invalidates old links on recipient correction", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		vi.setSystemTime((await f.t.run(async () => Date.now())) + DAY_MS);
 		expect(
 			await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken }),
@@ -550,7 +598,7 @@ describe("company event planning", () => {
 	it.each(["email.sent", "email.delivered"])(
 		"announces an invitation once in both Slack queues after %s",
 		async (first) => {
-			const f = await invited();
+			const f = await createInvitedPlanning();
 			expect(
 				await f.t.run((ctx) => ctx.db.query("eventSlackNotifications").collect()),
 			).toHaveLength(0);
@@ -584,7 +632,7 @@ describe("company event planning", () => {
 		},
 	);
 	it("does not announce verification emails as invitations", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		await f.t.run((ctx) =>
 			ctx.db.patch(f.confirmation._id, { status: "queued", emailId: "confirmation-id" }),
 		);
@@ -598,7 +646,7 @@ describe("company event planning", () => {
 		expect(await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect())).toHaveLength(1);
 	});
 	it("persists bounces, alerts both Slack queues and ignores late sent callbacks", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		await f.t.run((ctx) => ctx.db.patch(f.mail._id, { status: "queued", emailId: "provider-id" }));
 		await f.t.mutation(internal.feedback.delivery.messages.onEmailEvent, {
 			id: "provider-id" as EmailId,
@@ -631,7 +679,7 @@ describe("company event planning", () => {
 		).rejects.toThrow();
 	});
 	it("recovers a missed delivered callback without sending a duplicate", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		await f.t.run((ctx) =>
 			ctx.db.patch(f.mail._id, { status: "sent", emailId: "provider-id", nextAttemptAt: NOW }),
 		);
@@ -655,11 +703,11 @@ describe("company event planning", () => {
 	});
 	it("sends as the organizer only on the configured verified domain", async () => {
 		vi.stubEnv("PLANNING_VERIFIED_SENDER_DOMAIN", "ifinavet.no");
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		expect(f.mail.envelope.from).toContain("<lead@ifinavet.no>");
 	});
 	it("rejects confirmation of an older submission and stale internal approval", async () => {
-		const f = await submitted();
+		const f = await createSubmittedPlanning();
 		await f.t.mutation(api.events.planning.public.submit, {
 			...f.input,
 			submissionId: crypto.randomUUID(),
@@ -671,7 +719,7 @@ describe("company event planning", () => {
 		const emails = await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
 		const newest = present(emails.filter((e) => e.kind === "confirmation").at(-1));
 		await f.t.mutation(api.events.planning.public.confirm, {
-			token: tokenFrom(present(newest.url)),
+			token: extractToken(present(newest.url)),
 		});
 		const review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
 		await f.t.run((ctx) => ctx.db.patch(f.eventId, { title: "Endret av en annen arrangør" }));
@@ -689,7 +737,7 @@ describe("company event planning", () => {
 		expect((await f.t.run((ctx) => ctx.db.get(f.eventId)))?.published).toBe(false);
 	});
 	it("cancels and alerts when organizers change after send approval", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		await f.t.run(async (ctx) => {
 			const organizers = await ctx.db
 				.query("eventOrganizers")
@@ -708,7 +756,7 @@ describe("company event planning", () => {
 		);
 	});
 	it("allows only one explicit retry of a failed invitation", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		await f.t.run((ctx) => ctx.db.patch(f.mail._id, { status: "failed", error: "Provider error" }));
 		await f.editor.mutation(api.events.planning.admin.retryEmail, { id: f.mail._id });
 		await expect(
@@ -722,12 +770,12 @@ describe("company event planning", () => {
 		expect(await f.t.mutation(api.events.planning.public.get, { token: f.token })).toBeNull();
 		expect(
 			await f.t.mutation(api.events.planning.public.get, {
-				token: tokenFrom(present(replacement.url)),
+				token: extractToken(present(replacement.url)),
 			}),
 		).not.toBeNull();
 	});
 	it("alerts again if a delayed message subsequently bounces", async () => {
-		const f = await invited();
+		const f = await createInvitedPlanning();
 		await f.t.run((ctx) => ctx.db.patch(f.mail._id, { status: "queued", emailId: "provider-id" }));
 		await f.t.mutation(internal.events.planning.delivery.recordProviderEvent, {
 			emailId: "provider-id",

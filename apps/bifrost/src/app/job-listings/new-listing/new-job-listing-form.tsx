@@ -1,17 +1,17 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { Id } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime, jobListingLatestDeadline } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, getLatestListingDeadline } from "@workspace/shared/time";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
 import JobListingForm from "@/components/job-listings/job-listings-form/job-listing-form";
+import { toJobListingMutationArgs } from "@/components/job-listings/job-listings-form/to-job-listing-mutation-args";
 import type { JobListingFormValues } from "@/constants/schemas/job-listing-form-schema";
 
 export default function NewJobListingForm() {
-	const latestDeadline = new Date(jobListingLatestDeadline(Date.now()));
+	const latestDeadline = new Date(getLatestListingDeadline(Date.now()));
 
 	const defaultValues: JobListingFormValues = {
 		title: "",
@@ -33,24 +33,10 @@ export default function NewJobListingForm() {
 
 	const createJobListingMutation = useMutation(api.jobListings.mutations.create);
 	const handleSubmit = (values: JobListingFormValues, published: boolean) => {
-		return createJobListingMutation({
-			title: values.title,
-			teaser: values.teaser,
-			description: values.description,
-			deadline: values.deadline.getTime(),
-			type: values.type,
-			company: values.company.id as Id<"companies">,
-			contacts: values.contacts.map((contact) => ({
-				name: contact.name,
-				email: contact.email,
-				phone: contact.phone,
-			})),
-			applicationUrl: values.applicationUrl,
-			published,
-		})
+		return createJobListingMutation(toJobListingMutationArgs(values, published))
 			.then(() => {
 				toast.success("Stillingsannonse opprettet!", {
-					description: `Annonse opprettet ${humanReadableFullDateTime(new Date())}`,
+					description: `Annonse opprettet ${formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime)}`,
 				});
 				router.push("/job-listings");
 			})

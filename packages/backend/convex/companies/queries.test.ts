@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setup } from "../../test/fixtures";
+import { asUser, grantRole, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 async function setupWithOrphanedLogo() {
@@ -48,13 +48,13 @@ describe("company list queries", () => {
 
 	it("lists the companies to pick from by name, with their organization numbers", async () => {
 		const { t, companyId, orphanId } = await setupWithOrphanedLogo();
-		const before = await t.query(api.companies.queries.getById, { id: companyId });
+		const originalCompany = await t.query(api.companies.queries.getById, { id: companyId });
 
 		const options = await t.query(api.companies.queries.pickerOptions, {});
 
 		expect(options).toEqual(
 			[
-				{ _id: companyId, name: before.name, orgNumber: before.orgNumber },
+				{ _id: companyId, name: originalCompany.name, orgNumber: originalCompany.orgNumber },
 				{ _id: orphanId, name: "Uten logo", orgNumber: 987654321 },
 			].sort((a, b) => a.name.localeCompare(b.name, "nb")),
 		);
@@ -69,5 +69,57 @@ describe("company list queries", () => {
 		expect(companies).toHaveLength(2);
 		expect(urls.get(companyId)).toMatch(/^http/);
 		expect(urls.get(orphanId)).toBeNull();
+	});
+});
+
+const INTERNAL_COMPANY_FIELDS = ["excludedFromRevenue", "registryName"] as const;
+
+async function setupWithBilledSponsor() {
+	const { t, companyId } = await setup();
+	await t.run((ctx) =>
+		ctx.db.patch(companyId, {
+			mainSponsor: true,
+			excludedFromRevenue: true,
+			registryName: "TESTBEDRIFT AS",
+		}),
+	);
+	return { t, companyId };
+}
+
+describe("company queries withhold revenue fields", () => {
+	it("returns no internal field from any query a visitor can call", async () => {
+		const { t, companyId } = await setupWithBilledSponsor();
+
+		const paged = await t.query(api.companies.queries.getAllPaged, {
+			paginationOpts: { numItems: 25, cursor: null },
+		});
+		const companies = [
+			...paged.page,
+			...(await t.query(api.companies.queries.getAll)),
+			...(await t.query(api.companies.queries.getAllWithLogoUrl)),
+			...(await t.query(api.companies.queries.searchByName, { searchQuery: "Testbedrift" })),
+			await t.query(api.companies.queries.getById, { id: companyId }),
+			await t.query(api.companies.queries.getMainSponsor),
+		];
+
+		expect(companies).toHaveLength(6);
+		for (const company of companies) {
+			expect(company).toMatchObject({ _id: companyId, name: "Testbedrift" });
+			for (const field of INTERNAL_COMPANY_FIELDS) {
+				expect(company).not.toHaveProperty(field);
+			}
+		}
+	});
+
+	it("withholds the same fields from a signed-in admin", async () => {
+		const { t, companyId } = await setupWithBilledSponsor();
+		const admin = await insertUser(t, "admin@example.test");
+		await grantRole(t, admin._id, "admin");
+
+		const company = await asUser(t, admin).query(api.companies.queries.getById, { id: companyId });
+
+		for (const field of INTERNAL_COMPANY_FIELDS) {
+			expect(company).not.toHaveProperty(field);
+		}
 	});
 });

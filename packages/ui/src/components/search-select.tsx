@@ -11,7 +11,7 @@ import {
 } from "@workspace/ui/components/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import {
-	creatableName,
+	getCreatableName,
 	createLatestGate,
 	filterSearchItems,
 	type SearchSelectItem,
@@ -32,15 +32,12 @@ type SearchState =
 
 type Source =
 	| {
-			/** Every choice, filtered here as the user types. `undefined` while it loads. */
 			items: readonly SearchSelectItem[] | undefined;
 			search?: never;
 			minQueryLength?: never;
 	  }
 	| {
-			/** Looks up choices for a query, debounced; only the newest query's answer is shown. */
 			search: (query: string) => Promise<readonly SearchSelectItem[]>;
-			/** Shorter queries are not searched. Defaults to 1. */
 			minQueryLength?: number;
 			items?: never;
 	  };
@@ -56,7 +53,6 @@ type Selection =
 			multiple: true;
 			value: readonly string[];
 			onChange: (ids: string[]) => void;
-			/** No more than this many can be picked; the rest of the list is disabled. */
 			max?: number;
 	  };
 
@@ -67,24 +63,19 @@ export type SearchSelectProps = Source &
 		"aria-labelledby"?: string;
 		"aria-describedby"?: string;
 		"aria-invalid"?: boolean;
-		/** Trigger text when nothing is picked. */
 		placeholder?: string;
 		searchPlaceholder?: string;
 		emptyText?: string;
 		loadingText?: string;
 		errorText?: string;
-		/** Adds a choice that clears the selection, shown while something is picked. */
 		clearLabel?: string;
-		/** Trigger text for the picked value, when the caller knows it better than the list does. */
 		valueLabel?: string;
 		disabled?: boolean;
 		onCreate?: (name: string) => void;
 		createLabel?: (name: string) => string;
-		/** Classes for the trigger button, e.g. its width. */
 		className?: string;
 	};
 
-/** Runs `search` for the query after a pause in typing, ignoring answers to older queries. */
 function useDebouncedSearch(
 	search: ((query: string) => Promise<readonly SearchSelectItem[]>) | undefined,
 	query: string,
@@ -92,7 +83,6 @@ function useDebouncedSearch(
 ): SearchState {
 	const [state, setState] = useState<SearchState>({ status: "idle" });
 	const [nextRequest] = useState(createLatestGate);
-	// Kept in a ref so a new function each render does not restart the search.
 	const searchRef = useRef(search);
 	useEffect(() => {
 		searchRef.current = search;
@@ -100,7 +90,6 @@ function useDebouncedSearch(
 	const enabled = search !== undefined;
 
 	useEffect(() => {
-		// Counted before the length check, so an answer for a longer query still on its way is ignored.
 		const isLatest = nextRequest();
 		const trimmed = query.trim();
 		if (!enabled || trimmed.length < minQueryLength) {
@@ -125,7 +114,7 @@ function useDebouncedSearch(
 	return state;
 }
 
-function statusText(
+function formatStatusText(
 	state: SearchState,
 	shownCount: number,
 	texts: { loadingText: string; errorText: string; emptyText: string },
@@ -136,10 +125,6 @@ function statusText(
 	return null;
 }
 
-/**
- * A button that opens a searchable list, for picking one or several items. Give it a static list
- * to filter as the user types, or a `search` function for lookups on a server.
- */
 export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	const {
 		id,
@@ -163,8 +148,8 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	if (!props.search) {
 		state = props.items ? { status: "done", items: props.items } : { status: "loading" };
 	}
-	const known = state.status === "done" ? state.items : [];
-	const shown = props.search ? known : filterSearchItems(known, query);
+	const loadedItems = state.status === "done" ? state.items : [];
+	const shown = props.search ? loadedItems : filterSearchItems(loadedItems, query);
 
 	const selectedIds: readonly string[] = props.multiple ? props.value : [props.value ?? ""];
 	const isSelected = (itemId: string) => selectedIds.includes(itemId);
@@ -172,13 +157,13 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	const isFull = props.multiple && props.max !== undefined && props.value.length >= props.max;
 	const triggerText =
 		valueLabel ??
-		(known
+		(loadedItems
 			.filter((item) => isSelected(item.id))
 			.map((item) => item.label)
 			.join(", ") ||
 			null);
 
-	const changeOpen = (next: boolean) => {
+	const toggleOpen = (next: boolean) => {
 		setOpen(next);
 		if (!next) setQuery("");
 	};
@@ -193,29 +178,29 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 			return;
 		}
 		if (item.id !== props.value) props.onChange(item.id, item);
-		changeOpen(false);
+		toggleOpen(false);
 	};
 
 	const clear = () => {
 		if (props.multiple) props.onChange([]);
 		else props.onChange(null, null);
-		changeOpen(false);
+		toggleOpen(false);
 	};
 
-	const createName = onCreate && state.status === "done" ? creatableName(known, query) : null;
+	const createName = onCreate && state.status === "done" ? getCreatableName(loadedItems, query) : null;
 	const create = (name: string) => {
 		onCreate?.(name);
-		changeOpen(false);
+		toggleOpen(false);
 	};
 
-	const message = statusText(state, shown.length + (createName ? 1 : 0), {
+	const message = formatStatusText(state, shown.length + (createName ? 1 : 0), {
 		loadingText,
 		errorText,
 		emptyText,
 	});
 
 	return (
-		<Popover open={open} onOpenChange={changeOpen}>
+		<Popover open={open} onOpenChange={toggleOpen}>
 			<PopoverTrigger asChild>
 				<Button
 					id={id}

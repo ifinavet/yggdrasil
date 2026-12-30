@@ -2,41 +2,38 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
-import { semesterName } from "@workspace/shared/semester/labels";
-import { defaultApplicationSemester, osloToday } from "@workspace/shared/time";
+import { formatSemesterName } from "@workspace/shared/semester/labels";
+import { formatDay, getOsloDay, pickDefaultSemester } from "@workspace/shared/time";
 import { Note } from "@workspace/ui/components/note";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
+import { EmailCheckScreen } from "@/components/email-check-screen";
 import { FormStatePanel } from "@/components/form-state-panel";
-import { fullDate } from "@/lib/company-application-format";
+import { selectDraftSemesterId } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
-import { storedDraftSemesterId } from "@/lib/company-application-storage";
+import { loadDraftSemesterId } from "@/lib/company-application-storage";
 import { ApplicationForm, type OpenSemester, type SentApplication } from "./application-form";
-import { CheckEmailScreen } from "./check-email-screen";
 import { InterestForm } from "./interest-form";
 
-/**
- * /bestill-bedpres: the form while a semester is open. Otherwise a closed page, where a company can
- * leave its email to hear when applications open. Once sent, a page asks the company to confirm the
- * application from the email.
- */
 export function CompanyApplication() {
 	const semesters = useQuery(api.semesterPlanning.semesters.queries.listOpenForApplications);
 	const [sent, setSent] = useState<SentApplication | null>(null);
+	const resend = useAction(api.semesterPlanning.applications.submit.resendConfirmation);
 
-	if (sent) return <CheckEmailScreen {...sent} />;
+	if (sent) {
+		const { email, submissionId } = sent;
+		return (
+			<EmailCheckScreen
+				body={COPY.checkEmail.body(email)}
+				onResend={() => resend({ submissionId })}
+			/>
+		);
+	}
 	if (semesters === undefined) return <FormSkeleton />;
 
-	// No semester takes applications: say so, and where to ask.
 	if (semesters.length === 0) {
 		return (
 			<FormStatePanel
@@ -64,11 +61,6 @@ export function CompanyApplication() {
 	return <OpenSemesters semesters={semesters} onSubmitted={setSent} />;
 }
 
-/**
- * The semester choice and the form. The company starts on the semester after the running one when
- * it is open, so an application in September is for the coming spring, and can pick the running
- * semester or a later one instead. A saved draft opens on its own semester while that is open.
- */
 function OpenSemesters({
 	semesters,
 	onSubmitted,
@@ -76,27 +68,26 @@ function OpenSemesters({
 	semesters: readonly OpenSemester[];
 	onSubmitted: (sent: SentApplication) => void;
 }>) {
-	const [chosenId, setChosenId] = useState<string | null>(storedDraftSemesterId);
+	const [chosenId, setChosenId] = useState<string | null>(() =>
+		selectDraftSemesterId(semesters, loadDraftSemesterId(), getOsloDay(Date.now())),
+	);
 	const semester =
 		semesters.find((candidate) => candidate._id === chosenId) ??
-		defaultApplicationSemester(osloToday(Date.now()), semesters);
+		pickDefaultSemester(getOsloDay(Date.now()), semesters);
 	if (!semester) return null;
 
-	// Keyed by semester, so switching semester, or one opening while the page is up, starts a fresh
-	// form. The draft carries the answers over.
 	return (
 		<ApplicationForm
 			key={semester._id}
 			semester={semester}
 			onSubmitted={onSubmitted}
-			semesterPicker={
+			renderSemesterPicker={
 				semesters.length > 1
 					? (saveDraftNow) => (
 							<SemesterPicker
 								semesters={semesters}
 								value={semester._id}
 								onChange={(id) => {
-									// The next form reads the draft as it mounts, before this one unmounts.
 									saveDraftNow();
 									setChosenId(id);
 								}}
@@ -108,7 +99,18 @@ function OpenSemesters({
 	);
 }
 
-/** The chosen semester with a chevron; opening it lists the other open semesters and their deadlines. */
+function renderSemesterOption(semester: OpenSemester | undefined) {
+	if (!semester) return null;
+	return (
+		<span className="flex flex-col items-start gap-0">
+			<span className="font-semibold">{formatSemesterName(semester.term, semester.year)}</span>
+			<span className="text-xs text-muted-foreground">
+				{COPY.semester.deadline(formatDay(semester.applicationDeadline, "dayMonthYear"))}
+			</span>
+		</span>
+	);
+}
+
 function SemesterPicker({
 	semesters,
 	value,
@@ -119,27 +121,16 @@ function SemesterPicker({
 	onChange: (id: string) => void;
 }>) {
 	return (
-		<Select value={value} onValueChange={onChange}>
-			<SelectTrigger
-				size="sm"
-				aria-label={COPY.semester.label}
-				className="h-auto gap-1 border-0 bg-transparent px-0 py-0 font-semibold text-[13.5px] text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
-			>
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent align="start">
-				{semesters.map((candidate) => (
-					<SelectItem key={candidate._id} value={candidate._id}>
-						<span className="flex flex-col items-start gap-0">
-							<span className="font-semibold">{semesterName(candidate.term, candidate.year)}</span>
-							<span className="text-muted-foreground text-xs">
-								{COPY.semester.deadline(fullDate(candidate.applicationDeadline))}
-							</span>
-						</span>
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+		<OptionSelect
+			value={value}
+			onChange={onChange}
+			options={semesters.map((candidate) => candidate._id)}
+			optionLabel={(id) => renderSemesterOption(semesters.find(({ _id }) => _id === id))}
+			size="sm"
+			aria-label={COPY.semester.label}
+			align="start"
+			className="h-auto w-fit gap-1 border-0 bg-transparent px-0 py-0 text-caption font-semibold text-muted-foreground shadow-none hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
+		/>
 	);
 }
 

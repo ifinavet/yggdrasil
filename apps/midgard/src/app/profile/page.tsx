@@ -2,7 +2,7 @@ import { getAuthToken } from "@workspace/auth";
 import { auth } from "@workspace/auth/server";
 import { api } from "@workspace/backend/convex/api";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { preloadQuery } from "convex/nextjs";
 import { ConvexError } from "convex/values";
 import type { Metadata } from "next";
@@ -11,7 +11,7 @@ import { Suspense } from "react";
 import Points from "@/components/profile/points";
 import Registrations from "@/components/profile/registrations";
 import UpdateProfileForm from "@/components/profile/update-profile-form";
-import { withRedirect } from "@/utils/auth-redirect";
+import { appendRedirect } from "@/utils/auth-redirect";
 
 export const metadata: Metadata = {
 	title: "Profil",
@@ -29,7 +29,7 @@ async function Profile() {
 	const { userId } = await auth();
 	const token = await getAuthToken();
 
-	if (!userId) return redirect(withRedirect("/sign-in", "/profile"));
+	if (!userId) return redirect(appendRedirect("/sign-in", "/profile"));
 
 	const preloadStudent = await preloadQuery(
 		api.users.students.queries.getCurrent,
@@ -59,15 +59,15 @@ async function Profile() {
 					</Suspense>
 				</div>
 				<div id="prikker" className="row-span-2 scroll-mt-24">
-					<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl text-primary tracking-tight first:mt-0 dark:text-primary-foreground">
+					<Heading size="3xl" underline className="text-primary">
 						Dine prikker
-					</h2>
+					</Heading>
 					<Points className="mt-4" />
 				</div>
 				<div className="h-full">
-					<h2 className="scroll-m-20 border-b pb-2 font-semibold text-3xl text-primary tracking-tight first:mt-0 dark:text-primary-foreground">
+					<Heading size="3xl" underline className="text-primary">
 						Dine kommende bedriftspresentasjoner
-					</h2>
+					</Heading>
 					<Registrations className="mt-4" />
 				</div>
 			</div>

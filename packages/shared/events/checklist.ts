@@ -1,3 +1,6 @@
+import { DAY_MS, getFeedbackOpening, getFeedbackRoundTime } from "../time";
+import { formatList } from "../utils/list";
+
 /** Array order controls the checklist; IDs keep completion stable when steps move. */
 export const EVENT_CHECKLIST = [
 	{
@@ -51,14 +54,14 @@ export const EVENT_CHECKLIST = [
 export type ChecklistPhase = (typeof EVENT_CHECKLIST)[number]["id"];
 export type ChecklistStep = (typeof EVENT_CHECKLIST)[number]["steps"][number]["id"];
 
-export function helperConfirmation(names: readonly string[]): string {
+export function formatHelperConfirmation(names: readonly string[]): string {
 	if (names.length === 0) return "Velg medhjelpere";
-	return `Bekreft at ${new Intl.ListFormat("nb", { type: "conjunction" }).format(names)} ${names.length === 1 ? "skal være medhjelper" : "skal være medhjelpere"}`;
+	return `Bekreft at ${formatList(names)} ${names.length === 1 ? "skal være medhjelper" : "skal være medhjelpere"}`;
 }
 
 export const EVENT_TEXT_PLACEHOLDER = "TBD";
 
-export function eventTextComplete(event: {
+export function isEventTextComplete(event: {
 	title: string;
 	teaser: string;
 	description: string;
@@ -80,4 +83,29 @@ export function hasEventText(value: string): boolean {
 		!text.toUpperCase().includes(EVENT_TEXT_PLACEHOLDER) &&
 		text.toLowerCase() !== "mer info kommer"
 	);
+}
+
+export function getCompletedSteps(event: {
+	title: string;
+	teaser: string;
+	description: string;
+	completedChecklistSteps?: readonly string[];
+}): Set<string> {
+	const completed = new Set(event.completedChecklistSteps);
+	if (isEventTextComplete(event)) completed.add("description");
+	else completed.delete("description");
+	return completed;
+}
+
+export function getPhaseDueDates(event: {
+	eventStart: number;
+	registrationOpens: number;
+}): Record<ChecklistPhase, number> {
+	return {
+		planning: getFeedbackRoundTime(event.eventStart, -28),
+		registration: event.registrationOpens,
+		preparation: event.eventStart - 2 * DAY_MS,
+		event: event.eventStart,
+		followup: getFeedbackRoundTime(getFeedbackOpening(event.eventStart), 14),
+	};
 }

@@ -1,4 +1,4 @@
-export function nameKey(name: string) {
+export function buildNameKey(name: string) {
 	return name
 		.normalize("NFKD")
 		.replace(/\p{M}/gu, "")

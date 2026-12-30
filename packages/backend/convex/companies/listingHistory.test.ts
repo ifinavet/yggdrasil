@@ -14,6 +14,7 @@ async function setupHistory() {
 		teaser: "Bli med",
 		description: "Jobb hos oss",
 		applicationUrl: "https://example.test/apply",
+		contactIds: [],
 		published: true,
 		company: companyId,
 		deadline: 1,
@@ -21,7 +22,7 @@ async function setupHistory() {
 	return { t, companyId, client, listing };
 }
 
-async function orderFixture(
+async function createOrderFixture(
 	t: Awaited<ReturnType<typeof setup>>["t"],
 	companyId: Doc<"companies">["_id"],
 ) {
@@ -48,9 +49,9 @@ async function orderFixture(
 	};
 }
 
-function orderItem(listing: Awaited<ReturnType<typeof setupHistory>>["listing"]) {
-	const { published: _published, company: _company, deadline: _deadline, ...fields } = listing;
-	return { ...fields, deadline: "2020-01-01" };
+function buildOrderItem(listing: Awaited<ReturnType<typeof setupHistory>>["listing"]) {
+	const { teaser, title, type, description, applicationUrl } = listing;
+	return { teaser, title, type, description, applicationUrl, deadline: "2020-01-01" };
 }
 
 describe("company listing history", () => {
@@ -104,7 +105,7 @@ describe("company listing history", () => {
 
 	it("shows an order once instead of its linked listings, preserving unlinked listings with the same title", async () => {
 		const { t, companyId, client, listing } = await setupHistory();
-		const order = await orderFixture(t, companyId);
+		const order = await createOrderFixture(t, companyId);
 		const { orderId, linkedIds, unlinkedId } = await t.run(async (ctx) => {
 			const orderId = await ctx.db.insert("jobListingOrders", {
 				...order,
@@ -116,7 +117,7 @@ describe("company listing history", () => {
 				const jobListingId = await ctx.db.insert("jobListings", listing);
 				linkedIds.push(jobListingId);
 				await ctx.db.insert("jobListingOrderItems", {
-					...orderItem(listing),
+					...buildOrderItem(listing),
 					orderId,
 					position,
 					jobListingId,
@@ -130,18 +131,17 @@ describe("company listing history", () => {
 			expect.objectContaining({ id: `listing-${unlinkedId}` }),
 		]);
 		await t.run((ctx) => ctx.db.delete(orderId));
-		const afterDeletion = await client.query(api.companies.history.getHistory, { companyId });
+		const remainingHistory = await client.query(api.companies.history.getHistory, { companyId });
 		for (const id of linkedIds)
-			expect(afterDeletion.some((entry) => entry.id === `listing-${id}`)).toBe(true);
+			expect(remainingHistory.some((entry) => entry.id === `listing-${id}`)).toBe(true);
 	});
 
 	it("keeps a listing when its order falls outside the order history window", async () => {
 		const { t, companyId, client, listing } = await setupHistory();
-		const order = await orderFixture(t, companyId);
+		const order = await createOrderFixture(t, companyId);
 		const oldOrderId = await t.run((ctx) =>
 			ctx.db.insert("jobListingOrders", { ...order, reference: "OLD", submissionId: "old" }),
 		);
-		// Separate transactions ensure newer orders have later creation times.
 		for (let i = 0; i < 50; i++)
 			await t.run((ctx) =>
 				ctx.db.insert("jobListingOrders", {
@@ -153,7 +153,7 @@ describe("company listing history", () => {
 		const jobListingId = await t.run(async (ctx) => {
 			const id = await ctx.db.insert("jobListings", listing);
 			await ctx.db.insert("jobListingOrderItems", {
-				...orderItem(listing),
+				...buildOrderItem(listing),
 				orderId: oldOrderId,
 				position: 0,
 				jobListingId: id,

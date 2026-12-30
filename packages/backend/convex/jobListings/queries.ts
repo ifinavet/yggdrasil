@@ -1,35 +1,33 @@
 import type { OrderedQuery } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { DataModel, Doc } from "../_generated/dataModel";
-import { type QueryCtx, query } from "../_generated/server";
-import { currentUserHasRole, internalRoles } from "../auth/accessRights";
+import { hasCurrentUserRole, internalRoles } from "../auth/accessRights";
+import { type QueryCtx, query } from "../functions";
+import { findListingContacts } from "./contacts";
 
-/**
- * Fetches job listings, optionally filtered by count and type.
- *
- * @param {number | undefined} n - The optional maximum number of listings to return.
- * @param {string | undefined} type - The optional listing type filter.
- *
- * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - Listings with company metadata.
- */
+type VisibleListing = Omit<Doc<"jobListings">, "contactIds">;
+
 export const getAll = query({
 	args: {
 		n: v.optional(v.number()),
 		type: v.optional(v.string()),
 	},
 	handler: async (ctx, { n, type }) => {
-		const maySeeUnpublished = await currentUserHasRole(ctx, internalRoles);
-		const listingsQuery = maySeeUnpublished
-			? allListingsByDeadline(ctx, type)
-			: publishedListingsByDeadline(ctx, type);
+		const canViewDrafts = await hasCurrentUserRole(ctx, internalRoles);
+		const listingsQuery = canViewDrafts
+			? buildListingQuery(ctx, type)
+			: buildPublishedListingQuery(ctx, type);
 
 		const listings = n ? await listingsQuery.take(n) : await listingsQuery.collect();
+		const visibleListings: VisibleListing[] = canViewDrafts
+			? listings
+			: listings.map(buildPublicListing);
 
-		return await addCompanyToListings(ctx, listings);
+		return await addCompanyToListings(ctx, visibleListings);
 	},
 });
 
-function allListingsByDeadline(
+function buildListingQuery(
 	ctx: QueryCtx,
 	type: string | undefined,
 ): OrderedQuery<DataModel["jobListings"]> {
@@ -43,7 +41,7 @@ function allListingsByDeadline(
 	return ctx.db.query("jobListings").withIndex("by_deadline").order("desc");
 }
 
-function publishedListingsByDeadline(
+function buildPublishedListingQuery(
 	ctx: QueryCtx,
 	type: string | undefined,
 ): OrderedQuery<DataModel["jobListings"]> {
@@ -59,16 +57,6 @@ function publishedListingsByDeadline(
 	return publishedListings;
 }
 
-/**
- * Fetches published active job listings with optional filtering and sorting.
- *
- * @param {number | undefined} n - The optional maximum number of listings to return.
- * @param {string | undefined} listingType - The optional listing type filter.
- * @param {string | undefined} sorting - The optional sort mode.
- * @param {Id<"companies"> | undefined} company - The optional company filter.
- *
- * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - Active listings with company metadata.
- */
 export const getAllPublishedAndActive = query({
 	args: {
 		n: v.optional(v.number()),
@@ -94,7 +82,7 @@ export const getAllPublishedAndActive = query({
 
 		const listings = n ? await query.take(n) : await query.collect();
 
-		const listingsWithCompany = await addCompanyToListings(ctx, listings);
+		const listingsWithCompany = await addCompanyToListings(ctx, listings.map(buildPublicListing));
 
 		if (sorting) {
 			switch (sorting) {
@@ -111,24 +99,45 @@ export const getAllPublishedAndActive = query({
 	},
 });
 
-/**
- * Enriches job listings with hosting company name and logo URL.
- *
- * @param {QueryCtx} ctx - The Convex query context.
- * @param {Doc<"jobListings">[]} listings - The listings to enrich.
- *
- * @throws - An error if the linked company, logo, or image URL cannot be resolved.
- * @returns {Promise<Array<Doc<"jobListings"> & { companyName: string, companyLogo: string }>>} - The enriched listings.
- */
-async function addCompanyToListings(ctx: QueryCtx, listings: Doc<"jobListings">[]) {
+function buildPublicListing(listing: Doc<"jobListings">) {
+	const {
+		_id,
+		_creationTime,
+		title,
+		type,
+		teaser,
+		description,
+		applicationUrl,
+		published,
+		company,
+		deadline,
+		publishedAt,
+	} = listing;
+	return {
+		_id,
+		_creationTime,
+		title,
+		type,
+		teaser,
+		description,
+		applicationUrl,
+		published,
+		company,
+		deadline,
+		publishedAt,
+	};
+}
+
+async function addCompanyToListings<Listing extends Pick<Doc<"jobListings">, "company">>(
+	ctx: QueryCtx,
+	listings: Listing[],
+) {
 	const listingsWithCompany = await Promise.all(
 		listings.map(async (listing) => {
 			const company = await ctx.db.get(listing.company);
-			if (!company) {
-				throw new Error(`Company with ID ${listing.company} not found`);
-			}
+			if (!company) return null;
 
-			const logo = await ctx.db.get(company?.logo);
+			const logo = await ctx.db.get(company.logo);
 			if (!logo) {
 				throw new Error(`Company logo with ID ${company.logo} not found`);
 			}
@@ -140,24 +149,16 @@ async function addCompanyToListings(ctx: QueryCtx, listings: Doc<"jobListings">[
 
 			return {
 				...listing,
-				companyName: company?.name || "Ukjent bedrift",
+				companyName: company.name || "Ukjent bedrift",
 				companyLogo: imageUrl,
 				mainSponsor: company.mainSponsor,
 			};
 		}),
 	);
 
-	return listingsWithCompany;
+	return listingsWithCompany.filter((listing) => listing !== null);
 }
 
-/**
- * Fetches a job listing by id with its contacts.
- *
- * @param {string} id - The id of the listing to fetch, as it appears in the URL.
- *
- * @throws - An error if the id is malformed or the listing cannot be found.
- * @returns {Doc<"jobListings"> & { contacts: Array<{ id: Id<"jobListingContacts">, name: string, email?: string, phone?: string }> }} - The listing with contact data.
- */
 export const getById = query({
 	args: {
 		id: v.string(),
@@ -169,17 +170,19 @@ export const getById = query({
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
 
-		if (!listing.published && !(await currentUserHasRole(ctx, internalRoles))) {
+		const canViewInternalFields = await hasCurrentUserRole(ctx, internalRoles);
+		const isPublic = listing.published && (await ctx.db.get(listing.company)) !== null;
+		if (!isPublic && !canViewInternalFields) {
 			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
 		}
+		const visibleListing: VisibleListing = canViewInternalFields
+			? listing
+			: buildPublicListing(listing);
 
-		const contacts = await ctx.db
-			.query("jobListingContacts")
-			.withIndex("by_listingId", (q) => q.eq("listingId", id))
-			.collect();
+		const contacts = await findListingContacts(ctx, listing);
 
 		return {
-			...listing,
+			...visibleListing,
 			contacts: contacts.map((contact) => ({
 				id: contact._id,
 				name: contact.name,

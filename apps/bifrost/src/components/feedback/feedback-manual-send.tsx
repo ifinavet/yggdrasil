@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { SearchSelect } from "@workspace/ui/components/search-select";
@@ -16,7 +16,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 	const [selectedUserId, setSelectedUserId] = useState<Id<"users">>();
 	const [sending, setSending] = useState(false);
 	const titleId = useId();
-	const sendToSelected = async () => {
+	const sendSelectedFeedback = async () => {
 		if (!selectedUserId) return;
 		setSending(true);
 		try {
@@ -24,7 +24,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 			toast.success(`Sendte skjema til ${name}`);
 			setSelectedUserId(undefined);
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke sende skjema"));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke sende skjema"));
 		} finally {
 			setSending(false);
 		}
@@ -49,7 +49,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 					searchPlaceholder="Søk etter deltaker"
 					emptyText="Fant ingen deltakere."
 				/>
-				<Button disabled={!selectedUserId || sending} onClick={sendToSelected}>
+				<Button disabled={!selectedUserId || sending} onClick={() => void sendSelectedFeedback()}>
 					Send skjema
 				</Button>
 			</CardContent>

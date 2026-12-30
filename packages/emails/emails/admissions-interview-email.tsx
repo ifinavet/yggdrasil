@@ -1,30 +1,38 @@
 import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
-import { roomUrl } from "@workspace/shared/constants/urls";
+import { buildRoomUrl, IFI_ADDRESS, IFI_MAP_URL } from "@workspace/shared/constants/urls";
 import { Link, Section, Text } from "react-email";
-import { OrderButton, OrderLayout } from "../components/order-layout.js";
-
+import { EmailButton, EmailLayout } from "../components/email-layout.js";
 export default function AdmissionsInterviewEmail({
 	firstName,
 	periodTitle,
 	when,
 	room,
 	applicationUrl,
+	calendarUrl,
 	reminder = false,
 	changed = false,
+	roomChangedOnly: isRoomOnlyChange = false,
 }: Readonly<{
 	firstName: string;
 	periodTitle: string;
 	when: string;
 	room: string;
 	applicationUrl: string;
+	calendarUrl?: string;
 	reminder?: boolean;
 	changed?: boolean;
+	roomChangedOnly?: boolean;
 }>) {
-	const variant = (reminder && "reminder") || (changed && "changed") || "invite";
+	const variant =
+		(reminder && "reminder") || (isRoomOnlyChange && "room") || (changed && "changed") || "invite";
 	const copy = {
 		reminder: {
 			preview: "Påminnelse om intervju",
 			intro: `Dette er en påminnelse om intervjuet ditt for ${periodTitle}.`,
+		},
+		room: {
+			preview: "Nytt intervjurom",
+			intro: `Intervjuet ditt for ${periodTitle} har fått nytt rom. Tidspunktet er uendret.`,
 		},
 		changed: {
 			preview: "Ny intervjutid",
@@ -32,24 +40,32 @@ export default function AdmissionsInterviewEmail({
 		},
 		invite: {
 			preview: "Intervju",
-			intro: `Vi vil gjerne invitere deg til intervju i forbindelse med ${periodTitle}.`,
+			intro: `Intervjutiden er bekreftet! Vi gleder oss til å møte deg til intervju for ${periodTitle}.`,
 		},
 	}[variant];
 	return (
-		<OrderLayout preview={`${copy.preview} for ${periodTitle}`} contactEmail={EVENT_CONTACT_EMAIL}>
+		<EmailLayout preview={`${copy.preview} for ${periodTitle}`} contactEmail={EVENT_CONTACT_EMAIL}>
 			<Text>{`Hei ${firstName},`}</Text>
 			<Text>{copy.intro}</Text>
 			<Section style={{ backgroundColor: "#f6f7f9", padding: "16px" }}>
 				<Text>{`Tid: ${when}`}</Text>
 				<Text>
-					Sted: <Link href={roomUrl(room)}>{room}</Link>
+					Sted: Institutt for informatikk (IFI), <Link href={IFI_MAP_URL}>{IFI_ADDRESS}</Link>
+				</Text>
+				<Text>
+					Rom: <Link href={buildRoomUrl(room)}>{room}</Link>
 				</Text>
 			</Section>
-			<Text>
-				{reminder ? "Vi gleder oss til å prate med deg." : "Vi gleder oss til å bli kjent med deg."}{" "}
-				Bruk lenken nedenfor hvis du vil se eller avlyse intervjuet.
-			</Text>
-			<OrderButton href={applicationUrl}>Se eller avlys intervjuet</OrderButton>
-		</OrderLayout>
+			{calendarUrl && (
+				<>
+					<Text>
+						Har du allerede invitasjonen i kalenderen, trenger du ikke legge den til på nytt.
+					</Text>
+					<EmailButton href={calendarUrl}>Legg til i Google Kalender</EmailButton>
+				</>
+			)}
+			<Text>Passer ikke tiden? Bruk knappen under for å se eller avlyse intervjuet.</Text>
+			<EmailButton href={applicationUrl}>Se eller avlys intervjuet</EmailButton>
+		</EmailLayout>
 	);
 }

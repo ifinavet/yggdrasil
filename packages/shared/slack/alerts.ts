@@ -9,7 +9,7 @@ type OrderAlert = Readonly<{
 	url?: string;
 }>;
 
-function escapeSlack(value: string) {
+export function escapeSlack(value: string) {
 	return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 

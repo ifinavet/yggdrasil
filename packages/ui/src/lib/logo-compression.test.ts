@@ -3,8 +3,8 @@ import {
 	LOGO_MAX_EDGE_PX,
 	LOGO_MESSAGES,
 	LOGO_SOURCE_MAX_BYTES,
-	logoProblem,
-	sourceLogoProblem,
+	getLogoProblem,
+	getSourceLogoProblem,
 } from "@workspace/shared/logo";
 import { beforeAll, describe, expect, it } from "vitest";
 import { initLogoCodecsForNode } from "../test/init-logo-codecs";
@@ -13,7 +13,7 @@ import { compressLogo, LogoCompressionError, type RasterLogoContentType } from "
 
 const SLOW_TEST_MS = 120_000;
 
-function opaqueImage(
+function createOpaqueImage(
 	width: number,
 	height: number,
 	channel: (x: number, y: number, channel: number) => number,
@@ -29,7 +29,7 @@ function opaqueImage(
 	return new ImageData(data, width, height);
 }
 
-function seededRandom() {
+function createSeededRandom() {
 	let state = 0x2545f491;
 	return () => {
 		state ^= state << 13;
@@ -39,21 +39,21 @@ function seededRandom() {
 	};
 }
 
-function seededNoise(levels: number) {
-	const random = seededRandom();
+function createSeededNoise(levels: number) {
+	const random = createSeededRandom();
 	return () => Math.floor(random() * levels) * Math.floor(256 / levels);
 }
 
-async function pngOf(image: ImageData): Promise<Blob> {
+async function encodePng(image: ImageData): Promise<Blob> {
 	const { default: optimise } = await import("@jsquash/oxipng/optimise.js");
 	return new Blob([await optimise(image, { level: 0 })], { type: "image/png" });
 }
 
-async function decoded(blob: Blob): Promise<ImageData> {
+async function decodeImage(blob: Blob): Promise<ImageData> {
 	return logoCodecs.decode(blob.type as RasterLogoContentType, await blob.arrayBuffer());
 }
 
-async function refusal(promise: Promise<unknown>): Promise<string> {
+async function getRejectionReason(promise: Promise<unknown>): Promise<string> {
 	const error = await promise.then(
 		() => null,
 		(reason: unknown) => reason,
@@ -67,19 +67,19 @@ beforeAll(initLogoCodecsForNode);
 describe("logo rules", () => {
 	it("accepts every supported format within the storage limit", () => {
 		for (const type of ["image/png", "image/svg+xml", "image/webp", "image/jpeg"]) {
-			expect(logoProblem(type, LOGO_MAX_BYTES)).toBeNull();
+			expect(getLogoProblem(type, LOGO_MAX_BYTES)).toBeNull();
 		}
 	});
 
 	it("rejects other types, a missing type and files above the storage limit", () => {
-		expect(logoProblem(undefined, 1000)).toBe("Logoen må være PNG, SVG, WebP eller JPEG.");
-		expect(logoProblem("image/gif", 1000)).toBe("Logoen må være PNG, SVG, WebP eller JPEG.");
-		expect(logoProblem("image/png", LOGO_MAX_BYTES + 1)).toBe("Logoen kan være høyst 1 MB.");
+		expect(getLogoProblem(undefined, 1000)).toBe("Logoen må være PNG, SVG, WebP eller JPEG.");
+		expect(getLogoProblem("image/gif", 1000)).toBe("Logoen må være PNG, SVG, WebP eller JPEG.");
+		expect(getLogoProblem("image/png", LOGO_MAX_BYTES + 1)).toBe("Logoen kan være høyst 1 MB.");
 	});
 
 	it("lets source files be larger than the stored logo", () => {
-		expect(sourceLogoProblem("image/png", LOGO_MAX_BYTES * 5)).toBeNull();
-		expect(sourceLogoProblem("image/png", LOGO_SOURCE_MAX_BYTES + 1)).toBe(
+		expect(getSourceLogoProblem("image/png", LOGO_MAX_BYTES * 5)).toBeNull();
+		expect(getSourceLogoProblem("image/png", LOGO_SOURCE_MAX_BYTES + 1)).toBe(
 			"Filen kan være høyst 20 MB.",
 		);
 	});
@@ -87,23 +87,23 @@ describe("logo rules", () => {
 
 describe("compressLogo", () => {
 	it("refuses unsupported and oversized source files before decoding", async () => {
-		expect(await refusal(compressLogo(new Blob(["x"], { type: "image/gif" }), logoCodecs))).toBe(
+		expect(await getRejectionReason(compressLogo(new Blob(["x"], { type: "image/gif" }), logoCodecs))).toBe(
 			LOGO_MESSAGES.wrongType,
 		);
 		const huge = new Blob([new Uint8Array(LOGO_SOURCE_MAX_BYTES + 1)], { type: "image/png" });
-		expect(await refusal(compressLogo(huge, logoCodecs))).toBe(LOGO_MESSAGES.sourceTooLarge);
+		expect(await getRejectionReason(compressLogo(huge, logoCodecs))).toBe(LOGO_MESSAGES.sourceTooLarge);
 	});
 
 	it(
 		"shrinks a raster logo losslessly without changing a pixel",
 		async () => {
-			const image = opaqueImage(1600, 800, (x, y, c) => (c === 0 ? (x >> 4) * 16 : (y >> 5) * 8));
-			const source = await pngOf(image);
+			const image = createOpaqueImage(1600, 800, (x, y, c) => (c === 0 ? (x >> 4) * 16 : (y >> 5) * 8));
+			const source = await encodePng(image);
 
 			const logo = await compressLogo(source, logoCodecs);
 
 			expect(logo.size).toBeLessThan(source.size);
-			const result = await decoded(logo);
+			const result = await decodeImage(logo);
 			expect([result.width, result.height]).toEqual([1600, 800]);
 			expect(Buffer.from(result.data).equals(Buffer.from(image.data))).toBe(true);
 		},
@@ -113,19 +113,19 @@ describe("compressLogo", () => {
 	it(
 		"downscales to the largest display size when lossless is not enough",
 		async () => {
-			const noise = seededNoise(2);
+			const noise = createSeededNoise(2);
 			let grey = 0;
-			const image = opaqueImage(4800, 2400, (_x, _y, channel) => {
+			const image = createOpaqueImage(4800, 2400, (_x, _y, channel) => {
 				if (channel === 0) grey = noise();
 				return grey;
 			});
-			const source = await pngOf(image);
+			const source = await encodePng(image);
 			expect(source.size).toBeGreaterThan(LOGO_MAX_BYTES);
 
 			const logo = await compressLogo(source, logoCodecs);
 
 			expect(logo.size).toBeLessThanOrEqual(LOGO_MAX_BYTES);
-			const result = await decoded(logo);
+			const result = await decodeImage(logo);
 			expect([result.width, result.height]).toEqual([LOGO_MAX_EDGE_PX, LOGO_MAX_EDGE_PX / 2]);
 		},
 		SLOW_TEST_MS,
@@ -134,10 +134,10 @@ describe("compressLogo", () => {
 	it(
 		"refuses a logo that stays too large at the display size",
 		async () => {
-			const noise = seededNoise(256);
-			const source = await pngOf(opaqueImage(LOGO_MAX_EDGE_PX, LOGO_MAX_EDGE_PX, noise));
+			const noise = createSeededNoise(256);
+			const source = await encodePng(createOpaqueImage(LOGO_MAX_EDGE_PX, LOGO_MAX_EDGE_PX, noise));
 
-			expect(await refusal(compressLogo(source, logoCodecs))).toBe(LOGO_MESSAGES.notCompressible);
+			expect(await getRejectionReason(compressLogo(source, logoCodecs))).toBe(LOGO_MESSAGES.notCompressible);
 		},
 		SLOW_TEST_MS,
 	);
@@ -160,7 +160,7 @@ describe("compressLogo", () => {
 	});
 
 	it("refuses an SVG that is still above the storage limit after optimising", async () => {
-		const random = seededRandom();
+		const random = createSeededRandom();
 		const letters = Array.from({ length: LOGO_MAX_BYTES + 1 }, () =>
 			String.fromCharCode(97 + Math.floor(random() * 26)),
 		).join("");
@@ -168,6 +168,6 @@ describe("compressLogo", () => {
 			type: "image/svg+xml",
 		});
 
-		expect(await refusal(compressLogo(source, logoCodecs))).toBe(LOGO_MESSAGES.tooLarge);
+		expect(await getRejectionReason(compressLogo(source, logoCodecs))).toBe(LOGO_MESSAGES.tooLarge);
 	});
 });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	asUser,
+	getRefusalMessage,
+	getSeededProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
@@ -8,14 +10,13 @@ import {
 	insertOrganizer,
 	insertSemester,
 	insertUser,
-	refusalMessageFrom,
 	setup,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
 const queries = api.semesterPlanning.applications.queries;
 
-async function withPeople() {
+async function createPeopleFixture() {
 	const { t, companyId } = await setup();
 	const editor = await insertUser(t, "kari@ifinavet.no");
 	await grantRole(t, editor._id, "editor");
@@ -28,7 +29,7 @@ async function withPeople() {
 
 describe("getPlan", () => {
 	it("gives internal members the plan without contact, invoice or notes", async () => {
-		const { t, semesterId, member } = await withPeople();
+		const { t, semesterId, member } = await createPeopleFixture();
 		await insertApplication(t, semesterId, {
 			assignedDate: "2027-02-09",
 			responsibleUserId: member._id,
@@ -59,7 +60,7 @@ describe("getPlan", () => {
 	});
 
 	it("shows the Navet team from the application, then from the event once it exists", async () => {
-		const { t, companyId, semesterId, member } = await withPeople();
+		const { t, companyId, semesterId, member } = await createPeopleFixture();
 		const helper = await insertUser(t, "helper@ifinavet.no", {
 			firstName: "Ida",
 			lastName: "Hjelp",
@@ -70,42 +71,41 @@ describe("getPlan", () => {
 			helperUserIds: [helper._id],
 		});
 
-		const before = await asUser(t, member).query(queries.getPlan, { semesterId });
-		expect(before[0]).toMatchObject({
+		const initialPlan = await asUser(t, member).query(queries.getPlan, { semesterId });
+		expect(initialPlan[0]).toMatchObject({
 			responsibleName: "Emil Moe",
 			helpers: [{ userId: helper._id, name: "Ida Hjelp" }],
 		});
 
-		// Organizers changed on the event win over what the application says.
 		const eventId = await insertEvent(t, companyId);
 		await insertOrganizer(t, eventId, helper._id);
 		await t.run((ctx) => ctx.db.patch(applicationId, { eventId }));
 
-		const after = await asUser(t, member).query(queries.getPlan, { semesterId });
-		expect(after[0]).toMatchObject({ responsibleName: "Ida Hjelp", helpers: [] });
+		const updatedPlan = await asUser(t, member).query(queries.getPlan, { semesterId });
+		expect(updatedPlan[0]).toMatchObject({ responsibleName: "Ida Hjelp", helpers: [] });
 	});
 
 	it("shows the org-ansvarlig, from the application and then from the event", async () => {
-		const { t, companyId, semesterId, member } = await withPeople();
+		const { t, companyId, semesterId, member } = await createPeopleFixture();
 		const org = await insertUser(t, "org@ifinavet.no", { firstName: "Ola", lastName: "Org" });
 		const applicationId = await insertApplication(t, semesterId, {
 			assignedDate: "2027-02-09",
 			orgResponsibleUserId: member._id,
 		});
 
-		const before = await asUser(t, member).query(queries.getPlan, { semesterId });
-		expect(before[0]?.orgResponsibleName).toBe("Emil Moe");
+		const initialPlan = await asUser(t, member).query(queries.getPlan, { semesterId });
+		expect(initialPlan[0]?.orgResponsibleName).toBe("Emil Moe");
 
 		const eventId = await insertEvent(t, companyId);
 		await insertOrganizer(t, eventId, org._id, "organsvarlig");
 		await t.run((ctx) => ctx.db.patch(applicationId, { eventId }));
 
-		const after = await asUser(t, member).query(queries.getPlan, { semesterId });
-		expect(after[0]?.orgResponsibleName).toBe("Ola Org");
+		const updatedPlan = await asUser(t, member).query(queries.getPlan, { semesterId });
+		expect(updatedPlan[0]?.orgResponsibleName).toBe("Ola Org");
 	});
 
 	it("leaves out declined, rejected and withdrawn applications", async () => {
-		const { t, semesterId, member } = await withPeople();
+		const { t, semesterId, member } = await createPeopleFixture();
 		for (const status of ["declined", "rejected", "withdrawn"] as const) {
 			await insertApplication(t, semesterId, { status, assignedDate: "2027-02-09" });
 		}
@@ -116,8 +116,8 @@ describe("getPlan", () => {
 	});
 
 	it("requires login", async () => {
-		const { t, semesterId } = await withPeople();
-		expect(await refusalMessageFrom(t.query(queries.getPlan, { semesterId }))).toContain(
+		const { t, semesterId } = await createPeopleFixture();
+		expect(await getRefusalMessage(t.query(queries.getPlan, { semesterId }))).toContain(
 			"innlogget",
 		);
 	});
@@ -125,19 +125,19 @@ describe("getPlan", () => {
 
 describe("editor queries", () => {
 	it("listForSemester and get are editor-only", async () => {
-		const { t, semesterId, member } = await withPeople();
+		const { t, semesterId, member } = await createPeopleFixture();
 		const applicationId = await insertApplication(t, semesterId);
 
 		expect(
-			await refusalMessageFrom(asUser(t, member).query(queries.listForSemester, { semesterId })),
+			await getRefusalMessage(asUser(t, member).query(queries.listForSemester, { semesterId })),
 		).toContain("Unauthorized");
 		expect(
-			await refusalMessageFrom(asUser(t, member).query(queries.get, { applicationId })),
+			await getRefusalMessage(asUser(t, member).query(queries.get, { applicationId })),
 		).toContain("Unauthorized");
 	});
 
 	it("listForSemester returns full applications, oldest first", async () => {
-		const { t, semesterId, editor } = await withPeople();
+		const { t, semesterId, editor } = await createPeopleFixture();
 		const first = await insertApplication(t, semesterId);
 		const second = await insertApplication(t, semesterId);
 
@@ -148,7 +148,7 @@ describe("editor queries", () => {
 	});
 
 	it("get finds the company profile by organization number", async () => {
-		const { t, semesterId, editor, companyId } = await withPeople();
+		const { t, semesterId, editor, companyId } = await createPeopleFixture();
 		const applicationId = await insertApplication(t, semesterId, { orgNumber: "123456789" });
 
 		const matched = await asUser(t, editor).query(queries.get, { applicationId });
@@ -157,8 +157,12 @@ describe("editor queries", () => {
 		expect(matched.offers).toEqual([]);
 		expect(matched.activity).toEqual([]);
 
-		const other = await insertApplication(t, semesterId, { orgNumber: "924773189" });
-		expect(await asUser(t, editor).query(queries.get, { applicationId: other })).toMatchObject({
+		const unregisteredApplicationId = await insertApplication(t, semesterId, {
+			orgNumber: "924773189",
+		});
+		expect(
+			await asUser(t, editor).query(queries.get, { applicationId: unregisteredApplicationId }),
+		).toMatchObject({
 			companyId: null,
 			companyName: null,
 			logoUrl: null,
@@ -168,7 +172,7 @@ describe("editor queries", () => {
 
 describe("listForSemester", () => {
 	it("shows the latest offer's answer and the company's latest comment", async () => {
-		const { t, semesterId, editor } = await withPeople();
+		const { t, semesterId, editor } = await createPeopleFixture();
 		const waiting = await insertApplication(t, semesterId, {
 			status: "new_date_requested",
 			assignedDate: "2027-02-09",
@@ -178,7 +182,7 @@ describe("listForSemester", () => {
 			const offer = {
 				applicationId: waiting,
 				date: "2027-02-09",
-				eventType: "standard_presentation" as const,
+				productId: await getSeededProductId(ctx, "regularEvent"),
 				maxStudents: 40,
 				sentBy: editor._id,
 			};

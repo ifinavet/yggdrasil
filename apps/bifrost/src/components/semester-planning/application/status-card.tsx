@@ -1,37 +1,45 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import {
+	DECLINE_REASON_LABELS,
+	type DeclineReason,
+	isActiveStatus,
+	REJECTION_REASON_LABELS,
+	type RejectionReason,
+} from "@workspace/shared/semester/labels";
+import { formatDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
-import { Callout } from "@workspace/ui/components/products/callout";
-import { Panel, PanelBody } from "@workspace/ui/components/products/panel";
+import { Note } from "@workspace/ui/components/note";
+import { Panel, PanelBody } from "@workspace/ui/components/panel";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
+import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
-import { type LucideIcon, Send, Trash2 } from "lucide-react";
+import { Archive, Link2, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { formatMoment, longDay, shortDay, shortDayTitle } from "../format";
-import { isActiveStatus } from "../status";
+import { formatMoment, formatShortDay, formatShortDayTitle } from "../format";
+import { buildOfferEmail, buildOfferUrl, OfferLink } from "../offer-link";
 import { StatusIcon } from "../status-badge";
 import { AssignDateDialog, useAssignDate } from "./assign-date-dialog";
-import { actorName } from "./history-card";
+import { getActorName } from "./history-card";
 import {
 	type ApplicationDetails,
 	canAssignDate,
-	freeDates,
-	lastChangeTo,
-	latestOffer,
+	collectFreeDates,
+	findLastStatusChange,
+	findLatestOffer,
+	getRequestedDates,
 	type SemesterContext,
 	useRunMutation,
 } from "./model";
+import { ReasonSelect } from "./reason-select";
 import { StatusSteps } from "./status-steps";
 
-type Dialog = "assign" | "reject" | "confirm" | null;
+type Dialog = "assign" | "reject" | "confirm" | "decline" | null;
 
-/**
- * The status steps and the callout with what happens next and the buttons for it. Each status
- * has one filled button for the next step; the rest are outline or ghost buttons.
- */
 export function StatusCard({
 	details,
 	context,
@@ -41,24 +49,20 @@ export function StatusCard({
 	const { status } = application;
 
 	const [dialog, setDialog] = useState<Dialog>(null);
+	const [rejectionReason, setRejectionReason] = useState<RejectionReason>();
 
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
-	const resendOfferEmail = useMutation(api.semesterPlanning.offers.mutations.resendOfferEmail);
 	const confirmManually = useMutation(api.semesterPlanning.offers.mutations.confirmManually);
 	const reject = useMutation(api.semesterPlanning.applications.mutations.reject);
 	const reopen = useMutation(api.semesterPlanning.applications.mutations.reopen);
 	const { pending, run } = useRunMutation();
 	const { assign, pending: assigning } = useAssignDate(application, companyName);
 
-	const offer = latestOffer(offers);
-	const requestedDates =
-		status === "new_date_requested" && offer?.status === "new_date_requested"
-			? (offer.requestedDates ?? [])
-			: [];
+	const offer = findLatestOffer(offers);
+	const requestedDates = getRequestedDates(application, offer);
 
 	const canAssign = canAssignDate(application, context.semester);
-	// A closed semester refuses new dates and offers, so their buttons are left out.
-	const semesterClosed = context.semester.status === "closed";
+	const isSemesterClosed = context.semester.status === "closed";
 	const assigned = application.assignedDate;
 
 	const act = (
@@ -87,24 +91,28 @@ export function StatusCard({
 		/>
 	);
 	const rejectButton = act("Avslå", () => setDialog("reject"), "outline");
+	const declineButton = act("Bedriften takket nei", () => setDialog("decline"), "outline");
 
 	let actions: (ReactNode | false)[];
 	switch (status) {
 		case "applied":
 			actions = assigned
 				? [
-						!semesterClosed &&
+						!isSemesterClosed &&
 							act(
-								"Send tilbud",
+								"Lag tilbud",
 								() =>
-									run(
+									void run(
 										() => sendOffer({ applicationId: application._id }),
-										() => toast.success("Tilbudet sendes til bedriften på e-post."),
+										() =>
+											toast.success(
+												"Tilbudet er opprettet. Bifrost sender det ikke, så send lenken til bedriften fra e-posten din.",
+											),
 									),
 								"default",
-								Send,
+								Link2,
 							),
-						!semesterClosed && act("Fjern dato", () => assign(null), "outline"),
+						!isSemesterClosed && act("Fjern dato", () => void assign(null), "outline"),
 						withdrawButton,
 					]
 				: [
@@ -115,24 +123,18 @@ export function StatusCard({
 			break;
 		case "offer_sent":
 			actions = [
-				act(
-					"Send på nytt",
-					() =>
-						run(
-							() => resendOfferEmail({ applicationId: application._id }),
-							() => toast.success("Tilbudet sendes til bedriften på e-post igjen."),
-						),
-					"outline",
-					Send,
-				),
 				act("Marker som bekreftet", () => setDialog("confirm"), "outline"),
+				canAssign && act("Endre dato", () => setDialog("assign"), "outline"),
+				declineButton,
 				withdrawButton,
 			];
 			break;
 		case "new_date_requested":
 			actions = [
 				canAssign && act("Velg ny dato", () => setDialog("assign"), "default"),
+				declineButton,
 				rejectButton,
+				act("Marker som bekreftet", () => setDialog("confirm"), "outline"),
 				withdrawButton,
 			];
 			break;
@@ -147,7 +149,7 @@ export function StatusCard({
 				act(
 					"Gjenåpne",
 					() =>
-						run(
+						void run(
 							() => reopen({ applicationId: application._id }),
 							() => toast.success("Søknaden er gjenåpnet som «Søkt»."),
 						),
@@ -161,11 +163,11 @@ export function StatusCard({
 			<PanelBody className="grid gap-4">
 				<StatusSteps details={details} />
 
-				<Callout
-					tone={status === "new_date_requested" ? "warning" : "info"}
+				<Note
+					tone={status === "new_date_requested" ? "warn" : "info"}
 					icon={<StatusIcon status={status} />}
 					action={actions}
-					className="text-[13.5px]"
+					className="text-caption"
 				>
 					<StatusMessage
 						details={details}
@@ -173,10 +175,14 @@ export function StatusCard({
 						companyName={companyName}
 						requestedDates={requestedDates}
 					/>
-					{semesterClosed &&
+					{isSemesterClosed &&
 						(status === "applied" || status === "new_date_requested") &&
 						" Semesteret er stengt, så datoer og tilbud kan ikke endres."}
-				</Callout>
+				</Note>
+
+				{status === "offer_sent" && offer?.status === "pending" && (
+					<PendingOfferLink application={application} offer={offer} />
+				)}
 
 				{canAssign && (
 					<AssignDateDialog
@@ -191,19 +197,32 @@ export function StatusCard({
 
 				<ConfirmDialog
 					open={dialog === "reject"}
-					onOpenChange={(open) => setDialog(open ? "reject" : null)}
+					onOpenChange={(open) => {
+						if (!open) setRejectionReason(undefined);
+						setDialog(open ? "reject" : null);
+					}}
 					title={`Avslå søknaden fra ${companyName}?`}
-					description="Bedriften får ikke e-post om dette. Et tilbud som er sendt, slutter å virke. Du kan gjenåpne søknaden senere."
+					description="Bedriften får ikke e-post om dette. Et tilbud som er opprettet, slutter å virke. Du kan gjenåpne søknaden senere."
 					comment={{ label: "Kommentar (valgfritt)" }}
 					confirmLabel="Avslå søknaden"
 					destructive
 					onConfirm={(comment) =>
 						run(
-							() => reject({ applicationId: application._id, comment }),
-							() => toast.success("Søknaden er avslått."),
+							() => reject({ applicationId: application._id, comment, reason: rejectionReason }),
+							() => {
+								toast.success("Søknaden er avslått.");
+							},
 						)
 					}
-				/>
+				>
+					<ReasonSelect
+						id="rejection-reason"
+						label="Årsak (valgfritt)"
+						labels={REJECTION_REASON_LABELS}
+						value={rejectionReason}
+						onChange={setRejectionReason}
+					/>
+				</ConfirmDialog>
 
 				<ConfirmDialog
 					open={dialog === "confirm"}
@@ -211,7 +230,7 @@ export function StatusCard({
 					title="Marker som bekreftet"
 					description={[
 						"Bruk dette når bedriften har svart ja utenfor lenken, for eksempel på e-post.",
-						assigned && `${capitalize(longDay(assigned))} blir bekreftet og låst.`,
+						assigned && `${capitalize(formatDay(assigned, "longNoYear"))} blir bekreftet og låst.`,
 					]
 						.filter(Boolean)
 						.join(" ")}
@@ -227,39 +246,118 @@ export function StatusCard({
 						)
 					}
 				/>
+
+				<DeclineDialog
+					application={application}
+					open={dialog === "decline"}
+					onOpenChange={(open) => setDialog(open ? "decline" : null)}
+				/>
 			</PanelBody>
 		</Panel>
 	);
 }
 
-/** The confirmed date, and when the company accepted it (or Navet marked it as confirmed). */
+function DeclineDialog({
+	application,
+	open,
+	onOpenChange,
+}: Readonly<{
+	application: ApplicationDetails["application"];
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}>) {
+	const declineManually = useMutation(api.semesterPlanning.offers.mutations.declineManually);
+	const { run } = useRunMutation();
+	const [reason, setReason] = useState<DeclineReason>();
+	const assigned = application.assignedDate;
+
+	return (
+		<ConfirmDialog
+			open={open}
+			onOpenChange={(next) => {
+				if (!next) setReason(undefined);
+				onOpenChange(next);
+			}}
+			title="Bedriften takket nei"
+			description={[
+				"Bruk dette når bedriften har takket nei utenfor lenken, for eksempel på e-post.",
+				assigned && `${capitalize(formatDay(assigned, "longNoYear"))} blir ledig igjen.`,
+				"Du kan gjenåpne søknaden senere.",
+			]
+				.filter(Boolean)
+				.join(" ")}
+			comment={{
+				label: "Hvordan takket bedriften nei?",
+				requiredMessage: "Skriv hvordan bedriften takket nei.",
+			}}
+			confirmLabel="Marker som avslått av bedriften"
+			onConfirm={(comment) =>
+				run(
+					() => declineManually({ applicationId: application._id, comment: comment ?? "", reason }),
+					() => {
+						toast.success("Søknaden er markert som avslått av bedriften.");
+					},
+				)
+			}
+		>
+			<ReasonSelect
+				id="decline-reason"
+				label="Årsak (valgfritt)"
+				labels={DECLINE_REASON_LABELS}
+				value={reason}
+				onChange={setReason}
+			/>
+		</ConfirmDialog>
+	);
+}
+
 function ConfirmedMessage({
 	details,
 	confirmedChange,
 }: Readonly<{
 	details: ApplicationDetails;
-	confirmedChange: ReturnType<typeof lastChangeTo>;
+	confirmedChange: ReturnType<typeof findLastStatusChange>;
 }>) {
 	const assigned = details.application.assignedDate;
 	const date = assigned ? (
 		<>
-			Bekreftet <b>{longDay(assigned)}</b>
+			Bekreftet <b>{formatDay(assigned, "longNoYear")}</b>
 		</>
 	) : (
 		"Bekreftet"
 	);
 	if (!confirmedChange) return <>{date}.</>;
 
-	const when = formatMoment(confirmedChange._creationTime, "longDay");
-	const how = confirmedChange.actor === "company" ? "godtok" : "markert som bekreftet";
+	const confirmedDay = formatMoment(confirmedChange._creationTime, "longDay");
+	const confirmationVerb = confirmedChange.actor === "company" ? "godtok" : "markert som bekreftet";
 	return (
 		<>
-			{date}, {how} {when}.
+			{date}, {confirmationVerb} {confirmedDay}.
 		</>
 	);
 }
 
-/** What the status means and what happens next, in a sentence or two. */
+function PendingOfferLink({
+	application,
+	offer,
+}: Readonly<{
+	application: ApplicationDetails["application"];
+	offer: ApplicationDetails["offers"][number];
+}>) {
+	const url = buildOfferUrl(offer.linkToken);
+	return (
+		<OfferLink
+			url={url}
+			email={buildOfferEmail({
+				to: application.contact.email,
+				contactName: application.contact.name,
+				date: offer.date,
+				url,
+			})}
+		/>
+	);
+}
+
 function StatusMessage({
 	details,
 	context,
@@ -279,26 +377,32 @@ function StatusMessage({
 			if (assigned) {
 				return (
 					<>
-						Datoen er <b>{longDay(assigned)}</b>. Send tilbudet, så får bedriften en lenke på
-						e-post.
+						Datoen er <b>{formatDay(assigned, "longNoYear")}</b>. Lag tilbudet, så får du en lenke å
+						sende til bedriften.
 					</>
 				);
 			}
-			const free = freeDates(context);
+			const free = collectFreeDates(context);
 			const checked = application.availableDates.length;
 			const open = application.availableDates.filter((date) => free.has(date)).length;
 			const dates = checked === 1 ? "dato" : "datoer";
-			return `Ingen dato er valgt ennå. ${companyName} krysset av ${checked} ${dates}, og ${open} av dem er ledige.`;
+			return (
+				<>
+					Ingen dato er valgt ennå. {companyName} krysset av {checked} {dates}, og {open} av dem er
+					ledige.
+				</>
+			);
 		}
 		case "offer_sent":
 			return (
 				<>
-					Tilbudet gjelder <b>{assigned ? longDay(assigned) : "datoen"}</b>. Lenken sendes til{" "}
-					{application.contact.name} på e-post; bedriften svarer der.
+					Tilbudet gjelder <b>{assigned ? formatDay(assigned, "longNoYear") : "datoen"}</b>. Bifrost
+					sender det ikke, så send lenken under til {application.contact.name} fra e-posten din.
+					Bedriften svarer i lenken.
 				</>
 			);
 		case "new_date_requested": {
-			const comment = lastChangeTo(activity, "new_date_requested")?.comment;
+			const comment = findLastStatusChange(activity, "new_date_requested")?.comment;
 			return (
 				<>
 					Bedriften ber om en annen dato
@@ -308,7 +412,7 @@ function StatusMessage({
 							{requestedDates.map((date, index) => (
 								<Fragment key={date}>
 									{index > 0 && listSeparator(index, requestedDates.length)}
-									<b>{shortDay(date)}</b>
+									<b>{formatShortDay(date)}</b>
 								</Fragment>
 							))}
 						</>
@@ -319,48 +423,48 @@ function StatusMessage({
 		}
 		case "confirmed":
 			return (
-				<ConfirmedMessage details={details} confirmedChange={lastChangeTo(activity, "confirmed")} />
+				<ConfirmedMessage
+					details={details}
+					confirmedChange={findLastStatusChange(activity, "confirmed")}
+				/>
 			);
 		default:
 			return <ClosedMessage details={details} context={context} />;
 	}
 }
 
-/** «, » between days in a list, and « eller » before the last. */
 function listSeparator(index: number, length: number): string {
 	return index === length - 1 ? " eller " : ", ";
 }
 
-/** When and by whom a declined, rejected or withdrawn application closed, and whether its day is free. */
 function ClosedMessage({
 	details,
 	context,
 }: Readonly<{ details: ApplicationDetails; context: SemesterContext }>) {
 	const { application, activity } = details;
 	const { status, assignedDate } = application;
-	const closingChange = lastChangeTo(activity, status);
-	const dateIsFree =
+	const closingChange = findLastStatusChange(activity, status);
+	const freedDate =
 		status !== "rejected" && assignedDate && !context.takenBy.has(assignedDate)
 			? assignedDate
 			: undefined;
-	const who = closingChange && actorName(closingChange, application, context.memberNames);
+	const closerName = closingChange && getActorName(closingChange, application, context.memberNames);
 
 	return (
 		<>
-			{status === "withdrawn" ? "Slettet" : "Avslått"}
-			{closingChange && ` ${formatMoment(closingChange._creationTime, "longDay")} av ${who}`}
+			{status === "withdrawn" ? "Arkivert" : "Avslått"}
+			{closingChange && ` ${formatMoment(closingChange._creationTime, "longDay")} av ${closerName}`}
 			{closingChange?.comment ? `: «${closingChange.comment}»` : "."}
-			{dateIsFree && (
+			{freedDate && (
 				<>
 					{" "}
-					<b>{shortDayTitle(dateIsFree)} er ledig igjen.</b>
+					<b>{formatShortDayTitle(freedDate)} er ledig igjen.</b>
 				</>
 			)}
 		</>
 	);
 }
 
-/** «Slett søknad»: closes the application after a confirmation, and deletes its draft event. */
 export function WithdrawButton({
 	details,
 	companyName,
@@ -370,47 +474,59 @@ export function WithdrawButton({
 	const { status } = application;
 	const assigned = application.assignedDate;
 	const withdraw = useMutation(api.semesterPlanning.applications.mutations.withdraw);
+	const undoableDelete = useUndoableDelete();
 	const { pending, run } = useRunMutation();
 	const [open, setOpen] = useState(false);
 
 	return (
 		<>
-			<Button
-				size="icon-sm"
-				variant="ghost"
-				disabled={disabled || pending}
-				onClick={() => setOpen(true)}
-				aria-label="Slett søknad"
-				title="Slett søknad"
-				className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-			>
-				<Trash2 aria-hidden />
-			</Button>
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						disabled={disabled || pending}
+						onClick={() => setOpen(true)}
+						aria-label="Arkiver søknad"
+					>
+						<Archive aria-hidden />
+					</Button>
+				</TooltipTrigger>
+				<TooltipContent>Arkiver søknaden. Du kan gjenåpne den senere.</TooltipContent>
+			</Tooltip>
 			<ConfirmDialog
 				open={open}
 				onOpenChange={setOpen}
-				title={`Slette søknaden fra ${companyName}?`}
+				title={`Arkivere søknaden fra ${companyName}?`}
 				description={
 					<>
 						{assigned && isActiveStatus(status)
-							? `${shortDayTitle(assigned)} blir ledig igjen. `
+							? `${formatShortDayTitle(assigned)} blir ledig igjen. `
 							: ""}
-						Lenken i et sendt tilbud slutter å virke, og bedriften får ikke e-post om dette.
-						Søknaden blir liggende som slettet, så du kan gjenåpne den senere.
+						Lenken i et tilbud som er opprettet slutter å virke, og bedriften får ikke e-post om
+						dette.
+						{application.eventId &&
+							" Arrangementet slettes hvis det aldri har vært publisert, ellers blir det liggende upublisert uten søknaden."}{" "}
+						Søknaden blir liggende som arkivert, så du kan gjenåpne den senere. Den kommer da
+						tilbake som «Søkt», uten dato.
 					</>
 				}
 				comment={{ label: "Kommentar (valgfritt)" }}
-				confirmLabel="Slett søknaden"
-				destructive
+				confirmLabel="Arkiver søknaden"
 				onConfirm={(comment) =>
 					run(
-						() => withdraw({ applicationId: application._id, comment }),
 						() =>
+							undoableDelete("Søknaden er arkivert og arrangementet slettet", () =>
+								withdraw({ applicationId: application._id, comment }),
+							),
+						(deletion) => {
+							if (deletion) return;
 							toast.success(
 								assigned
-									? `Søknaden er slettet. ${shortDay(assigned)} er ledig igjen.`
-									: "Søknaden er slettet.",
-							),
+									? `Søknaden er arkivert. ${formatShortDay(assigned)} er ledig igjen.`
+									: "Søknaden er arkivert.",
+							);
+						},
 					)
 				}
 			/>

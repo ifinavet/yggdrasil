@@ -15,7 +15,7 @@ export default function QRCode({
 
 	return (
 		<ContainerCard className={className}>
-			<div className="mx-auto overflow-clip rounded-lg bg-zinc-100 p-4">
+			<div className="dark:bg-logo mx-auto overflow-clip rounded-lg bg-muted p-4">
 				<QRCodeSVG value={ownRegistration._id} size={256} fgColor="#2f3e5f" bgColor="#f4f4f5" />
 			</div>
 		</ContainerCard>

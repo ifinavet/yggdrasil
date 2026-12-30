@@ -1,5 +1,5 @@
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import z from "zod/v4";
+import z from "zod";
 
 const formSchema = z.object({
 	title: z.string("").min(1, "Tittel er påkrevd"),
@@ -14,6 +14,7 @@ const formSchema = z.object({
 	contacts: z
 		.array(
 			z.object({
+				id: z.string().optional(),
 				name: z.string().min(1, "Navn er påkrevd"),
 				email: z.string().optional(),
 				phone: z.string().optional(),
@@ -25,7 +26,7 @@ const formSchema = z.object({
 
 export type JobListingFormValues = z.infer<typeof formSchema>;
 
-export function jobListingFormSchema(latestDeadline?: Date) {
+export function buildJobListingFormSchema(latestDeadline?: Date) {
 	if (!latestDeadline) return formSchema;
 	return formSchema.refine((values) => values.deadline <= latestDeadline, {
 		path: ["deadline"],

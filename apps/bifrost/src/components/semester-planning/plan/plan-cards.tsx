@@ -1,20 +1,19 @@
-import { EVENT_TYPE_SHORT_LABELS } from "@workspace/shared/semester/labels";
-import { formatOrgNumber } from "@workspace/shared/semester/orgNumber";
+import { formatOrgNumber } from "@workspace/shared/semester/org-number";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { cn } from "@workspace/ui/lib/utils";
 import { Lock } from "lucide-react";
+import { ProductName } from "@/components/products/product-name";
 import type { PlanDay } from "./plan-days";
 import {
 	CompanyName,
 	DateTile,
 	EventKind,
 	EventTitle,
-	Person,
 	PlanStatus,
+	PlanTeam,
 	RemovePlanEventButton,
 } from "./plan-parts";
 
-/** The plan on small screens: one stacked entry per semester date instead of a wide table. */
 export function PlanCards({
 	days,
 	showContactDetails,
@@ -25,33 +24,23 @@ export function PlanCards({
 			{days.map((day) => {
 				if (day.kind === "event") {
 					const { event } = day;
-					const team =
-						event.responsibleName || event.orgResponsibleName || event.helpers.length > 0;
 					return (
-						<li key={event._id} className="relative flex gap-3 px-4 py-3">
+						<li key={event.eventId} className="relative flex gap-3 px-4 py-3">
 							<DateTile date={day.date} />
 							<div className="min-w-0 flex-1">
 								<div className="flex items-center gap-2">
 									<CompanyLogo name={event.companyName} url={event.logoUrl ?? null} />
 									<EventTitle event={event} />
 								</div>
-								<div className="mt-0.5 text-[12.5px] text-muted-foreground">
-									{event.companyName}
-								</div>
+								<div className="mt-0.5 text-caption text-muted-foreground">{event.companyName}</div>
 								<div className="mt-1.5">
 									<EventKind extraDay={day.extraDay} />
 								</div>
-								{team && (
-									<div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-2.5">
-										{event.responsibleName && <Person name={event.responsibleName} small />}
-										{event.helpers.map((helper) => (
-											<Person key={helper.userId} name={helper.name} small />
-										))}
-										{event.orgResponsibleName && <Person name={event.orgResponsibleName} small />}
-									</div>
-								)}
+								<PlanTeam team={event} />
 							</div>
-							{canEdit && <RemovePlanEventButton event={event} />}
+							{canEdit && event.planEventId && (
+								<RemovePlanEventButton planEventId={event.planEventId} title={event.title} />
+							)}
 						</li>
 					);
 				}
@@ -73,7 +62,6 @@ export function PlanCards({
 				}
 
 				const { row, details } = day;
-				const team = row.responsibleName || row.orgResponsibleName || row.helpers.length > 0;
 				return (
 					<li
 						key={day.date}
@@ -88,28 +76,20 @@ export function PlanCards({
 								<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
 								<CompanyName row={row} linkApplication={showContactDetails} stretched />
 							</div>
-							<div className="mt-0.5 text-[12.5px] text-muted-foreground">
-								{EVENT_TYPE_SHORT_LABELS[row.eventType]}
+							<div className="mt-0.5 text-caption text-muted-foreground">
+								<ProductName row={row} />
 								{details && ` · ${formatOrgNumber(details.orgNumber)}`}
 							</div>
 							<div className="mt-1.5">
 								<PlanStatus status={row.status} />
 							</div>
 							{details && (
-								<div className="mt-2 truncate text-[13px]">
+								<div className="mt-2 truncate text-caption">
 									{details.contact.name}
 									<span className="text-muted-foreground"> · {details.contact.email}</span>
 								</div>
 							)}
-							{team && (
-								<div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-2.5">
-									{row.responsibleName && <Person name={row.responsibleName} small />}
-									{row.helpers.map((helper) => (
-										<Person key={helper.userId} name={helper.name} small />
-									))}
-									{row.orgResponsibleName && <Person name={row.orgResponsibleName} small />}
-								</div>
-							)}
+							<PlanTeam team={row} />
 						</div>
 					</li>
 				);

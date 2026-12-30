@@ -1,8 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
-import { humanReadableFullDateTime } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import {
 	Card,
@@ -13,8 +12,12 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@workspace/ui/components/card";
+import { Heading } from "@workspace/ui/components/title";
 import { type Preloaded, usePreloadedQuery, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
+
+type UpcomingEvent = FunctionReturnType<typeof api.events.queries.getLatest>[number];
 
 export default function UpcomingEventsOverview({
 	preloadedEvents,
@@ -28,8 +31,8 @@ export default function UpcomingEventsOverview({
 	const endOfWeek = new Date(startOfWeek);
 	endOfWeek.setDate(endOfWeek.getDate() + 7);
 
-	const thisWeek: Doc<"events">[] = [];
-	const upcoming: Doc<"events">[] = [];
+	const thisWeek: UpcomingEvent[] = [];
+	const upcoming: UpcomingEvent[] = [];
 
 	for (const ev of events) {
 		const start = new Date(ev.eventStart);
@@ -46,25 +49,23 @@ export default function UpcomingEventsOverview({
 
 	return (
 		<div className="flex flex-col gap-6">
-			{thisWeek.length > 0 && (
-				<section>
-					<h3 className="mb-2 font-semibold text-lg">Denne uken</h3>
-					<div>
-						{thisWeek.map((event) => (
-							<EventCard key={event._id} event={event} className="mb-4" />
-						))}
-					</div>
-				</section>
-			)}
-			{upcoming.length > 0 && (
-				<section>
-					<h3 className="mb-2 font-semibold text-lg">Kommende</h3>
-					<div>
-						{upcoming.map((event) => (
-							<EventCard key={event._id} event={event} className="mb-4" />
-						))}
-					</div>
-				</section>
+			{[
+				{ title: "Denne uken", items: thisWeek },
+				{ title: "Kommende", items: upcoming },
+			].map(
+				({ title, items }) =>
+					items.length > 0 && (
+						<section key={title}>
+							<Heading as="h3" size="lg" className="mb-2">
+								{title}
+							</Heading>
+							<div>
+								{items.map((event) => (
+									<EventCard key={event._id} event={event} className="mb-4" />
+								))}
+							</div>
+						</section>
+					),
 			)}
 		</div>
 	);
@@ -82,18 +83,19 @@ function startOfCurrentWeek(date: Date): Date {
 export function EventCard({
 	event,
 	className,
-}: Readonly<{ event: Doc<"events">; className?: string }>) {
+}: Readonly<{ event: UpcomingEvent; className?: string }>) {
 	const mainOrganizer = useQuery(api.events.queries.getOrganizersByEventId, {
 		id: event._id,
 	});
 
 	return (
-		<Link href={`/events/${event.slug ?? event._id}`}>
+		<Link href={`/events/${event._id}`}>
 			<Card className={className}>
 				<CardHeader>
 					<CardTitle>{event.title}</CardTitle>
 					<CardDescription>
-						Registrering åpner: {humanReadableFullDateTime(new Date(event.registrationOpens))}
+						Registrering åpner:{" "}
+						{formatOsloDate(event.registrationOpens, DATE_PATTERNS.fullDateTime)}
 					</CardDescription>
 					{event.registrationPhase === "open" && !event.externalUrl && (
 						<CardAction>

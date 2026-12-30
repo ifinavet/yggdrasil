@@ -12,5 +12,5 @@ export default function ButtonSkeleton({ className, size = "md" }: Readonly<Butt
 		lg: "h-12 w-40",
 	};
 
-	return <Skeleton className={`${sizeClasses[size]} rounded-md ${className || ""}`} />;
+	return <Skeleton className={`${sizeClasses[size]} rounded-md ${className ?? ""}`} />;
 }

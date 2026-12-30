@@ -1,7 +1,8 @@
 import { api } from "@workspace/backend/convex/api";
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
@@ -18,7 +19,7 @@ export default async function ContactPage() {
 	cacheLife("max");
 
 	const studentContact = await fetchQuery(api.users.organization.queries.getBoardMemberByPosition, {
-		position: "Studentkontakt",
+		position: WEBSITE_POSITIONS.contact,
 	});
 
 	return (
@@ -28,9 +29,9 @@ export default async function ContactPage() {
 				main={
 					<ContainerCard>
 						<div className="flex flex-col gap-4">
-							<h2 className="scroll-m-10 pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+							<Heading size="3xl" className="pb-2">
 								Opplevd noe ugreit?
-							</h2>
+							</Heading>
 							<p className="leading-7">
 								Dersom du har opplevd ubehagelige hendelser eller situasjoner under et av Navets
 								arrangementer, oppfordrer vi deg sterkt til å si ifra. Det er viktig for oss å vite,
@@ -54,7 +55,7 @@ export default async function ContactPage() {
 									rel="noopener"
 									target="_blank"
 									title="Skjema"
-									className="text-primary underline dark:text-primary-foreground"
+									className="text-primary underline"
 								>
 									https://nettskjema.no/a/528318#/page/1
 								</a>

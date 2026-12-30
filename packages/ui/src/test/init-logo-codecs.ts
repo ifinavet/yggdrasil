@@ -12,7 +12,7 @@ class NodeImageData {
 	) {}
 }
 
-async function wasm(path: string): Promise<WebAssembly.Module> {
+async function compileWasm(path: string): Promise<WebAssembly.Module> {
 	return WebAssembly.compile(await readFile(require.resolve(path)));
 }
 
@@ -26,10 +26,10 @@ export async function initLogoCodecsForNode(): Promise<void> {
 		import("@jsquash/resize"),
 	]);
 	await Promise.all([
-		png.init(await wasm("@jsquash/png/codec/pkg/squoosh_png_bg.wasm")),
-		oxipng.default(await wasm("@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm")),
-		webpDecode.init(await wasm("@jsquash/webp/codec/dec/webp_dec.wasm")),
-		webpEncode.init(await wasm("@jsquash/webp/codec/enc/webp_enc_simd.wasm")),
-		resize.initResize(await wasm("@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm")),
+		png.init(await compileWasm("@jsquash/png/codec/pkg/squoosh_png_bg.wasm")),
+		oxipng.default(await compileWasm("@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm")),
+		webpDecode.init(await compileWasm("@jsquash/webp/codec/dec/webp_dec.wasm")),
+		webpEncode.init(await compileWasm("@jsquash/webp/codec/enc/webp_enc_simd.wasm")),
+		resize.initResize(await compileWasm("@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm")),
 	]);
 }

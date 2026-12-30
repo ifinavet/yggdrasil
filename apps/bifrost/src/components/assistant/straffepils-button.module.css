@@ -1,0 +1,163 @@
+.hold {
+	position: relative;
+	flex: 1;
+	max-width: 21rem;
+	isolation: isolate;
+	touch-action: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	cursor: pointer;
+	transform: scale(calc(1 + var(--p) * 0.035));
+}
+.hold::before {
+	content: "";
+	position: absolute;
+	inset: 2px;
+	z-index: -1;
+	border-radius: 99px;
+	background: conic-gradient(
+		from -20deg,
+		var(--straffepils-red),
+		var(--straffepils-pink),
+		var(--straffepils-violet),
+		var(--straffepils-indigo),
+		var(--straffepils-blue),
+		var(--straffepils-violet),
+		var(--straffepils-red)
+	);
+	filter: blur(calc(12px + var(--p) * 16px));
+	opacity: calc(0.22 + var(--p) * 0.6);
+}
+.smoke {
+	position: absolute;
+	inset: -40px;
+	z-index: -1;
+	pointer-events: none;
+}
+.shader {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.rim {
+	position: relative;
+	height: 50px;
+	padding: calc(3px + var(--p) * 5px);
+	border-radius: 99px;
+	overflow: hidden;
+}
+.face {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 99px;
+	overflow: hidden;
+	background: var(--straffepils-face);
+	color: white;
+	font-size: var(--text-base);
+	font-weight: 550;
+	cursor: pointer;
+	box-shadow:
+		inset 0 1px rgb(255 255 255 / 14%),
+		inset 0 0 0 1px rgb(255 255 255 / 8%);
+}
+.hold:has(.face:focus-visible) {
+	border-radius: 99px;
+	outline: 2px solid var(--ring);
+	outline-offset: 4px;
+}
+.face::after {
+	content: "";
+	--edge: calc(var(--p) * 130%);
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		90deg,
+		var(--straffepils-blue),
+		var(--straffepils-violet) 45%,
+		var(--straffepils-pink)
+	);
+	opacity: calc(var(--p) * 0.75);
+	mask: linear-gradient(90deg, black calc(var(--edge) - 30%), transparent var(--edge));
+	mix-blend-mode: screen;
+}
+.boom {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	overflow: hidden;
+	pointer-events: none;
+	mix-blend-mode: screen;
+}
+.boom > * {
+	position: absolute;
+	left: var(--x);
+	top: var(--y);
+	border-radius: 50%;
+}
+.boom b {
+	width: 170vmax;
+	height: 170vmax;
+	margin: -85vmax;
+	background: radial-gradient(
+		closest-side,
+		white 0 6%,
+		color-mix(in srgb, var(--straffepils-pink) 60%, white) 14%,
+		color-mix(in srgb, var(--straffepils-violet) 80%, transparent) 28%,
+		color-mix(in srgb, var(--straffepils-indigo) 47%, transparent) 48%,
+		transparent
+	);
+}
+.boom i {
+	width: 150vmax;
+	height: 110vmax;
+	margin: -55vmax -75vmax;
+	background: radial-gradient(
+		closest-side,
+		transparent 58%,
+		color-mix(in srgb, var(--straffepils-blue) 40%, transparent) 72%,
+		color-mix(in srgb, var(--straffepils-violet) 80%, transparent) 82%,
+		var(--straffepils-pink) 88%,
+		white 91%,
+		transparent 97%
+	);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.boom b {
+		animation: flash 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
+	.boom i {
+		animation: wave 1.1s cubic-bezier(0.12, 0.8, 0.3, 1) both;
+	}
+	.boom i:nth-of-type(2) {
+		animation-delay: 0.09s;
+	}
+	.boom i:nth-of-type(3) {
+		animation-delay: 0.2s;
+	}
+}
+@keyframes flash {
+	from {
+		opacity: 1;
+		transform: scale(0.06);
+	}
+	35% {
+		opacity: 0.85;
+	}
+	to {
+		opacity: 0;
+		transform: scale(1);
+	}
+}
+@keyframes wave {
+	from {
+		opacity: 1;
+		transform: scale(0.08);
+	}
+	to {
+		opacity: 0;
+		transform: scale(1);
+	}
+}

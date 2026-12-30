@@ -1,11 +1,12 @@
 import { SiGithub } from "@icons-pack/react-simple-icons";
+import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import ThemeSwitcher from "@workspace/ui/components/theme-switcher";
 import Link from "next/link";
 
 export default function Footer() {
 	return (
-		<footer className="z-20 flex w-full justify-center bg-primary py-10 text-primary-foreground dark:bg-zinc-800">
+		<footer className="z-20 flex w-full justify-center bg-primary py-10 text-primary-foreground dark:bg-muted">
 			<div className="flex h-fit w-full max-w-6xl flex-wrap justify-between gap-8 px-8">
 				<div className="flex flex-col gap-2 px-4 sm:px-0">
 					<div className="font-semibold text-lg">IFI-Navet</div>
@@ -13,7 +14,7 @@ export default function Footer() {
 					<p className="leading-none">Institutt for informatikk</p>
 					<p className="leading-none">0316 Oslo, Norway</p>
 					<a
-						href="https://github.com/ifinavet/yggdrasil"
+						href={REPOSITORY_URL}
 						target="_blank"
 						rel="noopener noreferrer"
 						aria-label="Kildekoden på GitHub"
@@ -26,7 +27,7 @@ export default function Footer() {
 					<Button
 						type="button"
 						variant="link"
-						className="text-base text-primary-foreground"
+						className="text-base text-inherit"
 						asChild
 					>
 						<Link href="/info/personvernerklaering">Personvernerklæring</Link>
@@ -34,7 +35,7 @@ export default function Footer() {
 					<Button
 						type="button"
 						variant="link"
-						className="text-base text-primary-foreground"
+						className="text-base text-inherit"
 						asChild
 					>
 						<Link href="/info/retningslinjer">Retningslinjer</Link>
@@ -42,7 +43,7 @@ export default function Footer() {
 					<Button
 						type="button"
 						variant="link"
-						className="text-base text-primary-foreground"
+						className="text-base text-inherit"
 						asChild
 					>
 						<Link href="/info/vedtekter">Vedtekter</Link>

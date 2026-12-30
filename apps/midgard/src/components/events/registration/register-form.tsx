@@ -2,7 +2,6 @@
 
 import { useForm } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import type { Doc } from "@workspace/backend/convex/dataModel";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -14,30 +13,23 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@workspace/ui/components/dialog";
-import {
-	Field,
-	FieldContent,
-	FieldDescription,
-	FieldGroup,
-	FieldLabel,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+import { FieldGroup } from "@workspace/ui/components/field";
 import { useMutation } from "convex/react";
 import { usePostHog } from "posthog-js/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { PublishedEvent } from "@/utils/published-event";
 import CalendarLinks from "./calendar-links";
+import { NotesField } from "./notes-field";
 
 export default function RegisterForm({
 	event,
 	className,
 	waitlist,
-	disabled,
 }: Readonly<{
 	className?: string;
-	event: Doc<"events">;
+	event: PublishedEvent;
 	waitlist: boolean;
-	disabled: boolean;
 }>) {
 	const [open, setOpen] = useState(false);
 	const postHog = usePostHog();
@@ -87,12 +79,11 @@ export default function RegisterForm({
 						});
 						setOpen(true);
 					}}
-					disabled={disabled}
 				>
 					{waitlist ? "Det er fullt! Meld deg på venteliste" : "Meld deg på"}
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:min-w-[50ch] sm:max-w-[425px]">
+			<DialogContent className="sm:max-w-[425px] sm:min-w-[50ch]">
 				<DialogHeader>
 					<DialogTitle>Meld meg på</DialogTitle>
 					<DialogDescription className="">
@@ -108,33 +99,11 @@ export default function RegisterForm({
 					id="registration-form"
 					onSubmit={(e) => {
 						e.preventDefault();
-						form.handleSubmit();
+						void form.handleSubmit();
 					}}
 				>
 					<FieldGroup>
-						<form.Field name="notes">
-							{(field) => {
-								return (
-									<Field>
-										<FieldContent>
-											<FieldLabel htmlFor={field.name}>Allergier eller andre merknader</FieldLabel>
-											<FieldDescription>
-												Har du noen allergier, eller andre merknader?
-											</FieldDescription>
-										</FieldContent>
-										<Input
-											id={field.name}
-											name={field.name}
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-											placeholder="eks. Nøtter"
-											autoComplete="off"
-										/>
-									</Field>
-								);
-							}}
-						</form.Field>
+						<form.Field name="notes">{(field) => <NotesField field={field} />}</form.Field>
 					</FieldGroup>
 				</form>
 				<DialogFooter>

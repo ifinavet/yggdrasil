@@ -6,17 +6,39 @@ This file is the project's committed home for project-intrinsic agent knowledge:
 
 ## Implementation conventions
 
-- Check existing workspace packages and installed libraries before adding code. Use their supported APIs for solved problems rather than hand-rolled alternatives: Zod for validation, TanStack React Form for frontend form state, and date-fns with explicit timezone support for calendar calculations.
-- Keep related code in feature folders, share reusable contracts and rules through workspace packages, and use bounded queries and batches as data grows. Prefer small, clear modules over speculative abstractions.
+- One copy of each component, helper, constant and validator, across all apps. Before writing one, grep `packages/ui`, `packages/shared` and the other apps for what it does, not only its name, and check the installed libraries. At the second use, move it in the same PR: components and hooks to `packages/ui`, helpers, constants and rules to `packages/shared`, both without feature or app names, and point every use at it. Code with one use stays in its feature folder.
+- Build screens only from the components in `packages/ui/src/components`, headings, boxes, notes and empty states included. Make your own only when the interface demands something the library cannot do, and put it in the library if another screen could use it.
+- Every library component works on phones: at 320 and 390 px nothing scrolls sideways or is cut off on either side, touch targets are at least 44 px and inputs use 16 px text. Fix a phone problem in the component, not on the page.
+- Forms use the fields in `packages/ui/src/components/form-fields.tsx`: `TextField`, `SelectField` and the others, and `LabeledField` around any other control. Values edited in place use `inline-fields.tsx`, `field-editor.tsx` and `detail-row.tsx` beside it.
+- Use the supported APIs of installed libraries: Zod for validation, TanStack React Form for frontend form state, and date-fns with explicit timezone support for calendar calculations. Date and semester helpers live in `packages/shared/time`.
+- Use bounded queries and batches as data grows. Prefer small, clear modules over speculative abstractions.
+- Backend functions import `query`, `mutation` and ctx types from `convex/functions.ts`, which hides deleted rows. Delete with `softDelete()` plus a rule in `convex/deletions/registry.ts` so the user can undo it; `deletions/guard.test.ts` lists the hard deletes that are allowed.
 - Verify behavior through executable tests, including relevant edge cases and integration boundaries, before pushing changes.
+
+## Naming
+
+Existing names in the repo are not a model, because some of them break these rules.
+
+- A value, type or component is a domain noun (`teamLeader`, `CaseHeader`). A function is a verb plus object (`buildLoginUrl`, `getLastDay`). A boolean starts with is, has or can.
+- No name reads as a sentence, a clause or a cut-off phrase. Leave out articles, pronouns and subject plus verb: `teamLeader`, not `theLeaderOf`, and `ownPreference`, not `theirOwnPreference`. Five words at most.
+- End on a noun. No name ends in of, and no function ends in another preposition: `getFolder`, not `folderOf`, and `createTheme`, not `themeFor`. Lookup maps (`budgetBySemester`), timestamps (`closedAt`) and idioms (`signIn`, `groupBy`) are fine.
+- Write names in English. Norwegian domain nouns stay, such as `prikk`.
+
+## Checks
+
+An override in `biome.json` replaces a rule's options instead of adding to them.
+
+## Colors and text sizes
+
+The apps and packages only use color tokens from `packages/ui/src/styles/globals.css` or the app's own `globals.css`, never fixed palette classes such as `bg-zinc-100`. Text sizes come from the Tailwind scale and `text-caption`, never `text-[13px]`. `apps/bifrost/src/app/contrast.test.ts` fails on either in any app or package, or on an unreadable Bifrost or shared class list. Fix the class instead of adding an exception, and put the text color in the same class list as a colored background.
 
 ## Dependency updates
 
-External dependencies used by multiple workspace packages share exact versions in the catalog in `pnpm-workspace.yaml`. Use `"catalog:"` in their dependency and peer declarations; update the catalog and regenerate `pnpm-lock.yaml` together. React overrides also reference the catalog. `pnpm check-dependencies` rejects independent shared declarations or different installed versions and runs before type-checking in CI. Dependabot supports catalogs; keep coupled React, Tiptap and Vitest updates grouped for both version and security updates.
+External dependencies used by multiple workspace packages share exact versions in the catalog in `pnpm-workspace.yaml`. Use `"catalog:"` in their dependency and peer declarations; update the catalog and regenerate `pnpm-lock.yaml` together. React overrides also reference the catalog. Dependabot supports catalogs; keep coupled React, Tiptap and Vitest updates grouped for both version and security updates.
 
 ## Copy conventions
 
-User-facing Norwegian text, in both Hugin and Midgard, must never contain an em-dash (`—`). Use a comma, colon or full stop instead. En-dash (`–`) and hyphen (`-`) are unaffected, but only where they are correct.
+Norwegian copy never contains an em-dash. Use a comma, a colon or a full stop. Biome does not check `packages/ui`: follow the rules in `biome.json` by hand there.
 
 Student-facing copy lives with the feature that owns it. For the Hugin event feedback form the questions are data: default fields in `packages/shared/feedback/default-fields.ts` and validation rules and messages in `packages/shared/feedback/validation.ts`, rendered by `apps/hugin/src/components/feedback/`; edit there rather than inline in components.
 

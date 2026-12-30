@@ -1,8 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { productPriceLabel } from "@workspace/shared/products";
-import { Button } from "@workspace/ui/components/button";
+import { formatProductPrice } from "@workspace/shared/products";
 import {
 	ProductCategoryBadge,
 	ProductStatusBadge,
@@ -16,12 +15,12 @@ import {
 	TableRow,
 } from "@workspace/ui/components/table";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MoveButtons } from "@/components/common/move-buttons";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
+import { moveItem } from "@/lib/move-item";
 import { notifyProductMutation } from "./notify-product-mutation";
-import { moveProductId } from "./product-history-format";
 import { PRODUCT_ROUTES } from "./product-routes";
 
 export function ProductsTable() {
@@ -41,7 +40,7 @@ export function ProductsTable() {
 	const move = async (index: number, offset: number) => {
 		setReordering(true);
 		await notifyProductMutation(
-			reorder({ ids: moveProductId(ids, index, offset) }),
+			reorder({ ids: moveItem(ids, index, offset) }),
 			"Rekkefølgen er lagret.",
 			"Kunne ikke endre rekkefølgen.",
 		);
@@ -73,31 +72,18 @@ export function ProductsTable() {
 						<TableCell className={LIST_CELL}>
 							<ProductCategoryBadge category={product.category} />
 						</TableCell>
-						<TableCell className={LIST_CELL}>{productPriceLabel(product)}</TableCell>
+						<TableCell className={LIST_CELL}>{formatProductPrice(product)}</TableCell>
 						<TableCell className={LIST_CELL}>
 							<ProductStatusBadge active={product.active} />
 						</TableCell>
 						<TableCell className={LIST_CELL}>
-							<div className="flex gap-1">
-								<Button
-									variant="ghost"
-									size="icon"
-									aria-label={`Flytt ${product.name} opp`}
-									disabled={reordering || index === 0}
-									onClick={() => move(index, -1)}
-								>
-									<ArrowUp />
-								</Button>
-								<Button
-									variant="ghost"
-									size="icon"
-									aria-label={`Flytt ${product.name} ned`}
-									disabled={reordering || index === products.length - 1}
-									onClick={() => move(index, 1)}
-								>
-									<ArrowDown />
-								</Button>
-							</div>
+							<MoveButtons
+								name={product.name}
+								isFirst={index === 0}
+								isLast={index === products.length - 1}
+								disabled={reordering}
+								onMove={(offset) => void move(index, offset)}
+							/>
 						</TableCell>
 					</TableRow>
 				))}

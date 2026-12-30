@@ -1,17 +1,42 @@
+import { STUDY_PROGRAMS } from "@workspace/shared/constants";
+import { localIdentity } from "@workspace/shared/local";
+import { DEPUTY_LEADER, LEADER } from "@workspace/shared/organization/position";
+import { getBoardTermEnd } from "@workspace/shared/organization/term";
+import { HOUR_MS } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { AccessRole } from "../auth/accessRights";
-import { requireLocal } from "../products/localSeed";
+import { findUserByExternalId } from "../auth/currentUser";
+import { purge, withDeleted } from "../deletions/database";
+import { internalMutation, type MutationCtx } from "../functions";
+import { requireLocalDeployment } from "../products/localSeed";
+import { choosePosition } from "../users/organization/heldPosition";
+import { chooseGroup } from "../users/organization/membership";
+import { findStudentByUser } from "../users/students/helper";
 import { runJob, STALLED_MESSAGE } from "./jobs";
 
 const SEED_PREFIX = "seed-iam-";
 const MAX_ROWS = 500;
-const HOUR_MS = 60 * 60 * 1000;
+
+const BOARD_POSITIONS = [
+	DEPUTY_LEADER,
+	"Arrangementsansvarlig",
+	"Promoteringsansvarlig",
+	"Bedriftskontakt",
+	"Studentkontakt",
+	"Økonomiansvarlig",
+	"Organiseringsansvarlig",
+	"Webansvarlig",
+	"Koordinator",
+];
+const GROUPS = ["Bedrift", "Arrangement", "Kommunikasjon", "Webgruppen", "Økonomi"];
+const FIRST_NAMES = ["Ada", "Birk", "Åse", "David", "Eline", "Filip", "Guro", "Hedda", "Iver"];
+const LAST_NAMES = ["Lund", "Solheim", "Ødegård", "Eik", "Christoffersen Lindqvist"];
+const MEMBERS = 26;
 
 type Person = Readonly<{ firstName: string; lastName: string; workspace: string; uio?: string }>;
 type Account = Partial<Doc<"memberAccounts">> & Pick<Doc<"memberAccounts">, "stage" | "google">;
 
-function workspaceEmail(person: Person) {
+function buildWorkspaceEmail(person: Person) {
 	return `${person.workspace}@ifinavet.no`;
 }
 
@@ -34,11 +59,10 @@ async function insertAccount(
 	updatedAt: number,
 ) {
 	return await ctx.db.insert("memberAccounts", {
-		workspaceEmail: workspaceEmail(person),
+		workspaceEmail: buildWorkspaceEmail(person),
 		uioEmail: person.uio,
-		firstName: person.firstName,
-		lastName: person.lastName,
-		group,
+		...(!fields.userId && { firstName: person.firstName, lastName: person.lastName }),
+		...(await chooseGroup(ctx, group)),
 		updatedAt,
 		...fields,
 	});
@@ -51,26 +75,109 @@ async function insertInternal(
 	role: AccessRole,
 	internal: Partial<Doc<"internals">> = {},
 ) {
-	const userId = await insertUser(ctx, person, workspaceEmail(person));
-	await ctx.db.insert("internals", { userId, group, position: "Intern", ...internal });
+	const userId = await insertUser(ctx, person, buildWorkspaceEmail(person));
+	await ctx.db.insert("internals", {
+		userId,
+		...(await chooseGroup(ctx, group)),
+		...internal,
+	});
 	await ctx.db.insert("accessRights", { userId, role });
 	return userId;
 }
 
+function seedContact(index: number): Doc<"internals">["contact"] {
+	if (index % 9 === 8) return undefined;
+	return {
+		phone: index % 7 === 3 ? undefined : `+47000${String(index).padStart(5, "0")}`,
+		birthDate: `${1998 + (index % 8)}-${String(1 + (index % 12)).padStart(2, "0")}-15`,
+		privateEmail:
+			index === 4 ? `${"langt.navn.".repeat(5)}@privat.example` : `p${index}@privat.example`,
+		cardNumber: index % 4 === 1 ? undefined : `UBO ${String(index).padStart(7, "0")}`,
+	};
+}
+
+async function insertMembers(ctx: MutationCtx, updatedAt: number) {
+	for (let index = 0; index < MEMBERS; index++) {
+		const position = BOARD_POSITIONS[index];
+		const group = GROUPS[index % GROUPS.length] ?? "";
+		const person = {
+			firstName: FIRST_NAMES[index % FIRST_NAMES.length] ?? "",
+			lastName: LAST_NAMES[index % LAST_NAMES.length] ?? "",
+			workspace: `medlem.${index}`,
+			uio: `medlem${index}@uio.no`,
+		};
+		const userId = await insertInternal(ctx, person, group, position ? "admin" : "internal", {
+			contact: seedContact(index),
+			...(position && {
+				...(await choosePosition(ctx, position)),
+				termStartsOn: index % 4 === 3 ? undefined : "2026-01-15",
+				termEndsOn: index % 4 === 3 ? undefined : getBoardTermEnd(Date.now()),
+			}),
+		});
+		if (index % 5 !== 2) {
+			await ctx.db.insert("students", {
+				userId,
+				studyProgram: STUDY_PROGRAMS[index % STUDY_PROGRAMS.length] ?? "",
+				year: 1 + (index % 5),
+				degree: "Bachelor",
+			});
+		}
+		await insertAccount(
+			ctx,
+			person,
+			group,
+			{ userId, stage: "active", google: "created", welcomeSentAt: updatedAt },
+			updatedAt,
+		);
+	}
+	const developer = await findUserByExternalId(ctx, localIdentity.subject);
+	if (developer) {
+		await ctx.db.insert("internals", {
+			userId: developer._id,
+			...(await chooseGroup(ctx, "Webgruppen")),
+		});
+	}
+}
+
+async function insertGroups(ctx: MutationCtx) {
+	const existing = await ctx.db.query("internalGroups").take(MAX_ROWS);
+	const names = new Set(existing.map(({ name }) => name));
+	for (const name of GROUPS) {
+		if (!names.has(name)) await ctx.db.insert("internalGroups", { name, description: "" });
+	}
+}
+
+async function insertPositions(ctx: MutationCtx) {
+	const existing = await ctx.db.query("boardPositions").take(MAX_ROWS);
+	const names = new Set(existing.map(({ name }) => name));
+	for (const [index, name] of [LEADER, ...BOARD_POSITIONS].entries()) {
+		if (names.has(name)) continue;
+		await ctx.db.insert("boardPositions", {
+			name,
+			email: name === LEADER ? "leder@ifinavet.no" : undefined,
+			rank: index + 1,
+		});
+	}
+}
+
 async function clear(ctx: MutationCtx) {
-	const tables = ["memberAccounts", "accessDrift", "accessDriftIgnores", "internals"] as const;
+	const tables = ["memberAccounts", "accessDrift", "accessDriftIgnores"] as const;
 	for (const table of tables) {
 		const rows = await ctx.db.query(table).take(MAX_ROWS);
 		await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
 	}
+	const internals = await withDeleted(ctx).query("internals").take(MAX_ROWS);
+	await Promise.all(internals.map((row) => purge(ctx, row._id)));
 	const users = await ctx.db.query("users").take(MAX_ROWS * 4);
 	const seeded = users.filter((user) => user.externalId?.startsWith("seed-"));
 	for (const user of seeded) {
-		const rights = await ctx.db
+		const rights = await withDeleted(ctx)
 			.query("accessRights")
 			.withIndex("by_userId", (q) => q.eq("userId", user._id))
 			.take(10);
-		await Promise.all(rights.map((row) => ctx.db.delete(row._id)));
+		await Promise.all(rights.map((row) => purge(ctx, row._id)));
+		const student = await findStudentByUser(ctx, user._id);
+		if (student) await ctx.db.delete(student._id);
 		await ctx.db.delete(user._id);
 	}
 }
@@ -78,30 +185,38 @@ async function clear(ctx: MutationCtx) {
 export const seed = internalMutation({
 	args: {},
 	handler: async (ctx) => {
-		requireLocal();
+		requireLocalDeployment();
 		await clear(ctx);
+		await insertGroups(ctx);
+		await insertPositions(ctx);
 		const now = Date.now();
 		const welcomed = now - 30 * 24 * HOUR_MS;
 
-		const active = async (
+		const insertActiveMember = async (
 			person: Person,
 			group: string,
 			fields: Account,
-			role: AccessRole = "internal",
+			position?: string,
 		) => {
 			const userId = await insertInternal(
 				ctx,
 				person,
 				group,
-				role,
-				group === "Styret" ? { position: "Leder", positionEmail: "leder@ifinavet.no" } : {},
+				position ? "admin" : "internal",
+				position
+					? {
+							...(await choosePosition(ctx, position)),
+							termStartsOn: "2026-01-15",
+							termEndsOn: getBoardTermEnd(now),
+						}
+					: {},
 			);
 			return insertAccount(ctx, person, group, { userId, ...fields }, welcomed);
 		};
 
-		await active(
+		await insertActiveMember(
 			{ firstName: "Ingrid", lastName: "Berg", workspace: "ingrid.berg", uio: "ingberg@uio.no" },
-			"Styret",
+			"Bedrift",
 			{
 				stage: "active",
 				google: "existing",
@@ -109,19 +224,19 @@ export const seed = internalMutation({
 				slackUserId: "U002",
 				welcomeSentAt: welcomed,
 			},
-			"admin",
+			LEADER,
 		);
-		await active(
+		await insertActiveMember(
 			{ firstName: "Jonas", lastName: "Lie", workspace: "jonas.lie", uio: "jonasli@uio.no" },
 			"Bedrift",
 			{ stage: "active", google: "created", welcomeSentAt: welcomed },
 		);
-		await active(
+		await insertActiveMember(
 			{ firstName: "Sara", lastName: "Holm", workspace: "sara.holm", uio: "saraho@uio.no" },
 			"Arrangement",
 			{ stage: "active", google: "created", slackUserId: "U004", welcomeSentAt: welcomed },
 		);
-		await active(
+		await insertActiveMember(
 			{ firstName: "Nora", lastName: "Vik", workspace: "nora.vik", uio: "noravi@uio.no" },
 			"Kommunikasjon",
 			{ stage: "active", google: "created", lastError: STALLED_MESSAGE },
@@ -133,7 +248,15 @@ export const seed = internalMutation({
 			"internal",
 		);
 
-		const provisionNow: Id<"memberAccounts">[] = [
+		await ctx.db.insert("accessDrift", {
+			kind: "google_without_member",
+			email: "tuva.berge@ifinavet.no",
+			name: "Tuva Berge",
+			detectedAt: now,
+		});
+		await insertMembers(ctx, welcomed);
+
+		const pendingProvisionIds: Id<"memberAccounts">[] = [
 			await insertAccount(
 				ctx,
 				{ firstName: "Emma", lastName: "Dahl", workspace: "emma.dahl", uio: "emmada@uio.no" },
@@ -227,6 +350,6 @@ export const seed = internalMutation({
 		];
 		for (const student of students) await insertUser(ctx, student, student.uio ?? "");
 
-		for (const accountId of provisionNow) await runJob(ctx, "provision", accountId);
+		for (const accountId of pendingProvisionIds) await runJob(ctx, "provision", accountId);
 	},
 });

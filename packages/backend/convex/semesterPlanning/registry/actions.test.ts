@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refusalMessageFrom, setup } from "../../../test/fixtures";
-import { brregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../../test/registryFetch";
+import { getRefusalMessage, setup } from "../../../test/fixtures";
+import { buildBrregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../../test/registryFetch";
 import { api } from "../../_generated/api";
 
 const actions = api.semesterPlanning.registry.actions;
@@ -14,14 +14,14 @@ describe("searchCompanies", () => {
 		const { t } = await setup();
 		stubRegistries({
 			searchHits: [
-				brregUnit(),
-				brregUnit({
+				buildBrregUnit(),
+				buildBrregUnit({
 					organisasjonsnummer: "933440710",
 					navn: "FJORDKODE BERGEN AS",
 					forretningsadresse: { poststed: "BERGEN" },
 					konkurs: true,
 				}),
-				brregUnit({
+				buildBrregUnit({
 					organisasjonsnummer: "918204557",
 					navn: "FJORDKODE VEST AS",
 					underAvvikling: true,
@@ -53,6 +53,20 @@ describe("searchCompanies", () => {
 				blockedReason: "liquidation",
 			},
 		]);
+	});
+
+	it.each(["fjordkode", VALID_ORG_NUMBER])("names the registered company for %s", async (query) => {
+		const { t, companyId } = await setup();
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		stubRegistries({ searchHits: [buildBrregUnit()] });
+
+		const [hit] = await t.action(actions.searchCompanies, { query });
+
+		expect(hit?.company).toEqual({
+			_id: companyId,
+			name: "Testbedrift",
+			orgNumber: Number(VALID_ORG_NUMBER),
+		});
 	});
 
 	it("looks up an organization number directly, also with spaces", async () => {
@@ -96,7 +110,7 @@ describe("searchCompanies", () => {
 		const { t } = await setup();
 		stubRegistries({ brregDown: true });
 
-		const message = await refusalMessageFrom(
+		const message = await getRefusalMessage(
 			t.action(actions.searchCompanies, { query: "fjordkode" }),
 		);
 		expect(message).toBe(
@@ -108,7 +122,7 @@ describe("searchCompanies", () => {
 		const { t } = await setup();
 		stubRegistries();
 
-		expect(await refusalMessageFrom(t.action(actions.searchCompanies, { query: " f " }))).toBe(
+		expect(await getRefusalMessage(t.action(actions.searchCompanies, { query: " f " }))).toBe(
 			"Skriv minst to tegn.",
 		);
 	});

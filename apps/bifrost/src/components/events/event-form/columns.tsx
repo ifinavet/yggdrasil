@@ -2,15 +2,9 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { OrganizerRole } from "@workspace/shared/constants";
-import { Button } from "@workspace/ui/components//button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components//select";
+import { ORGANIZER_ROLE_LABELS, type OrganizerRole } from "@workspace/shared/constants";
+import { Button } from "@workspace/ui/components/button";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Trash2 } from "lucide-react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 
@@ -34,19 +28,14 @@ export const createColumns = (
 		header: "Rolle",
 		cell: ({ row }) => {
 			return (
-				<Select
-					defaultValue={row.original.role}
-					onValueChange={(value) => onRoleChange(row.original.id, value as OrganizerRole)}
-				>
-					<SelectTrigger className="w-[180px]">
-						<SelectValue placeholder="Ansvarlig type" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="medhjelper">Medhjelper</SelectItem>
-						<SelectItem value="hovedansvarlig">Hovedansvarlig</SelectItem>
-						<SelectItem value="organsvarlig">Org-ansvarlig</SelectItem>
-					</SelectContent>
-				</Select>
+				<OptionSelect
+					value={row.original.role}
+					onChange={(role) => onRoleChange(row.original.id, role)}
+					options={Object.keys(ORGANIZER_ROLE_LABELS) as OrganizerRole[]}
+					optionLabel={(role) => ORGANIZER_ROLE_LABELS[role]}
+					placeholder="Ansvarlig type"
+					className="w-[180px]"
+				/>
 			);
 		},
 	},

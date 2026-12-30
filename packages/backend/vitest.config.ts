@@ -1,5 +1,8 @@
 import { defineConfig } from "vitest/config";
 
+const tests = "convex/**/*.test.ts";
+const isolatedTests = "convex/**/*.isolated.test.ts";
+
 export default defineConfig({
 	test: {
 		environment: "edge-runtime",
@@ -11,15 +14,14 @@ export default defineConfig({
 				"convex/events/food.ts",
 				"convex/feedback/forms/{helpers,mutations,queries}.ts",
 				"convex/feedback/responses/{access,actions,mutations,queries}.ts",
-				"convex/feedback/events.ts",
-				"convex/feedback/reports/{access,build,queries,mutations,public,messages,mail,live}.ts",
-				"convex/feedback/delivery/{campaigns,messages,mail,workflows,http}.ts",
+				"convex/feedback/{draw,events}.ts",
+				"convex/feedback/reports/{access,build,helpers,queries,mutations,public,messages,mail,live}.ts",
+				"convex/feedback/delivery/{campaigns,messages,mail,queue,workflows,http}.ts",
 				"convex/emailAnalytics/capture.ts",
 				"convex/feedback/manualSend/{eligibility,send}.ts",
-				"convex/products/{helpers,mutations,queries,seed,sales,migrations,stats,tagging}.ts",
+				"convex/products/{helpers,mutations,queries,seed,sales,stats,tagging}.ts",
 				"convex/engagement/{alerts,audience,backfill,snapshot,log}.ts",
 				"convex/invoicing/{schedule,details,admin}.ts",
-				"convex/forms/cleanup.ts",
 				"convex/leaderboard/{queries,ranking}.ts",
 				"convex/companies/history.ts",
 				"convex/users/guides/{queries,mutations}.ts",
@@ -27,7 +29,19 @@ export default defineConfig({
 			thresholds: { 100: true },
 		},
 		server: { deps: { inline: ["convex-test", "@convex-dev/workflow"] } },
-		include: ["convex/**/*.test.ts"],
+		projects: [
+			{
+				extends: true,
+				test: {
+					name: "shared",
+					isolate: false,
+					include: [tests],
+					exclude: [isolatedTests],
+					setupFiles: ["test/restoreSharedState.ts"],
+				},
+			},
+			{ extends: true, test: { name: "isolated", include: [isolatedTests] } },
+		],
 		env: {
 			APP_ENV: "test",
 			CONVEX_CLOUD_URL: "https://test-placeholder.convex.cloud",

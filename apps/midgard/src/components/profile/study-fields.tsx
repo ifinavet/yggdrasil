@@ -1,9 +1,9 @@
 "use client";
 
 import { DEGREE_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
+import { withFieldGroup } from "@workspace/ui/components/form";
 import { StudentProfileFields } from "@workspace/ui/components/student-profile-fields";
 import { z } from "zod";
-import { withFieldGroup } from "@/lib/form";
 
 export const studySchema = z.object({
 	studyProgram: z.enum(STUDY_PROGRAMS),

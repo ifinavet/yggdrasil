@@ -5,14 +5,14 @@ import { usePathname, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
 import { usePostHog } from "posthog-js/react";
 import { useEffect, useState } from "react";
-import { useAuth, useUser } from "./client";
+import { useAuth } from "./client";
 import { isLocalDevelopment } from "./local";
 import {
+	addTelemetry,
+	buildPrivatePageFilters,
 	type IsPrivateUrl,
 	runTelemetry,
 	sentryPrivacyOptions,
-	withoutPrivatePages,
-	withTelemetry,
 } from "./telemetry";
 
 export function initializeClientTelemetry({
@@ -24,7 +24,6 @@ export function initializeClientTelemetry({
 	sentryDsn: string;
 	posthogPersistence?: PostHogPersistence;
 	initializePostHog?: boolean;
-	/** Pages Sentry must not see, such as pages whose address carries an access token. */
 	isPrivateUrl?: IsPrivateUrl;
 }): void {
 	runTelemetry(() => {
@@ -42,17 +41,15 @@ export function initializeClientTelemetry({
 	});
 
 	Sentry.init(
-		withTelemetry({
+		addTelemetry({
 			dsn: sentryDsn,
 
-			// Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
 			tracesSampleRate: 1,
 			...sentryPrivacyOptions,
 
-			// Setting this option to true will print useful information to the console while you're setting up Sentry.
 			debug: false,
 
-			...(isPrivateUrl ? withoutPrivatePages(isPrivateUrl) : {}),
+			...(isPrivateUrl ? buildPrivatePageFilters(isPrivateUrl) : {}),
 		}),
 	);
 }
@@ -65,7 +62,6 @@ export function PostHogPageView({ site }: Readonly<{ site: string }>): null {
 	const posthog = usePostHog();
 
 	const { isLoaded, isSignedIn, userId } = useAuth();
-	const { user } = useUser();
 
 	useEffect(() => {
 		if (isLocalDevelopment || !pathname || !posthog) return;
@@ -80,32 +76,24 @@ export function PostHogPageView({ site }: Readonly<{ site: string }>): null {
 
 	useEffect(() => {
 		if (isLocalDevelopment || !isLoaded) return;
-		if (isSignedIn && userId && user && posthog.get_distinct_id() !== userId) {
-			posthog.identify(userId, {
-				email: user.primaryEmailAddress?.emailAddress,
-				username: user.username,
-				site,
-			});
+		if (isSignedIn && userId && posthog.get_distinct_id() !== userId) {
+			posthog.identify(userId, { site });
 		}
 
 		if (isSignedIn === false && posthog._isIdentified()) {
 			posthog.reset();
 		}
-	}, [posthog, user, isLoaded, isSignedIn, userId, site]);
+	}, [posthog, isLoaded, isSignedIn, userId, site]);
 
 	return null;
 }
-
-// Cookie consent. Until a visitor says yes, PostHog keeps its state in memory only, so nothing
-// is written to cookies or local storage.
 
 const COOKIE_CONSENT_KEY = "cookie_consent";
 
 export type CookieConsent = "yes" | "no" | "undecided";
 export type PostHogPersistence = "localStorage+cookie" | "memory";
 
-/** The visitor's stored answer, or «undecided». Safe to call where storage is blocked. */
-export function cookieConsentGiven(): CookieConsent {
+export function getCookieConsent(): CookieConsent {
 	try {
 		const stored = window.localStorage.getItem(COOKIE_CONSENT_KEY);
 		return stored === "yes" || stored === "no" ? stored : "undecided";
@@ -114,17 +102,12 @@ export function cookieConsentGiven(): CookieConsent {
 	}
 }
 
-/** PostHog persistence for the stored answer: cookies only after a yes. */
-export function posthogPersistence(
-	consent: CookieConsent = cookieConsentGiven(),
+export function getPostHogPersistence(
+	consent: CookieConsent = getCookieConsent(),
 ): PostHogPersistence {
 	return consent === "yes" ? "localStorage+cookie" : "memory";
 }
 
-/**
- * The visitor's answer, and how to change it. Keeps PostHog's persistence in step with it.
- * `consent` is null until storage has been read in the browser.
- */
 export function useCookieConsent(): {
 	consent: CookieConsent | null;
 	accept: () => void;
@@ -133,19 +116,17 @@ export function useCookieConsent(): {
 	const [consent, setConsent] = useState<CookieConsent | null>(null);
 
 	useEffect(() => {
-		setConsent(cookieConsentGiven());
+		setConsent(getCookieConsent());
 	}, []);
 
 	useEffect(() => {
-		if (consent !== null) posthog.set_config({ persistence: posthogPersistence(consent) });
+		if (consent !== null) posthog.set_config({ persistence: getPostHogPersistence(consent) });
 	}, [consent]);
 
 	const answer = (value: "yes" | "no") => {
 		try {
 			window.localStorage.setItem(COOKIE_CONSENT_KEY, value);
-		} catch {
-			// Storage is blocked: the answer holds for this visit only.
-		}
+		} catch {}
 		setConsent(value);
 	};
 

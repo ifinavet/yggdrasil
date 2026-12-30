@@ -1,13 +1,13 @@
 import { DEGREE_TYPES } from "@workspace/shared/constants";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { buildLiteralUnion } from "../../lib/validators";
 
-export const studentDegree = v.union(...DEGREE_TYPES.map((degree) => v.literal(degree)));
+export const studentDegree = buildLiteralUnion(DEGREE_TYPES);
 
 export const studentsSchema = {
 	students: defineTable({
 		userId: v.id("users"),
-		name: v.string(),
 		studyProgram: v.string(),
 		semester: v.optional(v.number()),
 		year: v.number(),
@@ -16,8 +16,5 @@ export const studentsSchema = {
 	})
 		.index("by_studyProgram", ["studyProgram"])
 		.index("by_userId", ["userId"])
-		.index("by_graduatedAt", ["graduatedAt"])
-		.searchIndex("search_name", {
-			searchField: "name",
-		}),
+		.index("by_graduatedAt", ["graduatedAt"]),
 };

@@ -8,10 +8,15 @@ import { Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Suspense } from "react";
 import "./globals.css";
-import { hasBasicRights } from "@workspace/auth";
+import { getAuthToken, hasAdminRights, hasBasicRights } from "@workspace/auth";
+import ConvexClientProvider from "@workspace/auth/convex-client";
+import { api } from "@workspace/backend/convex/api";
+import { fetchQuery } from "convex/nextjs";
+import { AssistantProvider } from "@/components/assistant/assistant-provider";
+import { AssistantLauncher } from "@/components/assistant/launcher";
 import Header from "@/components/common/header";
 import BifrostSidebar from "@/components/common/sidebar/sidebar";
-import ConvexClientProvider from "@/providers/convex-client-provider";
+import { ContactPrompt } from "@/components/organization/contact-prompt";
 import UnauthorizedPage from "./unauthorized";
 
 const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : BIFROST_LOCAL_URL;
@@ -60,8 +65,17 @@ export default function RootLayout({
 	);
 }
 
+async function getMissingContact() {
+	const token = await getAuthToken();
+	return await fetchQuery(api.users.organization.contactPrompt.missing, {}, { token });
+}
+
 async function AuthorizedContent({ children }: Readonly<{ children: React.ReactNode }>) {
-	const hasRights = await hasBasicRights();
+	const [hasRights, isAdmin, missingContact] = await Promise.all([
+		hasBasicRights(),
+		hasAdminRights(),
+		getMissingContact(),
+	]);
 
 	if (!hasRights) {
 		return <UnauthorizedPage />;
@@ -70,10 +84,16 @@ async function AuthorizedContent({ children }: Readonly<{ children: React.ReactN
 	return (
 		<>
 			<BifrostSidebar />
-			<SidebarInset className="max-h-full min-w-0">
-				<Header />
-				<main className="flex max-h-full flex-col gap-4 p-4">{children}</main>
-			</SidebarInset>
+			<AssistantProvider isAdmin={isAdmin}>
+				<SidebarInset className="max-h-full min-w-0 max-md:has-[[data-assistant-button]]:pb-16">
+					<AssistantLauncher />
+					<Header />
+					<main className="flex max-h-full flex-col gap-4 p-4">
+						<ContactPrompt initial={missingContact} />
+						{children}
+					</main>
+				</SidebarInset>
+			</AssistantProvider>
 			<Toaster richColors position="top-center" />
 			<Suspense fallback={null}>
 				<PostHogPageView site="bifrost" />

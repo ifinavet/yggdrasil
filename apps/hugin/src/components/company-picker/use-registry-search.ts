@@ -4,9 +4,8 @@ import { api } from "@workspace/backend/convex/api";
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState } from "react";
-import { companyErrorMessage } from "@/lib/company-error-message";
+import { formatCompanyError } from "@/lib/company-error-message";
 
-/** One company from the Enhetsregisteret search. */
 export type RegistryHit = FunctionReturnType<
 	typeof api.semesterPlanning.registry.actions.searchCompanies
 >[number];
@@ -26,7 +25,6 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 	const [attempt, setAttempt] = useState(0);
 	const latest = useRef(0);
 
-	// `attempt` re-runs the same search on «Prøv igjen».
 	useEffect(() => {
 		const request = ++latest.current;
 		if (query.length < MIN_QUERY_LENGTH) {
@@ -35,16 +33,18 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 		}
 
 		setSearch({ status: "searching" });
-		const timer = window.setTimeout(async () => {
+		const runSearch = async () => {
 			try {
 				const hits = await searchCompanies({ query });
 				if (request === latest.current) setSearch({ status: "done", hits });
 			} catch (error) {
 				if (request === latest.current) {
-					setSearch({ status: "error", message: companyErrorMessage(error) });
+					setSearch({ status: "error", message: formatCompanyError(error) });
 				}
 			}
-		}, DEBOUNCE_MS);
+		};
+
+		const timer = window.setTimeout(() => void runSearch(), DEBOUNCE_MS);
 
 		return () => window.clearTimeout(timer);
 	}, [query, searchCompanies, attempt]);

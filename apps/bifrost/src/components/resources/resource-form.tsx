@@ -1,202 +1,198 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
-import { EditorContent } from "@tiptap/react";
+import { useConvexAuth } from "@workspace/auth/convex";
+import { api } from "@workspace/backend/convex/api";
+import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
 import {
-	Field,
-	FieldDescription,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldSeparator,
-	FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
+	LabeledField,
+	SelectField,
+	SwitchField,
+	TextareaField,
+	TextField,
+} from "@workspace/ui/components/form-fields";
+import { SearchSelect } from "@workspace/ui/components/search-select";
+import { useQuery } from "convex/react";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
-import { Textarea } from "@workspace/ui/components/textarea";
-import { EyeOff, Save, Send } from "lucide-react";
-import { useCallback } from "react";
-import FormSubmitActions, {
-	formSubmitOptions,
+	buildFormSubmitOptions,
 	handleFormSubmit,
+	PublishActions,
+	type SubmitCallbacks,
 } from "@/components/common/forms/form-submit-actions";
-import { EditorMenu } from "@/components/common/forms/markdown-editor/markdown-editor";
-import { useContentEditor } from "@/components/common/forms/markdown-editor/use-content-editor";
-import { cardIcons } from "@/constants/resource-constants";
+import { ContentField } from "@/components/common/forms/markdown-editor/content-field";
+import { cardIcons, folderNames, isCardIcon } from "@/constants/resource-constants";
 import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
+
+const toItems = (names: readonly string[]) =>
+	[...new Set(names)].filter(Boolean).map((name) => ({ id: name, label: name }));
 
 export default function ResourceForm({
 	defaultValues,
 	onPrimarySubmitAction,
 	onSecondarySubmitAction,
 	onTertiarySubmitAction,
-}: Readonly<{
-	defaultValues: ResourceFormValues;
-	onPrimarySubmitAction: (values: ResourceFormValues) => void | Promise<void>;
-	onSecondarySubmitAction: (values: ResourceFormValues) => void | Promise<void>;
-	onTertiarySubmitAction?: (values: ResourceFormValues) => void | Promise<void>;
-}>) {
+}: Readonly<{ defaultValues: ResourceFormValues }> & SubmitCallbacks<ResourceFormValues>) {
 	const form = useForm({
 		defaultValues,
 		validators: {
 			onSubmit: resourceSchema,
 		},
-		...formSubmitOptions({
+		...buildFormSubmitOptions({
 			primary: onPrimarySubmitAction,
 			secondary: onSecondarySubmitAction,
 			tertiary: onTertiarySubmitAction,
 		}),
 	});
 
-	const setContent = useCallback((html: string) => form.setFieldValue("content", html), [form]);
-
-	const editor = useContentEditor({
-		placeholder: "Skriv en helt fantaskisk ressurs som alle i Navet kan ha glede av å lese!",
-		initialContent: form.state.values.content,
-		onContentChange: setContent,
-	});
+	const { isAuthenticated } = useConvexAuth();
+	const resources = useQuery(api.pages.queries.getAllGroupedByTag, isAuthenticated ? {} : "skip");
+	const positions = useQuery(api.users.organization.positions.names, isAuthenticated ? {} : "skip");
+	const folders =
+		resources &&
+		toItems([
+			...folderNames,
+			...resources.groupedByTag.map(({ tag }) => tag),
+			...resources.unpublishedResources.map(({ tag }) => tag ?? ""),
+		]);
 
 	return (
-		<form onSubmit={(event) => handleFormSubmit(event, form.handleSubmit)} className="space-y-4">
+		<form
+			onSubmit={(event) => void handleFormSubmit(event, form.handleSubmit)}
+			className="space-y-4"
+		>
 			<FieldSet>
 				<FieldGroup className="flex flex-col gap-4 md:flex-row">
 					<form.Field name="title">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Tittel</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="Tittel"
-										className="truncate"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>
-										En kort informativ tittel som beskriver ressursen.
-									</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextField
+								field={field}
+								label="Tittel"
+								description="En kort informativ tittel som beskriver ressursen."
+								placeholder="Tittel"
+								className="truncate"
+							/>
+						)}
 					</form.Field>
 
 					<form.Field name="tag">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Tag</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
+						{(field) => (
+							<LabeledField
+								field={field}
+								label="Mappe"
+								description="Bytt mappe for å flytte ressursen. Skriv et nytt navn for å lage en ny."
+							>
+								{(control) => (
+									<SearchSelect
+										{...control}
+										items={folders}
 										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={isInvalid}
-										placeholder="f.eks how-to-bedpress"
-										className="truncate"
+										valueLabel={field.state.value || undefined}
+										onChange={(folder) => field.handleChange(folder ?? "")}
+										onCreate={field.handleChange}
+										createLabel={(name) => `Lag mappen «${name}»`}
+										placeholder="Velg mappe"
+										searchPlaceholder="Søk, eller skriv et nytt navn"
 									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>
-										En tag for å grupere ressurser med samme tema eller fokus
-									</FieldDescription>
-								</Field>
-							);
-						}}
+								)}
+							</LabeledField>
+						)}
+					</form.Field>
+				</FieldGroup>
+
+				<FieldGroup className="flex flex-col gap-4 md:flex-row">
+					<form.Field name="owner">
+						{(field) => (
+							<LabeledField
+								field={field}
+								label="Ansvarlig"
+								description="Vervet som holder teksten oppdatert."
+							>
+								{(control) => (
+									<SearchSelect
+										{...control}
+										items={positions && toItems(positions)}
+										value={field.state.value}
+										valueLabel={field.state.value || undefined}
+										onChange={(position) => field.handleChange(position ?? "")}
+										placeholder="Velg verv"
+										searchPlaceholder="Søk etter verv"
+										clearLabel="Ingen"
+									/>
+								)}
+							</LabeledField>
+						)}
 					</form.Field>
 
 					<form.Field name="icon">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-							return (
-								<Field data-invalid={isInvalid} className="min-w-0 md:w-full">
-									<FieldLabel htmlFor={field.name}>Icon</FieldLabel>
-									<div className="flex items-center gap-2">
-										<Select onValueChange={field.handleChange} value={field.state.value}>
-											<SelectTrigger className="w-40">
-												<SelectValue placeholder="Velg ikon" />
-											</SelectTrigger>
-											<SelectContent>
-												{Object.entries(cardIcons).map(([key, Icon]) => (
-													<SelectItem key={key} value={key}>
-														<Icon className="h-4 w-4" />
-														<span className="capitalize">{key}</span>
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</div>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>Velg et icon.</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<SelectField
+								field={field}
+								label="Ikon"
+								description="Vises på kortet i oversikten."
+								options={Object.keys(cardIcons)}
+								optionLabel={(name) => {
+									if (!isCardIcon(name)) return name;
+									const { Icon, label } = cardIcons[name];
+									return (
+										<>
+											<Icon className="size-4" /> {label}
+										</>
+									);
+								}}
+								clearLabel="Samme som mappen"
+								onClear={() => field.handleChange("")}
+							/>
+						)}
 					</form.Field>
 				</FieldGroup>
 
 				<FieldGroup>
 					<form.Field name="excerpt">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Sammendrag</FieldLabel>
-									<FieldDescription>Et kort beskrivende sammendrag av ressursen</FieldDescription>
-									<Textarea
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										aria-invalid={isInvalid}
-										placeholder="Et kort beskrivende sammendrag av ressursen"
-									/>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>En kort beskrivelse/sammendrag av ressursen</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<TextareaField
+								field={field}
+								label="Sammendrag"
+								description="Én setning som vises på kortet i oversikten."
+								placeholder="F.eks. Hvor du bestiller, hva det koster og hvem som betaler."
+							/>
+						)}
 					</form.Field>
 					<FieldSeparator />
 					<form.Field name="content">
-						{(field) => {
-							const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-
-							return (
-								<Field>
-									<FieldLabel htmlFor={field.name}>Innhold</FieldLabel>
-									<FieldDescription>Innholdet til ressursen</FieldDescription>
-									<div className="min-h-[50vh] overflow-clip rounded-md border">
-										<EditorMenu editor={editor} />
-										<EditorContent editor={editor} />
-									</div>
-									{isInvalid && <FieldError errors={field.state.meta.errors} />}
-									<FieldDescription>Innholdet til ressursen</FieldDescription>
-								</Field>
-							);
-						}}
+						{(field) => (
+							<ContentField
+								field={field}
+								description="Innholdet til ressursen"
+								placeholder="Skriv en helt fantastisk ressurs som alle i Navet kan ha glede av å lese!"
+								className="min-h-[50vh]"
+							/>
+						)}
+					</form.Field>
+					<form.Field name="favorite">
+						{(field) => (
+							<SwitchField
+								field={field}
+								label="Favoritt for alle"
+								description="Ligger øverst hos alle som ikke har fjernet stjernen selv."
+							/>
+						)}
+					</form.Field>
+					<form.Field name="reviewed">
+						{(field) => (
+							<SwitchField
+								field={field}
+								label="Jeg har lest gjennom hele teksten, og den stemmer"
+								description="Setter datoen for siste gjennomgang til i dag. La den stå av hvis du bare retter noe lite."
+							/>
+						)}
 					</form.Field>
 				</FieldGroup>
 
-				<FormSubmitActions
-					className="flex-row gap-2"
+				<PublishActions
+					className="gap-2"
 					isSubmitting={form.state.isSubmitting}
-					onSubmitAction={(submitAction) => form.handleSubmit({ submitAction })}
-					primary={{ label: "Lagre og publiser", icon: <Send /> }}
-					secondary={{ label: "Lagre", icon: <Save /> }}
-					tertiary={onTertiarySubmitAction && { label: "Lagre og avpubliser", icon: <EyeOff /> }}
+					onSubmitAction={(submitAction) => void form.handleSubmit({ submitAction })}
+					canUnpublish={Boolean(onTertiarySubmitAction)}
 				/>
 			</FieldSet>
 		</form>

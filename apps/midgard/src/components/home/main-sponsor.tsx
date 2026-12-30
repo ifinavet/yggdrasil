@@ -1,6 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import { Button } from "@workspace/ui/components/button";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
+import { Heading } from "@workspace/ui/components/title";
 import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
@@ -9,17 +10,24 @@ import Link from "next/link";
 
 export default async function MainSponsorCard({ className }: Readonly<{ className?: string }>) {
 	"use cache";
-	cacheLife("max");
+	cacheLife("hours");
 
 	const mainSponsor = await fetchQuery(api.companies.queries.getMainSponsor);
+	const activeJobListings = mainSponsor
+		? await fetchQuery(api.jobListings.queries.getAllPublishedAndActive, {
+				company: mainSponsor._id,
+				n: 1,
+			})
+		: [];
+	const hasActiveJobListings = activeJobListings.length > 0;
 
 	return (
 		<div className={cn(className, "space-y-4")}>
-			<h1 className="hyphens-manual text-balance font-bold text-4xl text-primary tracking-tight dark:text-primary-foreground">
+			<Heading as="h1" size="4xl" className="hyphens-manual text-primary">
 				Hoved&shy;samarbeids&shy;partner
-			</h1>
-			<div className="flex flex-col items-center gap-6 rounded-xl bg-primary-light px-4 py-16 md:px-8 lg:flex-row dark:bg-gray-800">
-				<div className="grid aspect-square size-32 place-content-center rounded-full border-2 border-neutral-300 bg-white">
+			</Heading>
+			<div className="flex flex-col items-center gap-6 rounded-xl bg-primary-light px-4 py-16 md:px-8 lg:flex-row dark:bg-primary">
+				<div className="border-logo-border bg-logo grid aspect-square size-32 place-content-center rounded-full border-2">
 					{mainSponsor?.imageUrl && (
 						<Image
 							src={mainSponsor.imageUrl}
@@ -32,23 +40,17 @@ export default async function MainSponsorCard({ className }: Readonly<{ classNam
 					)}
 				</div>
 				<div className="flex h-full flex-col justify-start gap-2">
-					<h1 className="font-bold text-4xl text-primary dark:text-primary-foreground">
+					<Heading as="h1" size="4xl" className="text-primary">
 						{mainSponsor?.name}
-					</h1>
-					<SafeHtml
-						html={mainSponsor?.description || ""}
-						className="prose text-primary dark:text-primary-foreground"
-					/>
-					<Button
-						variant="default"
-						size="lg"
-						className="mt-2 -mb-4 w-fit text-end dark:bg-primary-light dark:text-primary"
-						asChild
-					>
-						<Link href={`/job-listings?company=${mainSponsor?._id ?? ""}`}>
-							Se våre stillingsannonser
-						</Link>
-					</Button>
+					</Heading>
+					<SafeHtml html={mainSponsor?.description ?? ""} className="prose text-primary" />
+					{mainSponsor && hasActiveJobListings && (
+						<Button variant="contrast" size="lg" className="mt-2 -mb-4 w-fit text-end" asChild>
+							<Link href={`/job-listings?company=${mainSponsor._id}`}>
+								Se våre stillingsannonser
+							</Link>
+						</Button>
+					)}
 				</div>
 			</div>
 		</div>

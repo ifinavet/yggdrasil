@@ -1,32 +1,28 @@
 @import "@workspace/ui/globals.css";
 :root {
-	/* Navet blå */
 	--primary: oklch(0.3667 0.0606 264.93);
+	--straffepils-red: #ff6e78;
+	--straffepils-pink: #ff50aa;
+	--straffepils-violet: #be50ff;
+	--straffepils-indigo: #5a5cff;
+	--straffepils-blue: #3c84ff;
+	--straffepils-metal: #b9b4d6;
+	--straffepils-shine: #ece6ff;
+	--straffepils-face: #09090c;
 }
 
 .dark {
 	--primary: oklch(0.3667 0.0606 264.93);
 	--primary-foreground: var(--color-slate-100);
+	--primary-light: oklch(0.29 0.035 265);
+	--primary-text: oklch(0.8 0.07 265);
+	--primary-light-foreground: var(--primary-foreground);
+	--info-surface: var(--primary-light);
+	--info-surface-foreground: var(--primary-text);
 }
 
 @layer base {
 	html {
 		@apply bg-sidebar;
-	}
-
-	:root {
-		--chart-1: oklch(0.646 0.222 41.116);
-		--chart-2: oklch(0.6 0.118 184.704);
-		--chart-3: oklch(0.398 0.07 227.392);
-		--chart-4: oklch(0.828 0.189 84.429);
-		--chart-5: oklch(0.769 0.188 70.08);
-	}
-
-	.dark {
-		--chart-1: oklch(0.488 0.243 264.376);
-		--chart-2: oklch(0.696 0.17 162.48);
-		--chart-3: oklch(0.769 0.188 70.08);
-		--chart-4: oklch(0.627 0.265 303.9);
-		--chart-5: oklch(0.645 0.246 16.439);
 	}
 }

@@ -1,8 +1,9 @@
 import { api } from "@workspace/backend/convex/api";
 import { BOARD_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
+import { WEBSITE_POSITIONS } from "@workspace/shared/organization/position";
 import { Button } from "@workspace/ui/components/button";
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
-import { Title } from "@workspace/ui/components/title";
+import { Heading, Title } from "@workspace/ui/components/title";
 import { fetchQuery } from "convex/nextjs";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
@@ -19,13 +20,15 @@ import JobListingOrderLink from "@/components/job-listings/job-listing-order-lin
 
 export const metadata: Metadata = {
 	title: "For bedrifter",
+	description:
+		"Nå informatikkstudentene ved Universitetet i Oslo. Hold bedriftspresentasjon, workshop og publiser stillingsannonser og sommerjobber gjennom Navet.",
+	alternates: { canonical: "/companies" },
 };
 
 export default function CompaniesPage() {
 	return (
 		<CompaniesContent
 			applyCard={
-				// Keyed: the cached page renders the element it gets, and React asks for a key.
 				<Suspense key="apply-card" fallback={<ApplyForEventCardSkeleton />}>
 					<ApplyForEventCard />
 				</Suspense>
@@ -43,7 +46,7 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 	cacheLife("hours");
 
 	const companyContact = await fetchQuery(api.users.organization.queries.getBoardMemberByPosition, {
-		position: "Bedriftskontakt",
+		position: WEBSITE_POSITIONS.companies,
 	});
 
 	return (
@@ -52,21 +55,21 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 				<Title>For bedrifter</Title>
 				<div className="grid grid-cols-1 gap-6 md:grid-cols-5">
 					<div className="grid gap-6 md:col-span-3">
-						<ContainerCard className="bg-primary dark:bg-primary">
-							<h2 className="scroll-m-10 hyphens-auto pb-2 font-semibold text-3xl text-primary-foreground tracking-tight first:mt-0">
+						<ContainerCard className="bg-primary">
+							<Heading size="3xl" className="pb-2 hyphens-auto text-primary-foreground">
 								Navets formål
-							</h2>
-							<p className="text-primary-foreground leading-7">
+							</Heading>
+							<p className="leading-7 text-primary-foreground">
 								Navets formål er å gjøre det enklere for bedrifter å komme i kontakt med studentene
 								ved Institutt for informatikk, UiO. Vi fungerer derfor som instituttets
 								koordinerings- og kommunikasjonssentral for bedrifter, ved å blant annet arrangere
 								bedriftspresentasjoner og tilby en plattform for stillingsannonser.
 							</p>
 
-							<h2 className="scroll-m-20 pb-2 font-semibold text-3xl text-primary-foreground tracking-tight first:mt-0">
+							<Heading size="3xl" className="pb-2 text-primary-foreground">
 								Om instituttet
-							</h2>
-							<p className="text-primary-foreground leading-7">
+							</Heading>
+							<p className="leading-7 text-primary-foreground">
 								Institutt for Informatikk er det største instituttet ved Universitetet i Oslo målt i
 								antall studenter og inneholder mange ulike studieprogrammer og studentforeninger.
 								Dette kan gjøre det utfordende å komme i kontakt med riktig studentgrupper. Navet
@@ -75,17 +78,17 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							</p>
 						</ContainerCard>
 						<ContainerCard>
-							<h2 className="scroll-m-10 hyphens-auto pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+							<Heading size="3xl" className="pb-2 hyphens-auto">
 								Bedriftspresentasjon, kurs og foredrag
-							</h2>
+							</Heading>
 							<p className="leading-7">
-								Navet sender i slutten av hvert semester ut en invitasjon der vi oppfordrer
-								bedrifter til å søke om og holde bedriftspresentasjon det påfølgende semesteret.
+								Mot slutten av hvert semester åpner Navet for søknader om bedriftspresentasjon og
+								andre arrangementer neste semester. Når søknadene er åpne, søker dere i skjemaet
+								under.
 								<br />
 								<br />
-								Dersom din bedrift ønsker å holde en bedriftspresentasjon ved Institutt for
-								informatikk kan dere sende en mail til vår bedriftskontakt og dere vil få mulighet
-								ved neste semester gjennom våre maillister.
+								Er søknadene stengt, kan dere legge igjen e-posten deres, så sier vi ifra så fort de
+								åpner. Lurer dere på noe, kan dere alltid sende en e-post til bedriftskontakten vår.
 							</p>
 						</ContainerCard>
 						{applyCard}
@@ -101,10 +104,10 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 							imageUrl={companyContact?.image}
 							initials="BK"
 						/>
-						<ContainerCard className="h-fit bg-primary-light">
-							<h2 className="scroll-m-10 pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+						<ContainerCard className="h-fit bg-primary-light dark:bg-muted">
+							<Heading size="3xl" className="pb-2">
 								Stillingsannonser
-							</h2>
+							</Heading>
 							<p className="leading-7">
 								Navet tilbyr publisering av stillingsannonser på våre hjemmesider. Dette gjelder
 								både internships, deltids- og fulltidsstillinger. Ved forespørsel om annonser for
@@ -132,20 +135,15 @@ async function CompaniesContent({ applyCard }: Readonly<{ applyCard: ReactNode }
 								informatikk. Nye annonser publiseres ukentlig. Følg linken for å opprette
 								stillingsannonse:
 							</p>
-							<Button
-								variant="default"
-								size="lg"
-								className="bg-primary py-6 text-base text-primary-foreground dark:bg-primary-light dark:text-primary"
-								asChild
-							>
+							<Button variant="contrast" size="lg" className="py-6 text-base" asChild>
 								<JobListingOrderLink>Skjema for stillingsannonser</JobListingOrderLink>
 							</Button>
 						</ContainerCard>
 					</div>
 					<ContainerCard className="col-span-full">
-						<h2 className="scroll-m-10 pb-2 font-semibold text-3xl tracking-tight first:mt-0">
+						<Heading size="3xl" className="pb-2">
 							Felles informasjon om arrangementer
-						</h2>
+						</Heading>
 						<InformationGrid />
 					</ContainerCard>
 					<div className="col-span-full">

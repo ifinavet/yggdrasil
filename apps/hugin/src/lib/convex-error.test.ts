@@ -1,16 +1,16 @@
-import { convexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
 
-describe("convexErrorMessage", () => {
+describe("getConvexErrorMessage", () => {
 	it("shows the message a Convex function threw", () => {
-		expect(convexErrorMessage(new ConvexError("Bestillingsskjemaet er stengt."), "Feil")).toBe(
+		expect(getConvexErrorMessage(new ConvexError("Bestillingsskjemaet er stengt."), "Feil")).toBe(
 			"Bestillingsskjemaet er stengt.",
 		);
 	});
 
 	it("falls back for unexpected errors", () => {
-		expect(convexErrorMessage(new Error("Server Error"), "Feil")).toBe("Feil");
-		expect(convexErrorMessage(new ConvexError({ code: 1 }), "Feil")).toBe("Feil");
+		expect(getConvexErrorMessage(new Error("Server Error"), "Feil")).toBe("Feil");
+		expect(getConvexErrorMessage(new ConvexError({ code: 1 }), "Feil")).toBe("Feil");
 	});
 });

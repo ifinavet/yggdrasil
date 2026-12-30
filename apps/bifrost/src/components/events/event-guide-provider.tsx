@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useMemo } from "react";
 import { EventGuideProvider } from "./guide";
 
-function availableSteps(
+function listAvailableSteps(
 	page: string | undefined,
 	external: boolean | undefined,
 ): ReadonlySet<EventGuideStep> {
@@ -28,7 +28,7 @@ export function EventPageGuide({
 	const event = useQuery(api.events.queries.getEvent, { identifier });
 	const page = usePathname().split("/")[3];
 	const available = useMemo(
-		() => availableSteps(page, event?.externalEvent),
+		() => listAvailableSteps(page, event?.externalEvent),
 		[page, event?.externalEvent],
 	);
 	return <EventGuideProvider available={available}>{children}</EventGuideProvider>;

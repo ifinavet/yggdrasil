@@ -1,6 +1,7 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { ChoiceGroup } from "@workspace/ui/components/choice-group";
-import { fieldErrorText, isFieldInvalid, QuestionBlock, questionIds } from "./question-block";
+import { isFieldInvalid } from "@workspace/ui/components/form-fields";
+import { buildQuestionIds, formatFieldError, QuestionBlock } from "./question-block";
 
 const CHOICES = [
 	{ value: "ja", label: "Ja" },
@@ -14,7 +15,7 @@ export function BooleanCard({
 	required = true,
 }: Readonly<{ field: AnyFieldApi; number: number; label: string; required?: boolean }>) {
 	const invalid = isFieldInvalid(field);
-	const { promptId, errorId } = questionIds(field.name);
+	const { promptId, errorId } = buildQuestionIds(field.name);
 
 	return (
 		<QuestionBlock
@@ -22,7 +23,7 @@ export function BooleanCard({
 			number={number}
 			label={label}
 			invalid={invalid}
-			error={fieldErrorText(field)}
+			error={formatFieldError(field)}
 		>
 			<ChoiceGroup
 				name={field.name}

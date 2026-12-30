@@ -1,8 +1,9 @@
+import { Box } from "@workspace/ui/components/box";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 
 export default function EventCardSkeleton() {
 	return (
-		<div className="flex h-100 flex-col overflow-clip rounded-lg border border-primary/10 shadow-md">
+		<Box tone="plain" className="flex h-100 flex-col overflow-clip border-primary/10 shadow-md">
 			<Skeleton className="h-32 w-full md:h-48 lg:h-52" />
 			<div className="flex flex-1 flex-col justify-between bg-primary p-6">
 				<div className="flex flex-col gap-4">
@@ -15,6 +16,6 @@ export default function EventCardSkeleton() {
 					<Skeleton className="h-4 w-20 bg-primary-foreground/20" />
 				</div>
 			</div>
-		</div>
+		</Box>
 	);
 }

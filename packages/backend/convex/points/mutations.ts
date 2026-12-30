@@ -1,12 +1,46 @@
+import type { PointRemovalReason } from "@workspace/shared/constants";
 import { DAY_MS } from "@workspace/shared/time";
 import type { WithoutSystemFields } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx, mutation } from "../_generated/server";
+import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { deletionReceipt, recordDeletion } from "../deletions/softDelete";
+import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { POINT_LIFETIME_MS } from "./lifetime";
 import { hasTooManyPoints } from "./queries";
+
+export async function softDeletePoints(
+	ctx: MutationCtx,
+	points: Doc<"points">[],
+	removalReason: PointRemovalReason,
+	removedBy?: Id<"users">,
+) {
+	const removedAt = Date.now();
+	await Promise.all(
+		points.map((point) => ctx.db.patch(point._id, { removedAt, removedBy, removalReason })),
+	);
+}
+
+export async function reviseExpiredPoints(
+	ctx: MutationCtx,
+	registrationId: Id<"registrations">,
+	removedBy: Id<"users">,
+) {
+	const removed = await ctx.db
+		.query("points")
+		.withIndex("by_registrationId_removedAt", (q) =>
+			q.eq("registrationId", registrationId).gt("removedAt", 0),
+		)
+		.take(10);
+	await Promise.all(
+		removed
+			.filter((point) => point.removalReason === "expired")
+			.map((point) =>
+				ctx.db.patch(point._id, { removedBy, removalReason: "attendance_corrected" }),
+			),
+	);
+}
 
 export async function givePoints(ctx: MutationCtx, point: WithoutSystemFields<Doc<"points">>) {
 	const pointId = await ctx.db.insert("points", point);
@@ -14,18 +48,6 @@ export async function givePoints(ctx: MutationCtx, point: WithoutSystemFields<Do
 	await ctx.scheduler.runAfter(DAY_MS, internal.points.mutations.sendPointEmails, { pointId });
 }
 
-/**
- * Lets admins and internal members give a student points from bifrost, then calls givePoints.
- * Attendance and late unregistering call givePoints directly, because organizers and students
- * lack these roles. givePoints is a plain function, so clients cannot call it to skip this check.
- *
- * @param {Id<"students">} id - The id of the student receiving points.
- * @param {string} reason - The reason for the points.
- * @param {number} severity - The number of points to assign.
- *
- * @throws - An error if the student cannot be found.
- * @returns {null} - Returns null when the points are created successfully.
- */
 export const giveManualPoints = mutation({
 	args: {
 		id: v.id("students"),
@@ -49,7 +71,7 @@ export const sendPointEmails = internalMutation({
 	},
 	handler: async (ctx, { pointId }) => {
 		const point = await ctx.db.get(pointId);
-		if (!point) return;
+		if (!point || point.removedAt !== undefined) return;
 
 		const student = await ctx.db.get(point.studentId);
 		const user = student && (await ctx.db.get(student.userId));
@@ -57,7 +79,7 @@ export const sendPointEmails = internalMutation({
 			throw new Error(`No user found for point ${pointId}.`);
 		}
 
-		await ctx.scheduler.runAfter(0, internal.emails.sendGottenPointsEmail, {
+		await ctx.scheduler.runAfter(0, internal.emails.sendNewPointsEmail, {
 			participantEmail: user.email,
 			severity: point.severity,
 			reason: point.reason,
@@ -71,37 +93,40 @@ export const sendPointEmails = internalMutation({
 	},
 });
 
-/**
- * Deletes a points record by id.
- *
- * @param {Id<"points">} id - The id of the points record to delete.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the points record is deleted successfully.
- */
 export const remove = mutation({
 	args: {
 		id: v.id("points"),
 	},
+	returns: v.union(deletionReceipt, v.null()),
 	handler: async (ctx, { id }) => {
-		await requireRole(ctx, adminRoles);
+		const admin = await requireRole(ctx, adminRoles);
 
-		await ctx.db.delete(id);
+		const point = await ctx.db.get(id);
+		if (!point || point.removedAt !== undefined) return null;
+
+		await softDeletePoints(ctx, [point], "removed_by_admin", admin._id);
+		return await recordDeletion(ctx, {
+			kind: "point",
+			actor: admin._id,
+			rows: { points: [point] },
+		});
 	},
 });
 
-/**
- * Deletes points records older than roughly six months.
- *
- * @returns {null} - Returns null when the cleanup has completed.
- */
-export const checkIfAnyPointsShouldBeRemoved = internalMutation({
+const EXPIRY_BATCH = 500;
+
+export const removeExpiredPoints = internalMutation({
 	handler: async (ctx) => {
 		const points = await ctx.db
 			.query("points")
-			.withIndex("by_creation_time", (q) => q.lt("_creationTime", Date.now() - POINT_LIFETIME_MS))
-			.collect();
+			.withIndex("by_removedAt", (q) =>
+				q.eq("removedAt", undefined).lt("_creationTime", Date.now() - POINT_LIFETIME_MS),
+			)
+			.take(EXPIRY_BATCH);
 
-		await Promise.all(points.map((point) => ctx.db.delete(point._id)));
+		await softDeletePoints(ctx, points, "expired");
+		if (points.length === EXPIRY_BATCH) {
+			await ctx.scheduler.runAfter(0, internal.points.mutations.removeExpiredPoints, {});
+		}
 	},
 });

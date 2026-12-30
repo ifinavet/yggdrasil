@@ -4,13 +4,13 @@ import { pretty, render } from "@react-email/render";
 import EventReminderEmail from "@workspace/emails/event-reminder-email";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
-import { action, internalAction } from "../../_generated/server";
 import { isLocalDevelopment } from "../../auth/local";
-import { oneOf } from "../../lib/validators";
+import { action, internalAction } from "../../functions";
+import { buildLiteralUnion } from "../../lib/validators";
 import { REMINDER_KINDS } from "./schedule";
 
 export const sendEventReminder = internalAction({
-	args: { eventId: v.id("events"), kind: oneOf(REMINDER_KINDS) },
+	args: { eventId: v.id("events"), kind: buildLiteralUnion(REMINDER_KINDS) },
 	handler: async (ctx, { eventId, kind }) => {
 		const context = await ctx.runQuery(internal.events.reminders.queries.emailContext, { eventId });
 		if (!context) return;
@@ -29,7 +29,7 @@ export const sendEventReminder = internalAction({
 					userId: recipient.userId,
 					replyTo: content.signature.email,
 					to: recipient.email,
-					subject: reminderSubject(content),
+					subject: formatReminderSubject(content),
 					html,
 				});
 			} catch (error) {
@@ -45,7 +45,7 @@ type ReminderContext = ReminderContent & {
 	eventStart: number;
 };
 
-function reminderSubject({ company, time }: ReminderContent) {
+function formatReminderSubject({ company, time }: ReminderContent) {
 	return `Bedriftspresentasjon med ${company} ${time}`;
 }
 
@@ -64,10 +64,10 @@ export const previewEventReminder = action({
 			{ eventId },
 		);
 		if (!context) return null;
-		const { recipients, eventStart: _, ...content } = context;
+		const { recipients, eventStart, ...content } = context;
 		const preview = { ...content, info: info.trim() };
 		return {
-			subject: reminderSubject(preview),
+			subject: formatReminderSubject(preview),
 			html: await renderReminder(preview),
 			recipients: recipients.length,
 		};

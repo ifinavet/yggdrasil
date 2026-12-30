@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { groupPending, type InvoiceSummary } from "./invoice-labels";
 
-function invoice(companyName: string, serviceAt: number, issue?: string) {
+function buildInvoice(companyName: string, serviceAt: number, issue?: string) {
 	return { companyName, serviceAt, status: "pending", issue } as InvoiceSummary;
 }
 
@@ -9,10 +9,10 @@ describe("groupPending", () => {
 	it("keeps delivered items in the work queue and future events separate", () => {
 		const groups = groupPending(
 			[
-				invoice("earlier", 10),
-				invoice("today", 20),
-				invoice("future", 21),
-				invoice("blocked", 10, "Mangler pris"),
+				buildInvoice("earlier", 10),
+				buildInvoice("today", 20),
+				buildInvoice("future", 21),
+				buildInvoice("blocked", 10, "Mangler pris"),
 			],
 			20,
 		);

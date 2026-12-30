@@ -1,17 +1,21 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { type FeedbackField, feedbackFormSchema } from "@workspace/shared/feedback";
-import { convexErrorMessage } from "@workspace/shared/utils";
+import {
+	type FeedbackField,
+	feedbackFormSchema,
+	MAX_FEEDBACK_QUESTIONS,
+} from "@workspace/shared/feedback";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { useMutation } from "convex/react";
 import { PlusIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { QuestionCard } from "./question-card";
-import { createQuestion, duplicateQuestion, maxQuestions, moveQuestion } from "./question-edits";
+import { createQuestion, duplicateQuestion, moveQuestion } from "./question-edits";
 
 const autosaveDelayMs = 800;
 
@@ -44,7 +48,7 @@ export function FeedbackFormEditor({
 	const autosaveTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const nameInput = useRef<HTMLInputElement>(null);
 	const form = useForm({ defaultValues: initialValues });
-	const values = useStore(form.store, (state) => state.values);
+	const values = useSelector(form.store, (state) => state.values);
 	const validation = feedbackFormSchema.safeParse(values);
 	const serialized = JSON.stringify(values);
 	const isDirty = serialized !== lastSaved.current;
@@ -58,7 +62,7 @@ export function FeedbackFormEditor({
 				setSaveState("saved");
 			} catch (error) {
 				setSaveState("failed");
-				toast.error(convexErrorMessage(error, "Kunne ikke lagre utkastet. Prøv igjen."));
+				toast.error(getConvexErrorMessage(error, "Kunne ikke lagre utkastet. Prøv igjen."));
 			}
 		},
 		[formId, saveDraft],
@@ -94,7 +98,7 @@ export function FeedbackFormEditor({
 			await publish({ formId });
 			toast.success("Ny versjon publisert");
 		} catch (error) {
-			toast.error(convexErrorMessage(error, "Kunne ikke publisere skjemaet. Prøv igjen."));
+			toast.error(getConvexErrorMessage(error, "Kunne ikke publisere skjemaet. Prøv igjen."));
 		} finally {
 			setPublishing(false);
 		}
@@ -113,12 +117,12 @@ export function FeedbackFormEditor({
 					aria-label="Skjemanavn"
 					value={values.name}
 					onChange={(event) => form.setFieldValue("name", event.target.value)}
-					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 font-semibold text-lg tracking-[-0.01em] outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15"
+					className="min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-semibold outline-none hover:border-border focus:border-primary focus:ring-[3px] focus:ring-primary/15 @max-4xl:-mx-1.5 @max-4xl:basis-full"
 				/>,
 			)}
 			{readOnlyContent ?? (
 				<>
-					<section className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-8 py-6">
+					<section className="flex min-h-0 flex-1 flex-col gap-2 px-4 py-5 @4xl:overflow-y-auto @4xl:px-8 @4xl:py-6">
 						<ol className="flex flex-col gap-2">
 							{fields.map((question, index) => (
 								<QuestionCard
@@ -128,6 +132,7 @@ export function FeedbackFormEditor({
 									readOnly={false}
 									isOpen={openKey === question.key}
 									isDragging={dragIndex === index}
+									isLast={index === fields.length - 1}
 									onToggle={() => setOpenKey(openKey === question.key ? undefined : question.key)}
 									onChange={(changed) =>
 										setFields(
@@ -168,7 +173,7 @@ export function FeedbackFormEditor({
 							type="button"
 							variant="ghost"
 							className="mt-1 self-start"
-							disabled={fields.length >= maxQuestions}
+							disabled={fields.length >= MAX_FEEDBACK_QUESTIONS}
 							onClick={() => {
 								const question = createQuestion();
 								setFields([...fields, question]);
@@ -180,8 +185,11 @@ export function FeedbackFormEditor({
 							Legg til spørsmål
 						</Button>
 					</section>
-					<footer className="flex items-center justify-end gap-4 border-t px-8 py-4">
-						<output className="mr-auto min-w-0 text-muted-foreground text-sm">
+					<footer
+						data-bottom-bar
+						className="flex items-center justify-end gap-4 border-t bg-background px-4 py-3 @max-4xl:sticky @max-4xl:bottom-0 @4xl:px-8 @4xl:py-4"
+					>
+						<output className="mr-auto min-w-0 text-sm text-muted-foreground">
 							{validation.success ? (
 								saveStateLabel(saveState, isDirty)
 							) : (

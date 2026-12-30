@@ -1,6 +1,6 @@
 "use client";
 
-import { degreeName } from "@workspace/shared/constants";
+import { getDegreeName } from "@workspace/shared/constants";
 import { fromBase64 } from "@workspace/shared/utils";
 
 export function downloadCSV(
@@ -18,7 +18,7 @@ export function downloadCSV(
 			const grades = subjects[subject];
 			for (const grade in grades) {
 				const count = grades[grade];
-				const row = `"${degreeName(level)}","${fromBase64(subject)}","${grade}","${count}"`;
+				const row = `"${getDegreeName(level)}","${fromBase64(subject)}","${grade}","${count}"`;
 				rows.push(row);
 			}
 		}
@@ -33,6 +33,6 @@ export function downloadCSV(
 	link.style.visibility = "hidden";
 	document.body.appendChild(link);
 	link.click();
-	document.body.removeChild(link);
+	link.remove();
 	URL.revokeObjectURL(url);
 }

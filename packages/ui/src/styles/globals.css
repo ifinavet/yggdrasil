@@ -1,8 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@source "../../../apps/**/*.{ts,tsx}";
-@source "../../../components/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
 @source "../../../shared/constants/*.ts";
 
@@ -21,10 +19,12 @@
 	--primary: oklch(0.21 0.006 285.885);
 	--primary-foreground: oklch(0.985 0 0);
 	--primary-light: oklch(0.9445 0.0206 274.04);
+	--primary-text: var(--primary);
+	--primary-light-foreground: var(--color-gray-800);
 	--secondary: oklch(0.967 0.001 286.375);
 	--secondary-foreground: oklch(0.21 0.006 285.885);
 	--muted: oklch(0.967 0.001 286.375);
-	--muted-foreground: oklch(0.552 0.016 285.938);
+	--muted-foreground: oklch(0.52 0.016 285.938);
 	--accent: oklch(0.967 0.001 286.375);
 	--accent-foreground: oklch(0.21 0.006 285.885);
 	--destructive: oklch(0.577 0.245 27.325);
@@ -41,7 +41,14 @@
 	--positive: oklch(0.55 0.13 155);
 	--warning-surface: oklch(0.97 0.04 85);
 	--warning-surface-foreground: oklch(0.45 0.09 70);
+	--success-surface: oklch(0.96 0.04 155);
+	--success-surface-foreground: oklch(0.4 0.09 155);
+	--danger-surface: oklch(0.95 0.03 20);
+	--danger-surface-foreground: oklch(0.45 0.15 25);
+	--info-surface: var(--primary-light);
+	--info-surface-foreground: var(--primary-text);
 	--series-external: oklch(0.68 0.09 264);
+	--raised: white;
 	--series-jobs: oklch(0.6 0.118 184.704);
 	--sidebar: oklch(0.985 0 0);
 	--sidebar-foreground: oklch(0.141 0.005 285.823);
@@ -51,18 +58,18 @@
 	--sidebar-accent-foreground: oklch(0.21 0.006 285.885);
 	--sidebar-border: oklch(0.92 0.004 286.32);
 	--sidebar-ring: oklch(0.705 0.015 286.067);
-	/* Semester planning statuses, and the text that stays readable on each */
-	--status-applied: oklch(0.62 0.016 285.9);
+	--status-applied: oklch(0.55 0.016 285.9);
 	--status-applied-foreground: oklch(1 0 0);
 	--status-offer: oklch(0.72 0.15 75);
 	--status-offer-foreground: oklch(0.21 0.006 285.885);
-	--status-confirmed: oklch(0.6 0.13 155);
+	--status-confirmed: oklch(0.54 0.13 155);
 	--status-confirmed-foreground: oklch(1 0 0);
 	--status-new-date: oklch(0.66 0.17 45);
 	--status-new-date-foreground: oklch(0.21 0.006 285.885);
+	--status-waitlist: oklch(0.56 0.2 355);
+	--status-waitlist-foreground: oklch(1 0 0);
 	--status-closed: oklch(0.8 0.006 286);
 	--status-closed-foreground: oklch(0.21 0.006 285.885);
-	/* Text for what a company wrote about its dates, and warnings about a date */
 	--attention: oklch(0.45 0.12 45);
 }
 
@@ -88,7 +95,7 @@
 	--border: oklch(1 0 0 / 10%);
 	--input: oklch(1 0 0 / 15%);
 	--ring: oklch(0.552 0.016 285.938);
-	--chart-1: oklch(0.488 0.243 264.376);
+	--chart-1: oklch(0.62 0.19 264.376);
 	--chart-2: oklch(0.696 0.17 162.48);
 	--chart-3: oklch(0.769 0.188 70.08);
 	--chart-4: oklch(0.627 0.265 303.9);
@@ -96,7 +103,14 @@
 	--positive: oklch(0.72 0.14 155);
 	--warning-surface: oklch(0.3 0.05 80);
 	--warning-surface-foreground: oklch(0.9 0.08 85);
+	--success-surface: oklch(0.28 0.045 155);
+	--success-surface-foreground: oklch(0.9 0.07 155);
+	--danger-surface: oklch(0.29 0.07 22);
+	--danger-surface-foreground: oklch(0.9 0.05 20);
+	--info-surface: var(--accent);
+	--info-surface-foreground: var(--accent-foreground);
 	--series-external: oklch(0.62 0.1 264);
+	--raised: var(--color-zinc-800);
 	--series-jobs: oklch(0.65 0.118 184.704);
 	--sidebar: oklch(0.21 0.006 285.885);
 	--sidebar-foreground: oklch(0.985 0 0);
@@ -114,12 +128,16 @@
 	--status-confirmed-foreground: oklch(0.21 0.006 285.885);
 	--status-new-date: oklch(0.72 0.17 45);
 	--status-new-date-foreground: oklch(0.21 0.006 285.885);
+	--status-waitlist: oklch(0.56 0.2 355);
+	--status-waitlist-foreground: oklch(1 0 0);
 	--status-closed: oklch(0.45 0.006 286);
 	--status-closed-foreground: oklch(0.985 0 0);
 	--attention: oklch(0.78 0.12 45);
 }
 
 @theme inline {
+	--text-caption: 0.8125rem;
+	--text-caption--line-height: 1.45;
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
@@ -129,6 +147,10 @@
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
 	--color-primary-light: var(--primary-light);
+	--color-primary-light-foreground: var(--primary-light-foreground);
+	--color-primary-text: var(--primary-text);
+	--text-color-primary: var(--primary-text);
+	--border-color-primary: var(--primary-text);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-muted: var(--muted);
@@ -150,6 +172,17 @@
 	--color-positive: var(--positive);
 	--color-warning-surface: var(--warning-surface);
 	--color-warning-surface-foreground: var(--warning-surface-foreground);
+	--color-success-surface: var(--success-surface);
+	--color-success-surface-foreground: var(--success-surface-foreground);
+	--color-danger-surface: var(--danger-surface);
+	--color-danger-surface-foreground: var(--danger-surface-foreground);
+	--color-info-surface: var(--info-surface);
+	--color-info-surface-foreground: var(--info-surface-foreground);
+	--color-raised: var(--raised);
+	--color-listing-summer: var(--color-orange-400);
+	--color-listing-full-time: var(--color-indigo-400);
+	--color-listing-part-time: var(--color-emerald-400);
+	--color-listing-internship: var(--color-fuchsia-400);
 	--color-series-external: var(--series-external);
 	--color-series-jobs: var(--series-jobs);
 	--radius-sm: calc(var(--radius) - 4px);
@@ -172,9 +205,34 @@
 	--color-status-confirmed-foreground: var(--status-confirmed-foreground);
 	--color-status-new-date: var(--status-new-date);
 	--color-status-new-date-foreground: var(--status-new-date-foreground);
+	--color-status-waitlist: var(--status-waitlist);
+	--color-status-waitlist-foreground: var(--status-waitlist-foreground);
 	--color-status-closed: var(--status-closed);
 	--color-status-closed-foreground: var(--status-closed-foreground);
 	--color-attention: var(--attention);
+}
+
+@utility shimmer-text {
+	background: linear-gradient(
+			90deg,
+			var(--muted-foreground) 42%,
+			var(--foreground) 50%,
+			var(--muted-foreground) 58%
+		)
+		100% 0 / 400% 100%;
+	background-clip: text;
+	color: transparent;
+	animation: shimmer-text 2s linear infinite;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes shimmer-text {
+	to {
+		background-position: 0% 0;
+	}
 }
 
 @layer base {

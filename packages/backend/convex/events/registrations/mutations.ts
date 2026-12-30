@@ -1,32 +1,31 @@
-import { MIDGARD_URL, totalPoints } from "@workspace/shared/constants";
+import { sumPoints } from "@workspace/shared/constants";
 import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { type MutationCtx, mutation } from "../../_generated/server";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { isLocalDevelopment } from "../../auth/local";
-import { dropCheckpoints } from "../../engagement/checkpoints";
+import { purge } from "../../deletions/database";
+import { softDelete } from "../../deletions/softDelete";
+import { markAttendance } from "../../engagement/attendance";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
-import { givePoints } from "../../points/mutations";
+import { type MutationCtx, mutation } from "../../functions";
+import { getMidgardOrigin } from "../../lib/origins";
+import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
+import { findStudentByUser } from "../../users/students/helper";
 import {
+	assertCanRegister,
+	assertRegistrationEnabled,
 	countRegistrationsWithStatus,
+	hasStarted,
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
-	validateUserCanRegister,
 } from "../helper";
-import { sendEventEmail, senderFor } from "../planning/helpers";
+import { getSender, sendEventEmail } from "../planning/helpers";
+import { countHeldSeats, countTakenSeats } from "./seats";
 
-/**
- * Accepts a pending registration for the current user.
- *
- * @param {Id<"registrations">} id - The id of the registration to accept.
- *
- * @throws - An error if the registration does not exist, does not belong to the current user, or the event already has as many registered participants as its participation limit.
- * @returns {null} - Returns null when the registration is accepted successfully.
- */
 export const acceptPendingRegistration = mutation({
 	args: {
 		id: v.id("registrations"),
@@ -58,10 +57,10 @@ export const acceptPendingRegistration = mutation({
 			);
 		}
 
-		if (Date.now() >= event.eventStart) {
+		if (hasStarted(event)) {
 			throw new ConvexError("Arrangementet har allerede startet.");
 		}
-		await validateUserCanRegister(ctx, user);
+		await assertCanRegister(ctx, user);
 
 		const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
 
@@ -79,9 +78,9 @@ export const acceptPendingRegistration = mutation({
 	},
 });
 
-const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
+export const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
 
-function attendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
+function formatAttendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
 	return status === "late"
 		? `Du fikk 1 prikk for å være for sen til arrangementet "${eventTitle}".`
 		: `Du fikk 2 prikker for å ikke møte til arrangementet "${eventTitle}".`;
@@ -95,7 +94,7 @@ async function sendRemovedPointEmail(
 ) {
 	if (isLocalDevelopment()) return;
 	try {
-		const { from, replyTo, signature } = await senderFor(ctx, eventId);
+		const { from, replyTo, signature } = await getSender(ctx, eventId);
 		await sendEventEmail(ctx, eventId, {
 			sendToOrganizers: false,
 			from,
@@ -104,7 +103,7 @@ async function sendRemovedPointEmail(
 			subject: `Prikken for ${eventTitle} er fjernet`,
 			text: [
 				`Halla ${participant.firstName.trim()}, du fikk en e-post av oss om at du har fått prikk for ${eventTitle}, men denne prikken har blitt fjernet fordi vi korrigerte oppmøtet ditt, beklager bryet. :)`,
-				`Du kan alltid se prikkene dine under profilen din på ${MIDGARD_URL}/profile.`,
+				`Du kan alltid se prikkene dine under profilen din på ${getMidgardOrigin()}/profile.`,
 				`Med vennlig hilsen\n${signature || "Navet"}`,
 			].join("\n\n"),
 		});
@@ -113,15 +112,6 @@ async function sendRemovedPointEmail(
 	}
 }
 
-/**
- * Updates the attendance status for a registration and applies points when needed.
- *
- * @param {Id<"registrations">} id - The id of the registration to update.
- * @param {"confirmed" | "late" | "no_show"} newStatus - The new attendance status.
- *
- * @throws - An error if the registration or related student cannot be resolved.
- * @returns {null} - Returns null when the attendance status is updated successfully.
- */
 export const updateAttendance = mutation({
 	args: {
 		id: v.id("registrations"),
@@ -144,12 +134,8 @@ export const updateAttendance = mutation({
 			);
 		}
 
-		await ctx.db.patch(id, {
-			attendanceStatus: newStatus,
-			attendanceTime: Date.now(),
-		});
+		await markAttendance(ctx, registration, newStatus, user._id);
 		await patchAttendanceStats(ctx, registration, newStatus);
-		await dropCheckpoints(ctx, registration.eventId);
 		await inviteLateAttendee(ctx, { ...registration, attendanceStatus: newStatus });
 
 		const previousStatus = registration.attendanceStatus;
@@ -158,10 +144,7 @@ export const updateAttendance = mutation({
 		const participant = await ctx.db.get(registration.userId);
 		if (!participant || participant.deleted) return;
 
-		const student = await ctx.db
-			.query("students")
-			.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-			.first();
+		const student = await findStudentByUser(ctx, registration.userId);
 
 		if (!student) {
 			throw new ConvexError(
@@ -173,16 +156,20 @@ export const updateAttendance = mutation({
 		const severity = ATTENDANCE_POINTS[newStatus];
 		const previousPoints = await ctx.db
 			.query("points")
-			.withIndex("by_registrationId", (q) => q.eq("registrationId", id))
+			.withIndex("by_registrationId_removedAt", (q) =>
+				q.eq("registrationId", id).eq("removedAt", undefined),
+			)
 			.take(10);
 		if (
 			previousPoints.length === 0 &&
 			(previousStatus === "late" || previousStatus === "no_show")
 		) {
-			const legacyReason = attendancePointsReason(previousStatus, event?.title);
+			const legacyReason = formatAttendancePointsReason(previousStatus, event?.title);
 			const studentPoints = await ctx.db
 				.query("points")
-				.withIndex("by_studentId", (q) => q.eq("studentId", student._id))
+				.withIndex("by_studentId_removedAt", (q) =>
+					q.eq("studentId", student._id).eq("removedAt", undefined),
+				)
 				.take(100);
 			const legacyPoint = studentPoints.find(
 				(point) =>
@@ -192,13 +179,14 @@ export const updateAttendance = mutation({
 			);
 			if (legacyPoint) previousPoints.push(legacyPoint);
 		}
-		if (totalPoints(previousPoints) === severity) return;
-		await Promise.all(previousPoints.map((point) => ctx.db.delete(point._id)));
+		await reviseExpiredPoints(ctx, id, user._id);
+		if (sumPoints(previousPoints) === severity) return;
+		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 
-		const studentWasEmailedAboutRemovedPoint = previousPoints.some(
+		const pointEmailSent = previousPoints.some(
 			(point) => point._creationTime + DAY_MS <= Date.now(),
 		);
-		if (studentWasEmailedAboutRemovedPoint) {
+		if (pointEmailSent) {
 			await sendRemovedPointEmail(ctx, registration.eventId, participant, event?.title);
 		}
 
@@ -206,22 +194,13 @@ export const updateAttendance = mutation({
 			await givePoints(ctx, {
 				studentId: student._id,
 				severity,
-				reason: attendancePointsReason(newStatus, event?.title),
+				reason: formatAttendancePointsReason(newStatus, event?.title),
 				registrationId: id,
 			});
 		}
 	},
 });
 
-/**
- * Registers the current user for an event, or places them at the back of the waitlist when the event is full or already has a waitlist.
- *
- * @param {Id<"events">} eventId - The id of the event to register for.
- * @param {string | undefined} note - The optional registration note.
- *
- * @throws - An error if the event does not exist.
- * @returns {"registered" | "waitlist" | undefined} - The resulting registration status, or undefined if the user was already registered.
- */
 export const register = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -244,17 +223,19 @@ export const register = mutation({
 
 		if (registrations.some((registration) => registration.userId === user._id)) return;
 
+		assertRegistrationEnabled(event);
 		validateRegistrationTime(event);
-		await validateUserCanRegister(ctx, user);
+		await assertCanRegister(ctx, user);
 
-		const registrationCount = registrations.filter(
+		const occupied = registrations.filter(
 			(reg) => reg.status === "registered" || reg.status === "pending",
 		).length;
+		const takenSeats = occupied + (await countHeldSeats(ctx, eventId, user._id));
 
 		const hasWaitlist = registrations.some((registration) => registration.status === "waitlist");
 
 		const status =
-			registrationCount < event.participationLimit && !hasWaitlist ? "registered" : "waitlist";
+			takenSeats < event.participationLimit && !hasWaitlist ? "registered" : "waitlist";
 
 		await ctx.db.insert("registrations", {
 			eventId,
@@ -273,15 +254,6 @@ export const register = mutation({
 	},
 });
 
-/**
- * Updates the note on a registration.
- *
- * @param {Id<"registrations">} id - The id of the registration to update.
- * @param {string | undefined} note - The updated optional note.
- *
- * @throws - An error if the current user cannot be resolved.
- * @returns {null} - Returns null when the note is updated successfully.
- */
 export const updateNote = mutation({
 	args: {
 		id: v.id("registrations"),
@@ -306,14 +278,6 @@ export const updateNote = mutation({
 	},
 });
 
-/**
- * Unregisters the current user from an event and advances the waitlist when needed.
- *
- * @param {Id<"registrations">} id - The id of the registration to remove.
- *
- * @throws - An error if the registration or event does not exist.
- * @returns {{ deletedRegistration: Doc<"registrations">, event: Doc<"events">, person: Doc<"users"> }} - Information about the removed registration.
- */
 export const unregister = mutation({
 	args: {
 		id: v.id("registrations"),
@@ -342,103 +306,69 @@ export const unregister = mutation({
 			);
 		}
 
-		await ctx.db.delete(id);
-		await logRegistrationChange(ctx, registration, "unregistered");
-
-		const returnData = {
-			deletedRegistration: registration,
-			event: event,
-			person: currentUser,
-		};
-
-		if (registration.status === "waitlist") return returnData;
-
-		await fillOpenSeats(ctx, event);
-
-		if (isOwner && event.eventStart - Date.now() < DAY_MS && registration.status === "registered") {
-			const student = await ctx.db
-				.query("students")
-				.withIndex("by_userId", (q) => q.eq("userId", registration.userId))
-				.first();
-
-			if (student) {
-				await givePoints(ctx, {
-					studentId: student._id,
-					severity: 1,
-					reason: `Avregistrering fra arrangementet ${event.title} mindre enn 24 timer før start.`,
-				});
-			}
+		if (!isOrganizer && hasStarted(event)) {
+			throw new ConvexError("Arrangementet har startet, så du kan ikke melde deg av.");
 		}
 
-		return returnData;
+		const receipt = await softDelete(ctx, {
+			kind: "registration",
+			actor: currentUser._id,
+			rows: { registrations: [registration] },
+		});
+		await logRegistrationChange(ctx, registration, "unregistered");
+
+		return {
+			...receipt,
+			registrationId: registration._id,
+			eventId: registration.eventId,
+			status: registration.status,
+		};
 	},
 });
 
-/**
- * Moves a registration to pending status and schedules the seat notification email.
- * Does nothing when registered and pending registrations already fill the participation limit.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Doc<"registrations">} registrationToMakePending - The registration to update.
- * @param {Doc<"events">} event - The event the registration belongs to.
- *
- * @throws - An error if the user for the registration cannot be resolved.
- * @returns {Promise<void>} - Resolves when the registration has been updated and the email scheduled.
- */
 export const makeStatusPending = async (
 	ctx: MutationCtx,
-	registrationToMakePending: Doc<"registrations">,
+	demotedRegistration: Doc<"registrations">,
 	event: Doc<"events">,
 	touched?: TouchedEvents,
 ) => {
-	const user = await ctx.db.get(registrationToMakePending.userId);
+	if (hasStarted(event)) return;
+
+	const user = await ctx.db.get(demotedRegistration.userId);
 	if (!user || user.deleted) {
 		throw new ConvexError(
-			`Bruker med ID ${registrationToMakePending.userId} ikke funnet. Kan ikke oppdatere registrering.`,
+			`Bruker med ID ${demotedRegistration.userId} ikke funnet. Kan ikke oppdatere registrering.`,
 		);
 	}
 
-	const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
-	const pendingCount = await countRegistrationsWithStatus(ctx, event._id, "pending");
-	if (registeredCount + pendingCount >= event.participationLimit) return;
+	if ((await countTakenSeats(ctx, event._id)) >= event.participationLimit) return;
 
-	await ctx.db.patch(registrationToMakePending._id, {
+	await ctx.db.patch(demotedRegistration._id, {
 		status: "pending",
 		registrationTime: Date.now(),
 	});
-	await logRegistrationChange(ctx, registrationToMakePending, "offered", undefined, touched);
+	await logRegistrationChange(ctx, demotedRegistration, "offered", undefined, touched);
 
 	await ctx.scheduler.runAfter(0, internal.emails.sendAvailableSeatEmail, {
 		participantEmail: user.email,
 		eventTitle: event.title,
 		eventId: event._id,
-		registrationId: registrationToMakePending._id,
+		registrationId: demotedRegistration._id,
 	});
 };
 
-/**
- * Offers every open seat on an event to the front of its waitlist, one registration at a time.
- * Waitlisted registrations whose user no longer exists are deleted instead of offered a seat.
- *
- * @param {MutationCtx} ctx - The Convex mutation context.
- * @param {Doc<"events">} event - The event whose open seats should be filled.
- *
- * @returns {Promise<void>} - Resolves when the open seats have been offered or the waitlist is empty.
- */
 export const fillOpenSeats = async (
 	ctx: MutationCtx,
 	event: Doc<"events">,
 	touched?: TouchedEvents,
 ) => {
-	const own: TouchedEvents = touched ?? new Set();
-	await offerOpenSeats(ctx, event, own);
-	if (!touched) await refreshTouched(ctx, own);
+	const touchedEvents: TouchedEvents = touched ?? new Set();
+	await offerOpenSeats(ctx, event, touchedEvents);
+	if (!touched) await refreshTouched(ctx, touchedEvents);
 };
 
 const offerOpenSeats = async (ctx: MutationCtx, event: Doc<"events">, touched: TouchedEvents) => {
-	const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
-	const pendingCount = await countRegistrationsWithStatus(ctx, event._id, "pending");
-	let openSeats = event.participationLimit - registeredCount - pendingCount;
+	let openSeats = event.participationLimit - (await countTakenSeats(ctx, event._id));
 	if (openSeats <= 0) return;
 
 	const waitlist = await ctx.db
@@ -454,7 +384,7 @@ const offerOpenSeats = async (ctx: MutationCtx, event: Doc<"events">, touched: T
 
 		const user = await ctx.db.get(registration.userId);
 		if (!user || user.deleted) {
-			await ctx.db.delete(registration._id);
+			await purge(ctx, registration._id);
 			await logRegistrationChange(ctx, registration, "cleared", undefined, touched);
 			continue;
 		}

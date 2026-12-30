@@ -1,16 +1,17 @@
 "use client";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import { emptyFeedbackAnswers } from "@workspace/shared/feedback";
-import { humanReadableDate } from "@workspace/shared/time";
+import { buildEmptyFeedbackAnswers } from "@workspace/shared/feedback";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { FieldError } from "@workspace/ui/components/field";
+import { Heading } from "@workspace/ui/components/title";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
 import { feedbackCopy } from "@/lib/feedback/copy";
-import { feedbackProgress, tokenFeedbackValidator } from "@/lib/feedback/form";
+import { buildFeedbackValidator, countFeedbackProgress } from "@/lib/feedback/form";
 import { FeedbackQuestion } from "./feedback-question";
 
 type OpenFeedback = Extract<
@@ -37,8 +38,8 @@ export function TokenFeedbackForm({
 	const formElement = useRef<HTMLFormElement>(null);
 	const fields = feedback.form.fields;
 	const form = useForm({
-		defaultValues: emptyFeedbackAnswers(fields),
-		validators: { onSubmit: tokenFeedbackValidator(fields) },
+		defaultValues: buildEmptyFeedbackAnswers(fields),
+		validators: { onSubmit: buildFeedbackValidator(fields) },
 		onSubmit: async ({ value }) => {
 			setSubmitError(undefined);
 			setServerErrors({});
@@ -58,27 +59,32 @@ export function TokenFeedbackForm({
 			}
 		},
 	});
-	const values = useStore(form.store, (state) => state.values);
-	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
-	const progress = feedbackProgress(fields, values);
+	const values = useSelector(form.store, (state) => state.values);
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+	const progress = countFeedbackProgress(fields, values);
+	const submitForm = async () => {
+		await form.handleSubmit();
+		formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	};
 	return (
 		<div className="mx-auto w-full max-w-3xl">
-			<h1 className="mb-1.5 font-bold text-[21px] text-primary">{feedback.event.title}</h1>
-			<p className="mb-3 text-muted-foreground text-sm">
-				{humanReadableDate(new Date(feedback.event.eventStart))}
+			<Heading as="h1" size="xl" className="mb-1.5 text-primary">
+				{feedback.event.title}
+			</Heading>
+			<p className="mb-3 text-sm text-muted-foreground">
+				{formatOsloDate(feedback.event.eventStart, DATE_PATTERNS.weekdayDate)}
 			</p>
 			<p className="mb-4 text-sm">{feedbackCopy.introduction}</p>
 			<form
 				ref={formElement}
 				noValidate
-				onSubmit={async (event) => {
+				onSubmit={(event) => {
 					event.preventDefault();
-					await form.handleSubmit();
-					formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+					void submitForm();
 				}}
 			>
 				<output
-					className="sticky top-0 z-4 block bg-background py-3 text-muted-foreground text-sm"
+					className="sticky top-0 z-4 block bg-background py-3 text-sm text-muted-foreground"
 					aria-live="polite"
 				>
 					{progress.answered} av {progress.total} obligatoriske spørsmål besvart
@@ -98,16 +104,12 @@ export function TokenFeedbackForm({
 					))}
 				</fieldset>
 				{submitError && (
-					<p role="alert" className="mb-3 text-destructive text-sm">
+					<p role="alert" className="mb-3 text-sm text-destructive">
 						{submitError}
 					</p>
 				)}
 				<div className="sticky bottom-0 border-t bg-background py-3">
-					<Button
-						type="submit"
-						disabled={isSubmitting}
-						className="h-[52px] w-full rounded-[13px] font-semibold"
-					>
+					<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
 						{isSubmitting ? feedbackCopy.submitting : feedbackCopy.submit}
 					</Button>
 				</div>

@@ -1,7 +1,8 @@
 "use client";
 
-import type { FeedbackField } from "@workspace/shared/feedback";
+import { type FeedbackField, MAX_FEEDBACK_OPTIONS } from "@workspace/shared/feedback";
 import { Badge } from "@workspace/ui/components/badge";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
@@ -10,6 +11,8 @@ import { SegmentedControl, SegmentedControlItem } from "@workspace/ui/components
 import { Switch } from "@workspace/ui/components/switch";
 import { cn } from "@workspace/ui/lib/utils";
 import {
+	ArrowDownIcon,
+	ArrowUpIcon,
 	ChevronDownIcon,
 	ChevronUpIcon,
 	CopyIcon,
@@ -22,7 +25,6 @@ import { type DragEvent, type ReactNode, useState } from "react";
 import {
 	addOption,
 	changeQuestionType,
-	maxOptions,
 	minOptions,
 	type QuestionType,
 	questionTypeLabels,
@@ -44,6 +46,7 @@ type QuestionCardProps = Readonly<{
 	onDragEnd?: () => void;
 	onMove?: (direction: -1 | 1) => void;
 	isDragging?: boolean;
+	isLast?: boolean;
 }>;
 
 const labelClass = "font-medium text-muted-foreground text-xs";
@@ -64,17 +67,19 @@ export function QuestionCard({
 	onDragEnd,
 	onMove,
 	isDragging,
+	isLast,
 }: QuestionCardProps) {
 	const update = (change: Partial<FeedbackField>) => onChange?.({ ...question, ...change });
 	const idPrefix = `${readOnly ? "version" : "draft"}-${question.key}`;
 	const ChevronIcon = isOpen ? ChevronUpIcon : ChevronDownIcon;
 	return (
-		<li
+		<Box
+			as="li"
 			data-question-card
 			onDragOver={onDragOver}
 			onDrop={onDrop}
 			className={cn(
-				"group rounded-lg border bg-card transition-colors",
+				"group transition-colors",
 				isOpen ? "border-primary" : "hover:border-primary/35",
 				isDragging && "opacity-50",
 			)}
@@ -84,14 +89,14 @@ export function QuestionCard({
 					type="button"
 					onClick={onToggle}
 					aria-expanded={isOpen}
-					className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-3.5 pl-4 text-left"
+					className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-3.5 pl-4 text-left pointer-coarse:pr-4"
 				>
-					<span className="w-5 shrink-0 text-muted-foreground text-sm tabular-nums">
+					<span className="w-5 shrink-0 text-sm text-muted-foreground tabular-nums">
 						{index + 1}.
 					</span>
 					<span
 						className={cn(
-							"min-w-0 flex-1 truncate text-[.9rem]",
+							"min-w-0 flex-1 text-sm @max-4xl:line-clamp-2 @4xl:truncate",
 							!question.label && "text-muted-foreground",
 						)}
 					>
@@ -101,7 +106,7 @@ export function QuestionCard({
 					<ChevronIcon className="size-4 shrink-0 text-muted-foreground" />
 				</button>
 				{readOnly ? (
-					<span className="w-4" />
+					<span className="w-4 pointer-coarse:hidden" />
 				) : (
 					<button
 						type="button"
@@ -114,14 +119,14 @@ export function QuestionCard({
 							onMove?.(event.key === "ArrowUp" ? -1 : 1);
 						}}
 						aria-label={`Flytt spørsmål ${index + 1}. Dra, eller bruk piltastene.`}
-						className="cursor-grab px-3.5 py-3.5 text-muted-foreground opacity-0 outline-none transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+						className="cursor-grab px-3.5 py-3.5 text-muted-foreground opacity-0 transition-opacity outline-none group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
 					>
 						<GripVerticalIcon className="size-4" />
 					</button>
 				)}
 			</div>
 			{isOpen && (
-				<fieldset disabled={readOnly} className="flex flex-col gap-4 pr-4 pb-4 pl-12">
+				<fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4 px-4 pb-4 @4xl:pl-12">
 					<Labelled label="Spørsmål" htmlFor={`${idPrefix}-label`}>
 						<Input
 							id={`${idPrefix}-label`}
@@ -134,6 +139,7 @@ export function QuestionCard({
 					<div className="flex flex-wrap items-center justify-between gap-4">
 						<SegmentedControl
 							aria-label="Svartype"
+							className="@max-[23rem]:w-full @max-[23rem]:grid-flow-row @max-[23rem]:grid-cols-2"
 							value={question.type}
 							disabled={readOnly}
 							onValueChange={(type) =>
@@ -164,7 +170,29 @@ export function QuestionCard({
 						onChange={(changed) => onChange?.(changed)}
 					/>
 					{!readOnly && (
-						<div className="flex items-center justify-end gap-1 border-t pt-3">
+						<div className="flex flex-wrap items-center justify-end gap-1 border-t pt-3">
+							<div className="mr-auto hidden gap-1 any-pointer-coarse:flex">
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									aria-label="Flytt opp"
+									disabled={index === 0}
+									onClick={() => onMove?.(-1)}
+								>
+									<ArrowUpIcon />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									aria-label="Flytt ned"
+									disabled={isLast}
+									onClick={() => onMove?.(1)}
+								>
+									<ArrowDownIcon />
+								</Button>
+							</div>
 							<Button type="button" variant="ghost" onClick={onDuplicate}>
 								<CopyIcon />
 								Dupliser
@@ -172,7 +200,7 @@ export function QuestionCard({
 							<Button
 								type="button"
 								variant="ghost"
-								className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+								className="text-destructive hover:bg-danger-surface hover:text-danger-surface-foreground"
 								onClick={onRemove}
 							>
 								<Trash2Icon />
@@ -182,7 +210,7 @@ export function QuestionCard({
 					)}
 				</fieldset>
 			)}
-		</li>
+		</Box>
 	);
 }
 
@@ -315,7 +343,7 @@ function OptionsEditor({
 					type="button"
 					variant="ghost"
 					className="self-start"
-					disabled={options.length >= maxOptions}
+					disabled={options.length >= MAX_FEEDBACK_OPTIONS}
 					onClick={() => {
 						setOptionIds([...ids, crypto.randomUUID()]);
 						onChange(addOption(question));

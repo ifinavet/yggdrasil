@@ -2,11 +2,11 @@
 
 import { useForm } from "@tanstack/react-form";
 import type { JobListingOrderSettings } from "@workspace/shared/job-listing-orders";
-import { osloToday } from "@workspace/shared/time";
+import { getOsloDay } from "@workspace/shared/time";
 import { type RefObject, useState } from "react";
 import { loadDraft } from "@/lib/job-listing-order/draft";
-import { emptyOrderForm, type OrderFormValues } from "@/lib/job-listing-order/form-values";
-import { type OrderContext, orderFormErrors } from "@/lib/job-listing-order/submit";
+import { createEmptyOrderForm, type OrderFormValues } from "@/lib/job-listing-order/form-values";
+import { findOrderFormErrors, type OrderContext } from "@/lib/job-listing-order/submit";
 
 export function useOrderForm({
 	settings,
@@ -17,12 +17,17 @@ export function useOrderForm({
 	context: RefObject<OrderContext>;
 	onSubmit: (values: OrderFormValues) => Promise<void>;
 }>) {
-	const [defaultValues] = useState(() => loadDraft() ?? emptyOrderForm());
+	const [defaultValues] = useState(() => loadDraft() ?? createEmptyOrderForm());
 	return useForm({
 		defaultValues,
 		validators: {
 			onSubmit: ({ value }) => {
-				const errors = orderFormErrors(value, context.current, settings, osloToday(Date.now()));
+				const errors = findOrderFormErrors(
+					value,
+					context.current,
+					settings,
+					getOsloDay(Date.now()),
+				);
 				return Object.keys(errors).length > 0 ? { fields: errors } : undefined;
 			},
 		},

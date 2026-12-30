@@ -2,52 +2,52 @@ import { describe, expect, it, vi } from "vitest";
 import { present } from "../../test/fixtures";
 import { buildWorld, NOW } from "../../test/insightWorld";
 import type { Doc } from "../_generated/dataModel";
-import { organizerRoleLoader } from "../events/helper";
-import { companyLoader, companyWithLogo } from "../events/queries";
-import { studentDirectory, studentLookup } from "./queries";
-import { refreshEventStats, statsRowsBetween } from "./stats";
+import { createOrganizerRoleLoader } from "../events/helper";
+import { createCompanyLoader, loadCompanyWithLogo } from "../events/queries";
+import { createStudentLookup, loadStudentDirectory } from "./queries";
+import { loadStatsRows, refreshEventStats } from "./stats";
 
-describe("studentDirectory", () => {
+describe("loadStudentDirectory", () => {
 	it("looks up students that are missing from the preloaded directory", async () => {
 		const world = await buildWorld();
-		const found = await world.t.run(async (ctx) => {
-			const directory = await studentDirectory(ctx, NOW);
+		const foundStudents = await world.t.run(async (ctx) => {
+			const directory = await loadStudentDirectory(ctx, NOW);
 			const userId = present(world.u.u13);
 			expect(directory.population.some((student) => student.userId === userId)).toBe(false);
 			await ctx.db.insert("students", {
 				userId,
-				name: "Sen Student",
 				studyProgram: "Informatikk",
 				year: 1,
 				degree: "Bachelor",
 			});
-			return await directory.studentsOf([{ userId }, { userId }]);
+			return await directory.findStudents([{ userId }, { userId }]);
 		});
-		expect(found.map((student) => student.name)).toEqual(["Sen Student", "Sen Student"]);
+		const userId = present(world.u.u13);
+		expect(foundStudents.map((student) => student.userId)).toEqual([userId, userId]);
 	});
 });
 
-describe("studentLookup", () => {
+describe("createStudentLookup", () => {
 	it("loads only requested profiles once while preserving repeated registrations and missing profiles", async () => {
 		const world = await buildWorld();
 		await world.t.run(async (ctx) => {
 			const query = vi.spyOn(ctx.db, "query");
-			const studentsOf = studentLookup(ctx, NOW);
+			const findStudents = createStudentLookup(ctx, NOW);
 			expect(query).not.toHaveBeenCalled();
 			const userId = world.u.u1;
 			const missing = world.u.u13;
 			if (!userId || !missing) throw new Error("Missing fixture users");
-			const first = await studentsOf([{ userId }, { userId: missing }, { userId }]);
+			const first = await findStudents([{ userId }, { userId: missing }, { userId }]);
 			expect(first.map((student) => student.userId)).toEqual([userId, userId]);
 			expect(query).toHaveBeenCalledTimes(2);
-			expect(await studentsOf([{ userId }, { userId: missing }])).toEqual([first[0]]);
+			expect(await findStudents([{ userId }, { userId: missing }])).toEqual([first[0]]);
 			expect(query).toHaveBeenCalledTimes(2);
 			query.mockRestore();
 		});
 	});
 });
 
-describe("studentDirectory population", () => {
+describe("loadStudentDirectory population", () => {
 	it("keeps current students when old alumni exceed the former cap", async () => {
 		const world = await buildWorld();
 		const result = await world.t.run(async (ctx) => {
@@ -55,47 +55,46 @@ describe("studentDirectory population", () => {
 			for (let i = 0; i < 5001; i++) {
 				await ctx.db.insert("students", {
 					userId,
-					name: `Alumn ${i}`,
 					studyProgram: "Informatikk",
 					year: 5,
 					degree: "Master",
 					graduatedAt: NOW - 3000 * 24 * 60 * 60 * 1000,
 				});
 			}
-			await ctx.db.insert("students", {
+			const newerId = await ctx.db.insert("students", {
 				userId: present(world.u.u1),
-				name: "Nyere Student",
 				studyProgram: "Informatikk",
 				year: 2,
 				degree: "Bachelor",
 			});
-			const directory = await studentDirectory(ctx, NOW);
-			const old = await directory.studentsOf([{ userId }]);
+			const directory = await loadStudentDirectory(ctx, NOW);
+			const old = await directory.findStudents([{ userId }]);
 			return {
-				names: directory.population.map((student) => student.name),
+				alumni: directory.population.filter((student) => student.userId === userId),
+				newer: directory.population.some((student) => student._id === newerId),
 				old: old.length,
 			};
 		});
-		expect(result.names).toContain("Nyere Student");
-		expect(result.names).not.toContain("Alumn 0");
+		expect(result.newer).toBe(true);
+		expect(result.alumni).toEqual([]);
 		expect(result.old).toBe(1);
 	});
 });
 
-describe("companyLoader", () => {
+describe("createCompanyLoader", () => {
 	it("loads each company once and returns the same company data", async () => {
 		const world = await buildWorld();
 		await world.t.run(async (ctx) => {
-			const load = companyLoader(ctx);
+			const load = createCompanyLoader(ctx);
 			const first = load(world.alpha);
 			expect(load(world.alpha)).toBe(first);
-			expect(await first).toEqual(await companyWithLogo(ctx, world.alpha));
-			expect(await load(world.beta)).toEqual(await companyWithLogo(ctx, world.beta));
+			expect(await first).toEqual(await loadCompanyWithLogo(ctx, world.alpha));
+			expect(await load(world.beta)).toEqual(await loadCompanyWithLogo(ctx, world.beta));
 		});
 	});
 });
 
-describe("organizerRoleLoader", () => {
+describe("createOrganizerRoleLoader", () => {
 	it("resolves the leading role per event and null where the user does not organize", async () => {
 		const world = await buildWorld();
 		const roles = await world.t.run(async (ctx) => {
@@ -115,24 +114,24 @@ describe("organizerRoleLoader", () => {
 				userId,
 				role: "medhjelper",
 			});
-			const roleOf = organizerRoleLoader(ctx, userId);
+			const loadRole = createOrganizerRoleLoader(ctx, userId);
 			return await Promise.all([
-				roleOf(world.events.a1),
-				roleOf(world.events.a2),
-				roleOf(world.events.b1),
+				loadRole(world.events.a1),
+				loadRole(world.events.a2),
+				loadRole(world.events.b1),
 			]);
 		});
 		expect(roles).toEqual(["hovedansvarlig", "medhjelper", null]);
 	});
 });
 
-describe("statsRowsBetween", () => {
+describe("loadStatsRows", () => {
 	it("keys the stored stats of the events starting in the range by event", async () => {
 		const world = await buildWorld();
 		const keys = await world.t.run(async (ctx) => {
 			for (const eventId of Object.values(world.events)) await refreshEventStats(ctx, eventId);
 			const a1 = (await ctx.db.get(world.events.a1)) as Doc<"events">;
-			const rows = await statsRowsBetween(ctx, a1.eventStart, a1.eventStart + 1);
+			const rows = await loadStatsRows(ctx, a1.eventStart, a1.eventStart + 1);
 			return [...rows.entries()].map(([eventId, row]) => [eventId, row.eventId]);
 		});
 		expect(keys).toEqual([[world.events.a1, world.events.a1]]);

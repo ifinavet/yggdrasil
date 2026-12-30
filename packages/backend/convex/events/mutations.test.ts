@@ -1,29 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	endUndoWindow,
+	getRegistrationStatus,
 	grantRole,
 	insertEvent,
 	insertFoodItem,
+	insertRegistration,
 	insertUser,
+	listScheduledRecipients,
 	setup,
 } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
 const eventMutations = internal.events.mutations;
 
-const eventProduct = {
-	name: "Ordinær bedriftspresentasjon",
-	shortDescription: "",
-	longDescription: "",
-	category: "event" as const,
-	unitPriceOre: 3_000_000,
-	vatRate: 25,
-	sortOrder: 0,
-	active: true,
-};
-
-async function fixture() {
+async function createAdminSetup() {
 	const { t, companyId } = await setup();
 	const user = await insertUser(t, "internal@example.test");
 	await grantRole(t, user._id, "admin");
@@ -47,8 +41,8 @@ const eventArgs = {
 	organizers: [],
 };
 
-async function createEventAndFind() {
-	const { t, companyId, foodItem, client } = await fixture();
+async function createStoredEvent() {
+	const { t, companyId, foodItem, client } = await createAdminSetup();
 	await client.mutation(api.events.mutations.create, {
 		...eventArgs,
 		foodItem,
@@ -66,7 +60,7 @@ async function createEventAndFind() {
 describe("registration opening alerts", () => {
 	it("waits for the current opening time and sends once after rescheduling", async () => {
 		vi.useFakeTimers();
-		const { t, companyId, foodItem, client } = await fixture();
+		const { t, companyId, foodItem, client } = await createAdminSetup();
 		const firstOpening = Date.now() + 60_000;
 		const eventStart = firstOpening + 86_400_000;
 		await client.mutation(api.events.mutations.create, {
@@ -127,7 +121,7 @@ describe("registration opening alerts", () => {
 	});
 
 	it("does not queue notices for drafts, external or finished events", async () => {
-		const { t, companyId, foodItem, client } = await fixture();
+		const { t, companyId, foodItem, client } = await createAdminSetup();
 		const now = Date.now();
 		for (const [title, options] of [
 			["Draft", { published: false }],
@@ -153,7 +147,7 @@ describe("registration opening alerts", () => {
 
 describe("events.mutations.create", () => {
 	it("snapshots the chosen product", async () => {
-		const { t, companyId, foodItem, client } = await fixture();
+		const { t, companyId, foodItem, client } = await createAdminSetup();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 
 		await client.mutation(api.events.mutations.create, {
@@ -178,7 +172,7 @@ describe("events.mutations.create", () => {
 	});
 
 	it("turns reminder and feedback emails on for a new event", async () => {
-		const { t, eventId } = await createEventAndFind();
+		const { t, eventId } = await createStoredEvent();
 
 		expect(await t.run((ctx) => ctx.db.get(eventId))).toMatchObject({
 			remindersEnabled: true,
@@ -187,7 +181,7 @@ describe("events.mutations.create", () => {
 	});
 
 	it("does not attach a legacy feedback form", async () => {
-		const { t, eventId } = await createEventAndFind();
+		const { t, eventId } = await createStoredEvent();
 
 		expect(await t.run((ctx) => ctx.db.get(eventId))).not.toHaveProperty("formId");
 	});
@@ -195,7 +189,7 @@ describe("events.mutations.create", () => {
 
 describe("events.mutations.update", () => {
 	it("does not attach a legacy feedback form and keeps a stored legacy reference untouched", async () => {
-		const { t, companyId, foodItem, client } = await fixture();
+		const { t, companyId, foodItem, client } = await createAdminSetup();
 		const plain = await insertEvent(t, companyId);
 		const legacy = await insertEvent(t, companyId, { formId: "legacy-form" });
 
@@ -212,8 +206,63 @@ describe("events.mutations.update", () => {
 		expect((await t.run((ctx) => ctx.db.get(legacy)))?.formId).toBe("legacy-form");
 	});
 
+	it("offers no new seat while someone who left can still take theirs back", async () => {
+		vi.useFakeTimers();
+		const { t, companyId, foodItem, client } = await createAdminSetup();
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
+		const [first, second, waiting] = [
+			await insertUser(t, "en@example.com"),
+			await insertUser(t, "to@example.com"),
+			await insertUser(t, "venter@example.com"),
+		];
+		const firstId = await insertRegistration(t, eventId, first._id, "registered");
+		await insertRegistration(t, eventId, second._id, "registered");
+		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist");
+		await asUser(t, first).mutation(api.events.registrations.mutations.unregister, { id: firstId });
+
+		await client.mutation(api.events.mutations.update, {
+			...eventArgs,
+			foodItem,
+			id: eventId,
+			hostingCompany: companyId,
+			participationLimit: 2,
+		});
+		expect(await getRegistrationStatus(t, waitingId)).toBe("waitlist");
+
+		await endUndoWindow(t);
+		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
+		vi.useRealTimers();
+	});
+
+	it.each([
+		{ when: "before the start", startOffsetMs: 3_600_000, status: "pending", emailed: 1 },
+		{ when: "after the start", startOffsetMs: -60_000, status: "waitlist", emailed: 0 },
+	])("gives the waitlist $emailed offers when seats are added $when", async (example) => {
+		const { t, companyId, foodItem, client } = await createAdminSetup();
+		const eventStart = Date.now() + example.startOffsetMs;
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1, eventStart });
+		const seated = await insertUser(t, "sitter@example.com");
+		await insertRegistration(t, eventId, seated._id, "registered");
+		const waiting = await insertUser(t, "venter@example.com");
+		const waitingId = await insertRegistration(t, eventId, waiting._id, "waitlist");
+
+		await client.mutation(api.events.mutations.update, {
+			...eventArgs,
+			foodItem,
+			id: eventId,
+			hostingCompany: companyId,
+			eventStart,
+			participationLimit: 2,
+		});
+
+		expect(await getRegistrationStatus(t, waitingId)).toBe(example.status);
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toHaveLength(
+			example.emailed,
+		);
+	});
+
 	it("snapshots a newly chosen product", async () => {
-		const { t, companyId, foodItem, client } = await fixture();
+		const { t, companyId, foodItem, client } = await createAdminSetup();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		const eventId = await insertEvent(t, companyId);
 
@@ -235,7 +284,7 @@ describe("events.mutations.update", () => {
 	});
 
 	it("keeps the existing snapshot when the same product is chosen again", async () => {
-		const { t, companyId, foodItem, client } = await fixture();
+		const { t, companyId, foodItem, client } = await createAdminSetup();
 		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		const eventId = await insertEvent(t, companyId, {
 			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
@@ -262,7 +311,7 @@ describe("events.mutations.update", () => {
 
 describe("event food", () => {
 	it("stores the chosen food item on create", async () => {
-		const { t, companyId, client } = await fixture();
+		const { t, companyId, client } = await createAdminSetup();
 		const burritos = await insertFoodItem(t, "burritos");
 
 		await client.mutation(api.events.mutations.create, {
@@ -280,13 +329,11 @@ describe("event food", () => {
 		expect(event?.foodItem).toBe(burritos);
 	});
 
-	it("confirms a guessed food item on update and keeps the legacy text", async () => {
-		const { t, companyId, client } = await fixture();
+	it("replaces the food item on update", async () => {
+		const { t, companyId, client } = await createAdminSetup();
 		const sushi = await insertFoodItem(t, "sushi");
 		const eventId = await insertEvent(t, companyId, {
-			food: "Sushi fra Sticks",
-			foodItem: sushi,
-			foodGuessed: true,
+			foodItem: await insertFoodItem(t, "taco"),
 		});
 
 		await client.mutation(api.events.mutations.update, {
@@ -298,8 +345,6 @@ describe("event food", () => {
 
 		const event = await t.run((ctx) => ctx.db.get(eventId));
 		expect(event?.foodItem).toBe(sushi);
-		expect(event?.foodGuessed).toBeUndefined();
-		expect(event?.food).toBe("Sushi fra Sticks");
 	});
 });
 

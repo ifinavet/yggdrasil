@@ -18,13 +18,13 @@ type GoogleDirectoryUser = Omit<GoogleUser, "hasSignedIn" | "id">;
 const isUnknown = (directory: Directory, email: string) =>
 	!directory.memberEmails.has(email) && !directory.reservedEmails.has(email);
 
-function googleDrift(
+function findGoogleDrift(
 	directory: Directory,
 	googleUsers: readonly GoogleDirectoryUser[],
 ): DriftRow[] {
 	const active = googleUsers.filter((user) => !user.suspended);
 	const activeEmails = new Set(active.map((user) => user.email));
-	const withoutMember = active
+	const unmatchedUsers = active
 		.filter((user) => isUnknown(directory, user.email))
 		.map((user) => ({
 			kind: "google_without_member" as const,
@@ -34,10 +34,10 @@ function googleDrift(
 	const suspended = [...directory.internalWorkspaceEmails]
 		.filter((email) => !activeEmails.has(email))
 		.map((email) => ({ kind: "member_google_suspended" as const, email }));
-	return [...withoutMember, ...suspended];
+	return [...unmatchedUsers, ...suspended];
 }
 
-function slackDrift(directory: Directory, slackMembers: readonly SlackMember[]): DriftRow[] {
+function findSlackDrift(directory: Directory, slackMembers: readonly SlackMember[]): DriftRow[] {
 	return slackMembers
 		.filter((member) => !member.deactivated && isUnknown(directory, member.email))
 		.map((member) => ({
@@ -53,7 +53,7 @@ export function computeDrift(
 	slackMembers: readonly SlackMember[] | null,
 ): DriftRow[] {
 	return [
-		...(googleUsers ? googleDrift(directory, googleUsers) : []),
-		...(slackMembers ? slackDrift(directory, slackMembers) : []),
+		...(googleUsers ? findGoogleDrift(directory, googleUsers) : []),
+		...(slackMembers ? findSlackDrift(directory, slackMembers) : []),
 	];
 }

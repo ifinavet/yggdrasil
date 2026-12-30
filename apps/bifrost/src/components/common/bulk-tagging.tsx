@@ -1,31 +1,34 @@
 "use client";
 
-import { previousSemesters, STATS_WINDOW_SIZE } from "@workspace/shared/products";
+import type { Id } from "@workspace/backend/convex/dataModel";
+import { listPreviousSemesters, STATS_WINDOW_SIZE } from "@workspace/shared/products";
+import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Label } from "@workspace/ui/components/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@workspace/ui/components/select";
+import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Switch } from "@workspace/ui/components/switch";
-import { TableCell, TableHead } from "@workspace/ui/components/table";
-import { useState } from "react";
-import { includesAll, withToggled } from "@/components/common/bulk-selection";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@workspace/ui/components/table";
+import { type ReactNode, useState } from "react";
+import { hasSelectedAll, toggleSelection } from "@/components/common/bulk-selection";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
-import { currentSemester, SemesterSelect } from "@/components/products/semester-select";
+import { getCurrentSemester, SemesterSelect } from "@/components/products/semester-select";
 
 export function useBulkSelection<T extends string>(visibleIds: readonly T[]) {
 	const [selected, setSelected] = useState<ReadonlySet<T>>(new Set());
 
 	return {
 		selected,
-		allSelected: includesAll(selected, visibleIds),
-		toggle: (id: T, checked: boolean) => setSelected(withToggled(selected, id, checked)),
+		isAllSelected: hasSelectedAll(selected, visibleIds),
+		toggle: (id: T, checked: boolean) => setSelected(toggleSelection(selected, id, checked)),
 		selectAll: (checked: boolean) => setSelected(new Set(checked ? visibleIds : [])),
 		clear: () => setSelected(new Set()),
 	};
@@ -34,8 +37,9 @@ export function useBulkSelection<T extends string>(visibleIds: readonly T[]) {
 export function BulkTaggingToolbar<T extends string>({
 	semester,
 	onSemesterChange,
-	onlyUnconfirmed,
-	onOnlyUnconfirmedChange,
+	isUnconfirmedOnly,
+	onUnconfirmedFilterChange,
+	unconfirmedLabel = "Bare gjettede og umerkede",
 	options,
 	value,
 	onValueChange,
@@ -48,8 +52,9 @@ export function BulkTaggingToolbar<T extends string>({
 }: Readonly<{
 	semester: string;
 	onSemesterChange: (key: string) => void;
-	onlyUnconfirmed: boolean;
-	onOnlyUnconfirmedChange: (checked: boolean) => void;
+	isUnconfirmedOnly: boolean;
+	onUnconfirmedFilterChange: (checked: boolean) => void;
+	unconfirmedLabel?: string;
 	options: readonly { value: T; label: string }[];
 	value: T | undefined;
 	onValueChange: (value: T) => void;
@@ -63,31 +68,28 @@ export function BulkTaggingToolbar<T extends string>({
 	return (
 		<div className="flex flex-wrap items-center gap-4">
 			<SemesterSelect
-				semesters={previousSemesters(currentSemester(), STATS_WINDOW_SIZE)}
+				semesters={listPreviousSemesters(getCurrentSemester(), STATS_WINDOW_SIZE)}
 				value={semester}
 				onChange={onSemesterChange}
 			/>
 			<div className="flex items-center gap-2">
 				<Switch
 					id="only-unconfirmed"
-					checked={onlyUnconfirmed}
-					onCheckedChange={onOnlyUnconfirmedChange}
+					checked={isUnconfirmedOnly}
+					onCheckedChange={onUnconfirmedFilterChange}
 				/>
-				<Label htmlFor="only-unconfirmed">Bare gjettede og umerkede</Label>
+				<Label htmlFor="only-unconfirmed">{unconfirmedLabel}</Label>
 			</div>
-			<div className="ml-auto flex items-center gap-2">
-				<Select value={value ?? ""} onValueChange={(next) => onValueChange(next as T)}>
-					<SelectTrigger className={selectClassName} aria-label={selectLabel}>
-						<SelectValue placeholder={placeholder} />
-					</SelectTrigger>
-					<SelectContent>
-						{options.map((option) => (
-							<SelectItem key={option.value} value={option.value}>
-								{option.label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+			<div className="ml-auto flex flex-wrap items-center gap-2">
+				<OptionSelect
+					value={value}
+					onChange={onValueChange}
+					options={options.map((option) => option.value)}
+					optionLabel={(value) => options.find((option) => option.value === value)?.label}
+					placeholder={placeholder}
+					aria-label={selectLabel}
+					className={selectClassName}
+				/>
 				<Button disabled={!value || selectedCount === 0} onClick={onAssign}>
 					{assignLabel} ({selectedCount})
 				</Button>
@@ -96,7 +98,7 @@ export function BulkTaggingToolbar<T extends string>({
 	);
 }
 
-export function SelectAllHead({
+function SelectAllHead({
 	checked,
 	onCheckedChange,
 }: Readonly<{ checked: boolean; onCheckedChange: (checked: boolean) => void }>) {
@@ -108,6 +110,51 @@ export function SelectAllHead({
 				onCheckedChange={(next) => onCheckedChange(next === true)}
 			/>
 		</TableHead>
+	);
+}
+
+export function TaggingTable<
+	T extends Readonly<{ _id: Id<"events">; title: string; eventStart: number }>,
+>({
+	events,
+	selection,
+	heads,
+	renderTitle = (event) => event.title,
+	renderCells,
+}: Readonly<{
+	events: readonly T[];
+	selection: ReturnType<typeof useBulkSelection<Id<"events">>>;
+	heads: ReactNode;
+	renderTitle?: (event: T) => ReactNode;
+	renderCells: (event: T) => ReactNode;
+}>) {
+	return (
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<SelectAllHead checked={selection.isAllSelected} onCheckedChange={selection.selectAll} />
+					<TableHead className={LIST_HEAD}>Arrangement</TableHead>
+					<TableHead className={LIST_HEAD}>Dato</TableHead>
+					{heads}
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{events.map((event) => (
+					<TableRow key={event._id}>
+						<SelectRowCell
+							title={event.title}
+							checked={selection.selected.has(event._id)}
+							onCheckedChange={(checked) => selection.toggle(event._id, checked)}
+						/>
+						<TableCell className={`${LIST_CELL} font-medium`}>{renderTitle(event)}</TableCell>
+						<TableCell className={`${LIST_CELL} tabular-nums`}>
+							{formatOsloDate(event.eventStart, DATE_PATTERNS.numericDate)}
+						</TableCell>
+						{renderCells(event)}
+					</TableRow>
+				))}
+			</TableBody>
+		</Table>
 	);
 }
 
@@ -129,7 +176,7 @@ export function TaggedValueCell({
 	);
 }
 
-export function SelectRowCell({
+function SelectRowCell({
 	title,
 	checked,
 	onCheckedChange,

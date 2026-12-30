@@ -1,33 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-	asUser,
-	grantRole,
+	setupAdminAndEditor as fixture,
+	getRefusalMessage,
 	insertEvent,
-	insertUser,
-	refusalMessageFrom,
-	setup,
 } from "../../test/fixtures";
+import { eventProduct } from "../../test/products";
 import { api } from "../_generated/api";
-
-async function fixture() {
-	const { t, companyId } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
-	const editor = await insertUser(t, "editor@example.test");
-	await grantRole(t, editor._id, "editor");
-	return { t, companyId, admin: asUser(t, admin), editor: asUser(t, editor) };
-}
-
-const priced = {
-	name: "Ordinær bedriftspresentasjon",
-	shortDescription: "",
-	longDescription: "",
-	category: "event" as const,
-	unitPriceOre: 3_000_000,
-	vatRate: 25,
-	sortOrder: 0,
-	active: true,
-};
 
 const jobListingProduct = {
 	name: "Stillingsannonse",
@@ -46,18 +24,18 @@ const jobListingProduct = {
 describe("products stats sales", () => {
 	it("refuses callers below admin", async () => {
 		const { editor } = await fixture();
-		await expect(refusalMessageFrom(editor.query(api.products.stats.sales, {}))).resolves.toContain(
+		await expect(getRefusalMessage(editor.query(api.products.stats.sales, {}))).resolves.toContain(
 			"Unauthorized",
 		);
 	});
 
 	it("includes event sales with the snapshotted price", async () => {
 		const { t, companyId, admin } = await fixture();
-		const productId = await t.run((ctx) => ctx.db.insert("products", priced));
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		const eventStart = new Date("2026-10-01T10:00:00Z").getTime();
 		await insertEvent(t, companyId, {
 			eventStart,
-			product: { productId, name: priced.name, unitPriceOre: priced.unitPriceOre },
+			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 		});
 
 		const sales = await admin.query(api.products.stats.sales, {});
@@ -66,13 +44,13 @@ describe("products stats sales", () => {
 				semester: "høst",
 				year: 2026,
 				productId,
-				productName: priced.name,
+				productName: eventProduct.name,
 				category: "event",
 				companyId,
 				companyName: "Testbedrift",
 				excluded: false,
 				quantity: 1,
-				revenueOre: priced.unitPriceOre,
+				revenueOre: eventProduct.unitPriceOre,
 				guessed: false,
 				soldAt: eventStart,
 			},
@@ -81,9 +59,9 @@ describe("products stats sales", () => {
 
 	it("marks an event sale with a guessed product", async () => {
 		const { t, companyId, admin } = await fixture();
-		const productId = await t.run((ctx) => ctx.db.insert("products", priced));
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		await insertEvent(t, companyId, {
-			product: { productId, name: priced.name, unitPriceOre: priced.unitPriceOre },
+			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 			productGuessed: true,
 		});
 
@@ -93,9 +71,9 @@ describe("products stats sales", () => {
 
 	it("preserves event provenance when the sold product is gone", async () => {
 		const { t, companyId, admin } = await fixture();
-		const productId = await t.run((ctx) => ctx.db.insert("products", priced));
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		await insertEvent(t, companyId, {
-			product: { productId, name: priced.name, unitPriceOre: priced.unitPriceOre },
+			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 		});
 		await t.run((ctx) => ctx.db.delete(productId));
 
@@ -103,13 +81,13 @@ describe("products stats sales", () => {
 		expect(sales).toEqual([expect.objectContaining({ category: "event" })]);
 	});
 
-	it("reports zero revenue for an unpriced event snapshot", async () => {
+	it("reports zero revenue for an uneventProduct event snapshot", async () => {
 		const { t, companyId, admin } = await fixture();
 		const productId = await t.run((ctx) =>
-			ctx.db.insert("products", { ...priced, unitPriceOre: undefined }),
+			ctx.db.insert("products", { ...eventProduct, unitPriceOre: undefined }),
 		);
 		await insertEvent(t, companyId, {
-			product: { productId, name: priced.name },
+			product: { productId, name: eventProduct.name },
 		});
 
 		const sales = await admin.query(api.products.stats.sales, {});
@@ -125,9 +103,9 @@ describe("products stats sales", () => {
 
 	it("counts a presentation by the main sponsor as zero revenue", async () => {
 		const { t, companyId, admin } = await fixture();
-		const productId = await t.run((ctx) => ctx.db.insert("products", priced));
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		await insertEvent(t, companyId, {
-			product: { productId, name: priced.name, unitPriceOre: priced.unitPriceOre },
+			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 		});
 		await t.run((ctx) => ctx.db.patch(companyId, { mainSponsor: true }));
 
@@ -135,25 +113,46 @@ describe("products stats sales", () => {
 		expect(sales).toEqual([expect.objectContaining({ revenueOre: 0 })]);
 	});
 
+	it("counts a former sponsor's events outside the sponsor period", async () => {
+		const { t, companyId, admin } = await fixture();
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
+		for (const eventStart of [1_000, 2_000, 3_000]) {
+			await insertEvent(t, companyId, {
+				eventStart,
+				product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
+			});
+		}
+		await t.run((ctx) =>
+			ctx.db.patch(companyId, { sponsorPeriods: [{ from: 2_000, until: 3_000 }] }),
+		);
+
+		const sales = await admin.query(api.products.stats.sales, {});
+		expect(sales.map(({ soldAt, revenueOre }) => [soldAt, revenueOre])).toEqual([
+			[3_000, eventProduct.unitPriceOre],
+			[2_000, 0],
+			[1_000, eventProduct.unitPriceOre],
+		]);
+	});
+
 	it("marks sales from a company excluded from revenue", async () => {
 		const { t, companyId, admin } = await fixture();
-		const productId = await t.run((ctx) => ctx.db.insert("products", priced));
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		await insertEvent(t, companyId, {
-			product: { productId, name: priced.name, unitPriceOre: priced.unitPriceOre },
+			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 		});
 		await t.run((ctx) => ctx.db.patch(companyId, { excludedFromRevenue: true }));
 
 		const sales = await admin.query(api.products.stats.sales, {});
 		expect(sales).toEqual([
-			expect.objectContaining({ excluded: true, revenueOre: priced.unitPriceOre }),
+			expect.objectContaining({ excluded: true, revenueOre: eventProduct.unitPriceOre }),
 		]);
 	});
 
 	it("labels an event with an unknown company", async () => {
 		const { t, companyId, admin } = await fixture();
-		const productId = await t.run((ctx) => ctx.db.insert("products", priced));
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 		await insertEvent(t, companyId, {
-			product: { productId, name: priced.name, unitPriceOre: priced.unitPriceOre },
+			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
 		});
 		await t.run((ctx) => ctx.db.delete(companyId));
 
@@ -172,6 +171,7 @@ describe("products stats sales", () => {
 				teaser: "",
 				description: "",
 				applicationUrl: "",
+				contactIds: [],
 				published: true,
 				company: companyId,
 				deadline,
@@ -186,6 +186,7 @@ describe("products stats sales", () => {
 				teaser: "",
 				description: "",
 				applicationUrl: "",
+				contactIds: [],
 				published: true,
 				company: companyId,
 				deadline: deadline + 1000,
@@ -218,6 +219,7 @@ describe("products stats sales", () => {
 				teaser: "",
 				description: "",
 				applicationUrl: "",
+				contactIds: [],
 				published: true,
 				company: companyId,
 				deadline: Date.now(),
@@ -239,6 +241,7 @@ describe("products stats sales", () => {
 				teaser: "",
 				description: "",
 				applicationUrl: "",
+				contactIds: [],
 				published: true,
 				company: companyId,
 				deadline: Date.now(),

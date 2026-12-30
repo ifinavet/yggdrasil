@@ -35,7 +35,7 @@ function SegmentedControlItem({
 		<ToggleGroupPrimitive.Item
 			data-slot='segmented-control-item'
 			className={cn(
-				"cursor-pointer whitespace-nowrap rounded-sm px-3 py-1.5 font-medium text-muted-foreground text-xs outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs",
+				"max-sm:min-h-11 cursor-pointer whitespace-nowrap rounded-sm px-3 py-1.5 font-medium text-muted-foreground text-xs outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs",
 				className,
 			)}
 			{...props}

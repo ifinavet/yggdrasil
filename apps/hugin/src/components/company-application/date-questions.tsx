@@ -1,17 +1,16 @@
 import { Note } from "@workspace/ui/components/note";
 import { DateCalendar } from "@/components/date-calendar";
-import { fieldErrorText, questionIds } from "@/components/input-cards/question-block";
+import { buildQuestionIds, formatFieldError } from "@/components/input-cards/question-block";
 import { TEXT_LIMITS } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import {
 	ApplicationQuestion,
-	answerAria,
+	buildAnswerAria,
 	FormSection,
 	LongTextAnswer,
 } from "./application-question";
 import type { ApplicationFormApi } from "./use-application-form";
 
-/** «Datoer»: the open dates that suit the company, and any wishes about them. */
 export function DateQuestions({
 	form,
 	dates,
@@ -22,7 +21,7 @@ export function DateQuestions({
 
 			<form.Field name="availableDates">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion name="availableDates" label={COPY.dates.label} error={error}>
 							{dates.length === 0 ? (
@@ -33,8 +32,8 @@ export function DateQuestions({
 									value={field.state.value}
 									onChange={field.handleChange}
 									invalid={Boolean(error)}
-									labelledBy={questionIds("availableDates").promptId}
-									describedBy={answerAria("availableDates", error)["aria-describedby"]}
+									labelledBy={buildQuestionIds("availableDates").promptId}
+									describedBy={buildAnswerAria("availableDates", error)["aria-describedby"]}
 								/>
 							)}
 						</ApplicationQuestion>
@@ -44,12 +43,12 @@ export function DateQuestions({
 
 			<form.Field name="datePreferences">
 				{(field) => {
-					const error = fieldErrorText(field);
+					const error = formatFieldError(field);
 					return (
 						<ApplicationQuestion
 							name="datePreferences"
 							label={COPY.datePreferences.label}
-							labelFor="datePreferences"
+							labelTargetId="datePreferences"
 							error={error}
 						>
 							<LongTextAnswer
@@ -60,7 +59,7 @@ export function DateQuestions({
 								maxLength={TEXT_LIMITS.datePreferences}
 								rows={2}
 								className="min-h-[72px]"
-								{...answerAria("datePreferences", error)}
+								{...buildAnswerAria("datePreferences", error)}
 							/>
 						</ApplicationQuestion>
 					);

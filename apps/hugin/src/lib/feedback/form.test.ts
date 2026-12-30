@@ -1,11 +1,11 @@
 import { FieldApi, FormApi } from "@tanstack/react-form";
 import {
-	emptyFeedbackAnswers,
+	buildEmptyFeedbackAnswers,
+	buildFeedbackAnswersSchema,
 	type FeedbackField,
-	feedbackAnswersSchema,
 } from "@workspace/shared/feedback";
 import { describe, expect, it, vi } from "vitest";
-import { feedbackProgress, readFeedbackToken, tokenFeedbackValidator } from "./form";
+import { buildFeedbackValidator, countFeedbackProgress, readFeedbackToken } from "./form";
 
 const fields: FeedbackField[] = [
 	{ key: "rating", type: "rating", label: "Rating", required: true },
@@ -31,15 +31,15 @@ describe("token feedback form", () => {
 	it("reads only a valid token and does not turn rating query parameters into an answer", () => {
 		const token = "a".repeat(32);
 		expect(readFeedbackToken(`#token=${token}&rating=5`)).toBe(token);
-		expect(emptyFeedbackAnswers(fields).rating).toBe("");
+		expect(buildEmptyFeedbackAnswers(fields).rating).toBe("");
 	});
 	it("counts valid required answers, excluding optional fields", () => {
-		expect(feedbackProgress(fields, emptyFeedbackAnswers(fields))).toEqual({
+		expect(countFeedbackProgress(fields, buildEmptyFeedbackAnswers(fields))).toEqual({
 			total: 4,
 			answered: 0,
 		});
 		expect(
-			feedbackProgress(fields, {
+			countFeedbackProgress(fields, {
 				rating: 5,
 				text: "Bra",
 				yes: "ja",
@@ -48,9 +48,15 @@ describe("token feedback form", () => {
 			}),
 		).toEqual({ total: 4, answered: 4 });
 		expect(
-			feedbackProgress(fields, { rating: 6, text: " ", yes: "wrong", choices: [], optional: 4 }),
+			countFeedbackProgress(fields, {
+				rating: 6,
+				text: " ",
+				yes: "wrong",
+				choices: [],
+				optional: 4,
+			}),
 		).toEqual({ total: 4, answered: 0 });
-		expect(feedbackProgress([], {})).toEqual({ total: 0, answered: 0 });
+		expect(countFeedbackProgress([], {})).toEqual({ total: 0, answered: 0 });
 	});
 	it("blocks missing answers, renders field errors, and allows correction and retry without losing values", async () => {
 		const submit = vi
@@ -59,8 +65,8 @@ describe("token feedback form", () => {
 			.mockResolvedValueOnce({ status: "submitted" });
 		const failures = vi.fn();
 		const form = new FormApi({
-			defaultValues: emptyFeedbackAnswers(fields),
-			validators: { onSubmit: tokenFeedbackValidator(fields) },
+			defaultValues: buildEmptyFeedbackAnswers(fields),
+			validators: { onSubmit: buildFeedbackValidator(fields) },
 			onSubmit: async ({ value }) => {
 				try {
 					await submit(value);
@@ -93,14 +99,14 @@ describe("token feedback form", () => {
 	});
 	it("validates optional answers when present and restricts other options to configured questions", () => {
 		const answers = { rating: 5, text: "Bra", yes: "ja", choices: ["Other"], optional: "" };
-		expect(feedbackAnswersSchema(fields).safeParse(answers).success).toBe(true);
-		expect(feedbackAnswersSchema(fields).safeParse({ ...answers, optional: 6 }).success).toBe(
+		expect(buildFeedbackAnswersSchema(fields).safeParse(answers).success).toBe(true);
+		expect(buildFeedbackAnswersSchema(fields).safeParse({ ...answers, optional: 6 }).success).toBe(
 			false,
 		);
 		expect(
-			feedbackAnswersSchema(fields.map((field) => ({ ...field, allowOther: false }))).safeParse(
-				answers,
-			).success,
+			buildFeedbackAnswersSchema(
+				fields.map((field) => ({ ...field, allowOther: false })),
+			).safeParse(answers).success,
 		).toBe(false);
 	});
 });
