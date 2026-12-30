@@ -605,6 +605,19 @@ describe("panel size", () => {
 		expect(readStoredSize()).toBeNull();
 	});
 
+	it("release before render", async () => {
+		await render();
+		const handle = findHandle("corner");
+		await dispatchPointer("pointerdown", 500, 300, handle);
+		await act(async () => {
+			for (const type of ["pointermove", "pointerup"]) {
+				handle.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 468, clientY: 268 }));
+			}
+		});
+		expect(findPanelSize()).toEqual([27, 38.25]);
+		expect(readStoredSize()).toEqual({ width: 27, height: 38.25 });
+	});
+
 	it("conversation renders during drag", async () => {
 		await render();
 		const handle = findHandle("corner");

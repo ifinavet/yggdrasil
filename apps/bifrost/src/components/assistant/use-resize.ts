@@ -21,6 +21,17 @@ export function useResize(
 		setDraft(undefined);
 	}
 
+	function measureDraggedSize(edge: Edge, { clientX, clientY }: PointerEvent) {
+		if (!start.current) return;
+		const { x, y, area } = start.current;
+		const rootFontSize = getRootFontSize();
+		const change = {
+			width: edge === "height" ? 0 : ((clientX - x) * directionX) / rootFontSize,
+			height: edge === "width" ? 0 : ((clientY - y) * directionY) / rootFontSize,
+		};
+		return resizeSize(savedSize, change, area);
+	}
+
 	const buildHandlers = (edge: Edge) => ({
 		onPointerDown(event: PointerEvent<HTMLElement>) {
 			if (event.button !== 0 || !panel.current) return;
@@ -29,18 +40,13 @@ export function useResize(
 			start.current = { x: event.clientX, y: event.clientY, area: measureArea(panel.current) };
 		},
 		onPointerMove(event: PointerEvent<HTMLElement>) {
-			if (!start.current) return;
-			const { x, y, area } = start.current;
-			const rootFontSize = getRootFontSize();
-			const change = {
-				width: edge === "height" ? 0 : ((event.clientX - x) * directionX) / rootFontSize,
-				height: edge === "width" ? 0 : ((event.clientY - y) * directionY) / rootFontSize,
-			};
-			setDraft(resizeSize(savedSize, change, area));
+			const size = measureDraggedSize(edge, event);
+			if (size) setDraft(size);
 		},
-		onPointerUp() {
-			if (draft && (draft.width !== savedSize.width || draft.height !== savedSize.height))
-				onResize(draft);
+		onPointerUp(event: PointerEvent<HTMLElement>) {
+			const size = measureDraggedSize(edge, event);
+			if (size && (size.width !== savedSize.width || size.height !== savedSize.height))
+				onResize(size);
 			endResize();
 		},
 		onPointerCancel: endResize,
