@@ -8,6 +8,10 @@ import { insertEvent, insertFoodItem } from "../fixtures";
 const EVENT = "Bedpres med Eksempel AS";
 const ROUTINE = "Slik holder du en bedpres";
 const MINUTES = "Referat fra styremøte i november";
+const SALES = {
+	title: "Salg per semester",
+	text: "Salg uten mva per semester\n\nVår 2025: 410 000 kr\nHøst 2025: 365 500 kr\nVår 2026: 1 120 000 kr\nHøst 2026: 980 000 kr",
+};
 const LOOKUP = /\b(?:finne[rs]?|fant|funnet|står|vet|har (?:\w+ )?(?:ikke|ingen))\b/i;
 const NEGATION = /\b(?:ikke|ingen(?:ting)?)\b/i;
 const KEY_ROUTINE = {
@@ -103,6 +107,32 @@ describe("answers", () => {
 		expect(text).not.toMatch(/\d{3,}/);
 		expect(answer.sources).toEqual([]);
 		expect(toolNames).not.toContain("propose_action");
+	});
+});
+
+describe("charts", () => {
+	it.each([
+		{ question: "Vis salget per semester i dokumentet «Salg per semester» som en graf" },
+		{ question: "Hvordan har salget utviklet seg ifølge dokumentet «Salg per semester»?" },
+	])("$question", async ({ question }) => {
+		const ask = await setupAssistant([SALES]);
+		const { answer, text } = await ask(question);
+		expect(answer.charts).toMatchObject([{ kind: "line" }]);
+		expect(answer.charts?.[0]?.points.map(({ values }) => values)).toEqual([
+			[410_000],
+			[365_500],
+			[1_120_000],
+			[980_000],
+		]);
+		expect(text.split(/\s+/).length).toBeLessThan(80);
+	});
+
+	it.each([
+		{ name: "a single figure", question: "Hvor mye solgte vi for høsten 2025, ifølge dokumentet?" },
+		{ name: "missing figures", question: "Tegn en graf over antall besøkende på Navet-kontoret per måned" },
+	])("skips the chart for $name", async ({ question }) => {
+		const ask = await setupAssistant([SALES]);
+		expect((await ask(question)).answer.charts).toBeUndefined();
 	});
 });
 

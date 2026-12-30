@@ -439,6 +439,49 @@ describe("Slack proposal cards", () => {
 	});
 });
 
+describe("Slack charts", () => {
+	const chart = {
+		kind: "bar",
+		title: "Plasser",
+		series: ["Plasser"],
+		points: [
+			{ label: "Kurs", values: [40] },
+			{ label: "Bedpres", values: [60] },
+		],
+	};
+	const setupChart = () =>
+		setupSlack([{ name: "show_chart", args: chart }], "Bedpres har flest plasser.");
+	const question = { text: "<@UBOT> tegn kurs 40 og bedpres 60" };
+
+	it("follows the answer in the thread", async () => {
+		const slack = await setupChart();
+		await slack.ask(question);
+		const [answer, drawing, ...others] = slack.getMessages();
+		expect(others).toEqual([]);
+		expect(answer?.text).toBe("Bedpres har flest plasser.");
+		expect(drawing).toMatchObject({
+			thread_ts: "100.000001",
+			text: "Plasser\nKurs: 40\nBedpres: 60",
+			blocks: [{ type: "data_visualization", title: "Plasser" }],
+		});
+	});
+
+	it("lists the figures when Slack refuses the chart", async () => {
+		const slack = await setupChart();
+		const send = fetch;
+		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) =>
+			String(init?.body).includes("data_visualization")
+				? Response.json({ ok: false, error: "invalid_blocks" })
+				: await send(input, init),
+		);
+		await slack.ask(question);
+		expect(slack.getMessages().map(({ text }) => text)).toEqual(
+			expect.arrayContaining(["Bedpres har flest plasser.", "Plasser\nKurs: 40\nBedpres: 60"]),
+		);
+		expect(slack.getMessages()).toHaveLength(2);
+	});
+});
+
 describe("Slack thread retention", () => {
 	it("erases threads with their conversation and unanswered threads after a day", async () => {
 		const slack = await setupSlack("Svar.", 503);

@@ -1,5 +1,5 @@
 import { defineTable } from "convex/server";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { buildLiteralUnion } from "../lib/validators";
 import { AREA_KEYS } from "./scope";
 
@@ -26,11 +26,22 @@ export const toolCall = v.object({
 	outcome: v.optional(buildLiteralUnion(["empty", "failed"])),
 });
 
+export const chart = v.object({
+	kind: buildLiteralUnion(["bar", "line"]),
+	title: v.string(),
+	unit: v.optional(v.string()),
+	series: v.array(v.string()),
+	points: v.array(v.object({ label: v.string(), values: v.array(v.union(v.number(), v.null())) })),
+});
+
+export type Chart = Infer<typeof chart>;
+
 export const answerFields = {
 	text: v.string(),
 	sources: v.array(v.object(sourceFields)),
 	proposals: v.optional(v.array(v.id("assistantProposals"))),
 	toolCalls: v.optional(v.array(toolCall)),
+	charts: v.optional(v.array(chart)),
 };
 
 export const card = v.object({

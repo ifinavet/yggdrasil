@@ -47,6 +47,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	search_code: { icon: Code, verb: SEARCH, object: "i koden" },
 	search_documents: { icon: Search, verb: SEARCH, object: "i dokumentene" },
 	search_web: { icon: Globe, verb: SEARCH, object: "på nettet" },
+	show_chart: { icon: ChartNoAxesColumn, verb: SUGGEST, object: "et diagram" },
 };
 
 const getTool = (name: string) => TOOLS[name] ?? UNKNOWN_TOOL;

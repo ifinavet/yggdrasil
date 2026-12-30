@@ -1,0 +1,121 @@
+import type { ModelMessage } from "ai";
+import { z } from "zod";
+import { defineTool } from "./defineTool";
+import type { Chart } from "./schema";
+
+const MAX_CHARTS = 2;
+const MAX_TITLE_LENGTH = 50;
+const MAX_LABEL_LENGTH = 20;
+const MAX_UNIT_LENGTH = 12;
+const MAX_SERIES = 3;
+const MIN_POINTS = 2;
+const MAX_POINTS = 20;
+const GROUPED_FIGURE = /(?<!\d)(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+)(?!\d)(?:[.,](\d+))?/g;
+const PLAIN_FIGURE = /(\d+)(?:[.,](\d+))?/g;
+
+export const CHART_RULES = `Slik lager du diagrammer:
+- Ber brukeren om en graf eller et diagram, eller handler svaret om utvikling over minst tre perioder eller sammenligner minst fire ting med tall, henter du tallene først og viser dem med show_chart. Ett enkelt tall, eller to som sammenlignes, skriver du bare.
+- Diagrammet vises under svaret med alle tallene. Svaret er da én eller to setninger om det viktigste brukeren skal se, med kildenummer. List aldri opp tallene fra diagrammet i teksten, og skriv ikke om selve diagrammet.
+- Bruk tallene akkurat slik du fikk dem. Er perioden ikke ferdig, skriver du «hittil» i navnet, for eksempel «Høst 2026 hittil».`;
+
+const isUnique = (names: readonly string[]) => new Set(names).size === names.length;
+const label = z.string().trim().min(1).max(MAX_LABEL_LENGTH);
+
+export const chartInput = z
+	.object({
+		kind: z
+			.enum(["bar", "line"])
+			.describe(
+				"line når punktene er perioder, for eksempel semestre, også når brukeren bare ber om en graf. bar når punktene er bedrifter, produkter eller andre ting, eller når brukeren ber om stolper.",
+			),
+		title: z
+			.string()
+			.trim()
+			.min(1)
+			.max(MAX_TITLE_LENGTH)
+			.describe("Hva tallene viser, for eksempel «Salg uten mva per semester»."),
+		unit: z
+			.string()
+			.trim()
+			.max(MAX_UNIT_LENGTH)
+			.optional()
+			.describe("Enheten alle tallene har, for eksempel kr eller %. Utelat den for antall."),
+		series: z
+			.array(label)
+			.min(1)
+			.max(MAX_SERIES)
+			.describe("Navn på hver tallrekke. Alle må ha samme enhet."),
+		points: z
+			.array(
+				z.object({
+					label: label.describe("Perioden eller tingen, forkortet til høyst 20 tegn."),
+					values: z
+						.array(z.number().nullable())
+						.describe("Ett tall per tallrekke, i samme rekkefølge. null når tallet mangler."),
+				}),
+			)
+			.min(MIN_POINTS)
+			.max(MAX_POINTS)
+			.describe("Perioder i rekkefølge fra eldst til nyest, ellers fra størst til minst."),
+	})
+	.refine(({ series }) => isUnique(series), "Tallrekkene må ha ulike navn.")
+	.refine(
+		({ points }) => isUnique(points.map((point) => point.label)),
+		"Punktene må ha ulike navn.",
+	)
+	.refine(
+		({ series, points }) => points.every(({ values }) => values.length === series.length),
+		"Hvert punkt må ha ett tall per tallrekke.",
+	)
+	.refine(
+		({ series, points }) =>
+			series.every((_name, index) =>
+				points.some(({ values }) => typeof values[index] === "number"),
+			),
+		"Hver tallrekke må ha minst ett tall.",
+	);
+
+function readText({ content }: ModelMessage) {
+	if (typeof content === "string") return content;
+	return content
+		.map((part) => {
+			if (part.type === "text") return part.text;
+			return part.type === "tool-result" && part.output.type === "text" ? part.output.value : "";
+		})
+		.join("\n");
+}
+
+function collectFigures(messages: readonly ModelMessage[]) {
+	const text = messages.map(readText).join("\n");
+	return new Set(
+		[GROUPED_FIGURE, PLAIN_FIGURE].flatMap((pattern) =>
+			[...text.matchAll(pattern)].map(([, whole = "", decimals = "0"]) =>
+				Number(`${whole.replaceAll(/\D/g, "")}.${decimals}`),
+			),
+		),
+	);
+}
+
+export function createChartTools(charts: Chart[]) {
+	return {
+		show_chart: defineTool(
+			"Vis tall du allerede har hentet, i et diagram under svaret.",
+			chartInput,
+			async (chart, { messages }) => {
+				if (charts.length >= MAX_CHARTS)
+					return { text: "Du kan ikke vise flere diagrammer i dette svaret.", outcome: "failed" };
+				const figures = collectFigures(messages);
+				const unknownPoints = chart.points.filter(({ values }) =>
+					values.some((value) => value !== null && !figures.has(Math.abs(value))),
+				);
+				if (unknownPoints.length > 0)
+					return {
+						text: `Diagrammet ble ikke laget. Tallene for ${unknownPoints.map((point) => point.label).join(", ")} står ikke i det du har hentet. Hent tallene først, og bruk dem uten å runde av eller regne om. Finnes de ikke, svarer du uten diagram.`,
+						outcome: "failed",
+					};
+				charts.push(chart);
+				return { text: "Diagrammet vises under svaret." };
+			},
+		),
+	};
+}

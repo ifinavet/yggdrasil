@@ -22,6 +22,7 @@ describe("formatToolCall", () => {
 		["search_code", "waitlist", "finished", "Søkte i koden: waitlist"],
 		["read_code", "apps/hugin/page.tsx", "finished", "Leste apps/hugin/page.tsx"],
 		["propose_action", "Fjelltopp", "failed", "Klarte ikke å lage et forslag: Fjelltopp"],
+		["show_chart", "Salg", "finished", "Laget et diagram: Salg"],
 		["new_tool", undefined, "finished", "Hentet informasjon"],
 	] as const)("%s %s %s", (name, detail, state, text) => {
 		expect(formatToolCall({ name, detail }, state)).toBe(text);

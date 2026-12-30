@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAnswerMessages, buildProposalMessage } from "./messages";
+import { buildAnswerMessages, buildChartMessage, buildProposalMessage } from "./messages";
 
 const sources = [{ title: "A & <B>", url: "https://example.com/?a=1&b=x|y", detail: "" }];
 
@@ -75,5 +75,64 @@ describe("buildProposalMessage", () => {
 			.map(({ text }) => text.text);
 		for (const text of texts) expect(text.length).toBeLessThanOrEqual(3000);
 		expect(texts.join(" ").split(/\s/)).toEqual(["*&lt;Tittel&gt;*", "*Tekst:*", ...words]);
+	});
+});
+
+describe("buildChartMessage", () => {
+	const chart = {
+		kind: "bar" as const,
+		title: "Salg & plasser",
+		unit: "kr",
+		series: ["Vår", "Høst"],
+		points: [
+			{ label: "Bedpres", values: [30_000, 45_000.5] },
+			{ label: "Annonse", values: [0, -10] },
+			{ label: "<Kurs>", values: [null, 5] },
+		],
+	};
+
+	it("draws the points that have every figure", () => {
+		const { text, blocks } = buildChartMessage(chart);
+		expect(blocks).toEqual([
+			{
+				type: "data_visualization",
+				title: "Salg & plasser",
+				chart: {
+					type: "bar",
+					series: [
+						{
+							name: "Vår",
+							data: [
+								{ label: "Bedpres", value: 30_000 },
+								{ label: "Annonse", value: 0 },
+							],
+						},
+						{
+							name: "Høst",
+							data: [
+								{ label: "Bedpres", value: 45_000.5 },
+								{ label: "Annonse", value: -10 },
+							],
+						},
+					],
+					axis_config: { categories: ["Bedpres", "Annonse"], y_label: "kr" },
+				},
+			},
+			{
+				type: "context",
+				elements: [{ type: "mrkdwn", text: "Mangler tall for &lt;Kurs&gt;" }],
+			},
+		]);
+		expect(text.replaceAll(/\s/g, " ")).toBe(
+			"Salg &amp; plasser Bedpres: Vår 30 000 kr, Høst 45 000,5 kr Annonse: Vår 0 kr, Høst −10 kr &lt;Kurs&gt;: Vår mangler tall, Høst 5 kr",
+		);
+	});
+
+	it("lists the figures when no point has all of them", () => {
+		const points = [
+			{ label: "A", values: [1, null] },
+			{ label: "B", values: [null, 2] },
+		];
+		expect(buildChartMessage({ ...chart, points }).blocks).toBeUndefined();
 	});
 });
