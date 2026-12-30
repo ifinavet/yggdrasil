@@ -810,7 +810,7 @@ describe("reporting an answer", () => {
 			moveFocus();
 			data.reports = [buildReport({ isReported: name === "submit" })];
 			root.render(
-				<AssistantProvider>
+				<AssistantProvider isAdmin={false}>
 					<AssistantLauncher />
 				</AssistantProvider>,
 			);
