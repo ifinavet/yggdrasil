@@ -179,18 +179,18 @@ export const undo = mutation({
 	handler: async (ctx, args) => {
 		const proposal = await requireUserProposal(ctx, args.proposalId);
 		const { straffepilsId, deletion, meetingUndo } = proposal;
-		if (!straffepilsId && !deletion && !meetingUndo) return null;
 		if (straffepilsId && (await ctx.db.get(straffepilsId))) await ctx.db.delete(straffepilsId);
 		if (deletion)
 			await ctx.runMutation(api.deletions.mutations.undo, { deletionId: deletion.deletionId });
 		if (meetingUndo)
 			await ctx.runMutation(api.boardMeetings.meetings.undo, { meetingId: meetingUndo.meetingId });
-		await ctx.db.patch(proposal._id, {
-			status: "open",
-			straffepilsId: undefined,
-			deletion: undefined,
-			meetingUndo: undefined,
-		});
+		if (straffepilsId || deletion || meetingUndo)
+			await ctx.db.patch(proposal._id, {
+				status: "open",
+				straffepilsId: undefined,
+				deletion: undefined,
+				meetingUndo: undefined,
+			});
 		return null;
 	},
 });
@@ -206,9 +206,8 @@ export const closeProposals = internalMutation({
 				await ctx.db.patch(_id, { status: "superseded", isOutdated: undefined });
 		const lines = userProposals.map((proposal) => {
 			const { title, changes } = proposal.card;
-			const summary = isPrivateAction(proposal)
-				? ""
-				: ` (${changes.map(({ label, to }) => `${label}: ${to.slice(0, 200)}`).join(", ")})`;
+			const values = changes.map(({ label, to }) => `${label}: ${to.slice(0, 200)}`).join(", ");
+			const summary = isPrivateAction(proposal) ? "" : ` (${values})`;
 			return `- ${title}${summary}: ${OUTCOMES[proposal.status === "open" ? "superseded" : proposal.status]}`;
 		});
 		return lines.length > 0 ? ["Forslagene i samtalen så langt:", ...lines].join("\n") : "";

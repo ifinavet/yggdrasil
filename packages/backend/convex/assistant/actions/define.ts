@@ -114,7 +114,7 @@ export function requireNameMatch<Item>(
 const splitName = (name: string) =>
 	name
 		.split(/[\s-]+/)
-		.map(buildNameKey)
+		.map((part) => buildNameKey(part))
 		.filter(Boolean);
 
 function hasNameParts(name: string, parts: readonly string[]) {
