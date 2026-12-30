@@ -85,7 +85,6 @@ export const save = internalMutation({
 	handler: async (ctx, { id, dueAt, words }) => {
 		const text = await ctx.db.get(id);
 		if (text?.wordsDueAt === dueAt) await ctx.db.patch(id, { words, wordsDueAt: undefined });
-		return null;
 	},
 });
 
@@ -93,9 +92,9 @@ export const fill = internalAction({
 	args: { includeOld: v.optional(v.boolean()) },
 	returns: v.null(),
 	handler: async (ctx, { includeOld = false }) => {
-		if (!process.env.OPENROUTER_API_KEY) return null;
+		if (!process.env.OPENROUTER_API_KEY) return;
 		const texts = await ctx.runMutation(internal.assistant.searchWords.claim, { includeOld });
-		if (texts.length === 0) return null;
+		if (texts.length === 0) return;
 		await Promise.all(
 			texts.map(async ({ id, content, dueAt }) => {
 				try {
@@ -107,6 +106,5 @@ export const fill = internalAction({
 			}),
 		);
 		await ctx.scheduler.runAfter(0, internal.assistant.searchWords.fill, { includeOld });
-		return null;
 	},
 });

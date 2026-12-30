@@ -82,9 +82,12 @@ export async function startLocalBackend() {
 	const server = spawn(
 		binary,
 		[
-			...["--interface", HOST, "--port", String(port), "--site-proxy-port", String(sitePort)],
+			`--interface=${HOST}`,
+			`--port=${port}`,
+			`--site-proxy-port=${sitePort}`,
 			...identity,
-			...["--local-storage", storage, "--disable-beacon"],
+			`--local-storage=${storage}`,
+			"--disable-beacon",
 			join(directory, "data.sqlite3"),
 		],
 		{ stdio: "ignore", env: { ...cleanEnvironment, ...SLOW_MACHINE_LIMITS } },

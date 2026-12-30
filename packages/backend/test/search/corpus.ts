@@ -1,19 +1,5 @@
 import { AREAS } from "../../convex/assistant/scope";
-import {
-	ASSEMBLY_TOPICS,
-	BOARD_TOPICS,
-	COMPANY_NAMES,
-	COMPANY_TEMPLATES,
-	CONTRACT_FILLERS,
-	ENGLISH_TOPICS,
-	EVENT_FILLERS,
-	GROUP_NAMES,
-	GROUP_PASSAGES,
-	NYNORSK_TOPICS,
-	RESOURCE_FILLERS,
-	RULE_FILLERS,
-	type Topic,
-} from "./fillers";
+import { FILLERS, type Topic } from "./fillers";
 import { SUBJECTS } from "./subjects";
 import type { Collection, Document, Subject } from "./types";
 
@@ -55,21 +41,21 @@ const fillSlots = (text: string, random: Random, company = "") =>
 
 const LANGUAGES = {
 	bokmål: {
-		topics: BOARD_TOPICS,
+		topics: FILLERS.boardTopics,
 		decision: "Vedtak",
 		opening:
 			"Til stede: leder, nestleder, økonomiansvarlig og fire gruppeledere\nReferent: sekretær",
 		closing: "Eventuelt\nIngen saker. Møtet ble hevet klokka 18.",
 	},
 	nynorsk: {
-		topics: NYNORSK_TOPICS,
+		topics: FILLERS.nynorskTopics,
 		decision: "Vedtak",
 		opening:
 			"Til stades: leiar, nestleiar, økonomiansvarleg og tre gruppeleiarar\nReferent: sekretær",
 		closing: "Eventuelt\nIngen saker. Møtet vart heva klokka 18.",
 	},
 	english: {
-		topics: ENGLISH_TOPICS,
+		topics: FILLERS.englishTopics,
 		decision: "Decision",
 		opening: "Present: chair, vice chair, treasurer and three team leaders\nMinutes: secretary",
 		closing: "Any other business\nNone. The meeting ended at 18.",
@@ -163,7 +149,7 @@ function buildAssemblyMinutes(random: Random): Document[] {
 		};
 	});
 	return [...subjects, ...fillers].map((assembly, index) => {
-		const cases = ASSEMBLY_TOPICS.map((topic) => buildCase(topic, "Vedtak", random));
+		const cases = FILLERS.assemblyTopics.map((topic) => buildCase(topic, "Vedtak", random));
 		const items = assembly.text ? insertItem(cases, assembly.text, random) : cases;
 		return buildDocument(
 			{ ...assembly, text: items.join("\n\n") },
@@ -173,8 +159,8 @@ function buildAssemblyMinutes(random: Random): Document[] {
 }
 
 const buildCompanyNotes = (random: Random) =>
-	COMPANY_TEMPLATES.flatMap(({ folder, title, text }) =>
-		COMPANY_NAMES.map((company) => ({
+	FILLERS.companyTemplates.flatMap(({ folder, title, text }) =>
+		FILLERS.companyNames.map((company) => ({
 			id: `company-${folder}-${company}`,
 			collection: "companies" as const,
 			title: fillSlots(title, random, company),
@@ -184,14 +170,14 @@ const buildCompanyNotes = (random: Random) =>
 	);
 
 const buildGroupNotes = (random: Random) =>
-	GROUP_NAMES.flatMap((group) =>
+	FILLERS.groupNames.flatMap((group) =>
 		GROUP_SEMESTERS.map((semester, index) => ({
 			id: `group-${group}-${semester}`,
 			collection: "groups" as const,
 			title: `Notat ${group} ${semester}`,
 			folder: group,
-			text: shuffleItems(GROUP_PASSAGES, random)
-				.slice(0, index === 0 ? GROUP_PASSAGES.length : 5)
+			text: shuffleItems(FILLERS.groupPassages, random)
+				.slice(0, index === 0 ? FILLERS.groupPassages.length : 5)
 				.map((passage) => fillSlots(passage, random))
 				.join("\n\n"),
 		})),
@@ -219,10 +205,10 @@ export function buildCorpus(): Document[] {
 		),
 		...buildCompanyNotes(random),
 		...buildGroupNotes(random),
-		...buildFillers("events", EVENT_FILLERS, "Mal oppgaver"),
-		...buildFillers("rules", RULE_FILLERS, "Vedtekter"),
-		...buildFillers("contracts", CONTRACT_FILLERS, "Kontrakter"),
-		...buildFillers("resources", RESOURCE_FILLERS),
+		...buildFillers("events", FILLERS.eventFillers, "Mal oppgaver"),
+		...buildFillers("rules", FILLERS.ruleFillers, "Vedtekter"),
+		...buildFillers("contracts", FILLERS.contractFillers, "Kontrakter"),
+		...buildFillers("resources", FILLERS.resourceFillers),
 	];
 	return [
 		...minutes,

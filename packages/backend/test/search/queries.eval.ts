@@ -30,7 +30,9 @@ const completion = z.object({
 
 async function captureRequest(question: string) {
 	const model = createFakeModel("Svar");
-	vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => model.answerRequest(init));
+	vi.stubGlobal("fetch", (_url: string, init: RequestInit) =>
+		Promise.resolve(model.answerRequest(init)),
+	);
 	try {
 		const { intern } = await setupIntern();
 		await intern.action(api.assistant.chat.ask, { question, questionId: "measurement" });
