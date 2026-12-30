@@ -3,11 +3,17 @@ import { v } from "convex/values";
 import { getAll } from "convex-helpers/server/relationships";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { createAnonymizer } from "../../assistant/anonymity";
+import {
+	createAnonymizer,
+	createFullNameRemover,
+	createNameRemover,
+} from "../../assistant/anonymity";
 import { withDeleted } from "../../deletions/database";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
 import { formatFullName } from "../../users/names";
 import { findCampaignReport } from "./helpers";
+
+const CAMPAIGN_BATCH = 5;
 
 async function loadFullNames(ctx: QueryCtx, eventId: Id<"events">) {
 	const db = withDeleted(ctx);
@@ -71,23 +77,9 @@ export function anonymizeAnswers(
 	);
 }
 
-function createNameRemover(fullName: string) {
-	const removeName = createAnonymizer([fullName]);
-	const removeContacts = createAnonymizer([]);
-	return (text: string) => {
-		const cleanText = removeName(text);
-		return cleanText === removeContacts(text) ? text : cleanText;
-	};
-}
-
-async function listNamedCampaigns(ctx: MutationCtx, userId: Id<"users">) {
+async function listUserEvents(ctx: MutationCtx, userId: Id<"users">) {
 	const db = withDeleted(ctx);
-	const membership = await db
-		.query("internals")
-		.withIndex("by_userId", (q) => q.eq("userId", userId))
-		.first();
-	if (membership) return ctx.db.query("feedbackCampaigns").collect();
-	const [registrations, registrationLog, organizers] = await Promise.all([
+	const rows = await Promise.all([
 		db
 			.query("registrations")
 			.withIndex("by_userId", (q) => q.eq("userId", userId))
@@ -101,56 +93,72 @@ async function listNamedCampaigns(ctx: MutationCtx, userId: Id<"users">) {
 			.withIndex("by_userId", (q) => q.eq("userId", userId))
 			.collect(),
 	]);
-	const eventIds = new Set(
-		[registrations, registrationLog, organizers].flat().map(({ eventId }) => eventId),
-	);
-	const campaigns = await Promise.all(
-		[...eventIds].map((eventId) =>
-			ctx.db
-				.query("feedbackCampaigns")
-				.withIndex("by_eventId", (q) => q.eq("eventId", eventId))
-				.collect(),
-		),
-	);
-	return campaigns.flat();
+	return [...new Set(rows.flat().map(({ eventId }) => eventId))];
 }
 
 export async function removeNameFromFeedback(ctx: MutationCtx, user: Doc<"users">) {
-	const fullName = formatFullName(user);
-	for (const { _id: campaignId } of await listNamedCampaigns(ctx, user._id))
-		await ctx.scheduler.runAfter(0, internal.feedback.reports.names.removeName, {
-			campaignId,
-			fullName,
-		});
+	if (!(await ctx.db.query("feedbackCampaigns").first())) return;
+	await ctx.scheduler.runAfter(0, internal.feedback.reports.names.removeNameBatch, {
+		fullName: formatFullName(user),
+		eventIds: await listUserEvents(ctx, user._id),
+		cursor: null,
+	});
 }
 
-export const removeName = internalMutation({
-	args: { campaignId: v.id("feedbackCampaigns"), fullName: v.string() },
+async function removeNameFromCampaign(
+	ctx: MutationCtx,
+	campaignId: Id<"feedbackCampaigns">,
+	removeName: (text: string) => string,
+) {
+	const report = await findCampaignReport(ctx, campaignId);
+	const [answers, responses] = await Promise.all([
+		report
+			? ctx.db
+					.query("feedbackReportAnswers")
+					.withIndex("by_reportId", (q) => q.eq("reportId", report._id))
+					.collect()
+			: [],
+		ctx.db
+			.query("formResponses")
+			.withIndex("by_campaignId", (q) => q.eq("campaignId", campaignId))
+			.collect(),
+	]);
+	for (const { _id, text } of answers) {
+		const cleanText = removeName(text);
+		if (cleanText !== text) await ctx.db.patch(_id, { text: cleanText });
+	}
+	for (const { _id, data } of responses) {
+		const cleanData = anonymizeAnswers(data, report?.questions ?? [], removeName);
+		if (JSON.stringify(cleanData) !== JSON.stringify(data))
+			await ctx.db.patch(_id, { data: cleanData });
+	}
+}
+
+export const removeNameBatch = internalMutation({
+	args: {
+		fullName: v.string(),
+		eventIds: v.array(v.id("events")),
+		cursor: v.union(v.string(), v.null()),
+	},
 	returns: v.null(),
-	handler: async (ctx, { campaignId, fullName }) => {
-		const anonymize = createNameRemover(fullName);
-		const report = await findCampaignReport(ctx, campaignId);
-		const [answers, responses] = await Promise.all([
-			report
-				? ctx.db
-						.query("feedbackReportAnswers")
-						.withIndex("by_reportId", (q) => q.eq("reportId", report._id))
-						.collect()
-				: [],
-			ctx.db
-				.query("formResponses")
-				.withIndex("by_campaignId", (q) => q.eq("campaignId", campaignId))
-				.collect(),
-		]);
-		for (const { _id, text } of answers) {
-			const cleanText = anonymize(text);
-			if (cleanText !== text) await ctx.db.patch(_id, { text: cleanText });
-		}
-		for (const { _id, data } of responses) {
-			const cleanData = anonymizeAnswers(data, report?.questions ?? [], anonymize);
-			if (JSON.stringify(cleanData) !== JSON.stringify(data))
-				await ctx.db.patch(_id, { data: cleanData });
-		}
+	handler: async (ctx, { fullName, eventIds, cursor }) => {
+		const removeFullName = createFullNameRemover(fullName);
+		const removeNameWords = createNameRemover([fullName]);
+		const campaigns = await ctx.db
+			.query("feedbackCampaigns")
+			.paginate({ cursor, numItems: CAMPAIGN_BATCH });
+		for (const { _id, eventId } of campaigns.page)
+			await removeNameFromCampaign(
+				ctx,
+				_id,
+				eventIds.includes(eventId) ? removeNameWords : removeFullName,
+			);
+		if (!campaigns.isDone)
+			await ctx.scheduler.runAfter(0, internal.feedback.reports.names.removeNameBatch, {
+				fullName,
+				eventIds,
+				cursor: campaigns.continueCursor,
+			});
 		return null;
 	},
 });
