@@ -964,6 +964,87 @@ describe("pages in Bifrost", () => {
 		expect(results.join()).not.toMatch(/Noe mer|Deltakersen|kontakt@|student\.no|Søknad,/);
 	});
 
+	it("gives results per held event, and tells unknown from zero", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		const users = await Promise.all(
+			["ada", "bo", "cy"].map((name) => insertUser(t, `${name}@student.no`)),
+		);
+		const seedEvent = async (
+			title: string,
+			openingDay: string,
+			eventDay: string,
+			attendance: ("confirmed" | "no_show" | undefined)[],
+			participationLimit = 2,
+		) => {
+			const registrationOpens = Date.parse(`${openingDay}T10:00:00Z`);
+			const eventStart = Date.parse(`${eventDay}T16:00:00Z`);
+			const eventId = await insertEvent(t, companyId, {
+				title,
+				registrationOpens,
+				eventStart,
+				participationLimit,
+			});
+			await t.run(async (ctx) => {
+				for (const [index, attendanceStatus] of attendance.entries()) {
+					const user = users[index];
+					if (user)
+						await ctx.db.insert("registrations", {
+							eventId,
+							userId: user._id,
+							status: "registered",
+							registrationTime: registrationOpens + index * 60_000,
+							attendanceStatus,
+						});
+				}
+				const cancelled = users[2];
+				if (title === "Fullt" && cancelled) {
+					const entry = { eventId, userId: cancelled._id };
+					await ctx.db.insert("registrationLog", {
+						...entry,
+						change: "registered",
+						at: registrationOpens + 120_000,
+					});
+					await ctx.db.insert("registrationLog", {
+						...entry,
+						change: "unregistered",
+						fromStatus: "registered",
+						at: eventStart - 3_600_000,
+					});
+				}
+				await refreshEventStats(ctx, eventId);
+			});
+		};
+		await seedEvent("Fullt", "2026-10-05", "2026-10-20", ["confirmed", "no_show"]);
+		await seedEvent("Uført", "2026-10-06", "2026-10-21", ["confirmed", undefined], 5);
+		await seedEvent("Alle kom", "2026-10-07", "2026-10-22", ["confirmed"], 5);
+		await seedEvent("Før loggen", "2026-08-20", "2026-09-10", ["no_show"]);
+		await seedEvent("Kommende", "2026-12-20", "2026-12-30", [undefined]);
+
+		const { results } = await runLookups(intern, { name: "get_events", args: autumn });
+		const resultByTitle = Object.fromEntries(
+			parseRows(results[0]).map(({ title, attendance, lateCancellations, filledAt }) => [
+				title,
+				{ attendance, lateCancellations, filledAt },
+			]),
+		);
+		expect(resultByTitle).toEqual({
+			Fullt: {
+				attendance: { attended: 1, noShows: 1 },
+				lateCancellations: 1,
+				filledAt: "05.10.2026 12:01",
+			},
+			Uført: { attendance: "ikke ført", lateCancellations: 0, filledAt: "aldri" },
+			"Alle kom": {
+				attendance: { attended: 1, noShows: 0 },
+				lateCancellations: 0,
+				filledAt: "aldri",
+			},
+			"Før loggen": { attendance: { attended: 0, noShows: 1 } },
+			Kommende: {},
+		});
+		expect(results.join()).not.toContain("student.no");
+	});
+
 	it("gives job listings and the semester plan", async () => {
 		const { t, companyId, intern } = await setupIntern();
 		const semesterId = await insertSemester(t);

@@ -1,5 +1,11 @@
-import { formatInsightSemester, type InsightSemester } from "@workspace/shared/insight";
-import { TERM_BY_SEMESTER } from "@workspace/shared/time";
+import {
+	formatInsightSemester,
+	hasFillLog,
+	hasUnregistrationLog,
+	type InsightEvent,
+	type InsightSemester,
+} from "@workspace/shared/insight";
+import { getHourStart, TERM_BY_SEMESTER } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
 import { z } from "zod";
@@ -12,29 +18,45 @@ const MAX_MATCHED_EVENTS = 10;
 
 const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 
+const getEventResults = (event: InsightEvent) => ({
+	attendance: event.fullyRecorded
+		? { attended: event.showedUp, noShows: event.noShows }
+		: "ikke ført",
+	lateCancellations: hasUnregistrationLog(event) ? event.lateUnregistrations : undefined,
+	filledAt: hasFillLog(event) ? (event.filledAt ?? "aldri") : undefined,
+});
+
 export const events: Lookup = defineLookup({
 	description:
-		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast.",
+		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast. Holdte arrangementer har også oppmøte, avmeldinger det siste døgnet (lateCancellations) og når det ble fullt (filledAt). Mangler et av feltene, er tallet ukjent, ikke null.",
 	input: semesterInput,
-	find: async (ctx, wanted) => ({
-		title: `Arrangementer ${formatInsightSemester(wanted)}`,
-		path: "/events",
-		data: (await ctx.runQuery(api.events.queries.getAll, wanted)).map((event) =>
-			pick(event, [
-				"title",
-				"companyName",
-				"eventStart",
-				"location",
-				"externalEvent",
-				"registeredCount",
-				"participationLimit",
-				"waitlistCount",
-				"registrationOpens",
-				"leadName",
-				"published",
-			]),
-		),
-	}),
+	find: async (ctx, wanted) => {
+		const [semesterEvents, heldEvents] = await Promise.all([
+			ctx.runQuery(api.events.queries.getAll, wanted),
+			ctx.runQuery(api.engagement.insight.events, { now: getHourStart(Date.now()) }),
+		]);
+		const resultsById = new Map(heldEvents.map((event) => [event.id, getEventResults(event)]));
+		return {
+			title: `Arrangementer ${formatInsightSemester(wanted)}`,
+			path: "/events",
+			data: semesterEvents.map((event) => ({
+				...pick(event, [
+					"title",
+					"companyName",
+					"eventStart",
+					"location",
+					"externalEvent",
+					"registeredCount",
+					"participationLimit",
+					"waitlistCount",
+					"registrationOpens",
+					"leadName",
+					"published",
+				]),
+				...resultsById.get(event._id),
+			})),
+		};
+	},
 });
 
 export const eventFeedback: Lookup = defineLookup({
