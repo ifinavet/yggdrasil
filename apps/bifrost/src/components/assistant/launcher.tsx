@@ -1,5 +1,6 @@
 "use client";
 
+import { ASSISTANT_TITLE } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import {
 	DropdownMenu,
@@ -192,7 +193,7 @@ function FloatingPanel({
 			<dialog
 				open
 				ref={panel}
-				aria-label="Spør Odin"
+				aria-label={ASSISTANT_TITLE}
 				className={cn(
 					PANEL_SIZE,
 					PANEL_PLACE[corner],
@@ -205,7 +206,7 @@ function FloatingPanel({
 					className="flex cursor-grab touch-none items-center gap-1 border-b py-2 pr-2 pl-4 select-none active:cursor-grabbing"
 					{...handlers}
 				>
-					<h2 className="mr-auto text-sm font-semibold whitespace-nowrap">Spør Odin</h2>
+					<h2 className="mr-auto text-sm font-semibold whitespace-nowrap">{ASSISTANT_TITLE}</h2>
 					<ConversationButtons />
 					<PanelMenu
 						corner={corner}
@@ -237,7 +238,7 @@ function MobilePanel() {
 				}}
 			>
 				<header className="flex items-center border-b py-1 pl-4">
-					<SheetTitle className="mr-auto text-sm whitespace-nowrap">Spør Odin</SheetTitle>
+					<SheetTitle className="mr-auto text-sm whitespace-nowrap">{ASSISTANT_TITLE}</SheetTitle>
 					<SheetDescription className="sr-only">
 						Still spørsmål om Navet og få svar med kilder
 					</SheetDescription>
@@ -282,7 +283,7 @@ function OpenButton({
 				onClick={() => setOpen(true)}
 			>
 				{pendingId ? <ProgressOrb questionId={pendingId} /> : <BotIcon className="size-6" />}
-				<span className="sr-only">Spør Odin</span>
+				<span className="sr-only">{ASSISTANT_TITLE}</span>
 				<output className="empty:hidden">{status}</output>
 			</Button>
 		</>

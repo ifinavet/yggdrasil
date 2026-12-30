@@ -1,3 +1,4 @@
+import { ASSISTANT_TITLE } from "@workspace/shared/constants";
 import type { GatedFeature } from "@workspace/shared/feature-flags";
 import {
 	BanknoteIcon,
@@ -68,7 +69,7 @@ export const sidebarNavigation = {
 					path: "/resources",
 				},
 				{
-					title: "Spør Odin",
+					title: ASSISTANT_TITLE,
 					icon: BotIcon,
 					path: "/assistant",
 					feature: "assistant",
