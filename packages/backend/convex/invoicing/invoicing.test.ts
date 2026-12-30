@@ -181,6 +181,8 @@ describe("manual invoice queue", () => {
 			await ctx.db.patch(eventId, { product: { productId, name: "Stor bedpres" } });
 		});
 		expect(await loadProductName()).toBe("Stor bedpres");
+		await f.t.run((ctx) => ctx.db.patch(applicationId, { eventId: undefined }));
+		expect(await loadProductName()).toBe("Stillingsannonse");
 		await f.t.run((ctx) => ctx.db.delete(applicationId));
 		expect((await list(f.admin, "pending")).page[0]).toMatchObject({ product: null });
 	});
@@ -381,12 +383,12 @@ describe("manual invoice queue", () => {
 		await f.t.run((ctx) => ctx.db.patch(productId, { unitPriceOre: undefined }));
 		expect((await f.admin.query(api.invoicing.admin.get, { invoiceId }))?.preview).toMatchObject({
 			kind: "fail",
-			missing: "price",
+			missing: { kind: "price", productId },
 		});
 		await f.t.run((ctx) => ctx.db.delete(productId));
 		expect((await f.admin.query(api.invoicing.admin.get, { invoiceId }))?.preview).toMatchObject({
 			kind: "fail",
-			missing: "product",
+			missing: { kind: "product", eventId },
 		});
 		await f.t.run((ctx) => ctx.db.patch(applicationId, { status: "withdrawn" }));
 		expect((await f.admin.query(api.invoicing.admin.get, { invoiceId }))?.preview).toMatchObject({

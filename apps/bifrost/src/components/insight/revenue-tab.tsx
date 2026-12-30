@@ -204,6 +204,7 @@ function buildRevenueTrend(
 	columns: ReturnType<typeof buildTrendColumns>,
 	lastYear: { ore: number; code: string } | null,
 	budgets: readonly RevenueData["budget"][],
+	productNames: readonly string[],
 ) {
 	const perCode = new Map<string, number>();
 	const perProduct = new Map<string, number>();
@@ -212,7 +213,11 @@ function buildRevenueTrend(
 		const key = `${row.code}|${row.product}`;
 		perProduct.set(key, (perProduct.get(key) ?? 0) + row.ore);
 	}
-	const productColors = buildProductColors(rows.map((row) => row.product));
+	const productColors = buildProductColors(
+		productNames,
+		rows.map((row) => row.product),
+	);
+	const soldNames = new Set(rows.map((row) => row.product));
 	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
 	const budgetBySemester = new Map(
 		budgets.map((budget) => [formatSemesterCode(budget.target), budget]),
@@ -250,12 +255,14 @@ function buildRevenueTrend(
 			if (waiting === 0) return null;
 			return `${waiting} ${waiting === 1 ? "søknad" : "søknader"} uten tilbud`;
 		}),
-		series: [...productColors].map(([name, color]) => ({
-			key: name,
-			name,
-			color,
-			values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
-		})),
+		series: [...productColors]
+			.filter(([name]) => soldNames.has(name))
+			.map(([name, color]) => ({
+				key: name,
+				name,
+				color,
+				values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
+			})),
 		topLabels: totals.map((total) => (total === 0 ? null : formatKroner(total))),
 		lastYear: lastYear && { value: lastYear.ore / 100, name: lastYear.code },
 	};
@@ -472,6 +479,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			? { ore: sumRevenueOre(lastYearRows), code: formatSemesterCode(lastYearSemester) }
 			: null,
 		[data.openBudget, data.budget],
+		data.productNames,
 	);
 	const selectSemesterRows = (code: string) => data.rows.filter((row) => row.code === code);
 	const averages = columns.map((column) => calculateAveragePrice(selectSemesterRows(column.code)));

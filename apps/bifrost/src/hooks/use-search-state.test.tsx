@@ -39,4 +39,19 @@ describe("useSearchState", () => {
 		expect(window.location.search).toBe("?status=sent&invoice=a");
 		expect(history.length).toBe(steps + 1);
 	});
+
+	it("closes a pushed step by going back and any other step in place", async () => {
+		const steps = history.length;
+		const back = vi.spyOn(history, "back");
+		renderSearchState().push({ invoice: "a" });
+		renderSearchState().close({ invoice: null });
+		await vi.waitFor(() => expect(window.location.search).toBe("?status=sent"));
+		expect(back).toHaveBeenCalledOnce();
+
+		history.replaceState(null, "", "/finance?status=sent&invoice=b");
+		renderSearchState().close({ invoice: null });
+		expect(window.location.search).toBe("?status=sent");
+		expect(back).toHaveBeenCalledOnce();
+		expect(history.length).toBe(steps + 1);
+	});
 });

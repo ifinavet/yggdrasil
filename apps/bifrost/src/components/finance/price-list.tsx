@@ -7,8 +7,7 @@ import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { ProductStatusBadge } from "@workspace/ui/components/products/product-badges";
-import { SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@workspace/ui/components/sheet";
-import { focusPanel } from "@workspace/ui/lib/focus-panel";
+import { SheetFooter, SheetHeader, SheetTitle } from "@workspace/ui/components/sheet";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { ArrowDownUp, Plus, Tags } from "lucide-react";
@@ -113,12 +112,7 @@ export function PriceList({
 	}, [isEmpty, setup]);
 
 	return (
-		<SheetContent
-			closeLabel="Lukk"
-			aria-describedby={undefined}
-			className="w-full gap-0 outline-none sm:max-w-md"
-			onOpenAutoFocus={focusPanel}
-		>
+		<>
 			<SheetHeader className="flex-row items-center border-b py-2 pr-14">
 				<SheetTitle className="flex-1">Prisliste</SheetTitle>
 				<ActionButton
@@ -155,6 +149,6 @@ export function PriceList({
 					</Link>
 				</Button>
 			</SheetFooter>
-		</SheetContent>
+		</>
 	);
 }

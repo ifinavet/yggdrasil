@@ -1,4 +1,4 @@
-import type { ProductCategory } from "@workspace/shared/products";
+import { PRODUCT_CATEGORY_LABELS, type ProductCategory } from "@workspace/shared/products";
 import {
 	ArrowUpRightIcon,
 	BriefcaseIcon,
@@ -22,11 +22,12 @@ export function ProductIcon({
 	const Icon = CATEGORY_ICONS[category];
 	return (
 		<span
-			aria-hidden
+			role="img"
+			aria-label={PRODUCT_CATEGORY_LABELS[category]}
 			className="grid size-8 shrink-0 place-items-center rounded-lg"
 			style={{ color, background: buildTintColor(color, 14) }}
 		>
-			<Icon className="size-4" />
+			<Icon aria-hidden className="size-4" />
 		</span>
 	);
 }

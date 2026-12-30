@@ -1,12 +1,16 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { resolveLogoUrl } from "../companies/helper";
 import { mutation, type QueryCtx, query } from "../functions";
-import { findOrderCompanyName } from "../jobListingOrders/orders";
 import { productCategory } from "../products/schema";
-import { findInvoiceProduct, type InvoiceResolution, resolveInvoice } from "./details";
+import {
+	type InvoiceOrder,
+	type InvoiceResolution,
+	loadInvoiceOrder,
+	resolveInvoice,
+} from "./details";
 import { invoiceDetails, invoiceStatus } from "./schema";
 
 const invoiceSummary = v.object({
@@ -33,7 +37,12 @@ const invoicePreview = v.union(
 	v.object({
 		kind: v.literal("fail"),
 		error: v.string(),
-		missing: v.optional(v.union(v.literal("product"), v.literal("price"))),
+		missing: v.optional(
+			v.union(
+				v.object({ kind: v.literal("product"), eventId: v.id("events") }),
+				v.object({ kind: v.literal("price"), productId: v.id("products") }),
+			),
+		),
 	}),
 	v.object({
 		kind: v.literal("reconcile"),
@@ -42,39 +51,12 @@ const invoicePreview = v.union(
 	}),
 );
 
-async function getCompanyName(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<string> {
-	if (invoice.source.kind === "jobListingOrder") {
-		const order = await ctx.db.get(invoice.source.orderId);
-		return order ? await findOrderCompanyName(ctx, order) : "";
-	}
-	const application = await ctx.db.get(invoice.source.applicationId);
-	return application?.registry.name ?? "";
-}
-
-async function getCompanyId(
-	ctx: QueryCtx,
-	invoice: Doc<"invoices">,
-): Promise<Id<"companies"> | undefined> {
-	if (invoice.source.kind === "jobListingOrder") {
-		return (await ctx.db.get(invoice.source.orderId))?.companyId;
-	}
-	const application = await ctx.db.get(invoice.source.applicationId);
-	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
-	return event?.hostingCompany;
-}
-
-async function findInvoiceCompany(ctx: QueryCtx, invoice: Doc<"invoices">) {
-	const companyId = await getCompanyId(ctx, invoice);
-	return companyId ? await ctx.db.get(companyId) : null;
-}
-
 async function summarize(
 	ctx: QueryCtx,
 	invoice: Doc<"invoices">,
 	preview: InvoiceResolution,
-	company: Doc<"companies"> | null,
+	{ company, orderedName, product }: InvoiceOrder,
 ) {
-	const product = await findInvoiceProduct(ctx, invoice.source);
 	let issue: string | undefined;
 	if (preview.kind === "fail" || preview.kind === "reconcile") issue = preview.error;
 	else if (preview.kind === "cancel" && invoice.status === "pending") {
@@ -87,7 +69,7 @@ async function summarize(
 			company?.name ??
 			(invoice.status === "sent" && preview.kind === "ready"
 				? preview.details.customer.name
-				: await getCompanyName(ctx, invoice)),
+				: orderedName),
 		logoUrl: company && (await resolveLogoUrl(ctx, company)),
 		product: product && { _id: product._id, name: product.name, category: product.category },
 		invoiceText: preview.kind === "ready" ? preview.details.invoiceText : undefined,
@@ -109,31 +91,25 @@ export const list = query({
 	returns: paginationResultValidator(invoiceSummary),
 	handler: async (ctx, { status, service, paginationOpts }) => {
 		await requireRole(ctx, adminRoles);
-		const invoices =
-			status === "sent" && !service
-				? ctx.db
-						.query("invoices")
-						.withIndex("by_status_and_sentAt", (q) => q.eq("status", status))
-						.order("desc")
-				: ctx.db
-						.query("invoices")
-						.withIndex("by_status_and_serviceAt", (q) => {
-							const matching = q.eq("status", status);
-							return service
-								? matching.gte("serviceAt", service.start).lt("serviceAt", service.end)
-								: matching;
-						})
-						.order(status === "pending" ? "asc" : "desc");
-		const page = await invoices.paginate(paginationOpts);
+		const page = await ctx.db
+			.query("invoices")
+			.withIndex("by_status_and_serviceAt", (q) => {
+				const matching = q.eq("status", status);
+				return service
+					? matching.gte("serviceAt", service.start).lt("serviceAt", service.end)
+					: matching;
+			})
+			.order(status === "pending" ? "asc" : "desc")
+			.paginate(paginationOpts);
 		return {
 			...page,
 			page: await Promise.all(
 				page.page.map(async (invoice) => {
-					const [preview, company] = await Promise.all([
+					const [preview, order] = await Promise.all([
 						resolveInvoice(ctx, invoice),
-						findInvoiceCompany(ctx, invoice),
+						loadInvoiceOrder(ctx, invoice.source),
 					]);
-					return await summarize(ctx, invoice, preview, company);
+					return await summarize(ctx, invoice, preview, order);
 				}),
 			),
 		};
@@ -155,11 +131,11 @@ export const get = query({
 		const invoice = await ctx.db.get(invoiceId);
 		if (!invoice) return null;
 		const preview = await resolveInvoice(ctx, invoice);
-		const company = await findInvoiceCompany(ctx, invoice);
+		const order = await loadInvoiceOrder(ctx, invoice.source);
 		return {
-			invoice: await summarize(ctx, invoice, preview, company),
+			invoice: await summarize(ctx, invoice, preview, order),
 			preview,
-			companyId: company?._id,
+			companyId: order.company?._id,
 		};
 	},
 });

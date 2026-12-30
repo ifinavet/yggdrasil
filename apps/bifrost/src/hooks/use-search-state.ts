@@ -25,8 +25,16 @@ export function useSearchState() {
 		[buildHref],
 	);
 	const push = useCallback(
-		(changes: SearchChanges) => window.history.pushState(null, "", buildHref(changes)),
+		(changes: SearchChanges) =>
+			window.history.pushState({ isPushed: true }, "", buildHref(changes)),
 		[buildHref],
 	);
-	return { get: (key: string) => search.get(key), buildHref, replace, push };
+	const close = useCallback(
+		(changes: SearchChanges) => {
+			if (window.history.state?.isPushed) window.history.back();
+			else replace(changes);
+		},
+		[replace],
+	);
+	return { get: (key: string) => search.get(key), buildHref, replace, push, close };
 }

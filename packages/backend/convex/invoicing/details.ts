@@ -7,10 +7,13 @@ import type { QueryCtx } from "../functions";
 import { findProduct } from "../products/helpers";
 import type { InvoiceDetails, InvoiceSource } from "./schema";
 
+type MissingSetting =
+	{ kind: "product"; eventId: Id<"events"> } | { kind: "price"; productId: Id<"products"> };
+
 export type InvoiceResolution =
 	| { kind: "ready"; details: InvoiceDetails; serviceAt: number }
 	| { kind: "cancel" }
-	| { kind: "fail"; error: string; missing?: "product" | "price" }
+	| { kind: "fail"; error: string; missing?: MissingSetting }
 	| { kind: "reconcile"; error: string; company: { _id: Id<"companies">; name: string } };
 
 export async function resolveInvoice(
@@ -36,18 +39,33 @@ async function findEventProduct(
 		: await findProduct(ctx, application);
 }
 
-export async function findInvoiceProduct(
+export type InvoiceOrder = {
+	company: Doc<"companies"> | null;
+	orderedName: string;
+	product: Doc<"products"> | null;
+};
+
+export async function loadInvoiceOrder(
 	ctx: QueryCtx,
 	source: InvoiceSource,
-): Promise<Doc<"products"> | null> {
+): Promise<InvoiceOrder> {
 	if (source.kind === "jobListingOrder") {
 		const order = await ctx.db.get(source.orderId);
-		return order && (await ctx.db.get(order.productId));
+		if (!order) return { company: null, orderedName: "", product: null };
+		return {
+			company: order.companyId ? await ctx.db.get(order.companyId) : null,
+			orderedName: order.newCompany?.displayName ?? "",
+			product: await ctx.db.get(order.productId),
+		};
 	}
 	const application = await ctx.db.get(source.applicationId);
-	if (!application) return null;
+	if (!application) return { company: null, orderedName: "", product: null };
 	const event = application.eventId ? await ctx.db.get(application.eventId) : null;
-	return await findEventProduct(ctx, application, event);
+	return {
+		company: event && (await ctx.db.get(event.hostingCompany)),
+		orderedName: application.registry.name,
+		product: await findEventProduct(ctx, application, event),
+	};
 }
 
 async function resolveJobListingInvoice(
@@ -114,7 +132,9 @@ async function resolveEventInvoice(
 		return {
 			kind: "fail",
 			error: "Arrangementet mangler et produkt med pris.",
-			missing: product ? "price" : "product",
+			missing: product
+				? { kind: "price", productId: product._id }
+				: { kind: "product", eventId: event._id },
 		};
 	}
 	const billing = await resolveBilling(ctx, application.billing);

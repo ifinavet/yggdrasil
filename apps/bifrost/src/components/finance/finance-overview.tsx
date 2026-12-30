@@ -12,12 +12,13 @@ import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
 import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
-import { Sheet } from "@workspace/ui/components/sheet";
+import { SidePanel } from "@workspace/ui/components/side-panel";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { Heading } from "@workspace/ui/components/title";
+import { cn } from "@workspace/ui/lib/utils";
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { ArrowLeft, ChartColumn, Tag } from "lucide-react";
+import { ChartColumn, ChevronRight, Tag } from "lucide-react";
 import Link from "next/link";
 import { useAllPages } from "@/hooks/use-all-pages";
 import { useMinute } from "@/hooks/use-minute";
@@ -48,33 +49,21 @@ function InvoiceListSkeleton() {
 	);
 }
 
-type RowContext = Omit<Parameters<typeof InvoiceRows>[0], "invoices">;
+type InvoiceContext = Omit<Parameters<typeof InvoiceRows>[0], "invoices">;
 
-function CancelledInvoices({ onClose, ...rows }: RowContext & Readonly<{ onClose: () => void }>) {
+function CancelledInvoices(context: InvoiceContext) {
 	const { results, status, isLoading, loadMore } = usePaginatedQuery(
 		api.invoicing.admin.list,
 		{ status: "cancelled" },
 		{ initialNumItems: CANCELLED_PAGE_SIZE },
 	);
 	return (
-		<section className="space-y-3">
-			<div className="flex items-center gap-2">
-				<ActionButton
-					hint="Tilbake"
-					aria-label="Tilbake"
-					variant="ghost"
-					size="icon"
-					onClick={onClose}
-				>
-					<ArrowLeft aria-hidden />
-				</ActionButton>
-				<Heading size="lg">Avbrutt</Heading>
-			</div>
+		<section aria-label="Avbrutte fakturaer" className="space-y-3">
 			{status === "LoadingFirstPage" && <InvoiceListSkeleton />}
 			{status === "Exhausted" && results.length === 0 && (
 				<EmptyState>Ingen avbrutte fakturaer</EmptyState>
 			)}
-			{results.length > 0 && <InvoiceRows invoices={results} {...rows} />}
+			{results.length > 0 && <InvoiceRows invoices={results} {...context} />}
 			{(status === "CanLoadMore" || status === "LoadingMore") && (
 				<Button
 					variant="outline"
@@ -107,7 +96,8 @@ export function FinanceOverview() {
 		sent: sent.isComplete,
 	};
 	const colors = buildProductColors(products?.map((product) => product.name) ?? []);
-	const rows = { colors, now, search };
+	const context = { colors, now, search };
+	const isCancelledShown = view === "cancelled";
 	const showView = (key: string) => search.replace({ status: key === "ready" ? null : key });
 
 	return (
@@ -167,32 +157,31 @@ export function FinanceOverview() {
 						{!isComplete[key] && <InvoiceListSkeleton />}
 						{isComplete[key] && groups[key].length === 0 && <EmptyState>{emptyText}</EmptyState>}
 						{isComplete[key] && groups[key].length > 0 && (
-							<InvoiceRows invoices={groups[key]} {...rows} />
+							<InvoiceRows invoices={groups[key]} {...context} />
 						)}
 					</TabsContent>
 				))}
 			</Tabs>
-			{view === "cancelled" ? (
-				<CancelledInvoices onClose={() => showView("ready")} {...rows} />
-			) : (
-				<Button
-					variant="link"
-					className="px-0 text-muted-foreground"
-					onClick={() => showView("cancelled")}
-				>
-					Avbrutte fakturaer
-				</Button>
-			)}
+			<Button
+				variant="link"
+				className="text-muted-foreground has-[>svg]:px-0"
+				aria-expanded={isCancelledShown}
+				onClick={() => showView(isCancelledShown ? "ready" : "cancelled")}
+			>
+				<ChevronRight aria-hidden className={cn(isCancelledShown && "rotate-90")} />
+				Avbrutte fakturaer
+			</Button>
+			{isCancelledShown && <CancelledInvoices {...context} />}
 			<InvoicePanel
 				invoiceId={search.get("invoice")}
-				onClose={() => search.replace({ invoice: null })}
+				onClose={() => search.close({ invoice: null })}
 			/>
-			<Sheet
-				open={search.get("panel") === "prices"}
-				onOpenChange={(open) => !open && search.replace({ panel: null })}
+			<SidePanel
+				isOpen={search.get("panel") === "prices"}
+				onClose={() => search.close({ panel: null })}
 			>
 				<PriceList products={products} colors={colors} />
-			</Sheet>
+			</SidePanel>
 		</div>
 	);
 }

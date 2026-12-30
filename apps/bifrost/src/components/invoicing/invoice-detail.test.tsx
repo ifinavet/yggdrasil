@@ -99,16 +99,14 @@ describe("InvoiceDetail", () => {
 	});
 
 	it.each([
-		["a price", "price", { _id: "p1", name: "Bedpres" }, "Sett pris", "/finance/products/p1"],
-		["a product", "product", null, "Velg produkt", "/finance/products/tag"],
-	])("links to where %s is set", (_case, missing, product, label, href) => {
-		const html = render(
-			"pending",
-			{ kind: "fail", error: "Arrangementet mangler et produkt med pris.", missing },
-			false,
-			undefined,
-			product,
-		);
+		["a price", { kind: "price", productId: "p1" }, "Sett pris", "/finance/products/p1"],
+		["a product", { kind: "product", eventId: "e1" }, "Velg produkt", "/events/e1"],
+	])("links to where %s is set", (_case, missing, label, href) => {
+		const html = render("pending", {
+			kind: "fail",
+			error: "Arrangementet mangler et produkt med pris.",
+			missing,
+		});
 		expect(html).toContain(label);
 		expect(html).toContain(`href="${href}"`);
 	});
@@ -116,7 +114,7 @@ describe("InvoiceDetail", () => {
 	it("offers no fix link when the company is gone", () => {
 		const html = render("pending", { kind: "fail", error: "Fant ikke bedriften." });
 		expect(html).toContain("Fant ikke bedriften.");
-		expect(html).not.toContain("/finance/products");
+		expect(html).not.toContain("href");
 	});
 
 	it("shows each field once and only marks a delivered invoice", () => {

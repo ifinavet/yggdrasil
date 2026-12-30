@@ -77,18 +77,16 @@ function listInvoiceFields({ details }: ReadyPreview): InvoiceField[] {
 const START_DATE_CONSEQUENCE =
 	"Arrangementer i avtaleperioden blir ikke fakturert, og datoen kan ikke endres etterpå.";
 
-function MissingProductLink({ invoice, preview }: Readonly<Omit<InvoiceDetails, "companyId">>) {
+function MissingProductLink({ preview }: Readonly<Pick<InvoiceDetails, "preview">>) {
 	if (preview.kind !== "fail" || !preview.missing) return null;
-	const isPriceMissing = preview.missing === "price" && invoice.product;
+	const { missing } = preview;
 	return (
 		<Button asChild size="sm" variant="outline">
-			<Link
-				href={
-					isPriceMissing ? FINANCE_ROUTES.product(isPriceMissing._id) : FINANCE_ROUTES.eventTagging
-				}
-			>
-				{isPriceMissing ? "Sett pris" : "Velg produkt"}
-			</Link>
+			{missing.kind === "price" ? (
+				<Link href={FINANCE_ROUTES.product(missing.productId)}>Sett pris</Link>
+			) : (
+				<Link href={`/events/${missing.eventId}`}>Velg produkt</Link>
+			)}
 		</Button>
 	);
 }
@@ -128,7 +126,7 @@ function InvoiceGuidance({
 	}
 	if (preview.kind !== "ready") {
 		return (
-			<Note tone="bad" action={<MissingProductLink invoice={invoice} preview={preview} />}>
+			<Note tone="bad" action={<MissingProductLink preview={preview} />}>
 				{preview.kind === "fail" ? preview.error : "Grunnlaget er ikke lenger aktivt."}
 			</Note>
 		);
@@ -225,9 +223,9 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 					</div>
 				)}
 				{invoice.status !== "sent" && preview.kind === "ready" && isDelivered && (
-					<MarkSentButton invoiceId={invoice._id} />
+					<MarkSentButton invoice={invoice} />
 				)}
-				{invoice.status === "sent" && <MarkUnsentButton invoiceId={invoice._id} />}
+				{invoice.status === "sent" && <MarkUnsentButton invoice={invoice} />}
 				{invoice.status === "pending" && <CancelInvoiceButton invoiceId={invoice._id} />}
 			</SheetFooter>
 		</>

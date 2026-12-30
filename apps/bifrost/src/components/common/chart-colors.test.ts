@@ -15,6 +15,15 @@ describe("chart colors", () => {
 		]);
 	});
 
+	it("keeps the product colors when former products are added", () => {
+		const colors = buildProductColors(["Bedpres", "Årsavtale"], ["Annonse", "Bedpres"]);
+		expect([...colors]).toEqual([
+			["Bedpres", PRODUCT_COLORS[0]],
+			["Årsavtale", PRODUCT_COLORS[1]],
+			["Annonse", PRODUCT_COLORS[2]],
+		]);
+	});
+
 	it("starts over when there are more products than colors", () => {
 		const names = PRODUCT_COLORS.map((_, index) => `Produkt ${index}`);
 		const colors = buildProductColors([...names, "Årsavtale"]);

@@ -3,7 +3,7 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { ActionButton, ActionHint } from "@workspace/ui/components/action-button";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import {
 	Table,
@@ -70,7 +70,7 @@ function InvoiceAction({
 		);
 	}
 	if (!isInvoiceSendable(invoice, now)) return null;
-	return <MarkSentCheck invoiceId={invoice._id} companyName={invoice.companyName} />;
+	return <MarkSentCheck invoice={invoice} />;
 }
 
 export function InvoiceRows({
@@ -113,23 +113,31 @@ export function InvoiceRows({
 										>
 											{invoice.companyName || "Ukjent bedrift"}
 										</InvoiceLink>
-										<span aria-hidden className="block text-xs text-muted-foreground sm:hidden">
-											{formatOsloDate(invoice.serviceAt, DATE_PATTERNS.shortDate)}
+										<span
+											aria-hidden
+											className="block text-xs wrap-anywhere whitespace-normal text-muted-foreground sm:hidden"
+										>
+											{[
+												formatOsloDate(invoice.serviceAt, DATE_PATTERNS.shortDate),
+												invoice.product?.name,
+											]
+												.filter(Boolean)
+												.join(", ")}
 										</span>
 									</div>
 								</div>
 							</TableCell>
 							<TableCell className={CELL}>
 								{invoice.product && (
-									<ActionHint hint={invoice.product.name}>
-										<span className="relative z-10 block w-fit">
-											<ProductIcon
-												category={invoice.product.category}
-												color={colors.get(invoice.product.name)}
-											/>
-											<span className="sr-only">{invoice.product.name}</span>
+									<div className="flex items-center gap-2">
+										<ProductIcon
+											category={invoice.product.category}
+											color={colors.get(invoice.product.name)}
+										/>
+										<span className="text-muted-foreground max-sm:sr-only">
+											{invoice.product.name}
 										</span>
-									</ActionHint>
+									</div>
 								)}
 							</TableCell>
 							<TableCell className={`${CELL} text-muted-foreground tabular-nums max-sm:sr-only`}>
