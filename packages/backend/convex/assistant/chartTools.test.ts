@@ -42,7 +42,8 @@ describe("figures in a chart", () => {
 		["raw data", '{"a":1234.5,"b":0,"c":17}', [1234.5, 0, 17]],
 		["an amount after a year", "Vår 2026 150 000 kr", [2026, 150_000]],
 		["a loss", "Resultat: -4 200 kr og 10", [-4200, 10]],
-		["a printed loss", "Høst \u221210 kr, Vår\u00a0-\u00a04", [-10]],
+		["a printed loss", "Høst \u2212\u00a010 kr, Vår -4", [-10, -4]],
+		["a list", "- 410 000 kr fra bedpres\nHøst 2025 - 150 000 kr", [410_000, 150_000]],
 		["numbers in a list", '{"values":[100,200,300],"pair":[12,7]}', [100, 200, 300, 12, 7]],
 		["a range", "90\u201392 % og 2025-12", [90, 92, 12]],
 		["a missing value", "20 og 30", [20, null, 30]],
@@ -78,6 +79,13 @@ describe("figures in a chart", () => {
 		expect(charts).toEqual([]);
 		expect(reply).toMatchObject({ outcome: "failed", text: expect.stringContaining("Vår 2026") });
 		expect(reply).not.toMatchObject({ text: expect.stringMatching(/1.?234.?500/) });
+	});
+
+	it("refuses a figure cut from a larger one", async () => {
+		const { charts } = await showChart(buildChart(150, 500), [
+			buildResult("150 000,- og 1 234 500"),
+		]);
+		expect(charts).toEqual([]);
 	});
 
 	it("stops at two charts in one answer", async () => {

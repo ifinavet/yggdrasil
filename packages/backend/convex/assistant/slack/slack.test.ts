@@ -467,24 +467,19 @@ describe("Slack charts", () => {
 	});
 
 	it.each([
-		[
-			"lists the figures when Slack refuses the chart",
-			() => Response.json({ ok: false, error: "invalid_blocks" }),
-			["Bedpres har flest plasser.", "Plasser\nKurs: 40\nBedpres: 60"],
-		],
-		[
-			"keeps the answer when the connection breaks",
-			() => Promise.reject(new TypeError("fetch failed")),
-			["Bedpres har flest plasser."],
-		],
-	])("%s", async (_name, refuse, texts) => {
+		["Slack refuses the chart", () => Response.json({ ok: false, error: "invalid_blocks" })],
+		["the connection breaks", () => Promise.reject(new TypeError("fetch failed"))],
+	])("lists the figures when %s", async (_name, refuse) => {
 		const slack = await setupChart();
 		const send = fetch;
 		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) =>
 			String(init?.body).includes("data_visualization") ? refuse() : await send(input, init),
 		);
 		await slack.ask(question);
-		expect(slack.getMessages().map(({ text }) => text)).toEqual(texts);
+		expect(slack.getMessages().map(({ text }) => text)).toEqual([
+			"Bedpres har flest plasser.",
+			"Plasser\nKurs: 40\nBedpres: 60",
+		]);
 	});
 });
 

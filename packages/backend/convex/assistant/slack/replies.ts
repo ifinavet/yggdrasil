@@ -4,7 +4,7 @@ import { ConvexError, type Infer, v } from "convex/values";
 import { api, internal } from "../../_generated/api";
 import { type ActionCtx, internalAction } from "../../functions";
 import { readSlackConfig } from "../../iam/config";
-import { createSlackClient, type SlackClient, SlackError } from "../../iam/slack";
+import { createSlackClient, type SlackClient } from "../../iam/slack";
 import { buildLiteralUnion } from "../../lib/validators";
 import { type Chart, slackCard, slackThreadKey } from "../schema";
 import { buildAnswerMessages, buildChartMessage, buildProposalMessage } from "./messages";
@@ -67,8 +67,7 @@ async function postChart(slack: SlackClient, channel: string, threadTs: string, 
 		await slack.postReply(channel, threadTs, message);
 	} catch (error) {
 		console.error("Could not post a chart in Slack", error);
-		if (error instanceof SlackError)
-			await slack.postReply(channel, threadTs, { text: message.text }).catch(console.error);
+		await slack.postReply(channel, threadTs, { text: message.text }).catch(console.error);
 	}
 }
 

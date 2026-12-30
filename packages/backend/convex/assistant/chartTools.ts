@@ -11,12 +11,10 @@ const MAX_UNIT_LENGTH = 12;
 const MAX_SERIES = 3;
 const MIN_POINTS = 2;
 const MAX_POINTS = 20;
-const FIGURE_PATTERNS = [
-	/(?<!\d)(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+)(?!\d)(?:[.,](\d+))?/g,
-	/(\d+)[.,](\d+)/g,
-	/(\d+)/g,
-];
-const MINUS = /(?<![\p{L}\d])[-−] ?$/u;
+const GROUPED_FIGURE = /(?<!\d)(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+)(?!\d)(?:[.,](\d+))?/g;
+const DECIMAL_FIGURE = /(\d+)[.,](\d+)/g;
+const WHOLE_FIGURE = /(\d+)/g;
+const MINUS = /(?<![\p{L}\d])(?:−[ \u00a0]?|-)$/u;
 
 export const CHART_RULES = `Slik lager du diagrammer:
 - Ber brukeren om en graf eller et diagram, eller handler svaret om utvikling over minst tre perioder eller sammenligner minst fire ting med tall, henter du tallene først og viser dem med show_chart. Ett enkelt tall, eller to som sammenlignes, skriver du bare.
@@ -90,16 +88,21 @@ function readText({ content }: ModelMessage) {
 		.join("\n");
 }
 
+function parseFigures(text: string, pattern: RegExp) {
+	return [...text.matchAll(pattern)].map(({ index, 1: whole = "", 2: decimals = "0" }) => {
+		const figure = Number(`${whole.replaceAll(/\D/g, "")}.${decimals}`);
+		return MINUS.test(text.slice(Math.max(0, index - 3), index)) ? -figure : figure;
+	});
+}
+
 function collectFigures(messages: readonly ModelMessage[]) {
 	const text = messages.map(readText).join("\n");
-	return new Set(
-		FIGURE_PATTERNS.flatMap((pattern) =>
-			[...text.matchAll(pattern)].map(({ index, 1: whole = "", 2: decimals = "0" }) => {
-				const figure = Number(`${whole.replaceAll(/\D/g, "")}.${decimals}`);
-				return MINUS.test(text.slice(Math.max(0, index - 3), index)) ? -figure : figure;
-			}),
-		),
-	);
+	const rest = text.replaceAll(GROUPED_FIGURE, "|");
+	return new Set([
+		...parseFigures(text, GROUPED_FIGURE),
+		...parseFigures(rest, DECIMAL_FIGURE),
+		...parseFigures(rest, WHOLE_FIGURE),
+	]);
 }
 
 export function formatChart({ title, unit, series, points }: Chart) {
