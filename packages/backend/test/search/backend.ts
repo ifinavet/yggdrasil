@@ -17,7 +17,12 @@ import {
 const HOST = "127.0.0.1";
 const INSTANCE_NAME = "search-measurement";
 const SIGN_IN_PLACEHOLDER = "https://sign-in.invalid";
-const BINARIES = join(homedir(), ".cache/convex/binaries");
+const IS_WINDOWS = process.platform === "win32";
+const CACHE = IS_WINDOWS
+	? (process.env.LOCALAPPDATA ?? join(homedir(), "AppData/Local"))
+	: join(homedir(), ".cache");
+const BINARIES = join(CACHE, "convex/binaries");
+const BINARY_NAME = IS_WINDOWS ? "convex-local-backend.exe" : "convex-local-backend";
 const PACKAGE_ROOT = join(import.meta.dirname, "../..");
 const SLOW_MACHINE_LIMITS = {
 	ISOLATE_ANALYZE_USER_TIMEOUT_SECONDS: "60",
@@ -35,16 +40,20 @@ async function findBinary() {
 		throw new Error(
 			`Found no local Convex backend in ${BINARIES}. The Convex CLI downloads it the first time a local deployment starts.`,
 		);
-	return join(BINARIES, newest, "convex-local-backend");
+	return join(BINARIES, newest, BINARY_NAME);
 }
 
-async function findFreePort() {
-	const server = createServer().listen(0, HOST);
-	await once(server, "listening");
-	const { port } = server.address() as AddressInfo;
-	server.close();
-	await once(server, "close");
-	return port;
+async function findFreePorts(count: number) {
+	const servers = Array.from({ length: count }, () => createServer().listen(0, HOST));
+	await Promise.all(servers.map((server) => once(server, "listening")));
+	const ports = servers.map((server) => (server.address() as AddressInfo).port);
+	await Promise.all(
+		servers.map((server) => {
+			server.close();
+			return once(server, "close");
+		}),
+	);
+	return ports;
 }
 
 async function awaitServer(url: string) {
@@ -65,7 +74,7 @@ export async function startLocalBackend() {
 	const envFile = join(directory, "deployment.env");
 	const secret = randomBytes(32).toString("hex");
 	const identity = ["--instance-name", INSTANCE_NAME, "--instance-secret", secret];
-	const [port, sitePort] = [await findFreePort(), await findFreePort()];
+	const [port, sitePort] = await findFreePorts(2);
 	const url = `http://${HOST}:${port}`;
 	const { stdout } = await runFile(binary, ["keygen", "admin-key", ...identity]);
 	const adminKey = stdout.trim();
