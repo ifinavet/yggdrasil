@@ -138,7 +138,7 @@ describe("removed points", () => {
 		expect(points.map(({ _id }) => _id)).toEqual([activeId]);
 	});
 
-	it("are left out of the leaderboard totals and drop students with none left", async () => {
+	it("are left out of student totals and drop students with none left", async () => {
 		const { t, admin } = await setupAdminAndEditor();
 		const retainedStudentId = await insertStudent(t, (await insertUser(t, "a@example.com"))._id);
 		const cleared = await insertStudent(t, (await insertUser(t, "b@example.com"))._id);
