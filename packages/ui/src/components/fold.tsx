@@ -7,7 +7,7 @@ const VARIANTS = {
 	card: { root: "", summary: "min-h-11 gap-2 px-4 py-3 font-medium", content: "border-t" },
 	inline: {
 		root: "rounded-none border-0 text-muted-foreground text-sm",
-		summary: "min-h-8 w-fit gap-1.5 hover:text-foreground",
+		summary: "min-h-8 max-sm:min-h-11 w-fit gap-1.5 hover:text-foreground",
 		content: "ml-5.5",
 	},
 } as const;

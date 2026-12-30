@@ -10,6 +10,7 @@ export type ConversationId = Id<"assistantConversations">;
 
 type Turn = {
 	questionId: string;
+	turnId?: Id<"assistantTurns">;
 	question: string;
 	answer?: AssistantAnswer;
 	error?: string;
@@ -41,8 +42,8 @@ export function useConversation() {
 		latestAction.current++;
 		setConversation({ id, turns: [...answered, turn] });
 		try {
-			const { conversationId, answer } = await ask({ conversationId: id, ...turn });
-			finish({ answer }, conversationId);
+			const { conversationId, ...result } = await ask({ conversationId: id, ...turn });
+			finish(result, conversationId);
 		} catch (error) {
 			finish({ error: getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen.") });
 		}
