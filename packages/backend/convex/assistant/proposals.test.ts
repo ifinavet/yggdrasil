@@ -191,7 +191,7 @@ describe("access", () => {
 		const leader = await setupMember(t, { position: "Leder" });
 		const eventActions = ["events.setChecklistStep", "events.setFeedback", "events.update"];
 		const editorActions = ["resources.addText", "resources.create", "resources.replaceText"];
-		const boardActions = ["cancel", "create", "reschedule", "setSecretary"].map(
+		const boardActions = ["cancel", "create", "giveStraffepils", "reschedule", "setSecretary"].map(
 			(name) => `boardMeetings.${name}`,
 		);
 		expect((await listActionNames(intern.caller))?.sort()).toEqual(eventActions);
@@ -332,6 +332,130 @@ describe("board meetings", () => {
 		expect(
 			await leader.getProblem("boardMeetings.reschedule", { meeting: "2027-01-12", room: "Awk" }),
 		).toContain("allerede");
+	});
+});
+
+describe("straffepils", () => {
+	const action = "boardMeetings.giveStraffepils";
+	const setupBoard = async () => {
+		const { t } = await setup();
+		const leader = await setupMember(t, { position: "Leder", firstName: "Kari" });
+		const member = await setupMember(t, { firstName: "Ola" });
+		return { t, leader, member };
+	};
+	const listNames = async (caller: ReturnType<typeof asUser>, meetingId: Id<"boardMeetings">) =>
+		(await caller.query(api.boardMeetings.meetings.get, { meetingId }))?.straffepils;
+
+	it("shows on the next meeting until it is undone, and can be given again", async () => {
+		const { t, leader } = await setupBoard();
+		const cancelledId = await t.run((ctx) =>
+			ctx.db.insert("boardMeetings", {
+				date: "2027-01-05",
+				time: "07:30",
+				room: "Awk",
+				cancelled: true,
+			}),
+		);
+		const nextId = await insertMeeting(t);
+		const laterId = await insertMeeting(t, "2027-01-26");
+		const id = await leader.createProposal(action, { person: "ola", reason: "Kom for sent" });
+		expect(await leader.get(id)).toMatchObject({
+			isStraffepils: true,
+			card: {
+				changes: [
+					{ label: "Grunn", to: "Kom for sent" },
+					{ label: "Styremøte", to: "Styremøtet tirsdag 12. januar" },
+				],
+				path: `/meetings/${nextId}`,
+			},
+		});
+		expect(await listNames(leader.caller, nextId)).toEqual([]);
+
+		await leader.confirm(id);
+		expect(await listNames(leader.caller, nextId)).toMatchObject([{ count: 1 }]);
+		expect(await listNames(leader.caller, laterId)).toEqual([]);
+		expect(await listNames(leader.caller, cancelledId)).toEqual([]);
+
+		const undo = () => leader.caller.mutation(proposals.undoStraffepils, { proposalId: id });
+		await undo();
+		await undo();
+		expect(await listNames(leader.caller, nextId)).toEqual([]);
+		expect(await leader.get(id)).toMatchObject({ status: "open" });
+
+		await leader.confirm(id);
+		await leader.confirm(await leader.createProposal(action, { person: "Ola" }));
+		expect(await listNames(leader.caller, nextId)).toMatchObject([{ count: 2 }]);
+	});
+
+	it("stays on the meeting that was held, and moves on when a meeting is cancelled", async () => {
+		const { t, leader } = await setupBoard();
+		const firstId = await insertMeeting(t);
+		const secondId = await insertMeeting(t, "2027-01-26");
+		await leader.confirm(await leader.createProposal(action, { person: "Ola" }));
+		vi.setSystemTime("2027-01-13T10:00:00Z");
+		await leader.confirm(await leader.createProposal(action, { person: "Kari" }));
+		expect(await listNames(leader.caller, firstId)).toMatchObject([{ name: "Ola Testesen" }]);
+		expect(await listNames(leader.caller, secondId)).toMatchObject([{ name: "Kari" }]);
+
+		await t.run((ctx) => ctx.db.patch(secondId, { cancelled: true }));
+		const thirdId = await insertMeeting(t, "2027-02-09");
+		expect(await listNames(leader.caller, secondId)).toEqual([]);
+		expect(await listNames(leader.caller, thirdId)).toMatchObject([{ name: "Kari" }]);
+	});
+
+	it("counts everyone, however many were given before the meeting", async () => {
+		const { t, leader, member } = await setupBoard();
+		const meetingId = await insertMeeting(t);
+		await t.run(async (ctx) => {
+			await Promise.all(
+				Array.from({ length: 200 }, () => ctx.db.insert("straffepils", { userId: member._id })),
+			);
+		});
+		await leader.confirm(await leader.createProposal(action, { person: "Kari" }));
+		expect(await listNames(leader.caller, meetingId)).toMatchObject([
+			{ count: 200 },
+			{ name: "Kari", count: 1 },
+		]);
+	});
+
+	it("starts from the meeting before, also when that meeting is no longer listed", async () => {
+		const { t, leader, member } = await setupBoard();
+		const laterDates = Array.from({ length: 501 }, (_, day) =>
+			new Date(Date.UTC(2027, 1, 1 + day)).toISOString().slice(0, 10),
+		);
+		await insertMeeting(t, "2027-01-12");
+		const nextId = await insertMeeting(t, "2027-01-26");
+		await t.run((ctx) => ctx.db.insert("straffepils", { userId: member._id }));
+		await t.run(async (ctx) => {
+			await Promise.all(
+				laterDates.map((date) =>
+					ctx.db.insert("boardMeetings", { date, time: "07:30", room: "Awk" }),
+				),
+			);
+		});
+		vi.setSystemTime("2028-12-01T10:00:00Z");
+		expect(await listNames(leader.caller, nextId)).toEqual([]);
+	});
+
+	it("is only for the board, and only undone by the one who gave it", async () => {
+		const { t, leader, member } = await setupBoard();
+		const deputy = await setupMember(t, { position: "Nestleder" });
+		const meetingId = await insertMeeting(t);
+		expect(await member.getProblem(action, { person: "Ola" })).toContain("ikke tilgang");
+		const id = await leader.createProposal(action, { person: "Ola" });
+		await leader.confirm(id);
+		const undo = deputy.caller.mutation(proposals.undoStraffepils, { proposalId: id });
+		expect(await getRefusalMessage(undo)).toContain("slettet");
+		expect(await listNames(leader.caller, meetingId)).toHaveLength(1);
+	});
+
+	it("needs one person and a next meeting", async () => {
+		const { t, leader } = await setupBoard();
+		expect(await leader.getProblem(action, { person: "Ola" })).toContain("noe nytt styremøte");
+		await insertMeeting(t);
+		await setupMember(t, { firstName: "Ola", position: "Webansvarlig" });
+		expect(await leader.getProblem(action, { person: "Ola" })).toContain("Flere passer");
+		expect(await leader.getProblem(action, { person: "Per" })).toContain("Fant ingen");
 	});
 });
 

@@ -71,6 +71,7 @@ import type * as boardMeetings_notices from "../boardMeetings/notices.js";
 import type * as boardMeetings_rules from "../boardMeetings/rules.js";
 import type * as boardMeetings_secretaries from "../boardMeetings/secretaries.js";
 import type * as boardMeetings_settings from "../boardMeetings/settings.js";
+import type * as boardMeetings_straffepils from "../boardMeetings/straffepils.js";
 import type * as companies_applications from "../companies/applications.js";
 import type * as companies_billingAddresses from "../companies/billingAddresses.js";
 import type * as companies_contacts from "../companies/contacts.js";
@@ -348,6 +349,7 @@ declare const fullApi: ApiFromModules<{
   "boardMeetings/rules": typeof boardMeetings_rules;
   "boardMeetings/secretaries": typeof boardMeetings_secretaries;
   "boardMeetings/settings": typeof boardMeetings_settings;
+  "boardMeetings/straffepils": typeof boardMeetings_straffepils;
   "companies/applications": typeof companies_applications;
   "companies/billingAddresses": typeof companies_billingAddresses;
   "companies/contacts": typeof companies_contacts;

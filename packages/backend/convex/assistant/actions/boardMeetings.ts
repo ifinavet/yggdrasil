@@ -7,6 +7,7 @@ import type { Id } from "../../_generated/dataModel";
 import { findSettings, loadSeries } from "../../boardMeetings/helper";
 import { calculateNoticeDate, type Meeting, type Plan } from "../../boardMeetings/rules";
 import { loadSecretaryNames } from "../../boardMeetings/secretaries";
+import { findNextMeeting, listInternalNames } from "../../boardMeetings/straffepils";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { getPlanRights } from "../../semesterPlanning/access";
 import { type Action, dateInput, defineAction, getChange, requireMatch, timeInput } from "./define";
@@ -158,6 +159,33 @@ export const cancel: Action = defineAction({
 			],
 			path: getMeetingPath(currentMeeting),
 			save: () => ctx.runMutation(meetings.cancel, { meetingId: currentMeeting._id }),
+		};
+	},
+});
+
+export const giveStraffepils: Action = defineAction({
+	description: "Gi en intern en straffepils til neste styremøte.",
+	input: z.object({
+		person: z.string().trim().min(1).max(100).describe("Navnet på den som får straffepilsen."),
+		reason: z.string().trim().min(1).max(200).optional().describe("Grunnen, hvis brukeren sa den."),
+	}),
+	isAllowed,
+	plan: async (ctx, { person, reason }) => {
+		const { userId, name } = requireMatch(
+			(await listInternalNames(ctx)).filter(({ name }) => matchesSearch([name], person)),
+			({ name }) => name,
+			"Fant ingen interne med det navnet.",
+		);
+		const nextMeeting = await findNextMeeting(ctx, Date.now());
+		if (!nextMeeting) throw new ConvexError("Det er ikke satt opp noe nytt styremøte.");
+		return {
+			title: `Straffepils til ${name}`,
+			changes: [
+				...(reason ? [{ label: "Grunn", to: reason }] : []),
+				{ label: "Styremøte", to: `Styremøtet ${formatDay(nextMeeting.date, "longNoYear")}` },
+			],
+			path: getMeetingPath(nextMeeting),
+			save: () => ctx.db.insert("straffepils", { userId }),
 		};
 	},
 });
