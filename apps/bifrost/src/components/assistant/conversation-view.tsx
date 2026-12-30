@@ -8,7 +8,7 @@ import { Orb } from "@workspace/ui/components/working";
 import { useQuery } from "convex/react";
 import { useEffect } from "react";
 import { Answer } from "./answer";
-import { ReportDialog, ReportReceipt } from "./answer-report";
+import { AnswerReport } from "./answer-report";
 import { useAssistant } from "./assistant-provider";
 import { Composer } from "./composer";
 import { AnswerProgress } from "./progress";
@@ -65,7 +65,6 @@ export function ConversationView() {
 				<MessageScroller label="Samtale" buttonLabel="Gå til siste svar" className="px-(--gutter)">
 					{turns.map(({ questionId, turnId, question, answer, error, stopped }) => {
 						const report = turnId && reportByTurnId.get(turnId);
-						const canReport = report?.isReportable && !report.isReported;
 						return (
 							<MessageScrollerItem key={questionId} messageId={questionId} scrollAnchor>
 								<div className="grid grid-cols-1 gap-5">
@@ -73,10 +72,14 @@ export function ConversationView() {
 									{answer && (
 										<Answer
 											answer={answer}
-											action={canReport && <ReportDialog turnId={report.turnId} />}
+											action={
+												report &&
+												(report.isReportable || report.isReported) && (
+													<AnswerReport turnId={report.turnId} isReported={report.isReported} />
+												)
+											}
 										/>
 									)}
-									{report?.isReported && <ReportReceipt turnId={report.turnId} />}
 									{turnId && turnId === blockedTurnId && (
 										<p className="text-caption text-muted-foreground">
 											Du kan ikke melde feil i dette svaret eller de neste i samtalen, fordi den har

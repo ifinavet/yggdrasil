@@ -632,9 +632,14 @@ describe("reporting an answer", () => {
 		isReported: false,
 		...overrides,
 	});
-	const findReportDialog = () =>
-		document.querySelector<HTMLElement>("[data-slot=dialog-content][role=dialog]");
-	const findComment = () => findReportDialog()?.querySelector("textarea") as HTMLTextAreaElement;
+	const listReportForms = () => [
+		...document.querySelectorAll<HTMLFormElement>("form[aria-label='Meld feil i svaret']"),
+	];
+	const findReportForm = () => listReportForms()[0];
+	const findComment = () => findReportForm()?.querySelector("textarea") as HTMLTextAreaElement;
+	const findComposer = () =>
+		document.querySelector<HTMLTextAreaElement>("[aria-label='Spørsmål']") as HTMLTextAreaElement;
+	const readExpanded = () => findButton("Meld feil").getAttribute("aria-expanded");
 
 	async function showAnswer(...reports: object[]) {
 		data.reports = reports;
@@ -644,13 +649,20 @@ describe("reporting an answer", () => {
 	}
 
 	async function submitReport() {
-		await act(async () => findReportDialog()?.querySelector("form")?.requestSubmit());
+		await act(async () => findReportForm()?.requestSubmit());
 	}
+
+	const pressEscape = (element: HTMLElement) =>
+		act(async () => {
+			element.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+			);
+		});
 
 	it("tells what the admins see before anything is sent", async () => {
 		await showAnswer(buildReport());
 		await click("Meld feil");
-		const text = findReportDialog()?.textContent;
+		const text = findReportForm()?.textContent;
 		expect(text).toContain("får se spørsmålet ditt og dette svaret med kilder");
 		expect(text).toContain("også navn som står i teksten");
 		expect(text).toContain(
@@ -658,7 +670,7 @@ describe("reporting an answer", () => {
 		);
 		expect(mutate).not.toHaveBeenCalled();
 		await click("Avbryt");
-		expect(findReportDialog()).toBeNull();
+		expect(findReportForm()).toBeUndefined();
 		expect(mutate).not.toHaveBeenCalled();
 	});
 
@@ -668,22 +680,47 @@ describe("reporting an answer", () => {
 		await write("Prisen er gammel.", findComment());
 		await submitReport();
 		expect(mutate.mock.calls).toEqual([["submit", { turnId: "t1", comment: "Prisen er gammel." }]]);
-		expect(findReportDialog()).toBeNull();
+		expect(findReportForm()).toBeUndefined();
 	});
 
-	it("keeps the comment when it could not be sent, and when the dialog is closed", async () => {
+	it("report form: empty comment", async () => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await submitReport();
+		expect(mutate.mock.calls).toEqual([["submit", { turnId: "t1", comment: "" }]]);
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("report form: pending submission", async () => {
+		let finish: (value: null) => void = () => undefined;
+		mutate.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await submitReport();
+		const sendButton = findReportForm()?.querySelector<HTMLButtonElement>("[type=submit]");
+		expect(sendButton?.disabled).toBe(true);
+		await submitReport();
+		expect(mutate).toHaveBeenCalledTimes(1);
+		await act(async () => finish(null));
+		expect(findReportForm()).toBeUndefined();
+	});
+
+	it("keeps the comment when it could not be sent, and when the form is closed", async () => {
 		mutate.mockRejectedValueOnce(new Error("Server Error"));
 		await showAnswer(buildReport());
 		await click("Meld feil");
 		await write("Prisen er gammel.", findComment());
 		await submitReport();
-		expect(findReportDialog()?.querySelector("[role=alert]")?.textContent).toContain(
+		expect(findReportForm()?.querySelector("[role=alert]")?.textContent).toContain(
 			"Fikk ikke sendt meldingen.",
 		);
 		await click("Avbryt");
 		await click("Meld feil");
 		expect(findComment().value).toBe("Prisen er gammel.");
-		expect(findReportDialog()?.querySelector("[role=alert]")).toBeNull();
+		expect(findReportForm()?.querySelector("[role=alert]")).toBeNull();
+		await submitReport();
+		expect(mutate).toHaveBeenCalledTimes(2);
+		expect(findReportForm()).toBeUndefined();
 	});
 
 	it("refuses a comment that is too long", async () => {
@@ -691,7 +728,7 @@ describe("reporting an answer", () => {
 		await click("Meld feil");
 		await write("a".repeat(501), findComment());
 		await submitReport();
-		expect(findReportDialog()?.textContent).toContain("høyst 500 tegn");
+		expect(findReportForm()?.textContent).toContain("høyst 500 tegn");
 		expect(mutate).not.toHaveBeenCalled();
 	});
 
@@ -701,6 +738,96 @@ describe("reporting an answer", () => {
 		expect(() => findButton("Meld feil")).toThrow();
 		await click("Trekk tilbake");
 		expect(mutate).toHaveBeenCalledWith("withdraw", { turnId: "t1" });
+	});
+
+	it("report form: focus", async () => {
+		await showAnswer(buildReport());
+		expect(readExpanded()).toBe("false");
+		await click("Meld feil");
+		expect(readExpanded()).toBe("true");
+		expect(findDialog()?.contains(findComment())).toBe(true);
+		expect(document.querySelector("[data-slot=dialog-overlay]")).toBeNull();
+		expect(document.activeElement).toBe(findComment());
+		await click("Avbryt");
+		expect(readExpanded()).toBe("false");
+		expect(document.activeElement).toBe(findButton("Meld feil"));
+	});
+
+	it.each([
+		["window", 1280],
+		["sheet", 390],
+	])("report form Escape: %s", async (_, width) => {
+		vi.stubGlobal("innerWidth", width);
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		await pressEscape(findComment());
+		expect(findReportForm()).toBeUndefined();
+		expect(findDialog()).not.toBeNull();
+		expect(document.activeElement).toBe(findButton("Meld feil"));
+		await click("Meld feil");
+		expect(findComment().value).toBe("Prisen er gammel.");
+		await pressEscape(findComposer());
+		expect(findDialog()).toBeNull();
+	});
+
+	it.each([
+		["removed form", () => undefined, "Du har meldt feil i dette svaret.Trekk tilbake"],
+		["composer", () => findComposer().focus(), ""],
+	])("report receipt focus: %s", async (_, moveFocus, focusedText) => {
+		await showAnswer(buildReport());
+		await click("Meld feil");
+		mutate.mockImplementation(async (name: string) => {
+			moveFocus();
+			data.reports = [buildReport({ isReported: name === "submit" })];
+			root.render(
+				<AssistantProvider>
+					<AssistantLauncher />
+				</AssistantProvider>,
+			);
+			return null;
+		});
+		await submitReport();
+		expect(findReportForm()).toBeUndefined();
+		expect(document.activeElement?.textContent).toBe(focusedText);
+		if (focusedText) {
+			await click("Trekk tilbake");
+			expect(document.activeElement).toBe(findButton("Meld feil"));
+		}
+	});
+
+	it("report form: ongoing conversation", async () => {
+		let finish: (value: object) => void = () => undefined;
+		await showAnswer(buildReport(), buildReport({ turnId: "t2" }));
+		await click("Meld feil");
+		await write("Prisen er gammel.", findComment());
+		ask.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		await write("Andre", findComposer());
+		await act(async () => findComposer().form?.requestSubmit());
+		expect(ask).toHaveBeenCalledTimes(2);
+		data.progress = { draft: { ...answer, text: "Straffepils er" } };
+		await show();
+		await act(async () => finish({ ...reply(), turnId: "t2" }));
+		const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+		const reportButtons = buttons.filter(({ textContent }) => textContent === "Meld feil");
+		await act(async () => reportButtons.at(-1)?.click());
+		expect(listReportForms().map((form) => form.querySelector("textarea")?.value)).toEqual([
+			"Prisen er gammel.",
+			"",
+		]);
+		expect(document.activeElement).toBe(listReportForms()[1]?.querySelector("textarea"));
+	});
+
+	it("report form: scroll position", async () => {
+		await showAnswer(buildReport());
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		) {
+			const isReportItem = this.firstElementChild === findReportForm();
+			return isReportItem ? new DOMRect(0, 600, 360, 300) : new DOMRect();
+		});
+		await click("Meld feil");
+		expect(Element.prototype.scrollTo).toHaveBeenLastCalledWith({ top: 900, behavior: "auto" });
 	});
 
 	it("explains once why answers cannot be reported", async () => {
