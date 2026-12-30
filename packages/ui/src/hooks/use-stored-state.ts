@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 
 export type StoredValue<T> = Readonly<{
 	key: string;
@@ -20,12 +20,15 @@ export function useStoredState<T>(storedValue: StoredValue<T>) {
 	const [value, setValue] = useState(storedValue.fallback);
 	useLayoutEffect(() => setValue(readStoredValue(storedValue)), [storedValue]);
 
-	function saveValue(next: T) {
-		setValue(next);
-		try {
-			localStorage.setItem(storedValue.key, storedValue.serialize(next));
-		} catch {}
-	}
+	const saveValue = useCallback(
+		(next: T) => {
+			setValue(next);
+			try {
+				localStorage.setItem(storedValue.key, storedValue.serialize(next));
+			} catch {}
+		},
+		[storedValue],
+	);
 
 	return [value, saveValue] as const;
 }
