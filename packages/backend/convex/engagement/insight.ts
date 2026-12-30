@@ -720,6 +720,36 @@ function countPrograms(students: readonly { studyProgram: string }[]) {
 	return counts;
 }
 
+function groupCompanyFeedback(
+	events: Awaited<ReturnType<typeof loadInsightEvents>>["events"],
+	reports: Awaited<ReturnType<typeof loadReports>>,
+) {
+	const eventCompany = new Map(events.map((event) => [event._id, event.hostingCompany]));
+	const feedback = new Map<string, Map<string, CompanyFeedback>>();
+	for (const report of reports) {
+		const companyId = eventCompany.get(report.eventId);
+		const semester = getInsightSemester(report.eventStart);
+		if (!companyId || !semester) continue;
+		const code = formatSemesterCode(semester);
+		const feedbackByCode = feedback.get(companyId) ?? new Map<string, CompanyFeedback>();
+		const entry = feedbackByCode.get(code) ?? {
+			code,
+			ratings: [0, 0, 0, 0, 0],
+			yes: 0,
+			answers: 0,
+		};
+		summarizeRatings([report]).forEach((count, index) => {
+			entry.ratings[index] = (entry.ratings[index] ?? 0) + count;
+		});
+		const question = toBuckets(report, "want_to_work");
+		entry.answers += question.answered;
+		entry.yes += question.buckets.find((bucket) => bucket.value === "ja")?.count ?? 0;
+		feedbackByCode.set(code, entry);
+		feedback.set(companyId, feedbackByCode);
+	}
+	return feedback;
+}
+
 export const companies = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
@@ -747,30 +777,7 @@ export const companies = query({
 			loadPlanDemand(ctx, now),
 		]);
 
-		const eventCompany = new Map(held.map((event) => [event._id, event.hostingCompany]));
-		const feedback = new Map<string, Map<string, CompanyFeedback>>();
-		for (const report of reports) {
-			const companyId = eventCompany.get(report.eventId);
-			const semester = getInsightSemester(report.eventStart);
-			if (!companyId || !semester) continue;
-			const code = formatSemesterCode(semester);
-			const feedbackByCode = feedback.get(companyId) ?? new Map<string, CompanyFeedback>();
-			const entry = feedbackByCode.get(code) ?? {
-				code,
-				ratings: [0, 0, 0, 0, 0],
-				yes: 0,
-				answers: 0,
-			};
-			summarizeRatings([report]).forEach((count, index) => {
-				entry.ratings[index] = (entry.ratings[index] ?? 0) + count;
-			});
-			const question = toBuckets(report, "want_to_work");
-			entry.answers += question.answered;
-			entry.yes += question.buckets.find((bucket) => bucket.value === "ja")?.count ?? 0;
-			feedbackByCode.set(code, entry);
-			feedback.set(companyId, feedbackByCode);
-		}
-
+		const feedback = groupCompanyFeedback(held, reports);
 		const programPopulation = countPrograms(directory.population);
 		const programReach = new Map<string, Map<string, number>>();
 		const studentsByEvent = await Promise.all(

@@ -96,8 +96,9 @@ async function findNextKey(
 	kind: ArchiveKind,
 ) {
 	const db = withDeleted(ctx);
+	const otherKind = kind === "listings" ? "events" : "listings";
 	const row =
-		kind === "listings"
+		otherKind === "events"
 			? await db
 					.query("events")
 					.withIndex("by_hostingCompany_and_eventStart", (q) => q.eq("hostingCompany", companyId))
@@ -108,7 +109,7 @@ async function findNextKey(
 					.withIndex("by_company", (q) => q.eq("company", companyId))
 					.filter((q) => q.neq(q.field("importKey"), undefined))
 					.first();
-	return row ? buildCompanyKey(kind === "listings" ? "events" : "listings", orgNumber) : undefined;
+	return row ? buildCompanyKey(otherKind, orgNumber) : undefined;
 }
 
 async function removeCompany(ctx: MutationCtx, company: Doc<"companies">, kind: ArchiveKind) {
