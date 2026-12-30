@@ -27,18 +27,14 @@ import {
 	PRESENTATION_WEEKDAYS,
 	TERM_BY_SEMESTER,
 } from "@workspace/shared/time";
+import { createSeededRandom } from "@workspace/shared/utils";
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { ensureBuiltInFoodItem } from "../events/food";
 import { type ActionCtx, internalAction, internalMutation, type MutationCtx } from "../functions";
-import {
-	buildLogoSvg,
-	createRandomTools,
-	createSeededRandom,
-	requireLocalDeployment,
-} from "../products/localSeed";
+import { buildLogoSvg, createRandomTools, requireLocalDeployment } from "../products/localSeed";
 import { toProductSnapshot } from "../products/sales";
 import { SEED_PRODUCT_NAMES, seedMissingProducts } from "../products/seed";
 import { CONSENT_VERSION, FORM_VERSION } from "../semesterPlanning/rules";
