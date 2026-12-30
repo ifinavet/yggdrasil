@@ -159,9 +159,7 @@ export const countLookups = query({
 			countsByName.set(name, counts);
 		}
 		const lookups = [...countsByName].map(([name, counts]) => ({ name, ...counts }));
-		return {
-			answers: turns.length,
-			lookups: lookups.sort((a, b) => b.empty + b.failed - (a.empty + a.failed)),
-		};
+		lookups.sort((a, b) => b.empty + b.failed - (a.empty + a.failed));
+		return { answers: turns.length, lookups };
 	},
 });
