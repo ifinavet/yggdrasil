@@ -21,10 +21,9 @@ export const INVOICE_VIEWS = [
 	{ key: "sent", label: "Sendt", emptyText: "Ingen sendte fakturaer" },
 ] as const;
 
-export type InvoiceView = (typeof INVOICE_VIEWS)[number]["key"] | "cancelled";
+export type InvoiceView = (typeof INVOICE_VIEWS)[number]["key"];
 
 export function parseInvoiceView(value: string | null): InvoiceView {
-	if (value === "cancelled") return value;
 	return INVOICE_VIEWS.find(({ key }) => key === value)?.key ?? "ready";
 }
 

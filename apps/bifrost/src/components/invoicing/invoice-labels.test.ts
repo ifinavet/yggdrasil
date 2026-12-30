@@ -78,7 +78,7 @@ describe("parseInvoiceView", () => {
 		["unknown", "ready"],
 		["upcoming", "upcoming"],
 		["sent", "sent"],
-		["cancelled", "cancelled"],
+		["cancelled", "ready"],
 	])("%s", (value, expected) => {
 		expect(parseInvoiceView(value)).toBe(expected);
 	});

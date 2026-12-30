@@ -71,7 +71,8 @@ describe("FinanceOverview", () => {
 		["", ["Klar AS", "Mangler AS"]],
 		["status=upcoming", ["Kommende AS"]],
 		["status=sent", ["Sendt AS"]],
-		["status=cancelled", ["Avbrutt AS"]],
+		["cancelled=1", ["Klar AS", "Mangler AS", "Avbrutt AS"]],
+		["status=sent&cancelled=1", ["Sendt AS", "Avbrutt AS"]],
 		["status=junk", ["Klar AS", "Mangler AS"]],
 	])("lists the invoices for ?%s", (search, companies) => {
 		expect(listCompanies(render(search))).toEqual(companies);

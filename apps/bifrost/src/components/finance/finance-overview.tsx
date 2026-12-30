@@ -97,7 +97,7 @@ export function FinanceOverview() {
 	};
 	const colors = buildProductColors(products?.map((product) => product.name) ?? []);
 	const context = { colors, now, search };
-	const isCancelledShown = view === "cancelled";
+	const isCancelledShown = search.get("cancelled") !== null;
 	const showView = (key: string) => search.replace({ status: key === "ready" ? null : key });
 
 	return (
@@ -166,7 +166,7 @@ export function FinanceOverview() {
 				variant="link"
 				className="text-muted-foreground has-[>svg]:px-0"
 				aria-expanded={isCancelledShown}
-				onClick={() => showView(isCancelledShown ? "ready" : "cancelled")}
+				onClick={() => search.replace({ cancelled: isCancelledShown ? null : "1" })}
 			>
 				<ChevronRight aria-hidden className={cn(isCancelledShown && "rotate-90")} />
 				Avbrutte fakturaer
