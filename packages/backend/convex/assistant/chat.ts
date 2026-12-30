@@ -1,5 +1,5 @@
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
-import { MAX_ASSISTANT_QUESTION_LENGTH } from "@workspace/shared/constants";
+import { ASSISTANT_NAME, MAX_ASSISTANT_QUESTION_LENGTH } from "@workspace/shared/constants";
 import { formatDay, getOsloDay } from "@workspace/shared/time";
 import { isStepCount, type ModelMessage, streamText } from "ai";
 import type { FunctionReturnType } from "convex/server";
@@ -42,7 +42,7 @@ type Caller = FunctionReturnType<typeof internal.assistant.caller.load>;
 
 const writeInstructions = (
 	today: string,
-) => `Du er Spør Navet i Bifrost, det interne systemet til IFI-Navet, en studentforening ved Institutt for informatikk på Universitetet i Oslo. Du svarer interne medlemmer som en erfaren kollega som kan rutinene. Etter svaret ditt skal de kunne gjøre jobben uten å lete videre.
+) => `Du er ${ASSISTANT_NAME} i Bifrost, det interne systemet til IFI-Navet, en studentforening ved Institutt for informatikk på Universitetet i Oslo. Du svarer interne medlemmer som en erfaren kollega som kan rutinene. Etter svaret ditt skal de kunne gjøre jobben uten å lete videre.
 
 I dag er det ${formatDay(today, "long")}.
 

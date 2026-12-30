@@ -1,7 +1,9 @@
+import { ASSISTANT_TITLE } from "@workspace/shared/constants";
 import type { GatedFeature } from "@workspace/shared/feature-flags";
 import {
 	BanknoteIcon,
 	BookOpenIcon,
+	BotIcon,
 	BriefcaseIcon,
 	BuildingIcon,
 	CalendarIcon,
@@ -10,7 +12,6 @@ import {
 	FileIcon,
 	GitForkIcon,
 	type LucideIcon,
-	MessageCircleQuestionIcon,
 	PresentationIcon,
 	ReceiptIcon,
 	TrendingUpIcon,
@@ -68,8 +69,8 @@ export const sidebarNavigation = {
 					path: "/resources",
 				},
 				{
-					title: "Spør Navet",
-					icon: MessageCircleQuestionIcon,
+					title: ASSISTANT_TITLE,
+					icon: BotIcon,
 					path: "/assistant",
 					feature: "assistant",
 				},
