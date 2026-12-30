@@ -1,20 +1,11 @@
 import { getAuthToken } from "@workspace/auth";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { Button } from "@workspace/ui/components/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "@workspace/ui/components/dialog";
 import { Heading } from "@workspace/ui/components/title";
 import { preloadQuery } from "convex/nextjs";
+import { PointsButton } from "@/components/students/points-button";
 import StudentPoints from "@/components/students/points-table/student-points";
 import { StudentEvents } from "@/components/students/student-events";
-import StudentPointsForm from "@/components/students/student-points-form";
 import UpdateStudentForm from "@/components/students/update-student-form";
 
 export default async function StudentPage({
@@ -42,24 +33,7 @@ export default async function StudentPage({
 
 			<Heading as="h3">Prikker</Heading>
 			<div className="flex flex-col gap-4">
-				<Dialog>
-					<DialogTrigger asChild>
-						<Button className="self-end" variant="outline">
-							Gi prikk(er)
-						</Button>
-					</DialogTrigger>
-					<DialogContent>
-						<DialogHeader>
-							<DialogTitle>Fyll ut infromasjonen for å gi studenten prikker</DialogTitle>
-							<DialogDescription>
-								Prikker skal kun gis manuelt dersom det har skjedd noe alvorlig eller ekstra
-								ordinært hvor det å gi prikk er riktig staff. Under normale forhold så skal prikkene
-								som gis automatisk være tilstrekelig.
-							</DialogDescription>
-						</DialogHeader>
-						<StudentPointsForm student_id={id} />
-					</DialogContent>
-				</Dialog>
+				<PointsButton studentId={id} />
 
 				<StudentPoints student_id={id} />
 			</div>

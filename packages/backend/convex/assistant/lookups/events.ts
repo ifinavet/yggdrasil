@@ -12,25 +12,35 @@ import { z } from "zod";
 import { api, internal } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
 import { eventSearchInput } from "../eventSearch";
-import { defineLookup, type Lookup, semesterInput } from "./define";
+import { ARCHIVE_ORIGIN, defineLookup, type Lookup, semesterInput } from "./define";
 
 const MAX_MATCHED_EVENTS = 10;
 const MAX_WRITTEN_ANSWERS = 30;
 
 const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 
+function getAttendanceResult(event: InsightEvent) {
+	if (!event.turnoutKnown) return "ikke ført";
+	return {
+		attended: event.showedUp,
+		noShows: event.fullyRecorded ? event.noShows : undefined,
+	};
+}
+
 const getEventResults = (event: InsightEvent) => ({
 	registeredCount: event.registered,
-	attendance: event.fullyRecorded
-		? { attended: event.showedUp, noShows: event.noShows }
-		: "ikke ført",
+	attendance: getAttendanceResult(event),
 	lateCancellations: hasUnregistrationLog(event) ? event.lateUnregistrations : undefined,
 	filledAt: hasFillLog(event) ? (event.filledAt ?? "aldri") : undefined,
+	...(event.isArchived && {
+		registeredCount: event.registered || undefined,
+		participationLimit: event.limit || undefined,
+		waitlistCount: undefined,
+	}),
 });
 
 export const events: Lookup = defineLookup({
-	description:
-		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast. Holdte arrangementer har også oppmøte, avmeldinger det siste døgnet (lateCancellations) og når det ble fullt (filledAt). Mangler et av feltene, er tallet ukjent, ikke null.",
+	description: `Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Er published false, er arrangementet et utkast. Holdte arrangementer har også oppmøte, avmeldinger det siste døgnet (lateCancellations) og når det ble fullt (filledAt). Mangler et av feltene, er tallet ukjent, ikke null. ${ARCHIVE_ORIGIN}`,
 	input: semesterInput,
 	find: async (ctx, wanted) => {
 		const [semesterEvents, heldEvents] = await Promise.all([

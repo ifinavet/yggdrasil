@@ -64,8 +64,8 @@ function buildCapacityRows(
 ): CapacityRow[] {
 	return labels.flatMap((label, index) => {
 		const group = events.filter((event) => bucketIndex(event) === index);
-		if (group.length === 0) return [];
-		const { unused, queue } = getCapacity(group);
+		const { unused, queue, events: measuredCount } = getCapacity(group);
+		if (measuredCount === 0) return [];
 		return [{ label, unused, queue }];
 	});
 }

@@ -34,10 +34,10 @@ describe("useSearchState", () => {
 		const steps = history.length;
 		replace({ status: "upcoming" });
 		expect(window.location.search).toBe("?status=upcoming");
-		expect(history.length).toBe(steps);
+		expect(history).toHaveLength(steps);
 		push({ invoice: "a" });
 		expect(window.location.search).toBe("?status=sent&invoice=a");
-		expect(history.length).toBe(steps + 1);
+		expect(history).toHaveLength(steps + 1);
 	});
 
 	it("closes a pushed step by going back and any other step in place", async () => {
@@ -52,6 +52,6 @@ describe("useSearchState", () => {
 		renderSearchState().close({ invoice: null });
 		expect(window.location.search).toBe("?status=sent");
 		expect(back).toHaveBeenCalledOnce();
-		expect(history.length).toBe(steps + 1);
+		expect(history).toHaveLength(steps + 1);
 	});
 });

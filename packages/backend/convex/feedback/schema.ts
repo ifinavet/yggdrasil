@@ -30,8 +30,9 @@ export const legacyFormResponse = v.object({
 	userId: v.optional(v.string()),
 	data: v.record(v.string(), v.any()),
 });
+export const importedResponse = feedbackResponse.omit("formVersionId", "inviteId");
 export const feedbackSchema = {
-	formResponses: defineTable(v.union(legacyFormResponse, feedbackResponse))
+	formResponses: defineTable(v.union(legacyFormResponse, feedbackResponse, importedResponse))
 		.index("by_inviteId", ["inviteId"])
 		.index("by_campaignId", ["campaignId"]),
 	feedbackForms: defineTable({
@@ -68,6 +69,7 @@ export const feedbackSchema = {
 		retentionAt: v.optional(v.number()),
 		retainedAt: v.optional(v.number()),
 		legacy: v.optional(v.boolean()),
+		importKey: v.optional(v.string()),
 		generation: v.number(),
 		workflowId: v.optional(v.string()),
 		retentionWorkflowId: v.optional(v.string()),
@@ -75,7 +77,8 @@ export const feedbackSchema = {
 	})
 		.index("by_eventId", ["eventId"])
 		.index("by_status_and_opensAt", ["status", "opensAt"])
-		.index("by_retentionAt", ["retentionAt"]),
+		.index("by_retentionAt", ["retentionAt"])
+		.index("by_importKey", ["importKey"]),
 	feedbackInvites: defineTable({
 		campaignId: v.id("feedbackCampaigns"),
 		userId: v.optional(v.id("users")),

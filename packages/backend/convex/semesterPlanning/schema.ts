@@ -137,10 +137,12 @@ export const semesterPlanningSchema = {
 		unconfirmedApplicationCount: v.optional(v.number()),
 		studentSnapshotAt: v.optional(v.number()),
 		studentSnapshotProgress: v.optional(v.object({ at: v.number(), cursor: v.string() })),
+		importKey: v.optional(v.string()),
 		...softDeleteFields,
 	})
 		.index("by_year_and_term", ["year", "term"])
-		.index("by_status", ["status"]),
+		.index("by_status", ["status"])
+		.index("by_importKey", ["importKey"]),
 
 	semesterDates: defineTable({
 		semesterId: v.id("semesters"),

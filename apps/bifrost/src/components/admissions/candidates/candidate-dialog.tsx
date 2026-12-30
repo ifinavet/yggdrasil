@@ -14,7 +14,7 @@ import { CalendarDays, ExternalLink, Mail, MapPin } from "lucide-react";
 import { Fragment, useEffect, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Availability } from "../interviews/availability";
-import { CancelInterviewDialog } from "../interviews/cancel-interview-dialog";
+import { CancelInterviewButton } from "../interviews/cancel-interview-button";
 import { InterviewDialog } from "../interviews/interview-dialog";
 import {
 	buildRoomUrl,
@@ -84,7 +84,6 @@ export function CandidateDialog({
 	const [manualInterview, setManualInterview] = useState(false);
 	const [suggestion, setSuggestion] = useState<TimeSuggestion>();
 	const [moveInterview, setMoveInterview] = useState(false);
-	const [cancelInterview, setCancelInterview] = useState(false);
 	const addNote = useMutation(api.admissions.mutations.addNote);
 	const { pending: isSavingNotes, error: noteError, run: saveNotes } = useAsyncAction();
 	const interview = candidate.interview;
@@ -338,15 +337,7 @@ export function CandidateDialog({
 										Flytt intervju
 									</ActionButton>
 								)}
-								{interview && (
-									<ActionButton
-										hint="Se konsekvensene og bekreft før intervjuet avlyses."
-										variant="outline"
-										onClick={() => setCancelInterview(true)}
-									>
-										Avlys intervju
-									</ActionButton>
-								)}
+								{interview && <CancelInterviewButton candidate={candidate} />}
 								{interview?.publishedAt && roomDraft.trim() !== interview.room && (
 									<p>Ved lagring får kandidaten en e-post med nytt rom.</p>
 								)}
@@ -400,9 +391,6 @@ export function CandidateDialog({
 					existing={interview}
 					onClose={() => setMoveInterview(false)}
 				/>
-			)}
-			{cancelInterview && (
-				<CancelInterviewDialog candidate={candidate} onClose={() => setCancelInterview(false)} />
 			)}
 		</Fragment>
 	);

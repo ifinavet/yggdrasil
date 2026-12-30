@@ -41,14 +41,17 @@ export default function Unregister({
 
 	return (
 		<ConfirmButton
+			align="start"
 			trigger={
 				<Button type="button" variant="destructive">
 					Meld meg av
 				</Button>
 			}
-			title="Er du sikker?"
+			title="Melde deg av?"
 			description="Hvis du melder deg av og andre står på venteliste, mister du plassen din og havner på venteliste hvis du melder deg på igjen. NB! Melder du deg av under 24 timer før arrangementet, får du en prikk."
-			confirmLabel="Jeg er helt sikker, meld meg av."
+			confirmLabel="Meld meg av"
+			cancelLabel="Behold plassen"
+			destructive
 			onConfirm={onUnregister}
 		/>
 	);

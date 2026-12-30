@@ -10,7 +10,10 @@ import { formatReportReadyMessage, formatReportReadyText } from "../../events/sl
 import { queueEventNotification } from "../../events/slack/state";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { requireReportAccess } from "./access";
-import { findCampaignReport } from "./helpers";
+import { findCampaignReport, REPORT_CLOSED } from "./helpers";
+import { anonymizeAnswers, createEventAnonymizer } from "./names";
+
+const ANONYMIZE_BATCH = 50;
 
 export async function prepareReport(ctx: MutationCtx, campaignId: Id<"feedbackCampaigns">) {
 	const existing = await findCampaignReport(ctx, campaignId);
@@ -21,7 +24,7 @@ export async function prepareReport(ctx: MutationCtx, campaignId: Id<"feedbackCa
 	const formVersionId = campaign.formVersionId;
 	const retentionAt =
 		campaign.retentionAt ?? calculateFeedbackRetention(campaign.closedAt ?? campaign.closesAt);
-	if (Date.now() >= retentionAt) throw new ConvexError("Lagringstiden for rapporten er utløpt.");
+	if (Date.now() >= retentionAt) throw new ConvexError(REPORT_CLOSED);
 	const event = await ctx.db.get(campaign.eventId);
 	if (!event) throw new ConvexError("Arrangementet finnes ikke.");
 	const company = await ctx.db.get(event.hostingCompany);
@@ -144,28 +147,109 @@ export const prepareClosedReport = internalMutation({
 	},
 });
 
+const anonymizedRows = v.union(
+	v.literal("feedbackReportAnswers"),
+	v.literal("formResponses"),
+	v.literal("feedbackInvites"),
+);
+
+const NEXT_ROWS = {
+	feedbackReportAnswers: "formResponses",
+	formResponses: "feedbackInvites",
+	feedbackInvites: null,
+} as const;
+
+async function anonymizeReportAnswers(
+	ctx: MutationCtx,
+	{ _id: reportId, eventId }: Doc<"feedbackReports">,
+	cursor: string | null,
+) {
+	const anonymize = await createEventAnonymizer(ctx, eventId);
+	const answers = await ctx.db
+		.query("feedbackReportAnswers")
+		.withIndex("by_reportId", (index) => index.eq("reportId", reportId))
+		.paginate({ cursor, numItems: ANONYMIZE_BATCH });
+	for (const answer of answers.page)
+		await ctx.db.patch(answer._id, { text: anonymize(answer.text) });
+	return answers;
+}
+
+async function anonymizeResponses(
+	ctx: MutationCtx,
+	{ campaignId, eventId, questions }: Doc<"feedbackReports">,
+	cursor: string | null,
+) {
+	const anonymize = await createEventAnonymizer(ctx, eventId);
+	const responses = await ctx.db
+		.query("formResponses")
+		.withIndex("by_campaignId", (index) => index.eq("campaignId", campaignId))
+		.paginate({ cursor, numItems: ANONYMIZE_BATCH });
+	for (const { _id, data } of responses.page)
+		await ctx.db.patch(_id, { data: anonymizeAnswers(data, questions, anonymize) });
+	return responses;
+}
+
+async function anonymizeInvites(
+	ctx: MutationCtx,
+	{ campaignId }: Doc<"feedbackReports">,
+	cursor: string | null,
+) {
+	const invites = await ctx.db
+		.query("feedbackInvites")
+		.withIndex("by_campaignId", (index) => index.eq("campaignId", campaignId))
+		.paginate({ cursor, numItems: ANONYMIZE_BATCH });
+	const retainedAt = Date.now();
+	for (const invite of invites.page)
+		await ctx.db.patch(invite._id, {
+			userId: undefined,
+			registrationId: undefined,
+			retainedAt,
+		});
+	if (invites.isDone) await ctx.db.patch(campaignId, { retainedAt });
+	return invites;
+}
+
+const ANONYMIZERS = {
+	feedbackReportAnswers: anonymizeReportAnswers,
+	formResponses: anonymizeResponses,
+	feedbackInvites: anonymizeInvites,
+};
+
+async function closeReport(
+	ctx: MutationCtx,
+	{ _id: reportId, deliveryStatus }: Doc<"feedbackReports">,
+) {
+	await ctx.db.patch(reportId, {
+		...(deliveryStatus !== "delivered" && { status: "revoked" as const }),
+		tokenHash: undefined,
+		recipientEmail: "",
+		approvedBy: undefined,
+	});
+	const captures = await ctx.db
+		.query("feedbackReportLocalEmails")
+		.withIndex("by_reportId", (index) => index.eq("reportId", reportId))
+		.collect();
+	for (const capture of captures) await ctx.db.delete(capture._id);
+}
+
 export const expireReport = internalMutation({
-	args: { reportId: v.id("feedbackReports") },
-	handler: async (ctx, { reportId }) => {
+	args: {
+		reportId: v.id("feedbackReports"),
+		rows: v.optional(anonymizedRows),
+		cursor: v.optional(v.union(v.string(), v.null())),
+	},
+	handler: async (ctx, { reportId, rows, cursor = null }) => {
 		const report = await ctx.db.get(reportId);
 		if (!report || Date.now() < report.retentionAt) return;
-		await ctx.db.patch(reportId, {
-			status: "revoked",
-			tokenHash: undefined,
-			recipientEmail: "",
-			approvedBy: undefined,
-		});
-		const answers = await ctx.db
-			.query("feedbackReportAnswers")
-			.withIndex("by_reportId", (index) => index.eq("reportId", reportId))
-			.take(100);
-		for (const answer of answers) await ctx.db.delete(answer._id);
-		const captures = await ctx.db
-			.query("feedbackReportLocalEmails")
-			.withIndex("by_reportId", (index) => index.eq("reportId", reportId))
-			.take(100);
-		for (const capture of captures) await ctx.db.delete(capture._id);
-		if (answers.length === 100 || captures.length === 100)
-			await ctx.scheduler.runAfter(0, internal.feedback.reports.build.expireReport, { reportId });
+		if (!rows) await closeReport(ctx, report);
+		const current = rows ?? "feedbackReportAnswers";
+		const page = await ANONYMIZERS[current](ctx, report, cursor);
+		const next = page.isDone ? NEXT_ROWS[current] : current;
+		if (next)
+			await ctx.scheduler.runAfter(0, internal.feedback.reports.build.expireReport, {
+				reportId,
+				rows: next,
+				cursor: page.isDone ? null : page.continueCursor,
+			});
 	},
 });

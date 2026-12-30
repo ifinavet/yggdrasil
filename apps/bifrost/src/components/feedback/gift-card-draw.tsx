@@ -13,7 +13,7 @@ import { DATE_PATTERNS, formatOsloDate, getLatestSemester } from "@workspace/sha
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { TableRowsSkeleton } from "@workspace/ui/components/loading-skeletons";
 import {
 	Table,
@@ -69,7 +69,6 @@ function SemesterDraw({
 	draw: { candidates, answeredEvents, winner },
 }: Readonly<{ semester: SemesterRef; draw: Draw }>) {
 	const drawWinner = useMutation(api.feedback.draw.drawWinner);
-	const [confirming, setConfirming] = useState(false);
 
 	async function confirmDraw() {
 		try {
@@ -77,7 +76,6 @@ function SemesterDraw({
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Kunne ikke trekke en vinner. Prøv igjen."));
 		}
-		return true;
 	}
 
 	function copyUsernames() {
@@ -106,24 +104,24 @@ function SemesterDraw({
 								Kopier brukernavn
 							</Button>
 							{!winner && (
-								<Button onClick={() => setConfirming(true)}>
-									<GiftIcon />
-									Trekk vinner
-								</Button>
+								<ConfirmButton
+									trigger={
+										<Button>
+											<GiftIcon />
+											Trekk vinner
+										</Button>
+									}
+									title={`Trekke vinner for ${formatSemesterLabel(semester)}?`}
+									description="Vinneren lagres, og det kan bare trekkes én gang per semester. Vent til alle skjemaene er stengt, så alle får være med."
+									confirmLabel="Trekk vinner"
+									onConfirm={confirmDraw}
+								/>
 							)}
 						</div>
 					</div>
 					<CandidateTable candidates={candidates} />
 				</>
 			)}
-			<ConfirmDialog
-				open={confirming}
-				onOpenChange={setConfirming}
-				title={`Trekke vinner for ${formatSemesterLabel(semester)}?`}
-				description="Vinneren lagres, og det kan bare trekkes én gang per semester. Vent til alle skjemaene er stengt, så alle får være med."
-				confirmLabel="Trekk vinner"
-				onConfirm={confirmDraw}
-			/>
 		</>
 	);
 }

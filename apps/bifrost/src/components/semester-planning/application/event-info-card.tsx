@@ -1,3 +1,5 @@
+"use client";
+
 import {
 	ESCAPE_LABELS,
 	FOOD_PURCHASER_LABELS,
@@ -5,13 +7,14 @@ import {
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ProductName } from "@/components/products/product-name";
-import { EditEventInfo } from "./edit-details";
+import { EditButton, EventInfoForm } from "./edit-details";
 import type { Application } from "./model";
 import { DetailList } from "./section";
 
 export function EventInfoCard({ application }: Readonly<{ application: Application }>) {
+	const [isEditing, setIsEditing] = useState(false);
 	const audience = [...application.targetDegrees, ...application.targetStudyPrograms];
 
 	const items: [string, ReactNode][] = [
@@ -27,8 +30,17 @@ export function EventInfoCard({ application }: Readonly<{ application: Applicati
 	];
 	if (audience.length > 0) items.push(["Målgruppe", audience.join(", ")]);
 
+	const aside = <EditButton isEditing={isEditing} onEditingChange={setIsEditing} />;
+	if (isEditing)
+		return (
+			<Panel title="Søknaden" aside={aside}>
+				<PanelBody>
+					<EventInfoForm application={application} onClose={() => setIsEditing(false)} />
+				</PanelBody>
+			</Panel>
+		);
 	return (
-		<Panel title="Søknaden" aside={<EditEventInfo application={application} />}>
+		<Panel title="Søknaden" aside={aside}>
 			<PanelBody>
 				<p className="text-base leading-relaxed break-words whitespace-pre-line">
 					{application.description}

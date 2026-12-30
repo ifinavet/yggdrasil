@@ -27,6 +27,7 @@ export function CreateReportNowButton({ eventId }: Readonly<{ eventId: Id<"event
 
 	return (
 		<ConfirmButton
+			align="start"
 			trigger={
 				<Button size="sm" variant="outline" className="self-start" disabled={pending}>
 					Lag rapport nå

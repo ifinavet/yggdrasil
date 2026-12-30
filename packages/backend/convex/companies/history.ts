@@ -3,6 +3,7 @@ import { STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
+import { isArchivedEvent } from "../events/archive/helper";
 import { findCampaignReport } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
@@ -87,6 +88,11 @@ async function loadApplicationHistory(
 	return histories.flat();
 }
 
+function formatEventDetail(event: Doc<"events">) {
+	if (isArchivedEvent(event)) return "Fra Navets arkiv";
+	return event.published ? "Publisert" : "Utkast";
+}
+
 async function loadEventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise<TimelineItem[]> {
 	const histories = await Promise.all(
 		events.map(async (event) => {
@@ -95,7 +101,7 @@ async function loadEventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise
 					id: `event-${event._id}`,
 					at: event.eventStart,
 					label: `Arrangement: ${event.title}`,
-					detail: event.published ? "Publisert" : "Utkast",
+					detail: formatEventDetail(event),
 					href: `/events/${event._id}`,
 					dateLabel: "Arrangementsdato",
 				},
@@ -112,9 +118,9 @@ async function loadEventHistory(ctx: QueryCtx, events: Doc<"events">[]): Promise
 			entries.push({
 				id: `report-${report._id}`,
 				at: report.approvedAt,
-				label: `Tilbakemeldingsrapport godkjent: ${event.title}`,
+				label: `${campaign.importKey ? "Tilbakemeldinger" : "Tilbakemeldingsrapport godkjent"}: ${event.title}`,
 				href: `/events/${event._id}/report`,
-				dateLabel: "Godkjent",
+				dateLabel: campaign.importKey ? "Siste svar" : "Godkjent",
 			});
 			return entries;
 		}),

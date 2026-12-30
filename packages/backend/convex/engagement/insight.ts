@@ -44,6 +44,7 @@ import { getAll } from "convex-helpers/server/relationships";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { isActiveSponsor } from "../companies/sponsorship";
+import { isArchivedEvent } from "../events/archive/helper";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
@@ -73,7 +74,9 @@ async function loadHeldEvents(ctx: QueryCtx, now: number) {
 		)
 		.order("desc")
 		.take(MAX_EVENTS);
-	return events.filter(isComparable).reverse();
+	return events
+		.filter((event) => isComparable(event) || (event.published && isArchivedEvent(event)))
+		.reverse();
 }
 
 async function hasRegistrations(ctx: QueryCtx, eventId: Id<"events">) {
@@ -115,7 +118,11 @@ async function loadFirstStarts(ctx: QueryCtx, companyIds: Iterable<Id<"companies
 				.query("events")
 				.withIndex("by_hostingCompany_and_eventStart", (q) => q.eq("hostingCompany", companyId))
 				.filter((q) =>
-					q.and(q.eq(q.field("published"), true), q.eq(q.field("externalEvent"), false)),
+					q.and(
+						q.eq(q.field("published"), true),
+						q.eq(q.field("externalEvent"), false),
+						q.eq(q.field("importedTurnout"), undefined),
+					),
 				)
 				.first();
 			return earliest ? ([companyId, earliest.eventStart] as const) : null;
@@ -175,6 +182,12 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 			recordedEvents.map((event) => event.hostingCompany),
 		),
 	]);
+	const archivedStarts = new Map(
+		recordedEvents
+			.filter(isArchivedEvent)
+			.reverse()
+			.map((event) => [event.hostingCompany, event.eventStart]),
+	);
 	const rows = recordedEvents.map((event): InsightEvent => {
 		const stats = stored.get(event._id) as Doc<"eventStats">;
 		return {
@@ -186,10 +199,14 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 			pending: stats.pending,
 			showedUp: stats.showedUp,
 			fullyRecorded: isFullyRecorded(stats),
+			turnoutKnown: isArchivedEvent(event) ? stats.attendanceRecorded : isFullyRecorded(stats),
+			isArchived: isArchivedEvent(event),
 			product: event.product?.name ?? null,
 			companyId: event.hostingCompany,
 			companyName: companies.get(event.hostingCompany) ?? "Ukjent bedrift",
-			companyFirstStart: firstStarts.get(event.hostingCompany) ?? event.eventStart,
+			companyFirstStart:
+				(isArchivedEvent(event) ? archivedStarts : firstStarts).get(event.hostingCompany) ??
+				event.eventStart,
 			food: (event.foodItem && foods.get(event.foodItem)) ?? null,
 			lead: stats.leadTimeBuckets ?? [],
 			gotSeat: stats.seatPathBuckets ?? [],
@@ -203,6 +220,11 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 		};
 	});
 	return { rows, events: recordedEvents, stored };
+}
+
+async function loadRegisteredEvents(ctx: QueryCtx, now: number) {
+	const { events, stored } = await loadInsightEvents(ctx, now);
+	return { events: events.filter((event) => !isArchivedEvent(event)), stored };
 }
 
 export const events = query({
@@ -304,7 +326,7 @@ export const attendanceDetail = query({
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
 		const [{ events: held, stored }, directory] = await Promise.all([
-			loadInsightEvents(ctx, now),
+			loadRegisteredEvents(ctx, now),
 			loadStudentDirectory(ctx, now),
 		]);
 		const open = getLatestSemester(now);
@@ -495,7 +517,7 @@ export const students = query({
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
 		const open = getLatestSemester(now);
-		const [{ events: held, stored }, openEvents, directory, prikker, reports, admissions] =
+		const [{ events: insightEvents, stored }, openEvents, directory, prikker, reports, admissions] =
 			await Promise.all([
 				loadInsightEvents(ctx, now),
 				loadSemesterRegistrants(ctx, open, now),
@@ -504,6 +526,8 @@ export const students = query({
 				loadReports(ctx, now),
 				loadAdmissionCounts(ctx, now),
 			]);
+		const held = insightEvents.filter((event) => !isArchivedEvent(event));
+		const archivedIds = new Set(insightEvents.filter(isArchivedEvent).map(({ _id }) => _id));
 		const lastYearCutoff = getSameDateLastYear(now);
 		const registrants = new Map<string, Id<"users">[][]>();
 		const lastYearRegistrants = new Map<string, Id<"users">[][]>();
@@ -632,7 +656,7 @@ export const students = query({
 		>();
 		for (const report of reports) {
 			const semester = getInsightSemester(report.eventStart);
-			if (!semester) continue;
+			if (!semester || archivedIds.has(report.eventId)) continue;
 			const code = formatSemesterCode(semester);
 			const product = productByEvent.get(report.eventId) ?? "Ukjent produkt";
 			const entry = ratingsByProduct.get(`${code}|${product}`) ?? {

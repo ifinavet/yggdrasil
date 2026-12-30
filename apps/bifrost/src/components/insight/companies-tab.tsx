@@ -35,7 +35,14 @@ import {
 	MUTED_SERIES_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
-import { CompanyMap, CompanyTenure, OutboundTargets, RevenueByCompany } from "./company-portfolio";
+import {
+	CompanyMap,
+	CompanyTenure,
+	isSalesUnknown,
+	OutboundTargets,
+	Revenue,
+	RevenueByCompany,
+} from "./company-portfolio";
 import { CompanyOffers, FirstProductReturns, TopCompanies } from "./company-purchases";
 import { FilterSelect } from "./filter-select";
 import { calculateCeiling, formatWholePercent } from "./format";
@@ -43,7 +50,7 @@ import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { InsightPanel, type Legend } from "./insight-panel";
 import { useSeasonFilter } from "./season-filter";
 import { TipMuted, useTip } from "./tooltip";
-import { TrendPanel, TrendSvg } from "./trend-chart";
+import { getTrackedIndex, TrendPanel, TrendSvg } from "./trend-chart";
 
 const SORT_KEYS = [
 	"revenue",
@@ -315,6 +322,8 @@ export function CompaniesTab({
 		return { returning, fresh: kinds.size - returning, events: own.length };
 	};
 	const points = calculateSemesterValues(events, semesters, countCompanyKinds);
+	const listKindCounts = (pick: (value: ReturnType<typeof countCompanyKinds>) => number) =>
+		points.map(({ open: isOpen, value }) => (value.events === 0 && !isOpen ? null : pick(value)));
 	const lastYear = calculateLastYearValue(events, now, countCompanyKinds);
 	const trend = {
 		columns,
@@ -323,13 +332,13 @@ export function CompaniesTab({
 				key: "returning",
 				name: "Har hatt arrangement før",
 				color: PRIMARY_SERIES_COLOR,
-				values: points.map(({ value }) => value.returning),
+				values: listKindCounts(({ returning }) => returning),
 			},
 			{
 				key: "fresh",
 				name: "Første arrangement",
 				color: INSIGHT_ACCENT_COLOR,
-				values: points.map(({ value }) => value.fresh),
+				values: listKindCounts(({ fresh }) => fresh),
 			},
 		],
 		bases: points.map(({ value }) =>
@@ -421,7 +430,7 @@ export function CompaniesTab({
 	const stats = collectCompanyStats(data.companies, events, selectedCode);
 	const targets = collectOutboundTargets(
 		collectCompanyStats(data.companies, events, null),
-		new Set(semesters.slice(-2).map(formatSemesterCode)),
+		semesters,
 	);
 	const averageDemand = getDemand(filterScopeEvents(events, scope)).demand;
 	const program = params.get("program");
@@ -469,6 +478,7 @@ export function CompaniesTab({
 		return entry.revenueOre;
 	};
 	rows.sort((a, b) => (getSortValue(b) - getSortValue(a)) * (ascending ? -1 : 1));
+	const sparkStart = getTrackedIndex(codes);
 	const sparkMax = calculateSparklineCeiling(rows.flatMap((row) => row.series));
 	const tableLegend: Legend[] = [
 		{ name: "Etterspørsel per semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
@@ -570,7 +580,12 @@ export function CompaniesTab({
 				</td>
 				<td className="px-3 py-2 max-md:hidden">{formatCompanyStatus(entry.company)}</td>
 				<td className="px-3 py-2 whitespace-nowrap">
-					<Sparkline name={entry.company.name} codes={codes} values={series} top={sparkMax} />
+					<Sparkline
+						name={entry.company.name}
+						codes={codes.slice(sparkStart)}
+						values={series.slice(sparkStart)}
+						top={sparkMax}
+					/>
 				</td>
 				{program && (
 					<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
@@ -584,14 +599,14 @@ export function CompaniesTab({
 					<Attendance stats={entry} />
 				</td>
 				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
-					{entry.company.mainSponsor ? (
-						<span className="text-muted-foreground">Ikke fakturert</span>
-					) : (
-						formatNokFromOre(entry.revenueOre)
-					)}
+					<Revenue stats={entry} />
 				</td>
 				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
-					{formatCount(entry.listings)}
+					{isSalesUnknown(entry) ? (
+						<span className="text-muted-foreground">Ikke målt</span>
+					) : (
+						formatCount(entry.listings)
+					)}
 				</td>
 				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
 					<Satisfaction ratings={entry.ratings} />

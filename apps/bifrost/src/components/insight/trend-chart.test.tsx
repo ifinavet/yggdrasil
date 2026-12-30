@@ -1,6 +1,8 @@
+import { listInsightSemesters } from "@workspace/shared/insight";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { TrendSvg } from "./trend-chart";
+import { buildTrendColumns } from "./insight-context";
+import { TrendSvg, TrendTable } from "./trend-chart";
 
 vi.mock("next/navigation", () => ({}));
 
@@ -28,5 +30,54 @@ describe("TrendSvg", () => {
 		expect(middle.label).toBeLessThan(middle.dot);
 		const highest = renderTrendPoint(100);
 		expect(highest.label).toBeGreaterThan(highest.dot);
+	});
+});
+
+describe("trend columns", () => {
+	const columns = buildTrendColumns(listInsightSemesters(Date.parse("2026-12-10T10:00Z")), false);
+	const buildData = (measuredCodes: readonly string[]) => ({
+		columns,
+		series: [
+			{
+				key: "share",
+				name: "Andel",
+				color: "black",
+				values: columns.map(({ code }) => (measuredCodes.includes(code) ? 50 : null)),
+			},
+		],
+	});
+	const listCodes = (measuredCodes: readonly string[]) =>
+		[
+			...renderToStaticMarkup(
+				<TrendTable data={buildData(measuredCodes)} format={String} season="all" />,
+			).matchAll(/(Våren|Høsten) (\d{4})/g),
+		].map(([, season, year]) => `${season?.[0]}${year?.slice(2)}`);
+
+	it.each([
+		{ name: "våren 2024 when nothing older is measured", codes: ["H25", "V26"], first: "V24" },
+		{ name: "våren 2024 when nothing is measured", codes: [], first: "V24" },
+		{ name: "the oldest measured semester", codes: ["V16", "H26"], first: "V16" },
+	])("start at $name", ({ codes, first }) => {
+		const shownCodes = listCodes(codes);
+		expect(shownCodes[0]).toBe(first);
+		expect(shownCodes.at(-1)).toBe("H26");
+	});
+
+	it("keep room between the labels, and always name the newest and the selected", () => {
+		const html = renderToStaticMarkup(
+			<TrendSvg
+				data={buildData(["V13", "H26"])}
+				max={100}
+				format={String}
+				season="all"
+				selectedCode="V18"
+				half
+			/>,
+		);
+		const labels = [...html.matchAll(/>([VH]\d{2})<\/text>/g)].map(([, code]) => code);
+		expect(labels).toContain("V18");
+		expect(labels).toContain("H26");
+		expect(labels).not.toContain("H17");
+		expect(labels.length).toBeLessThan(columns.length / 2);
 	});
 });

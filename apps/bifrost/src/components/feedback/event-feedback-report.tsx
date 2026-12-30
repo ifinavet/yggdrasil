@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { reportAccessDeniedMessage } from "@workspace/shared/feedback/report";
 import { Card, CardContent } from "@workspace/ui/components/card";
+import { EmptyState } from "@workspace/ui/components/empty-state";
 import { FeedbackReportResponses } from "@workspace/ui/components/feedback/report";
 import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { useMutation, useQuery } from "convex/react";
@@ -11,7 +12,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAllPages } from "@/hooks/use-all-pages";
-import { ReportReview } from "./report-review";
+import { ReportPreview, ReportReview } from "./report-review";
 
 type EventReport = FunctionReturnType<typeof api.feedback.reports.queries.getEventReport>;
 type EnabledReport = Extract<NonNullable<EventReport>, { enabled: true }>;
@@ -20,11 +21,14 @@ type ReportAnswers = FunctionReturnType<
 	typeof api.feedback.reports.queries.getReportAnswers
 >["page"];
 
-export function EventFeedbackReport({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
+export function EventFeedbackReport({
+	eventId,
+	emptyText,
+}: Readonly<{ eventId: Id<"events">; emptyText?: string }>) {
 	const data = useQuery(api.feedback.reports.queries.getEventReport, { eventId });
 	if (data === undefined) return <ResponsesSkeleton label="Henter rapport" />;
 	if (data && !data.enabled) return data.canView ? null : <ReportAccessDenied />;
-	if (!data) return null;
+	if (!data) return emptyText ? <EmptyState title={emptyText} /> : null;
 	if (data.campaignStatus !== "closed") return <LiveReport eventId={eventId} />;
 	return <ClosedReport data={data} />;
 }
@@ -77,7 +81,8 @@ function ReportBody({
 }>) {
 	if (!report || report.status === "building") return <p>Klargjør rapport …</p>;
 	if (!answersLoaded) return <ResponsesSkeleton label="Henter svar" />;
-	return <ReportReview report={report} answers={answers} />;
+	const ReportContent = report.isClosed ? ReportPreview : ReportReview;
+	return <ReportContent report={report} answers={answers} />;
 }
 
 function ReportAccessDenied() {

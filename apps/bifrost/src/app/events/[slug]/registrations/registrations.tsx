@@ -12,6 +12,7 @@ import { copyText } from "@workspace/ui/lib/copy-text";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { Copy, Mails } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
+import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/common/tables/table";
 import { EventGuideHint } from "@/components/events/guide";
@@ -29,63 +30,66 @@ export function Registrations({
 
 	const deleteRegistration = useMutation(api.events.registrations.mutations.unregister);
 	const undoableDelete = useUndoableDelete();
-	const handleDeleteRegistration = (registrationId: Id<"registrations">) => {
-		const name = [...registrations.registered, ...registrations.waitlist].find(
-			({ _id }) => _id === registrationId,
-		)?.userName;
-		return undoableDelete(`${name ?? "Deltakeren"} er meldt av`, () =>
-			deleteRegistration({ id: registrationId }),
-		)
-			.then((removed) => {
-				postHog.capture("bifrost-registration_deleted", {
-					eventId: removed.eventId,
-					registrationId: removed.registrationId,
-					status: removed.status,
-				});
-			})
-			.catch((error) => {
-				toast.error("Det oppsto en feil ved sletting av registreringen", {
-					description: `${error.name}: ${error.message}`,
-				});
+	const handleDeleteRegistration = useCallback(
+		({ registrationId, userName }: Registration) => {
+			return undoableDelete(`${userName || "Deltakeren"} er meldt av`, () =>
+				deleteRegistration({ id: registrationId }),
+			)
+				.then((removed) => {
+					postHog.capture("bifrost-registration_deleted", {
+						eventId: removed.eventId,
+						registrationId: removed.registrationId,
+						status: removed.status,
+					});
+				})
+				.catch((error) => {
+					toast.error("Det oppsto en feil ved sletting av registreringen", {
+						description: `${error.name}: ${error.message}`,
+					});
 
-				postHog.captureException("bifrost-registration_delete_error", {
-					site: "bifrost",
-					error,
-					registrationId,
+					postHog.captureException("bifrost-registration_delete_error", {
+						site: "bifrost",
+						error,
+						registrationId,
+					});
 				});
-			});
-	};
+		},
+		[deleteRegistration, undoableDelete, postHog],
+	);
 
 	const updateRegistration = useMutation(api.events.registrations.mutations.updateAttendance);
-	const handleUpdateRegistration = (registrationId: Id<"registrations">, newStatus: string) => {
-		return updateRegistration({
-			id: registrationId,
-			newStatus: newStatus as "confirmed" | "late" | "no_show",
-		})
-			.then(() => {
-				postHog.capture("bifrost-attendance_updated", {
-					site: "bifrost",
-					newStatus,
-					registrationId,
-				});
-
-				toast.success("Registreringen ble oppdatert", {
-					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
-				});
+	const handleUpdateRegistration = useCallback(
+		(registrationId: Id<"registrations">, newStatus: string) => {
+			return updateRegistration({
+				id: registrationId,
+				newStatus: newStatus as "confirmed" | "late" | "no_show",
 			})
-			.catch((error) => {
-				toast.error("Det oppsto en feil ved oppdatering av registreringen", {
-					description: `${error.name}: ${error.message}`,
-				});
+				.then(() => {
+					postHog.capture("bifrost-attendance_updated", {
+						site: "bifrost",
+						newStatus,
+						registrationId,
+					});
 
-				postHog.captureException("bifrost-registration_update_error", {
-					site: "bifrost",
-					error,
-					registrationId,
-					newStatus,
+					toast.success("Registreringen ble oppdatert", {
+						description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
+					});
+				})
+				.catch((error) => {
+					toast.error("Det oppsto en feil ved oppdatering av registreringen", {
+						description: `${error.name}: ${error.message}`,
+					});
+
+					postHog.captureException("bifrost-registration_update_error", {
+						site: "bifrost",
+						error,
+						registrationId,
+						newStatus,
+					});
 				});
-			});
-	};
+		},
+		[updateRegistration, postHog],
+	);
 
 	const handleSendEmail = (registered: boolean, copy: boolean) => {
 		const recipientRegistrations = registered ? registrations.registered : registrations.waitlist;
@@ -125,9 +129,9 @@ export function Registrations({
 		);
 	};
 
-	const columns = createColumns(
-		(registrationId) => void handleDeleteRegistration(registrationId),
-		(registrationId, newStatus) => void handleUpdateRegistration(registrationId, newStatus),
+	const columns = useMemo(
+		() => createColumns(handleDeleteRegistration, handleUpdateRegistration),
+		[handleDeleteRegistration, handleUpdateRegistration],
 	);
 
 	const toRows = (list: NonNullable<typeof registrations>["registered"] = []) =>
@@ -192,14 +196,24 @@ export function Registrations({
 						</Button>
 					</div>
 				</div>
-				<DataTable columns={columns} data={registeredData} empty_message="Fant ingen påmeldte" />
+				<DataTable
+					columns={columns}
+					data={registeredData}
+					getRowId={({ registrationId }) => registrationId}
+					empty_message="Fant ingen påmeldte"
+				/>
 			</TabsContent>
 
 			<TabsContent value="waitlist">
 				<div className="mt-4 mb-2">
 					<Heading underline>Venteliste</Heading>
 				</div>
-				<DataTable columns={columns} data={waitlistData} empty_message="Ingen på venteliste" />
+				<DataTable
+					columns={columns}
+					data={waitlistData}
+					getRowId={({ registrationId }) => registrationId}
+					empty_message="Ingen på venteliste"
+				/>
 			</TabsContent>
 		</Tabs>
 	);

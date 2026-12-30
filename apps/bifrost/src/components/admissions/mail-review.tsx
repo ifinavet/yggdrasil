@@ -75,10 +75,7 @@ export function MailReview({
 	return (
 		<ConfirmDialog
 			confirmHint={review.description}
-			open
-			onOpenChange={(open) => {
-				if (!open) onClose();
-			}}
+			onClose={onClose}
 			title={review.title}
 			description={review.description}
 			confirmLabel={review.label}
