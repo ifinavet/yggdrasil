@@ -7,14 +7,13 @@ import { isBoardMember } from "@workspace/shared/organization/position";
 import { formatDay } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
+import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { DetailRow } from "@workspace/ui/components/detail-row";
 import { FieldEditor, type FieldEditorProps } from "@workspace/ui/components/field-editor";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation } from "convex/react";
 import { LockKeyhole, Trash2 } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
-import { useState } from "react";
 import { toast } from "sonner";
 import { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
 import { AddUioEmail } from "./add-uio-email";
@@ -303,7 +302,6 @@ export function MemberDetails({
 	member: Member;
 	viewer: Viewer;
 }>) {
-	const [removing, setRemoving] = useState(false);
 	const removeInternal = useMutation(api.users.organization.mutations.removeInternal);
 	const undoableDelete = useUndoableDelete();
 	const postHog = usePostHog();
@@ -340,25 +338,24 @@ export function MemberDetails({
 					<PositionActions member={member} />
 				)}
 				{canRemove(member, viewer) && (
-					<Button
-						variant="outline"
-						className="h-10 text-destructive hover:text-destructive max-sm:w-full"
-						onClick={() => setRemoving(true)}
-					>
-						<Trash2 aria-hidden />
-						Fjern medlem
-					</Button>
+					<ConfirmButton
+						trigger={
+							<Button
+								variant="outline"
+								className="h-10 text-destructive hover:text-destructive max-sm:w-full"
+							>
+								<Trash2 aria-hidden />
+								Fjern medlem
+							</Button>
+						}
+						title={`Fjerne ${member.fullName}?`}
+						description="Google-kontoen blir suspendert og tilgangen til Bifrost fjernes. Slack-kontoen må du deaktivere selv etterpå. Personen kan legges til igjen fra «Tidligere medlemmer»."
+						confirmLabel="Fjern"
+						destructive
+						onConfirm={remove}
+					/>
 				)}
 			</div>
-			<ConfirmDialog
-				open={removing}
-				onOpenChange={setRemoving}
-				title={`Fjerne ${member.fullName}?`}
-				description="Google-kontoen blir suspendert og tilgangen til Bifrost fjernes. Slack-kontoen må du deaktivere selv etterpå. Personen kan legges til igjen fra «Tidligere medlemmer»."
-				confirmLabel="Fjern"
-				destructive
-				onConfirm={remove}
-			/>
 		</>
 	);
 }

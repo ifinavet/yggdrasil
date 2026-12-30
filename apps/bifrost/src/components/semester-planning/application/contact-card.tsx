@@ -1,12 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { EditBilling, EditContact } from "./edit-details";
+import { type ReactNode, useState } from "react";
+import { BillingForm, ContactForm, EditButton } from "./edit-details";
 import type { Application, ApplicationDetails } from "./model";
 import { CardSection, DetailList } from "./section";
 
 export function ContactCard({ application }: Readonly<{ application: Application }>) {
 	const { contact } = application;
+	const [isEditing, setIsEditing] = useState(false);
 	const items: [string, ReactNode][] = [
 		["Navn", contact.name],
 		[
@@ -23,8 +24,15 @@ export function ContactCard({ application }: Readonly<{ application: Application
 		],
 	];
 	return (
-		<CardSection title="Kontaktperson" aside={<EditContact application={application} />}>
-			<DetailList items={items} />
+		<CardSection
+			title="Kontaktperson"
+			aside={<EditButton isEditing={isEditing} onEditingChange={setIsEditing} />}
+		>
+			{isEditing ? (
+				<ContactForm application={application} onClose={() => setIsEditing(false)} />
+			) : (
+				<DetailList items={items} />
+			)}
 		</CardSection>
 	);
 }
@@ -36,6 +44,7 @@ export function BillingCard({
 	application: Application;
 	billing: ApplicationDetails["billing"];
 }>) {
+	const [isEditing, setIsEditing] = useState(false);
 	const items: [string, ReactNode][] = [];
 	if (billing.email) {
 		items.push([
@@ -56,15 +65,26 @@ export function BillingCard({
 	if (billing.reference) items.push(["Referanse", billing.reference]);
 	if (application.billing.ehfInvoice) items.push(["EHF-faktura", "Ja"]);
 
+	const details =
+		items.length > 0 ? (
+			<DetailList items={items} />
+		) : (
+			<p className="text-muted-foreground">Bedriften oppga ingen fakturadetaljer.</p>
+		);
+
 	return (
 		<CardSection
 			title="Faktura"
-			aside={<EditBilling application={application} billing={billing} />}
+			aside={<EditButton isEditing={isEditing} onEditingChange={setIsEditing} />}
 		>
-			{items.length > 0 ? (
-				<DetailList items={items} />
+			{isEditing ? (
+				<BillingForm
+					application={application}
+					billing={billing}
+					onClose={() => setIsEditing(false)}
+				/>
 			) : (
-				<p className="text-muted-foreground">Bedriften oppga ingen fakturadetaljer.</p>
+				details
 			)}
 		</CardSection>
 	);

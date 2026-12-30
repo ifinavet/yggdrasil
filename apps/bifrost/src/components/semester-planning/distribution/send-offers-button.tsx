@@ -3,18 +3,9 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
-import {
-	AlertDialog,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-	AlertDialogTrigger,
-} from "@workspace/ui/components/alert-dialog";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
+import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import {
 	Dialog,
 	DialogContent,
@@ -41,7 +32,6 @@ export function SendOffersButton({
 	applications,
 }: Readonly<{ applications: readonly Doc<"companyApplications">[] }>) {
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
-	const [confirming, setConfirming] = useState(false);
 	const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 	const [made, setMade] = useState<MadeOffer[]>([]);
 
@@ -50,7 +40,6 @@ export function SendOffersButton({
 			application.assignedDate ? [{ application, date: application.assignedDate }] : [],
 		);
 		const total = batch.length;
-		setConfirming(false);
 		setProgress({ done: 0, total });
 
 		const results: MadeOffer[] = [];
@@ -74,35 +63,22 @@ export function SendOffersButton({
 	if (count === 0 && made.length === 0 && progress === null) return null;
 	return (
 		<>
-			<AlertDialog open={confirming} onOpenChange={setConfirming}>
-				<AlertDialogTrigger asChild>
+			<ConfirmButton
+				trigger={
 					<Button variant="outline" disabled={count === 0 || progress !== null}>
 						<Link2 aria-hidden />
 						{progress
 							? `Lager ${progress.done} av ${progress.total}`
 							: `Lag tilbud til ${count} med dato`}
 					</Button>
-				</AlertDialogTrigger>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							Lage tilbud til {count} {count === 1 ? "bedrift" : "bedrifter"}?
-						</AlertDialogTitle>
-						<AlertDialogDescription>
-							Hver bedrift får en lenke der de godtar datoen, ber om en annen eller takker nei. Du
-							sender lenkene selv på e-post. Et tidligere tilbud slutter å virke.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<ApplicationDates applications={applications} />
-					<AlertDialogFooter>
-						<AlertDialogCancel>Avbryt</AlertDialogCancel>
-						<Button onClick={() => void createAllOffers()}>
-							<Link2 aria-hidden />
-							Lag {count} tilbud
-						</Button>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+				}
+				title={`Lage tilbud til ${count} ${count === 1 ? "bedrift" : "bedrifter"}?`}
+				description="Hver bedrift får en lenke der de godtar datoen, ber om en annen eller takker nei. Du sender lenkene selv på e-post. Et tidligere tilbud slutter å virke."
+				confirmLabel={`Lag ${count} tilbud`}
+				onConfirm={() => void createAllOffers()}
+			>
+				<ApplicationDates applications={applications} />
+			</ConfirmButton>
 
 			<Dialog open={made.length > 0} onOpenChange={(open) => !open && setMade([])}>
 				<DialogContent className="sm:max-w-xl">
@@ -125,7 +101,7 @@ export function SendOffersButton({
 									</span>
 								</div>
 								<span className="truncate text-xs text-muted-foreground">
-									{application.contact.name} · {application.contact.email}
+									{application.contact.name}, {application.contact.email}
 								</span>
 								<OfferLink
 									url={url}

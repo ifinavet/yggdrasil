@@ -76,6 +76,7 @@ export function History() {
 							title="Slette samtalen?"
 							description="Den blir borte for godt."
 							confirmLabel="Slett"
+							destructive
 							onConfirm={() => showActionError(erase(_id))}
 						/>
 					</li>
@@ -90,6 +91,7 @@ export function History() {
 				title="Slette alle samtalene dine?"
 				description="De blir borte for godt."
 				confirmLabel="Slett alle"
+				destructive
 				onConfirm={() => showActionError(eraseAll())}
 			/>
 		</>
