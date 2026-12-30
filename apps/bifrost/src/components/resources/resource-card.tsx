@@ -1,9 +1,10 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
+import { getFolderName } from "@workspace/shared/constants";
 import { getFolderDetails, isCardIcon } from "@/constants/resource-constants";
 import { PictureCard } from "./picture-card";
 
 export default function ResourceCard({ resource }: Readonly<{ resource: Doc<"resources"> }>) {
-	const folder = getFolderDetails(resource.tag);
+	const folder = getFolderDetails(getFolderName(resource));
 	return (
 		<PictureCard
 			target={resource._id}
@@ -11,7 +12,7 @@ export default function ResourceCard({ resource }: Readonly<{ resource: Doc<"res
 			title={resource.title}
 			description={resource.excerpt}
 			note={resource.published ? undefined : "Upublisert"}
-			background={folder.background}
+			art={folder.art}
 			icon={isCardIcon(resource.icon) ? resource.icon : folder.icon}
 		/>
 	);
