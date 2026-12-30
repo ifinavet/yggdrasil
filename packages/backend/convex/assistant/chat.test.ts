@@ -1,6 +1,7 @@
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertDocument, setupIntern } from "../../test/assistant";
+import { buildDelta, createFakeModel, type Turn } from "../../test/fakeModel";
 import {
 	asUser,
 	getProductId,
@@ -23,87 +24,14 @@ const { ask } = api.assistant.chat;
 const questionId = "q1";
 const buildQuestion = (text: string) => ({ question: text, questionId });
 
-type Sent = {
-	model: string;
-	messages: {
-		role: string;
-		content?: string;
-		tool_call_id?: string;
-		reasoning_details?: unknown;
-	}[];
-	tools: { function: { name: string } }[];
-	tool_choice: string;
-	provider: object;
-};
-
-type WebPages = { found: { text?: string; citations?: object[] }[] };
-
-type Turn = string | { name: string; args: object }[] | number | object[] | WebPages;
-
-const isCalls = (turn: object[]): turn is { name: string; args: object }[] =>
-	turn.every((part) => "args" in part);
-
-function buildStream(chunks: object[], end = "data: [DONE]\n\n") {
-	const encoder = new TextEncoder();
-	return new Response(
-		new ReadableStream({
-			start(controller) {
-				controller.enqueue(encoder.encode(": OPENROUTER PROCESSING\n\n"));
-				for (const chunk of chunks)
-					controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
-				controller.enqueue(encoder.encode(end));
-				controller.close();
-			},
-		}),
-	);
-}
-
-const buildDelta = (fields: object, finish_reason: string | null = null) => ({
-	choices: [{ index: 0, delta: fields, finish_reason }],
-});
-
-const splitHalves = (text: string) => [text.slice(0, text.length / 2), text.slice(text.length / 2)];
-
-const fakeModel = (...turns: Turn[]) => {
-	const sent: Sent[] = [];
+function fakeModel(...turns: Turn[]) {
+	const { answerRequest, ...model } = createFakeModel(...turns);
 	vi.stubGlobal(
 		"fetch",
-		vi.fn(async (_url: string, init: RequestInit) => {
-			sent.push(JSON.parse(String(init.body)));
-			const turn = turns[Math.min(sent.length, turns.length) - 1] ?? "";
-			if (typeof turn === "number") return Response.json({ error: {} }, { status: turn });
-			if (typeof turn === "string")
-				return buildStream([
-					...splitHalves(turn).map((content) => buildDelta({ role: "assistant", content })),
-					buildDelta({}, "stop"),
-				]);
-			if ("found" in turn) return Response.json({ content: turn.found });
-			if (!isCalls(turn)) return buildStream(turn, "");
-			return buildStream([
-				...["Først ", "søker jeg."].map((text) =>
-					buildDelta({ reasoning_details: [{ type: "reasoning.text", index: 0, text }] }),
-				),
-				buildDelta({ reasoning_details: [{ type: "reasoning.text", index: 0, signature: "s" }] }),
-				...turn.flatMap(({ name, args }, index) => [
-					buildDelta({
-						tool_calls: [
-							{ index, id: `call-${index}`, type: "function", function: { name, arguments: "" } },
-						],
-					}),
-					...splitHalves(JSON.stringify(args)).map((part) =>
-						buildDelta({ tool_calls: [{ index, function: { arguments: part } }] }),
-					),
-				]),
-				buildDelta({}, "tool_calls"),
-			]);
-		}),
+		vi.fn(async (_url: string, init: RequestInit) => answerRequest(init)),
 	);
-	const getToolResults = () =>
-		(sent.at(-1)?.messages ?? [])
-			.filter(({ role }) => role === "tool")
-			.map(({ content }) => content ?? "");
-	return { sent, getToolResults };
-};
+	return model;
+}
 
 const parseRows = (result = ""): Record<string, unknown>[] =>
 	result

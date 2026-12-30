@@ -1,0 +1,455 @@
+import { LEADER } from "@workspace/shared/organization/position";
+import { DAY_MS } from "@workspace/shared/time";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertDocument } from "../../../test/assistant";
+import { CHANNEL, INTERN, setupSlack } from "../../../test/assistantSlack";
+import {
+	grantRole,
+	insertEvent,
+	insertFoodItem,
+	insertInternal,
+	insertUser,
+	present,
+} from "../../../test/fixtures";
+import { api, internal } from "../../_generated/api";
+
+const NO_ACCESS = "Jeg finner ingen med tilgang til Bifrost på e-posten du har i Slack.";
+const EVENT = "Bedpres med Eksempel AS";
+
+const proposeSeats = (seats: number) => [
+	{
+		name: "propose_action",
+		args: { action: "events.update", input: { event: EVENT, seats } },
+	},
+];
+
+const listConversations = ({ t }: Awaited<ReturnType<typeof setupSlack>>) =>
+	t.run((ctx) => ctx.db.query("assistantConversations").collect());
+const listThreads = ({ t }: Awaited<ReturnType<typeof setupSlack>>) =>
+	t.run((ctx) => ctx.db.query("assistantSlackThreads").collect());
+
+async function setupProposal(...turns: Parameters<typeof setupSlack>) {
+	const slack = await setupSlack(proposeSeats(60), "", ...turns);
+	const eventId = await insertEvent(slack.t, slack.companyId, {
+		title: EVENT,
+		eventStart: Date.now() + 10 * DAY_MS,
+		participationLimit: 40,
+		foodItem: await insertFoodItem(slack.t),
+	});
+	await slack.ask({ text: "<@UBOT> endre til 60 plasser" });
+	const card = present(slack.getMessages()[0]);
+	const getSeats = async () =>
+		(await slack.t.run((ctx) => ctx.db.get(eventId)))?.participationLimit;
+	return { ...slack, card, eventId, getSeats };
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	vi.setSystemTime("2026-12-29T10:00:00Z");
+	vi.stubEnv("OPENROUTER_API_KEY", "key");
+	vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+describe("Slack questions", () => {
+	it.each([
+		["mention", { text: "<@UBOT> Hva koster en bedpres?" }, "100.000001"],
+		["mention in a thread", { text: "<@UBOT> Hva?", thread_ts: "90.000001" }, "90.000001"],
+		["direct message", { type: "message", channel_type: "im", text: "Hva?" }, "100.000001"],
+	])("answers a %s in the thread", async (_name, event, threadTs) => {
+		const slack = await setupSlack(
+			[{ name: "search_documents", args: { queries: ["bedpres"] } }],
+			"30 000 kr [1].",
+		);
+		await insertDocument(slack.t, "Priser", "En bedpres koster 30 000 kr.");
+		expect((await slack.ask(event)).status).toBe(200);
+		const [answer, ...others] = slack.getMessages();
+		expect(others).toEqual([]);
+		expect(answer?.thread_ts).toBe(threadTs);
+		expect(answer?.blocks).toEqual([
+			{
+				type: "markdown",
+				text: "30 000 kr [¹](https://docs.google.com/document/d/Priser/edit).",
+			},
+			{
+				type: "context",
+				elements: [
+					{
+						type: "mrkdwn",
+						text: "1. <https://docs.google.com/document/d/Priser/edit|Priser>",
+					},
+				],
+			},
+		]);
+	});
+
+	it.each([
+		["channel message without a mention", { type: "message", channel_type: "channel" }],
+		["thread reply without a mention", { type: "message", channel_type: "group", thread_ts: "1" }],
+		["bot message", { type: "message", channel_type: "im", bot_id: "B1" }],
+		["mention from a bot", { bot_id: "B1" }],
+		["edited message", { type: "message", channel_type: "im", subtype: "message_changed" }],
+	])("ignores a %s", async (_name, event) => {
+		const slack = await setupSlack("Aldri brukt");
+		expect((await slack.ask({ text: "Hva mener du?", ...event })).status).toBe(200);
+		expect(slack.directory.calls).toEqual([]);
+		expect(await listThreads(slack)).toEqual([]);
+	});
+
+	it("acknowledges before the answer is made", async () => {
+		const slack = await setupSlack("Hei.");
+		const response = await slack.send("events", slack.buildEvent({ text: "<@UBOT> Hei" }));
+		expect(response.status).toBe(200);
+		expect(slack.model.sent).toEqual([]);
+		await slack.finish();
+		expect(slack.getMessages()).toHaveLength(1);
+	});
+
+	it("answers a repeated delivery once", async () => {
+		const slack = await setupSlack("Hei.");
+		await slack.ask({ text: "<@UBOT> Hei" });
+		await slack.ask({ text: "<@UBOT> Hei" });
+		expect(slack.getMessages()).toHaveLength(1);
+	});
+
+	it("shares the conversation with Bifrost", async () => {
+		const slack = await setupSlack("Første svar.", "Andre svar.", "Tredje svar.");
+		await slack.ask({ text: "<@UBOT> Første?" });
+		await slack.ask({ text: "<@UBOT> Andre?", ts: "101.000001", thread_ts: "100.000001" });
+		const [conversation, ...others] = await slack.intern.query(
+			api.assistant.conversations.list,
+			{},
+		);
+		expect(others).toEqual([]);
+		expect(conversation?.title).toBe("Første?");
+		await slack.intern.action(api.assistant.chat.ask, {
+			conversationId: present(conversation)._id,
+			question: "Tredje?",
+			questionId: "web",
+		});
+		await slack.ask({ text: "<@UBOT> Fjerde?", ts: "102.000001", thread_ts: "100.000001" });
+		const sent = slack.model.sent.at(-1)?.messages.map(({ content }) => content);
+		expect(sent).toEqual(expect.arrayContaining(["Første?", "Andre?", "Tredje?", "Fjerde?"]));
+	});
+
+	it("starts a new conversation after the first is deleted in Bifrost", async () => {
+		const slack = await setupSlack("Svar.");
+		await slack.ask({ text: "<@UBOT> Første?" });
+		await slack.intern.mutation(api.assistant.conversations.removeAll, {});
+		expect(await listThreads(slack)).toEqual([]);
+		await slack.ask({ text: "<@UBOT> Andre?", ts: "101.000001", thread_ts: "100.000001" });
+		expect(slack.getMessages().at(-1)?.text).toBe("Svar.");
+		expect((await listConversations(slack)).map(({ title }) => title)).toEqual(["Andre?"]);
+	});
+
+	it("keeps two people in one thread in separate conversations", async () => {
+		const slack = await setupSlack("Svar.");
+		const colleague = await insertUser(slack.t, "ola@ifinavet.no");
+		await grantRole(slack.t, colleague._id, "internal");
+		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
+		await slack.ask({ text: "<@UBOT> Mitt?" });
+		await slack.ask({ user: "U2", text: "<@UBOT> Ditt?", ts: "101.0", thread_ts: "100.000001" });
+		const conversations = await listConversations(slack);
+		expect(conversations.map(({ userId }) => userId)).toEqual([slack.user._id, colleague._id]);
+	});
+
+	it("asks the person to wait while an answer is being made", async () => {
+		const slack = await setupSlack("Svar.");
+		await slack.send("events", slack.buildEvent({ text: "<@UBOT> Første?" }));
+		await slack.ask({ text: "<@UBOT> Andre?", ts: "101.000001", thread_ts: "100.000001" });
+		expect(slack.getMessages().map(({ text }) => text)).toEqual(
+			expect.arrayContaining(["Svar.", expect.stringContaining("Jeg svarer fortsatt")]),
+		);
+		expect(slack.model.sent).toHaveLength(1);
+	});
+
+	it("reports a failed answer and accepts the next question", async () => {
+		const slack = await setupSlack(503, "Svar.");
+		await slack.ask({ text: "<@UBOT> Første?" });
+		expect(slack.getMessages().at(-1)?.text).toContain("svarer ikke akkurat nå");
+		await slack.ask({ text: "<@UBOT> Andre?", ts: "101.000001", thread_ts: "100.000001" });
+		expect(slack.getMessages().at(-1)?.text).toBe("Svar.");
+	});
+
+	it("answers when Slack refuses the status", async () => {
+		const slack = await setupSlack("Svar.");
+		const handle = slack.directory.handle;
+		vi.spyOn(slack.directory, "handle").mockImplementation((request) =>
+			request.url.pathname.endsWith("setStatus")
+				? Response.json({ ok: false, error: "missing_scope" })
+				: handle(request),
+		);
+		await slack.ask({ text: "<@UBOT> Hei" });
+		expect(slack.getMessages().at(-1)?.text).toBe("Svar.");
+	});
+
+	it("reads mentions, links and entities as text", async () => {
+		const slack = await setupSlack("Svar.");
+		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
+		await slack.ask({
+			text: "<@UBOT> Er <@U2> i <#C2|styret> &amp; på <https://ifinavet.no|ifinavet.no> &lt;3",
+		});
+		expect(slack.model.sent[0]?.messages.at(-1)?.content).toBe(
+			"Er Ola Lie i #styret & på ifinavet.no (https://ifinavet.no) <3",
+		);
+	});
+
+	it("does not answer in a channel shared with others", async () => {
+		const slack = await setupSlack("Aldri brukt");
+		await slack.ask({ text: "<@UBOT> Hei" }, { is_ext_shared_channel: true });
+		expect(slack.getMessages().map(({ text }) => text)).toEqual([
+			"Jeg svarer ikke i kanaler som er delt med andre enn Navet.",
+		]);
+		expect(slack.model.sent).toEqual([]);
+	});
+});
+
+describe("Slack access", () => {
+	it.each([
+		["unknown email", { email: "ukjent@ifinavet.no" }, {}],
+		["missing email", { email: "" }, {}],
+		["guest", { guest: true }, {}],
+		["person from another workspace", { teamId: "TOTHER" }, {}],
+		["deactivated member", { deleted: true }, {}],
+		["unconfirmed email", { isEmailConfirmed: false }, {}],
+		["locked user", {}, { locked: true }],
+	])("refuses a %s", async (_name, slackUser, user) => {
+		const slack = await setupSlack("Aldri brukt");
+		await slack.t.run((ctx) => ctx.db.patch(slack.user._id, user));
+		slack.directory.slackUsers.splice(0, 1, { ...INTERN, ...slackUser });
+		await slack.ask({ text: "<@UBOT> Hei" });
+		expect(slack.getMessages().map(({ text }) => text)).toEqual([NO_ACCESS]);
+		expect(slack.model.sent).toEqual([]);
+	});
+
+	it("refuses a locked account with a second open user", async () => {
+		const slack = await setupSlack("Aldri brukt");
+		const second = await insertUser(slack.t, "kari@uio.no");
+		await grantRole(slack.t, second._id, "internal");
+		await slack.t.run(async (ctx) => {
+			await ctx.db.patch(slack.user._id, { locked: true });
+			await ctx.db.insert("memberAccounts", {
+				workspaceEmail: "intern@ifinavet.no",
+				uioEmail: "kari@uio.no",
+				userId: slack.user._id,
+				stage: "active",
+				google: "existing",
+				updatedAt: 0,
+			});
+		});
+		slack.directory.slackUsers.splice(0, 1, { ...INTERN, email: "kari@uio.no" });
+		await slack.ask({ text: "<@UBOT> Hei" });
+		expect(slack.getMessages().map(({ text }) => text)).toEqual([NO_ACCESS]);
+	});
+
+	it("refuses a student without a role", async () => {
+		const slack = await setupSlack("Aldri brukt");
+		await insertUser(slack.t, "student@uio.no");
+		slack.directory.slackUsers.splice(0, 1, { ...INTERN, email: "student@uio.no" });
+		await slack.ask({ text: "<@UBOT> Hei" });
+		expect(slack.getMessages().map(({ text }) => text)).toEqual([NO_ACCESS]);
+	});
+
+	it.each([
+		["active", "Svar."],
+		["offboarded", NO_ACCESS],
+	] as const)("checks the UiO address of an %s account", async (stage, text) => {
+		const slack = await setupSlack("Svar.");
+		await slack.t.run((ctx) =>
+			ctx.db.insert("memberAccounts", {
+				workspaceEmail: "intern@ifinavet.no",
+				uioEmail: "kari@uio.no",
+				userId: slack.user._id,
+				stage,
+				google: "existing",
+				updatedAt: 0,
+			}),
+		);
+		slack.directory.slackUsers.splice(0, 1, { ...INTERN, email: "Kari@UiO.no" });
+		await slack.ask({ text: "<@UBOT> Hei" });
+		expect(slack.getMessages().at(-1)?.text).toBe(text);
+	});
+
+	it.each([
+		["wrong signature", { "x-slack-signature": `v0=${"0".repeat(64)}` }],
+		["malformed signature", { "x-slack-signature": "v0=abc" }],
+		["old timestamp", { "x-slack-request-timestamp": "1" }],
+		["invalid timestamp", { "x-slack-request-timestamp": "nå" }],
+	])("refuses a request with a %s", async (_name, headers) => {
+		const slack = await setupSlack("Aldri brukt");
+		for (const path of ["events", "buttons"])
+			expect((await slack.send(path, slack.buildEvent({}), headers)).status).toBe(401);
+		await slack.finish();
+		expect(slack.directory.calls).toEqual([]);
+	});
+
+	it("refuses every request without a signing secret", async () => {
+		const slack = await setupSlack("Aldri brukt");
+		vi.stubEnv("SLACK_SIGNING_SECRET", "");
+		expect((await slack.send("events", slack.buildEvent({}))).status).toBe(401);
+	});
+
+	it("confirms the address for Slack", async () => {
+		const slack = await setupSlack();
+		const body = JSON.stringify({ type: "url_verification", challenge: "abc" });
+		expect(await (await slack.send("events", body)).json()).toEqual({ challenge: "abc" });
+	});
+
+	it("publishes only the public key", async () => {
+		const { t } = await setupSlack();
+		const { keys } = await (await t.fetch("/assistant/slack/jwks.json", { method: "GET" })).json();
+		expect(Object.keys(keys[0]).sort()).toEqual(["alg", "crv", "kid", "kty", "use", "x", "y"]);
+		vi.stubEnv("ASSISTANT_SLACK_KEY", "");
+		const response = await t.fetch("/assistant/slack/jwks.json", { method: "GET" });
+		expect(response.status).toBe(404);
+	});
+});
+
+describe("Slack proposal cards", () => {
+	it("shows the change with buttons and saves it once confirmed", async () => {
+		const slack = await setupProposal();
+		expect(JSON.stringify(slack.card.blocks)).toContain("*Plasser:* 40 plasser → 60 plasser");
+		expect(await slack.getSeats()).toBe(40);
+		await slack.click("confirm", slack.card);
+		expect(await slack.getSeats()).toBe(60);
+		const [card] = slack.getMessages();
+		expect(JSON.stringify(card?.blocks)).toContain("✅ Lagret");
+		expect(JSON.stringify(card?.blocks)).toContain(`/events/${slack.eventId}|Åpne i Bifrost`);
+		expect(JSON.stringify(card?.blocks)).not.toContain("button");
+	});
+
+	it("cancels without saving", async () => {
+		const slack = await setupProposal();
+		await slack.click("cancel", slack.card);
+		expect(await slack.getSeats()).toBe(40);
+		expect(JSON.stringify(slack.getMessages()[0]?.blocks)).toContain("Avbrutt");
+	});
+
+	it("refuses a click from someone else", async () => {
+		const slack = await setupProposal();
+		const colleague = await insertUser(slack.t, "ola@ifinavet.no");
+		await grantRole(slack.t, colleague._id, "super-admin");
+		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
+		await slack.click("confirm", slack.card, "U2");
+		expect(await slack.getSeats()).toBe(40);
+		expect(slack.getCalls("chat.update")).toEqual([]);
+		expect(slack.getCalls("chat.postEphemeral")[0]?.body).toMatchObject({
+			channel: CHANNEL,
+			user: "U2",
+			text: "Forslaget er slettet eller hører til noen andre.",
+		});
+	});
+
+	it("refuses a click after the role is removed", async () => {
+		const slack = await setupProposal();
+		await slack.t.run(async (ctx) => {
+			for (const { _id } of await ctx.db.query("accessRights").collect()) await ctx.db.delete(_id);
+		});
+		await slack.click("confirm", slack.card);
+		expect(await slack.getSeats()).toBe(40);
+		expect(slack.getCalls("chat.postEphemeral")[0]?.body).toMatchObject({ text: NO_ACCESS });
+	});
+
+	it("shows the new values when the event has changed", async () => {
+		const slack = await setupProposal();
+		await slack.t.run((ctx) => ctx.db.patch(slack.eventId, { participationLimit: 50 }));
+		await slack.click("confirm", slack.card);
+		const [card] = slack.getMessages();
+		expect(JSON.stringify(card?.blocks)).toContain("Noe er endret");
+		expect(JSON.stringify(card?.blocks)).toContain("50 plasser → 60 plasser");
+		expect(await slack.getSeats()).toBe(50);
+		await slack.click("confirm", present(card));
+		expect(await slack.getSeats()).toBe(60);
+	});
+
+	it("saves nothing when an outdated card is clicked twice", async () => {
+		const slack = await setupProposal();
+		await slack.t.run((ctx) => ctx.db.patch(slack.eventId, { participationLimit: 50 }));
+		const card = structuredClone(slack.card);
+		await slack.click("confirm", card);
+		await slack.click("confirm", card);
+		expect(await slack.getSeats()).toBe(50);
+		expect(JSON.stringify(slack.getMessages()[0]?.blocks)).toContain("50 plasser → 60 plasser");
+	});
+
+	it("posts a new card when the earlier one is deleted in Slack", async () => {
+		const slack = await setupProposal(proposeSeats(70), "");
+		const handle = slack.directory.handle;
+		vi.spyOn(slack.directory, "handle").mockImplementation((request) =>
+			request.url.pathname.endsWith("chat.update")
+				? Response.json({ ok: false, error: "message_not_found" })
+				: handle(request),
+		);
+		await slack.ask({ text: "<@UBOT> nei, 70", ts: "101.000001", thread_ts: "100.000001" });
+		expect(JSON.stringify(slack.getMessages().at(-1)?.blocks)).toContain("70 plasser");
+		expect((await listThreads(slack))[0]?.cards).toHaveLength(1);
+	});
+
+	it("shows why a change was refused and keeps the buttons", async () => {
+		const slack = await setupProposal();
+		await slack.t.run((ctx) => ctx.db.patch(slack.eventId, { eventStart: Date.now() - DAY_MS }));
+		await slack.click("confirm", slack.card);
+		const blocks = JSON.stringify(slack.getMessages()[0]?.blocks);
+		expect(blocks).toContain("Fant ikke arrangementet");
+		expect(blocks).toContain("Bekreft");
+	});
+
+	it("closes the card when the person writes something new", async () => {
+		const slack = await setupProposal(proposeSeats(70), "");
+		await slack.ask({ text: "<@UBOT> nei, 70", ts: "101.000001", thread_ts: "100.000001" });
+		const [earlier, later] = slack.getMessages();
+		expect(JSON.stringify(earlier?.blocks)).toContain("Avbrutt");
+		expect(JSON.stringify(later?.blocks)).toContain("70 plasser");
+	});
+
+	it("gives and undoes a straffepils", async () => {
+		const slack = await setupSlack(
+			[
+				{
+					name: "propose_action",
+					args: { action: "boardMeetings.giveStraffepils", input: { person: "Ola Lie" } },
+				},
+			],
+			"",
+		);
+		await insertInternal(slack.t, slack.user._id, LEADER);
+		const colleague = await insertUser(slack.t, "ola@ifinavet.no", {
+			firstName: "Ola",
+			lastName: "Lie",
+		});
+		await insertInternal(slack.t, colleague._id, "Intern");
+		await slack.t.run((ctx) =>
+			ctx.db.insert("boardMeetings", { date: "2027-01-12", time: "07:30", room: "Awk" }),
+		);
+		const countStraffepils = async () =>
+			(await slack.t.run((ctx) => ctx.db.query("straffepils").collect())).length;
+		await slack.ask({ text: "<@UBOT> gi Ola en straffepils" });
+		const [card] = slack.getMessages();
+		expect(JSON.stringify(card?.blocks)).toContain("Gi straffepils?");
+		await slack.click("confirm", present(card));
+		expect(await countStraffepils()).toBe(1);
+		const [given] = slack.getMessages();
+		await slack.click("undoStraffepils", present(given));
+		expect(await countStraffepils()).toBe(0);
+	});
+});
+
+describe("Slack thread retention", () => {
+	it("erases threads with their conversation and unanswered threads after a day", async () => {
+		const slack = await setupSlack("Svar.", 503);
+		await slack.ask({ text: "<@UBOT> Første?" });
+		await slack.ask({ text: "<@UBOT> Andre?", ts: "200.000001" });
+		expect(await listThreads(slack)).toHaveLength(2);
+		vi.setSystemTime(Date.now() + 2 * DAY_MS);
+		await slack.t.mutation(internal.assistant.conversations.eraseExpired, {});
+		expect((await listThreads(slack)).map(({ threadTs }) => threadTs)).toEqual(["100.000001"]);
+		vi.setSystemTime(Date.now() + 31 * DAY_MS);
+		await slack.t.mutation(internal.assistant.conversations.eraseExpired, {});
+		expect(await listThreads(slack)).toEqual([]);
+	});
+});

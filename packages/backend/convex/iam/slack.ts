@@ -18,6 +18,10 @@ type SlackUser = {
 	id: string;
 	deleted?: boolean;
 	is_bot?: boolean;
+	is_restricted?: boolean;
+	is_ultra_restricted?: boolean;
+	is_email_confirmed?: boolean;
+	team_id?: string;
 	real_name?: string;
 	profile?: { email?: string; real_name?: string };
 };
@@ -35,6 +39,15 @@ type PrivateChannel = {
 	is_private: boolean;
 	purpose?: { value: string };
 };
+
+export type SlackMessage = Readonly<{ text: string; blocks?: readonly object[] }>;
+
+export type SlackClient = ReturnType<typeof createSlackClient>;
+
+const formatMessage = ({ text, blocks }: SlackMessage) => ({
+	text,
+	...(blocks && { blocks: JSON.stringify(blocks) }),
+});
 
 export class SlackError extends Error {}
 
@@ -73,26 +86,32 @@ export function createSlackClient(config: SlackConfig) {
 		}
 		throw new SlackError(`Slack returnerte for mange sider fra ${method}.`);
 	}
+
+	async function identifyBot() {
+		const body = await call<{ user_id: string; team_id: string }>("auth.test", {});
+		if (!body.ok) throw new SlackError("Kunne ikke identifisere Slack-boten.");
+		return { userId: body.user_id, teamId: body.team_id };
+	}
+
 	async function findOwnedPrivateChannels(
 		names: readonly (string | undefined)[],
 		owner: string,
 		allowMissingOwnerMarker = false,
 	): Promise<string[]> {
-		const [channels, auth] = await Promise.all([
+		const [channels, bot] = await Promise.all([
 			paginate<PrivateChannel>(
 				"conversations.list",
 				{ types: "private_channel", exclude_archived: "false" },
 				"channels",
 			),
-			call<{ user_id: string }>("auth.test", {}),
+			identifyBot(),
 		]);
-		if (!auth.ok) throw new SlackError("Kunne ikke identifisere Slack-boten.");
 		return channels
 			.filter(
 				(entry) =>
 					names.includes(entry.name) &&
 					entry.is_private &&
-					entry.creator === auth.user_id &&
+					entry.creator === bot.userId &&
 					(entry.purpose?.value === owner || (allowMissingOwnerMarker && !entry.purpose?.value)),
 			)
 			.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
@@ -168,15 +187,14 @@ export function createSlackClient(config: SlackConfig) {
 			persistManagedMembers: (users: string[]) => Promise<unknown>,
 			canAdoptMembers = false,
 		) {
-			const auth = await call<{ user_id: string }>("auth.test", {});
-			if (!auth.ok) throw new SlackError("Kunne ikke identifisere Slack-boten.");
+			const bot = await identifyBot();
 			const current = await paginate<string>("conversations.members", { channel }, "members");
 			const invited = desired.filter((user) => !current.includes(user));
 			const owned = [...new Set([...managed, ...(canAdoptMembers ? desired : invited)])];
 			await persistManagedMembers(owned);
 			await current.reduce(async (previous, user) => {
 				await previous;
-				if (user === auth.user_id || desired.includes(user) || !managed.includes(user)) return;
+				if (user === bot.userId || desired.includes(user) || !managed.includes(user)) return;
 				const body = await call("conversations.kick", { channel, user });
 				if (!body.ok && body.error !== "not_in_channel" && body.error !== "user_not_in_channel")
 					throw new SlackError(`Slack avviste fjerningen: ${body.error}.`);
@@ -232,6 +250,55 @@ export function createSlackClient(config: SlackConfig) {
 				}),
 			});
 			if (!body.ok) throw new SlackError(`Slack avviste meldingen: ${body.error}.`);
+		},
+
+		async postReply(channel: string, threadTs: string, message: SlackMessage) {
+			const body = await call<{ ts: string }>("chat.postMessage", {
+				channel,
+				thread_ts: threadTs,
+				unfurl_links: "false",
+				unfurl_media: "false",
+				...formatMessage(message),
+			});
+			if (!body.ok) throw new SlackError(`Slack avviste svaret: ${body.error}.`);
+			return body.ts;
+		},
+
+		async postPrivateReply(channel: string, threadTs: string, user: string, text: string) {
+			const body = await call("chat.postEphemeral", { channel, thread_ts: threadTs, user, text });
+			if (!body.ok) throw new SlackError(`Slack avviste svaret: ${body.error}.`);
+		},
+
+		async updateMessage(channel: string, ts: string, message: SlackMessage) {
+			const body = await call("chat.update", { channel, ts, ...formatMessage(message) });
+			if (!body.ok) throw new SlackError(`Slack avviste endringen: ${body.error}.`);
+		},
+
+		async setThreadStatus(channel: string, threadTs: string, status: string) {
+			const body = await call("assistant.threads.setStatus", {
+				channel_id: channel,
+				thread_ts: threadTs,
+				status,
+			});
+			if (!body.ok) throw new SlackError(`Slack avviste statusen: ${body.error}.`);
+		},
+
+		identifyBot,
+
+		async loadUser(id: string) {
+			const { ok, error, user } = await call<{ user?: SlackUser }>("users.info", { user: id });
+			if (!ok || !user) throw new SlackError(`Slack avviste oppslaget: ${error}.`);
+			return {
+				name: user.profile?.real_name ?? user.real_name ?? "",
+				email: user.profile?.email,
+				teamId: user.team_id,
+				isMember:
+					!user.deleted &&
+					!user.is_bot &&
+					!user.is_restricted &&
+					!user.is_ultra_restricted &&
+					user.is_email_confirmed !== false,
+			};
 		},
 
 		async lookupByEmail(email: string): Promise<string | null> {

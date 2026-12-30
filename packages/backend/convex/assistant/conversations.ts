@@ -15,6 +15,7 @@ import {
 import { hasStopped, removeStaleProgress, STOPPED } from "./progress";
 import { attachProposals, eraseProposals, removeProposals } from "./proposals";
 import { answerFields } from "./schema";
+import { removeSlackThreads, removeUnansweredThreads } from "./slack/threads";
 
 const MAX_LISTED = 100;
 const MAX_TURNS = 50;
@@ -106,6 +107,7 @@ async function eraseConversation(ctx: MutationCtx, id: Id<"assistantConversation
 		await removeProposals(ctx, answer.proposals);
 		await ctx.db.delete(_id);
 	}
+	await removeSlackThreads(ctx, id);
 	await ctx.db.delete(id);
 }
 
@@ -140,6 +142,7 @@ export const eraseExpired = internalMutation({
 	handler: async (ctx) => {
 		await eraseConversations(ctx, { until: Date.now() - ASSISTANT_RETENTION_DAYS * DAY_MS });
 		await removeStaleProgress(ctx);
+		await removeUnansweredThreads(ctx);
 		return null;
 	},
 });

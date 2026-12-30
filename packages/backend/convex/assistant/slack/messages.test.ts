@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { buildAnswerMessages, buildProposalMessage } from "./messages";
+
+const sources = [{ title: "A & <B>", url: "https://example.com/?a=1&b=x|y", detail: "" }];
+
+describe("buildAnswerMessages", () => {
+	it.each([
+		["citation", "Ja [1].", "Ja [¹](https://example.com/?a=1&b=x|y)."],
+		["unknown citation", "Ja [2].", "Ja [2]."],
+		["link with a number", "[1](https://ifinavet.no)", "[1](https://ifinavet.no)"],
+		["citation in code", "```\nEmne: [1]\n```", "```\nEmne: [1]\n```"],
+	])("handles a %s", (_name, text, expected) => {
+		expect(buildAnswerMessages({ text, sources })[0]?.blocks?.[0]).toEqual({
+			type: "markdown",
+			text: expected,
+		});
+	});
+
+	it("escapes the source links", () => {
+		expect(JSON.stringify(buildAnswerMessages({ text: "Ja.", sources })[0]?.blocks?.[1])).toContain(
+			"1. <https://example.com/?a=1&amp;b=x%7Cy|A &amp; &lt;B&gt;>",
+		);
+	});
+
+	it.each([
+		["empty text", "", 0],
+		["a long code block", `\`\`\`\n${"Hei på deg\n".repeat(2500)}\`\`\``, 3],
+		["long text with lines", "ord ord ord\n".repeat(2500), 3],
+		["long text in one line", "o".repeat(25_000), 3],
+	])("splits %s", (_name, text, count) => {
+		const messages = buildAnswerMessages({ text, sources: [] });
+		expect(messages).toHaveLength(count);
+		for (const { blocks } of messages) {
+			const [{ text: markdown }] = blocks as [{ text: string }];
+			expect(markdown.length).toBeLessThanOrEqual(12_000);
+			expect(markdown.split("```").length % 2).toBe(1);
+		}
+	});
+});
+
+describe("buildAnswerMessages with many sources", () => {
+	it("lists every source within the limits of Slack", () => {
+		const manySources = Array.from({ length: 60 }, (_, index) => ({
+			title: `Kilde ${index}`,
+			url: `https://docs.google.com/document/d/${"x".repeat(80)}/edit`,
+			detail: "",
+		}));
+		const [message] = buildAnswerMessages({ text: "Ja.", sources: manySources });
+		const [, ...contexts] = (message?.blocks ?? []) as { elements: [{ text: string }] }[];
+		const texts = contexts.map(({ elements: [{ text }] }) => text);
+		for (const text of texts) expect(text.length).toBeLessThanOrEqual(3000);
+		expect(texts.join("\n").split("\n")).toHaveLength(60);
+	});
+
+	it("escapes the notification text", () => {
+		expect(buildAnswerMessages({ text: "<!channel> hei", sources: [] })[0]?.text).toBe(
+			"&lt;!channel&gt; hei",
+		);
+	});
+});
+
+describe("buildProposalMessage", () => {
+	it("shows the whole change within the limits of Slack", () => {
+		const words = Array.from({ length: 1800 }, (_, index) => `ord${index}`);
+		const { blocks } = buildProposalMessage(
+			{
+				card: { title: "<Tittel>", changes: [{ label: "Tekst", to: words.join(" ") }], path: "/" },
+				status: "open",
+				isStraffepils: true,
+			},
+			"id",
+		);
+		const texts = (blocks as { type: string; text: { text: string } }[])
+			.filter(({ type }) => type === "section")
+			.map(({ text }) => text.text);
+		for (const text of texts) expect(text.length).toBeLessThanOrEqual(3000);
+		expect(texts.join(" ").split(/\s/)).toEqual(["*&lt;Tittel&gt;*", "*Tekst:*", ...words]);
+	});
+});

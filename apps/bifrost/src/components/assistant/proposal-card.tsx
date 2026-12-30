@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { PROPOSAL_TEXTS } from "@workspace/shared/constants";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ChangeCard } from "@workspace/ui/components/change-card";
@@ -50,7 +51,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 		<ChangeCard title={title} changes={changes}>
 			{status === "open" && isOutdated && (
 				<Note tone="warn" role="status">
-					Noe er endret. Se over på nytt.
+					{PROPOSAL_TEXTS.outdated}
 				</Note>
 			)}
 			{problem && (
@@ -64,7 +65,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 						<StraffepilsButton isDisabled={isSaving} onGive={() => sendResponse(confirm)} />
 					) : (
 						<Button size="sm" disabled={isSaving} onClick={() => sendResponse(confirm)}>
-							Bekreft
+							{PROPOSAL_TEXTS.confirm}
 						</Button>
 					)}
 					<Button
@@ -73,7 +74,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 						disabled={isSaving}
 						onClick={() => sendResponse(cancel)}
 					>
-						Avbryt
+						{PROPOSAL_TEXTS.cancel}
 					</Button>
 				</div>
 			)}
@@ -90,7 +91,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 									disabled={isSaving}
 									onClick={() => sendResponse(undoStraffepils)}
 								>
-									Angre
+									{PROPOSAL_TEXTS.undo}
 								</Button>
 							)}
 							<Button asChild variant="outline" size="sm">
@@ -99,11 +100,11 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 						</>
 					}
 				>
-					{isStraffepils ? "Straffepils gitt" : "Lagret"}
+					{isStraffepils ? PROPOSAL_TEXTS.straffepilsGiven : PROPOSAL_TEXTS.saved}
 				</Note>
 			)}
 			{(status === "cancelled" || status === "superseded") && (
-				<output className="text-muted-foreground">Avbrutt</output>
+				<output className="text-muted-foreground">{PROPOSAL_TEXTS.cancelled}</output>
 			)}
 		</ChangeCard>
 	);
