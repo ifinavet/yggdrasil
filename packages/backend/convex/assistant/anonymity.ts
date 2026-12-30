@@ -6,14 +6,18 @@ const EMAIL_SIGN = String.raw`(?:\s*@\s*|\s*[\[({<]\s*(?:@|at?|krøllalfa|alfakr
 const DOMAIN_DOT = String.raw`(?:\.|\s*[\[({<]\s*(?:dot|punktum)\s*[\])}>]\s*|\s+(?:dot|punktum)\s+)`;
 const LABEL = String.raw`[\p{L}\p{N}\-]+`;
 const LOCAL_PART = String.raw`[\p{L}\p{N}._%+\-]`;
-const HOST_ENDINGS =
-	"ai|app|blog|co|com|de|dev|dk|edu|eu|fi|info|io|me|net|no|org|page|se|site|tech|uk|xyz";
+const HOST_ENDINGS = "ai|co|com|dev|dk|edu|eu|fi|io|org|uk|xyz";
+const WORD_ENDINGS = "app|blog|de|info|me|net|no|page|se|site|tech";
+
+const createHostPattern = (endings: string, flags: string) =>
+	new RegExp(String.raw`(?:${LABEL}\.)+(?:${endings})(?![\p{L}\p{N}\-])(?:[?#:]\S*)?`, flags);
 
 const CONTACT_PATTERNS = [
 	new RegExp(`${LOCAL_PART}+${EMAIL_SIGN}${LABEL}(?:${DOMAIN_DOT}${LABEL})+`, "giu"),
 	/(?:[a-z]{2,10}:\/\/|www\.)\S+/gi,
 	new RegExp(String.raw`(?:${LABEL}\.)+\p{L}{2,}\/\S*`, "gu"),
-	new RegExp(String.raw`(?:${LABEL}\.)+(?:${HOST_ENDINGS})(?![\p{L}\p{N}\-])(?:[?#:]\S*)?`, "gu"),
+	createHostPattern(HOST_ENDINGS, "giu"),
+	createHostPattern(`${WORD_ENDINGS}|${WORD_ENDINGS.toUpperCase()}`, "gu"),
 	new RegExp(`${LOCAL_PART}*@${LOCAL_PART}+`, "gu"),
 	/~\p{L}[\p{L}\p{N}._-]*/gu,
 ];
@@ -44,6 +48,7 @@ const LONG_NUMBER = new RegExp(
 
 const MIN_USERNAME_SURNAME = 5;
 const WORD = /[\p{L}\p{M}]+/gu;
+const LATIN_LETTER = /\p{Script=Latin}/u;
 const NAME_PARTICLES = new Set(["al", "av", "de", "den", "der", "du", "el", "la", "von"]);
 const COMMON_WORDS = new Set(
 	`alm an and andre are art ask bakke bar be berg birk bjørn bo bra by can dag dal dale do du else
@@ -73,6 +78,9 @@ const LETTER_PAIRS: Readonly<Record<string, string>> = {
 	ü: "ue",
 };
 
+const PAIRED_LETTER = /([åäöøü])/;
+const MAX_SPELLINGS = 256;
+
 const toLower = (word: string) => word.toLocaleLowerCase("nb");
 
 const replaceLetters = (word: string, letters: Readonly<Record<string, string>>) =>
@@ -81,15 +89,40 @@ const replaceLetters = (word: string, letters: Readonly<Record<string, string>>)
 const removeAccents = (word: string) =>
 	replaceLetters(word, BASE_LETTERS).normalize("NFD").replaceAll(/\p{M}/gu, "");
 
-const listSpellings = (word: string) => [
-	word,
-	removeAccents(word),
-	removeAccents(replaceLetters(word, LETTER_PAIRS)),
-];
+const createSpellingKey = (word: string) =>
+	removeAccents(word)
+		.replaceAll("e", "")
+		.replaceAll(/(.)\1+/gu, "$1");
+
+function listSpellings(word: string) {
+	return word.split(PAIRED_LETTER).reduce<string[]>(
+		(beginnings, part) => {
+			const pair = beginnings.length < MAX_SPELLINGS ? LETTER_PAIRS[part] : undefined;
+			return [removeAccents(part), ...(pair ? [pair] : [])].flatMap((ending) =>
+				beginnings.map((beginning) => beginning + ending),
+			);
+		},
+		[""],
+	);
+}
+
+function hasSharedSpelling(word: string, nameWords: readonly string[] = []) {
+	if (nameWords.length === 0) return false;
+	const spellings = new Set(listSpellings(word));
+	return nameWords.some((nameWord) =>
+		listSpellings(nameWord).some((spelling) => spellings.has(spelling)),
+	);
+}
+
+const splitName = (fullName: string): string[] =>
+	toLower(fullName.normalize("NFC")).match(WORD) ?? [];
+
+const isDistinctive = (part: string) =>
+	!NAME_PARTICLES.has(part) && (part.length > 1 || !LATIN_LETTER.test(part));
 
 function listNameWords(fullName: string) {
-	const parts: string[] = toLower(fullName.normalize("NFC")).match(WORD) ?? [];
-	const words = parts.filter((part) => part.length > 1 && !NAME_PARTICLES.has(part));
+	const parts = splitName(fullName);
+	const words = parts.filter(isDistinctive);
 	const joinedPairs = words.flatMap((first) =>
 		words
 			.filter((second) => second !== first)
@@ -102,8 +135,30 @@ function listNameWords(fullName: string) {
 	return [...words, ...joinedPairs, ...wholeName];
 }
 
+function groupNameWords(fullNames: readonly string[]) {
+	const nameWordsByKey = new Map<string, string[]>();
+	for (const word of new Set(fullNames.flatMap(listNameWords))) {
+		const key = createSpellingKey(word);
+		nameWordsByKey.set(key, [...(nameWordsByKey.get(key) ?? []), word]);
+	}
+	return nameWordsByKey;
+}
+
+function createShortNamePattern(fullNames: readonly string[]) {
+	const phrases = fullNames
+		.map(splitName)
+		.filter((parts) => parts.length > 1 && !parts.some(isDistinctive))
+		.flatMap((parts) => [parts, [...parts].reverse()])
+		.map((parts) => parts.join(String.raw`[\s\-]+`));
+	return phrases.length > 0
+		? new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${phrases.join("|")})(?![\p{L}\p{N}])`, "giu")
+		: undefined;
+}
+
 export function createAnonymizer(fullNames: readonly string[]) {
-	const nameWords = new Set(fullNames.flatMap(listNameWords).flatMap(listSpellings));
+	const nameWordsByKey = groupNameWords(fullNames);
+	const shortNamePattern = createShortNamePattern(fullNames);
+	const patterns = shortNamePattern ? [...CONTACT_PATTERNS, shortNamePattern] : CONTACT_PATTERNS;
 
 	function isName(word: string) {
 		const lowered = toLower(word);
@@ -111,15 +166,16 @@ export function createAnonymizer(fullNames: readonly string[]) {
 		return [lowered, lowered.replace(/s$/, "")].some(
 			(candidate) =>
 				!(isLowercase && COMMON_WORDS.has(candidate)) &&
-				listSpellings(candidate).some((spelling) => nameWords.has(spelling)),
+				hasSharedSpelling(candidate, nameWordsByKey.get(createSpellingKey(candidate))),
 		);
 	}
 
 	return (text: string) =>
-		CONTACT_PATTERNS.reduce(
-			(cleaned, pattern) => cleaned.replaceAll(pattern, REMOVED),
-			removeSecrets(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, "")),
-		)
+		patterns
+			.reduce(
+				(cleaned, pattern) => cleaned.replaceAll(pattern, REMOVED),
+				removeSecrets(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, "")),
+			)
 			.replaceAll(LONG_NUMBER, (_match, ordinaryNumber?: string) => ordinaryNumber ?? REMOVED)
 			.replaceAll(WORD, (word) => (isName(word) ? REMOVED : word));
 }

@@ -15,6 +15,10 @@ describe("createAnonymizer", () => {
 		"Lea Weiß",
 		"Schroeder Weissmann",
 		"Li Ma",
+		"Kåre Ødegård",
+		"Odegaard Moe",
+		"伟 王",
+		"De Y",
 	]);
 	const markRemovals = (text: string) => anonymize(text).replaceAll("[fjernet]", "X");
 
@@ -29,6 +33,10 @@ describe("createAnonymizer", () => {
 		["Polish letters", "Łukasz, Lukasz og lukasz", "X, X og X"],
 		["Vietnamese letters", "Đặng, Dang og dang", "X, X og X"],
 		["German letters", "Müller, Mueller, Muller, Weiß og Weiss", "X, X, X, X og X"],
+		["mixed spellings", "Odegaard, Oedegard, Ødegaard og Oedegård", "X, X, X og X"],
+		["mixed joined spellings", "KaareOdegard og kareoedegaard", "X og X"],
+		["one-letter Chinese names", "伟 王, 王 伟 og 伟王", "X X, X X og X"],
+		["name of short words", "Takk til De Y, y de og De-Y", "Takk til X, X og X"],
 		["accents missing in Bifrost", "Schröder og Weißmann", "X og X"],
 		["name with digits", "kari123", "X123"],
 		["joined names", "KariNordmann, karinordmann og nordmannkari", "X, X og X"],
@@ -62,6 +70,8 @@ describe("createAnonymizer", () => {
 		["GitHub link", "github.com/karinord og no.linkedin.com/in/karin", "X og X"],
 		["university link", "ifi.uio.no/~karin", "X"],
 		["host", "Se olan.dev", "Se X"],
+		["uppercase host", "OLAN.DEV, olan.DEV og olan.NO", "X, X og X"],
+		["capitalized host", "Olan.Dev og Olan.Com", "X og X"],
 	])("removes %s", (_case, text, expected) => {
 		expect(markRemovals(text)).toBe(expected);
 	});
@@ -119,6 +129,10 @@ describe("createAnonymizer", () => {
 		"Vi kan bli flere",
 		"Jeg må si at maten var god, og nå må de få mer",
 		"Bra tempo.Mer mat og f.eks. pizza, osv.",
+		"Bra mat.De var flinke",
+		"Jeg bor i Oslo.No vet det, spør der.Me too",
+		"Fin app.Info kom sent.Se på det",
+		"De var y og x",
 		"Snakk mer om TCP/IP, og/eller Node.js",
 	])("keeps %s", (text) => {
 		expect(anonymize(text)).toBe(text);
