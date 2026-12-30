@@ -2,7 +2,6 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import {
-	APPLICATION_STATE_LABELS,
 	type CompanyStats,
 	calculateAverageRating,
 	calculateLastYearValue,
@@ -11,6 +10,7 @@ import {
 	collectCompanyStats,
 	collectOutboundTargets,
 	filterScopeEvents,
+	formatCompanyStatus,
 	formatInsightSemester,
 	formatRating,
 	formatSemesterCode,
@@ -102,12 +102,6 @@ function SortHeader({
 
 type CompaniesData = FunctionReturnType<typeof api.engagement.insight.companies>;
 type CompanyRow = CompanyStats<CompaniesData["companies"][number]>;
-
-function formatCompanyStatus(company: CompanyRow["company"]) {
-	return company.mainSponsor && company.status === "none"
-		? "Hovedsponsor"
-		: APPLICATION_STATE_LABELS[company.status];
-}
 
 const SPARK_WIDTH = 110;
 const SPARK_HEIGHT = 34;

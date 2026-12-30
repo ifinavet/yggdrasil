@@ -8,25 +8,22 @@ import {
 	buildProductBuckets,
 	buildReminderBars,
 	buildSeatAcquisitionBars,
+	buildWeekBuckets,
 	calculateLastYearValue,
 	calculateRatio,
 	calculateSemesterValues,
-	collectSemesterStarts,
 	filterProduct,
 	filterScopeEvents,
 	formatSemesterCode,
 	formatShare,
 	formatShortProgramName,
 	getOutcome,
-	getSizeBucket,
-	getWeekBucket,
 	type InsightEvent,
 	isSameSemester,
 	OUTCOME_LABELS,
 	poolAttendanceByBucket,
-	SIZE_LABELS,
+	SIZE_BUCKETS,
 	SMALL_PROGRAM,
-	WEEK_LABELS,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { BarTrack } from "@workspace/ui/components/bar-track";
@@ -162,7 +159,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 					},
 	};
 	const scoped = filterScopeEvents(events, scope);
-	const starts = collectSemesterStarts(events);
+	const weeks = buildWeekBuckets(events);
 	const products = buildProductBuckets(scoped.filter((event) => event.fullyRecorded));
 	const foodEvents = filterProduct(scoped, product);
 	const foods = buildFoodBuckets(foodEvents.filter((event) => event.fullyRecorded));
@@ -232,7 +229,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		buildDotBreakdown(
 			"uke",
 			{ title: "Dropper flere å komme utover i semesteret?", column: "Uke i semesteret" },
-			poolAttendanceByBucket(scoped, WEEK_LABELS, (event) => getWeekBucket(event, starts)),
+			poolAttendanceByBucket(scoped, weeks.labels, weeks.bucketIndex),
 		),
 		buildDotBreakdown(
 			"produkt",
@@ -242,7 +239,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		buildDotBreakdown(
 			"storrelse",
 			{ title: "Dropper flere å komme på store arrangementer?", column: "Størrelse" },
-			poolAttendanceByBucket(scoped, SIZE_LABELS, (event) => getSizeBucket(event.limit)),
+			poolAttendanceByBucket(scoped, SIZE_BUCKETS.labels, SIZE_BUCKETS.bucketIndex),
 		),
 		buildDotBreakdown(
 			"nykommer",

@@ -54,8 +54,8 @@ async function insertHeldEvents(t: TestBackend, companyId: Id<"companies">) {
 			);
 		await t.run((ctx) => refreshEventStats(ctx, eventId));
 	};
-	for (const week of ["02", "09", "16", "23"]) await insertHeldEvent(`2026-09-${week}`, 2, 2, 2);
-	for (const week of ["04", "11", "18", "25"]) await insertHeldEvent(`2026-09-${week}`, 10, 1, 0);
+	for (const day of ["01", "08", "15", "22"]) await insertHeldEvent(`2026-09-${day}`, 2, 2, 2);
+	for (const day of ["03", "10", "17", "24"]) await insertHeldEvent(`2026-09-${day}`, 10, 1, 0);
 }
 
 async function setupAssistant(
@@ -191,9 +191,19 @@ describe("opportunities", () => {
 		const ask = await setupAssistant([], true);
 		const { text, toolNames } = await ask(question);
 		expect(toolNames).toContain("get_event_figures");
-		expect(text).toMatch(/fredag/i);
-		expect(text).toMatch(/onsdag/i);
-		expect(text).toMatch(/mønster|årsak|forklar|prøv|test|bare (?:fire|4)|få arrangementer/i);
+		expect(text).toMatch(/torsdag/i);
+		expect(text).toMatch(/tirsdag/i);
+		expect(text).not.toMatch(/mandag|onsdag|fredag/i);
+		expect(text).toMatch(/mønster|årsak|(?:fire|4|åtte|8) (?:tirsdag|torsdag|arrangement)/i);
+	});
+});
+
+describe("crossed figures", () => {
+	it("draws a grid that Innsikt does not have", async () => {
+		const ask = await setupAssistant([], true);
+		const { answer } = await ask("Vis etterspørselen per ukedag og uke i semesteret samlet");
+		expect(answer.charts).toMatchObject([{ kind: expect.stringMatching(/grid|bar/) }]);
+		expect(answer.charts?.[0]?.points.length).toBeGreaterThan(1);
 	});
 });
 

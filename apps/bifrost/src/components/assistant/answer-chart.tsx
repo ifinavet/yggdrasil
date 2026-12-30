@@ -141,8 +141,16 @@ function Lines({ chart: { title, series, points, unit } }: ChartProps) {
 	);
 }
 
+const isLargeChart = (chart: Chart) =>
+	listFigures(chart).some((value) => Math.abs(value) >= COMPACT_LIMIT);
+
+const formatGridUnit = (chart: Chart) =>
+	[isLargeChart(chart) && "tusen", chart.unit].filter(Boolean).join(" ");
+
 function Grid({ chart }: ChartProps) {
 	const { title, series, points } = chart;
+	const formatCell = (value: number) =>
+		formatFigure(isLargeChart(chart) ? Math.round(value / 1000) : value);
 	const figures = listFigures(chart);
 	const lowest = Math.min(...figures);
 	const range = Math.max(...figures) - lowest || 1;
@@ -184,7 +192,7 @@ function Grid({ chart }: ChartProps) {
 									{value === null ? (
 										<span className="sr-only">{formatFigure(value)}</span>
 									) : (
-										formatCompactFigure(value)
+										formatCell(value)
 									)}
 								</td>
 							);
@@ -197,8 +205,9 @@ function Grid({ chart }: ChartProps) {
 }
 
 export function AnswerChart({ chart }: ChartProps) {
-	const { kind, title, unit } = chart;
+	const { kind, title } = chart;
 	const isBar = kind === "bar";
+	const unit = kind === "grid" ? formatGridUnit(chart) : chart.unit;
 	return (
 		<Panel
 			title={title}

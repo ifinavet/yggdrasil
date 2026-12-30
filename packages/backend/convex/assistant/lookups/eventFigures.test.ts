@@ -39,8 +39,14 @@ function buildEvent(date: string, overrides: Partial<InsightEvent> = {}): Insigh
 const events = [
 	buildEvent(THURSDAY, { registered: 10, showedUp: 10 }),
 	buildEvent(TUESDAY, { waitlist: 12, pending: 3 }),
-	buildEvent(TUESDAY, { product: "Stor", limit: 100, registered: 50, companyName: "Beta" }),
-	buildEvent("2025-02-11", { companyName: "Gamma", fullyRecorded: false }),
+	buildEvent(TUESDAY, {
+		product: "Stor",
+		limit: 100,
+		registered: 50,
+		companyName: "Beta",
+		companyId: "b",
+	}),
+	buildEvent("2025-02-11", { companyName: "Gamma", companyId: "c", fullyRecorded: false }),
 ];
 
 describe("buildEventFigures", () => {
@@ -56,8 +62,8 @@ describe("buildEventFigures", () => {
 				unusedSeats: 50,
 				queue: 15,
 				fullEvents: 1,
-				attendance: expect.stringMatching(/^67\s%$/),
-				medianHoursToFull: undefined,
+				attendance: { rate: expect.stringMatching(/^67\s%$/), events: 2 },
+				hoursToFull: undefined,
 			},
 			expect.objectContaining({ weekday: "Torsdag", events: 1, unusedSeats: 30, queue: 0 }),
 		]);
@@ -83,17 +89,17 @@ describe("buildEventFigures", () => {
 	it.each([
 		{
 			name: "one value, any case",
-			only: [{ dimension: "semester" as const, values: ["høsten 2026"] }],
+			filters: [{ dimension: "semester" as const, values: ["høsten 2026"] }],
 			companies: ["Alfa", "Beta"],
 		},
 		{
 			name: "several values",
-			only: [{ dimension: "company" as const, values: ["Beta", "Gamma"] }],
+			filters: [{ dimension: "company" as const, values: ["Beta", "Gamma"] }],
 			companies: ["Beta", "Gamma"],
 		},
 		{
 			name: "several dimensions",
-			only: [
+			filters: [
 				{ dimension: "weekday" as const, values: ["Tirsdag"] },
 				{ dimension: "product" as const, values: ["Stor"] },
 			],
@@ -101,17 +107,55 @@ describe("buildEventFigures", () => {
 		},
 		{
 			name: "values without events",
-			only: [{ dimension: "weekday" as const, values: ["Søndag"] }],
+			filters: [{ dimension: "weekday" as const, values: ["Søndag"] }],
 			companies: [],
 		},
-	])("filters by $name", ({ only, companies }) => {
-		const rows = buildEventFigures(events, { groupBy: ["company"], only }, NOW);
+	])("filters by $name", ({ filters, companies }) => {
+		const rows = buildEventFigures(events, { groupBy: ["company"], filters }, NOW);
 		expect(rows).toEqual(companies.map((company) => expect.objectContaining({ company })));
 	});
 
+	it("gives how many events a share or time rests on", () => {
+		const opensAt = convertOsloDateTime("2026-10-06", "12:00");
+		const rows = buildEventFigures(
+			[
+				buildEvent(TUESDAY, { opensAt, filledAt: opensAt + 90 * 60_000 }),
+				buildEvent(TUESDAY, { fullyRecorded: false }),
+				buildEvent(TUESDAY, { fullyRecorded: false }),
+			],
+			{ groupBy: ["weekday"] },
+			NOW,
+		);
+		expect(rows).toMatchObject([
+			{ events: 3, attendance: { events: 1 }, hoursToFull: { median: 1.5, events: 1 } },
+		]);
+	});
+
+	it("keeps companies with the same name apart", () => {
+		const rows = buildEventFigures(
+			["a", "b"].map((companyId) => buildEvent(TUESDAY, { companyId })),
+			{ groupBy: ["company"], filters: [{ dimension: "company", values: ["alfa"] }] },
+			NOW,
+		);
+		expect(rows).toMatchObject([
+			{ company: "Alfa", events: 1 },
+			{ company: "Alfa", events: 1 },
+		]);
+	});
+
+	it("asks for a filter when there are too many combinations", () => {
+		const companyEvents = Array.from({ length: 81 }, (_, index) =>
+			buildEvent(TUESDAY, { companyId: `${index}`, companyName: `Bedrift ${index}` }),
+		);
+		expect(buildEventFigures(companyEvents, { groupBy: ["semester", "company"] }, NOW)).toMatch(
+			/81 kombinasjoner.*Avgrens/,
+		);
+		expect(buildEventFigures(companyEvents, { groupBy: ["company"] }, NOW)).toHaveLength(81);
+	});
+
 	it("names the choices when a value is unknown", () => {
-		const only = [{ dimension: "product" as const, values: ["Stor", "Liten"] }];
-		expect(buildEventFigures(events, { groupBy: ["weekday"], only }, NOW)).toBe(
+		const filters = [{ dimension: "product" as const, values: ["Stor", "Liten"] }];
+		expect(buildEventFigures(events, { groupBy: ["weekday"], filters }, NOW)).toBe(
 			"Ukjent verdi for product. Velg blant: Ordinær, Stor.",
 		);
 	});

@@ -889,7 +889,7 @@ describe("pages in Bifrost", () => {
 			lastEvent: "20.10.2026 18:00",
 			attendance: "50 %",
 			wantedShare: "50 %",
-			nextSemester: "Søknad til behandling",
+			applicationState: "Søknad til behandling",
 		});
 		expect(company?.[0]?.history).toEqual([
 			{ at: "20.10.2026 18:00", label: "Arrangement: Høstbedpres", detail: "Publisert" },
@@ -908,12 +908,15 @@ describe("pages in Bifrost", () => {
 
 	it("compares events and says which values exist", async () => {
 		const { intern } = await setupHistory();
-		const only = (value: string) => [{ dimension: "weekday", values: [value] }];
+		const buildFilters = (value: string) => [{ dimension: "weekday", values: [value] }];
 		const { results, sources } = await runLookups(
 			intern,
 			{ name: "get_event_figures", args: { groupBy: ["weekday", "company"] } },
-			{ name: "get_event_figures", args: { groupBy: ["company"], only: only("Fredag") } },
-			{ name: "get_event_figures", args: { groupBy: ["company"], only: only("Idag") } },
+			{
+				name: "get_event_figures",
+				args: { groupBy: ["company"], filters: buildFilters("Fredag") },
+			},
+			{ name: "get_event_figures", args: { groupBy: ["company"], filters: buildFilters("Idag") } },
 		);
 		expect(parseRows(normalizeSpaces(results[0]))).toEqual([
 			{ groups: 1, shown: 1 },

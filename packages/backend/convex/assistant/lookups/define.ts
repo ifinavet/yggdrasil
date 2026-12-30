@@ -8,7 +8,7 @@ const FIRST_TIMESTAMP = Date.UTC(2010, 0);
 const TIME = `${DATE_PATTERNS.numericDate} ${DATE_PATTERNS.time}`;
 
 export const INSIGHT_PATH = "/insight";
-export const INSIGHT_SINCE = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
+export const INSIGHT_START_LABEL = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
 
 export type Found = Readonly<{ title: string; path: string; data: unknown }>;
 
