@@ -45,7 +45,19 @@ export const proposalState = {
 	card,
 	status: buildLiteralUnion(["open", "done", "cancelled", "superseded"]),
 	isOutdated: v.optional(v.boolean()),
+	cardVersion: v.optional(v.number()),
 };
+
+export const slackThreadKey = {
+	channel: v.string(),
+	threadTs: v.string(),
+	slackUserId: v.string(),
+};
+
+export const slackCard = v.object({
+	proposalId: v.id("assistantProposals"),
+	messageTs: v.string(),
+});
 
 export const progressFields = {
 	draft: v.optional(v.object(answerFields)),
@@ -100,4 +112,14 @@ export const assistantSchema = {
 	})
 		.index("by_userId", ["userId"])
 		.index("by_isAttached", ["isAttached"]),
+
+	assistantSlackThreads: defineTable({
+		...slackThreadKey,
+		latestMessageTs: v.string(),
+		answeringSince: v.optional(v.number()),
+		conversationId: v.optional(v.id("assistantConversations")),
+		cards: v.array(slackCard),
+	})
+		.index("by_channel_and_threadTs_and_slackUserId", ["channel", "threadTs", "slackUserId"])
+		.index("by_conversationId", ["conversationId"]),
 };

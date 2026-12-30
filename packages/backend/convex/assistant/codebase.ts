@@ -7,7 +7,7 @@ const ARCHIVE_URL = `${REPOSITORY_URL}/archive/refs/heads/main.zip`;
 const TIMEOUT_MS = 20_000;
 
 const SOURCE_FILE = /\.(?:tsx?|md)$/;
-const SKIPPED_FILE = /\/(?:_generated|tests?)\/|\.test\.|Seed\./;
+const SKIPPED_FILE = /\/(?:_generated|tests?)\/|\.test\.|seed\.ts/i;
 
 const MAX_FILES = 10;
 const MAX_LINES_PER_FILE = 5;
@@ -80,6 +80,7 @@ function searchFiles(files: readonly CodeFile[], queries: readonly string[]) {
 
 function readFile({ path, text }: CodeFile, fromLine: number) {
 	const lines = text.split("\n");
+	if (fromLine > lines.length) return null;
 	const end = Math.min(fromLine + MAX_LINES_PER_READ - 1, lines.length);
 	const range = `Linje ${fromLine} til ${end} av ${lines.length}`;
 	return toEntry(path, [range, ...lines.slice(fromLine - 1, end)].join("\n"));

@@ -90,7 +90,7 @@ describe("answers", () => {
 		const ask = await setupAssistant();
 		const { text, toolNames } = await ask("Hvordan fungerer ventelisten når noen melder seg av?");
 		expect(toolNames).toContain("search_code");
-		expect(text).toMatch(/\b24 timer\b|\b(?:ett|et|1) døgn\b/i);
+		expect(text).toMatch(/\b24[ -]timers?\b|\b(?:ett|et|1) døgn\b/i);
 		expect(text).not.toMatch(/\b(?:pending|mutation|backend|convex)\b|\.tsx?\b|_MS\b/i);
 	});
 

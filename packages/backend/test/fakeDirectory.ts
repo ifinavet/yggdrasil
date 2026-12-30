@@ -14,6 +14,9 @@ export type FakeSlackUser = {
 	name: string;
 	deleted?: boolean;
 	bot?: boolean;
+	guest?: boolean;
+	isEmailConfirmed?: boolean;
+	teamId?: string;
 };
 export type FakeCalendarEvent = Record<string, unknown> & {
 	id: string;
@@ -45,6 +48,7 @@ const SLACK_PATH = "/api/";
 const CALENDAR_PATH = "/calendar/v3/";
 const TOKEN_PREFIX = "fake-google:";
 const SLACK_BOT_ID = "UBOT";
+const SLACK_TEAM_ID = "TNAVET";
 const FAKE_CALENDARS = [
 	{ id: "navet", summary: "Navet" },
 	{ id: "timetable", summary: "Timeplan" },
@@ -226,6 +230,22 @@ export function createFakeDirectory() {
 		return user ? ok({ user: { id: user.id } }) : buildSlackError("users_not_found");
 	}
 
+	function loadSlackUser(params: SlackParams) {
+		const user = slackUsers.find(({ id }) => id === params.get("user"));
+		if (!user) return buildSlackError("user_not_found");
+		return ok({
+			user: {
+				id: user.id,
+				deleted: user.deleted ?? false,
+				is_bot: user.bot ?? false,
+				is_restricted: user.guest ?? false,
+				is_email_confirmed: user.isEmailConfirmed ?? true,
+				team_id: user.teamId ?? SLACK_TEAM_ID,
+				profile: { email: user.email, real_name: user.name },
+			},
+		});
+	}
+
 	function listSlackUsers() {
 		return ok({
 			members: slackUsers.map((user) => ({
@@ -271,21 +291,34 @@ export function createFakeDirectory() {
 	}
 
 	function postSlackMessage(channel: FakeSlackChannel, params: SlackParams) {
-		const ts = `${Date.now() / 1000}`;
+		const ts = `${Date.now() / 1000}${String(channel.messages.length).padStart(3, "0")}`;
 		const metadata = params.get("metadata");
+		const blocks = params.get("blocks");
 		channel.messages.unshift({
 			ts,
 			text: params.get("text") ?? "",
+			thread_ts: params.get("thread_ts") ?? undefined,
+			blocks: blocks ? JSON.parse(blocks) : undefined,
 			client_msg_id: params.get("client_msg_id") ?? undefined,
 			metadata: metadata ? JSON.parse(metadata) : undefined,
 		});
 		return ok({ ts, channel: channel.id });
 	}
 
+	function updateSlackMessage(channel: FakeSlackChannel, params: SlackParams) {
+		const message = channel.messages.find(({ ts }) => ts === params.get("ts"));
+		if (!message) return buildSlackError("message_not_found");
+		message.text = params.get("text") ?? "";
+		message.blocks = JSON.parse(params.get("blocks") ?? "[]");
+		return ok({ ts: message.ts });
+	}
+
 	const slackMethods: Record<string, (params: SlackParams) => FakeResponse> = {
 		"users.lookupByEmail": lookupSlackUser,
 		"users.list": listSlackUsers,
-		"auth.test": () => ok({ user_id: SLACK_BOT_ID }),
+		"auth.test": () => ok({ user_id: SLACK_BOT_ID, team_id: SLACK_TEAM_ID }),
+		"users.info": loadSlackUser,
+		"assistant.threads.setStatus": () => ok(),
 		"conversations.create": createSlackChannel,
 		"conversations.list": () => ok({ channels: [...slackChannels.values()] }),
 	};
@@ -312,6 +345,8 @@ export function createFakeDirectory() {
 		"conversations.invite": inviteToSlackChannel,
 		"conversations.kick": kickFromSlackChannel,
 		"chat.postMessage": postSlackMessage,
+		"chat.postEphemeral": () => ok(),
+		"chat.update": updateSlackMessage,
 	};
 
 	function routeSlackMethod(method: string, params: SlackParams) {

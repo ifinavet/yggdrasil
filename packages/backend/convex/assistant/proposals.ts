@@ -72,7 +72,11 @@ async function requireUserProposal(ctx: QueryCtx, id: Id<"assistantProposals">) 
 async function confirmProposal(ctx: MutationCtx, proposal: Doc<"assistantProposals">) {
 	const actionPlan = await planAction(ctx, proposal.userId, proposal);
 	if (getFingerprint(actionPlan) !== getFingerprint(proposal.card)) {
-		await ctx.db.patch(proposal._id, { card: pickCard(actionPlan), isOutdated: true });
+		await ctx.db.patch(proposal._id, {
+			card: pickCard(actionPlan),
+			isOutdated: true,
+			cardVersion: (proposal.cardVersion ?? 0) + 1,
+		});
 		return;
 	}
 	const savedId = await actionPlan.save();
@@ -137,6 +141,7 @@ export const get = query({
 				card: proposal.card,
 				status: proposal.status,
 				isOutdated: proposal.isOutdated,
+				cardVersion: proposal.cardVersion,
 				isStraffepils: proposal.action === STRAFFEPILS_ACTION,
 			}
 		);
@@ -144,11 +149,12 @@ export const get = query({
 });
 
 export const confirm = mutation({
-	args: { proposalId },
+	args: { proposalId, cardVersion: v.optional(v.number()) },
 	returns: v.null(),
-	handler: async (ctx, args) => {
+	handler: async (ctx, { cardVersion, ...args }) => {
 		const proposal = await requireUserProposal(ctx, args.proposalId);
-		if (proposal.status === "open") await confirmProposal(ctx, proposal);
+		const isCurrentCard = cardVersion === undefined || cardVersion === (proposal.cardVersion ?? 0);
+		if (proposal.status === "open" && isCurrentCard) await confirmProposal(ctx, proposal);
 		return null;
 	},
 });

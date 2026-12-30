@@ -15,6 +15,7 @@ const FILES = {
 	"packages/backend/convex/waitlist.test.ts": "waitlist",
 	"packages/backend/test/waitlist.ts": "waitlist",
 	"packages/backend/convex/localSeed.ts": "waitlist",
+	"packages/backend/convex/products/seed.ts": "waitlist",
 	"packages/backend/convex/_generated/api.ts": "waitlist",
 	"pnpm-lock.yaml": "waitlist",
 };
@@ -70,11 +71,17 @@ describe("read", () => {
 	it.each([
 		["from the start", 1, "Linje 1 til 400 av 450\nline1\n", "\nline400"],
 		["the rest", 401, "Linje 401 til 450 av 450\nline401\n", "\nline450"],
+		["the last line", 450, "Linje 450 til 450 av 450\n", "\nline450"],
 	])("reads %s", async (_, fromLine, start, end) => {
 		stubArchive();
 		const text = (await new Codebase().read(LONG, fromLine))?.text ?? "";
 		expect(text.startsWith(start)).toBe(true);
 		expect(text.endsWith(end)).toBe(true);
+	});
+
+	it("finds nothing past the end", async () => {
+		stubArchive();
+		expect(await new Codebase().read(LONG, 451)).toBeNull();
 	});
 
 	it.each(["packages/shared/missing.ts", "pnpm-lock.yaml", "../.env"])(
