@@ -5,10 +5,11 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@workspace/ui/components/card";
-import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { type CardIcon, cardIcons } from "@/constants/resource-constants";
+import type { FolderArt } from "@/lib/folder-art";
 import { FavoriteButton } from "./favorite-button";
+import { FolderPicture } from "./folder-picture";
 
 export function PictureCard({
 	target,
@@ -16,7 +17,7 @@ export function PictureCard({
 	title,
 	description,
 	note,
-	background,
+	art,
 	icon,
 }: Readonly<{
 	target: string;
@@ -24,7 +25,7 @@ export function PictureCard({
 	title: string;
 	description: string;
 	note?: string;
-	background: StaticImageData;
+	art: FolderArt;
 	icon: CardIcon;
 }>) {
 	const { Icon } = cardIcons[icon];
@@ -36,12 +37,10 @@ export function PictureCard({
 			>
 				<Card className="h-full gap-1 overflow-hidden border-0 pt-0 pb-5 shadow-sm transition-shadow group-hover:shadow-md">
 					<div aria-hidden className="relative mb-4 h-28 overflow-hidden">
-						<Image
-							src={background}
-							alt=""
-							fill
-							sizes="(min-width: 640px) 24rem, 100vw"
-							className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
+						<FolderPicture
+							{...art}
+							seed={target}
+							className="size-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
 						/>
 						<div className="absolute bottom-3 left-6 flex size-14 items-center justify-center rounded-2xl bg-background text-foreground shadow-lg">
 							<Icon className="size-7" strokeWidth={1.75} />
