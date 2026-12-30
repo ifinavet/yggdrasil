@@ -7,7 +7,7 @@ import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../functions";
 import { ACTION_RULES, createActionTools } from "./actionTools";
-import { getLanguageModel, toModelError } from "./model";
+import { CACHE_CONTROL, getLanguageModel, logUsage, toModelError } from "./model";
 import { STOPPED } from "./progress";
 import { answerFields, type progressFields } from "./schema";
 import { removePrivateNumbers } from "./scope";
@@ -153,7 +153,11 @@ async function findAnswer(
 			stepNumber === MAX_LOOKUP_ROUNDS
 				? { toolChoice: "none", messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }] }
 				: undefined,
-		instructions: writeInstructions(getOsloDay(Date.now())),
+		instructions: {
+			role: "system",
+			content: writeInstructions(getOsloDay(Date.now())),
+			providerOptions: { openrouter: { cacheControl: CACHE_CONTROL } },
+		},
 		messages,
 		tools,
 		toolCallConcurrency: 1,
@@ -176,6 +180,7 @@ async function findAnswer(
 			finishReason = undefined;
 		}
 		if (part.type === "finish-step") finishReason = part.finishReason;
+		if (part.type === "finish") logUsage(part.totalUsage);
 		if (part.type !== "text-delta") continue;
 		text += part.text;
 		await showDraft(text);

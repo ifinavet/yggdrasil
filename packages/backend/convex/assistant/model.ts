@@ -1,10 +1,12 @@
 import { openrouter } from "@openrouter/ai-sdk-provider";
-import { APICallError, LoadAPIKeyError } from "ai";
+import { APICallError, type LanguageModelUsage, LoadAPIKeyError } from "ai";
 import { ConvexError } from "convex/values";
 
 const DEFAULT_MODEL = "anthropic/claude-sonnet-5.6";
 
 export const PROVIDER = { only: ["anthropic"], data_collection: "deny" as const };
+
+export const CACHE_CONTROL = { type: "ephemeral" as const };
 
 const UNAVAILABLE = "Assistenten svarer ikke akkurat nå. Prøv igjen om litt.";
 const CONNECTION_ERROR = "Spør Navet får ikke brukt språkmodellen. Si fra til webansvarlig.";
@@ -17,7 +19,20 @@ const MESSAGES: Record<number, string> = {
 };
 
 export const getLanguageModel = () =>
-	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, { provider: PROVIDER });
+	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
+		provider: PROVIDER,
+		cache_control: CACHE_CONTROL,
+	});
+
+export function logUsage({ inputTokens, inputTokenDetails, outputTokens }: LanguageModelUsage) {
+	const { cacheReadTokens, cacheWriteTokens } = inputTokenDetails;
+	console.info("Tokens for an answer", {
+		inputTokens,
+		cacheReadTokens,
+		cacheWriteTokens,
+		outputTokens,
+	});
+}
 
 export function toModelError(error: unknown) {
 	const status = APICallError.isInstance(error) ? error.statusCode : undefined;

@@ -9,6 +9,7 @@ type Sent = {
 	tools: { function: { name: string } }[];
 	tool_choice: string;
 	provider: object;
+	cache_control?: object;
 };
 
 type WebPages = { found: { text?: string; citations?: object[] }[] };
