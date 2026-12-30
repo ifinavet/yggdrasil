@@ -232,6 +232,7 @@ describe("deleting a user from Clerk", () => {
 	it.each([
 		{ role: "attendee", isAttendee: true },
 		{ role: "former attendee", isAttendee: true },
+		{ role: "imported organizer", isAttendee: true },
 		{ role: "former member", isAttendee: false },
 	])("written answers about: $role", async ({ role, isAttendee }) => {
 		vi.useFakeTimers();
@@ -241,7 +242,16 @@ describe("deleting a user from Clerk", () => {
 				firstName: "Kristoffer Nord",
 				lastName: "Granheim",
 			});
-			const attendedEventId = await insertEvent(t, companyId);
+			const attendedEventId = await insertEvent(
+				t,
+				companyId,
+				role === "imported organizer"
+					? {
+							importKey: "2016-09-15:Fjordkode",
+							importedOrganizers: [{ userId: user._id, role: "medhjelper" }],
+						}
+					: {},
+			);
 			const otherEventIds = await Promise.all(
 				Array.from({ length: 6 }, () => insertEvent(t, companyId)),
 			);
