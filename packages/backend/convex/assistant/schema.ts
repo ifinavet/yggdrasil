@@ -95,6 +95,7 @@ export const assistantSchema = {
 		action: v.string(),
 		input: actionInput,
 		isAttached: v.boolean(),
+		straffepilsId: v.optional(v.id("straffepils")),
 		...proposalState,
 	})
 		.index("by_userId", ["userId"])

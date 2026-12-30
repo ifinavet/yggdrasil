@@ -38,7 +38,7 @@ export function DocButton({ docUrl }: Readonly<{ docUrl: string }>) {
 	);
 }
 
-function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
+function Details({ meeting, chair, board, straffepils }: Readonly<MeetingDetails>) {
 	const [moving, setMoving] = useState(false);
 	const { date, status, docUrl } = meeting;
 	const toggle = () => setMoving(!moving);
@@ -64,6 +64,13 @@ function Details({ meeting, chair, board }: Readonly<MeetingDetails>) {
 					<Fact label="Referent">
 						<SecretaryField meeting={meeting} board={board} />
 					</Fact>
+					{straffepils.length > 0 && (
+						<Fact label="Straffepils">
+							{straffepils
+								.map(({ name, count }) => (count > 1 ? `${name} (${count})` : name))
+								.join(", ")}
+						</Fact>
+					)}
 					{status !== "held" && (
 						<Fact label="Status">
 							<NoticeStatus meeting={meeting} />

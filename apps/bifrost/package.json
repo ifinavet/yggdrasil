@@ -13,6 +13,7 @@
 	"dependencies": {
 		"@clerk/nextjs": "catalog:",
 		"@clerk/ui": "^1.48.0",
+		"@paper-design/shaders-react": "0.0.84",
 		"@sentry/nextjs": "catalog:",
 		"@tanstack/react-form": "catalog:",
 		"@tanstack/react-table": "catalog:",
@@ -30,8 +31,10 @@
 		"@workspace/shared": "workspace:*",
 		"@workspace/ui": "workspace:*",
 		"@yudiel/react-qr-scanner": "^2.6.0",
+		"canvas-confetti": "1.9.4",
 		"convex": "catalog:",
 		"date-fns": "catalog:",
+		"ios-haptics": "3.4.0",
 		"lucide-react": "catalog:",
 		"next": "catalog:",
 		"next-themes": "catalog:",
@@ -46,6 +49,7 @@
 	},
 	"devDependencies": {
 		"@tailwindcss/postcss": "catalog:",
+		"@types/canvas-confetti": "1.9.0",
 		"@types/culori": "4.0.1",
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
