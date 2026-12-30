@@ -7,7 +7,7 @@ const ARCHIVE_URL = `${REPOSITORY_URL}/archive/refs/heads/main.zip`;
 const TIMEOUT_MS = 20_000;
 
 const SOURCE_FILE = /\.(?:tsx?|md)$/;
-const SKIPPED_FILE = /(?:^|\/)(?:_generated|tests?)\/|\.test\.|Seed\.ts$/;
+const SKIPPED_FILE = /\/(?:_generated|tests?)\/|\.test\.|Seed\./;
 
 const MAX_FILES = 10;
 const MAX_LINES_PER_FILE = 5;
