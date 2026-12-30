@@ -92,7 +92,8 @@ export function AddPlanEventButton({ semester }: Readonly<{ semester: Doc<"semes
 						{(candidates ?? []).map((event) => (
 							<CommandItem
 								key={event._id}
-								value={`${event.title} ${event.companyName} ${event.date}`}
+								value={event._id}
+								keywords={[event.title, event.companyName, formatShortDayTitle(event.date)]}
 								disabled={pending}
 								onSelect={() => void add(event._id, event.title)}
 								className="flex items-center justify-between gap-3"

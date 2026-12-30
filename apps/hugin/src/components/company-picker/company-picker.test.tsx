@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CompanyPicker, companyPickerCopy } from "./company-picker";
+import { type CompanyOption, CompanyPicker, companyPickerCopy } from "./company-picker";
 import type { SearchState } from "./use-registry-search";
 
 const registry = vi.hoisted(() => ({ search: { status: "idle" } as SearchState }));
@@ -55,6 +55,47 @@ async function openRegistrySearch(search: SearchState) {
 	await act(async () => newCompany?.click());
 	expect(document.querySelector("input")?.placeholder).toBe(companyPickerCopy.registrySearch);
 }
+
+const COMPANIES = [
+	{ _id: "bezzqq1", name: "Norkart" },
+	{ _id: "k57ab2", name: "Bekk" },
+	{ _id: "k57ab3", name: "Navet x Bekk" },
+	{ _id: "k57ab4", name: "Enkel Læring" },
+] as unknown as readonly CompanyOption[];
+
+async function searchCompanies(query: string) {
+	act(() =>
+		root.render(
+			<CompanyPicker
+				id="company"
+				selectedName=""
+				companies={COMPANIES}
+				invalid={false}
+				contactEmail="kontakt@example.com"
+				onChange={vi.fn()}
+			/>,
+		),
+	);
+	await act(async () => container.querySelector("button")?.click());
+	const input = document.querySelector("input");
+	await act(async () => {
+		Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, query);
+		input?.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	return [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+}
+
+it.each([
+	["", ["Norkart", "Bekk", "Navet x Bekk", "Enkel Læring"]],
+	["be", ["Bekk", "Navet x Bekk"]],
+	["bekk navet", ["Navet x Bekk"]],
+	["LÆRING", ["Enkel Læring"]],
+	["bezzqq", []],
+	["k57", []],
+])("company names for the search %j", async (query, names) => {
+	expect(await searchCompanies(query)).toEqual(names);
+	expect(document.body.textContent?.includes(companyPickerCopy.empty)).toBe(names.length === 0);
+});
 
 const findEmailLink = () => document.querySelector('a[href="mailto:kontakt@example.com"]');
 

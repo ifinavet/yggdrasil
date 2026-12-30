@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesSearch } from "@workspace/shared/utils";
 import {
 	Dialog,
 	DialogContent,
@@ -12,10 +13,15 @@ import { Command as CommandPrimitive } from "cmdk";
 import { SearchIcon } from "lucide-react";
 import type * as React from "react";
 
+function scoreCommandItem(value: string, query: string, keywords: string[] = []) {
+	return matchesSearch(keywords.length > 0 ? keywords : [value], query) ? 1 : 0;
+}
+
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
 	return (
 		<CommandPrimitive
 			data-slot='command'
+			filter={scoreCommandItem}
 			className={cn(
 				"flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
 				className,
