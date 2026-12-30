@@ -38,5 +38,5 @@ export function writeRecording<Kind extends Name>(name: Kind, recording: Recordi
 	writeFileSync(getPath(name), `${JSON.stringify(sorted, null, "\t")}\n`);
 }
 
-export const hashText = (text: string) =>
-	createHash("sha256").update(text).digest("hex").slice(0, 16);
+export const hashRequest = (request: unknown) =>
+	createHash("sha256").update(JSON.stringify(request)).digest("hex").slice(0, 16);

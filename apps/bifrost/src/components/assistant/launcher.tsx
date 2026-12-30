@@ -202,10 +202,10 @@ function FloatingPanel({
 				style={{ ...sizeStyle, translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
 			>
 				<header
-					className="flex cursor-grab touch-none items-center gap-1 border-b px-4 py-2 select-none active:cursor-grabbing"
+					className="flex cursor-grab touch-none items-center gap-1 border-b py-2 pr-2 pl-4 select-none active:cursor-grabbing"
 					{...handlers}
 				>
-					<h2 className="mr-auto text-sm font-semibold">Spør Navet</h2>
+					<h2 className="mr-auto text-sm font-semibold whitespace-nowrap">Spør Navet</h2>
 					<ConversationButtons />
 					<PanelMenu
 						corner={corner}
@@ -236,8 +236,8 @@ function MobilePanel() {
 					(event.currentTarget as HTMLElement).focus();
 				}}
 			>
-				<header className="flex items-center gap-1 border-b px-4 py-1">
-					<SheetTitle className="mr-auto text-sm">Spør Navet</SheetTitle>
+				<header className="flex items-center border-b py-1 pl-4">
+					<SheetTitle className="mr-auto text-sm whitespace-nowrap">Spør Navet</SheetTitle>
 					<SheetDescription className="sr-only">
 						Still spørsmål om Navet og få svar med kilder
 					</SheetDescription>

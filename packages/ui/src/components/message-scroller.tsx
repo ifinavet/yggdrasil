@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageScroller as Scroller } from "@shadcn/react/message-scroller";
+import { MessageScroller as Scroller, useMessageScroller } from "@shadcn/react/message-scroller";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { ArrowDownIcon } from "lucide-react";
@@ -39,3 +39,5 @@ export function MessageScroller({
 export function MessageScrollerItem(props: ComponentProps<typeof Scroller.Item>) {
 	return <Scroller.Item className="min-w-0 shrink-0" {...props} />;
 }
+
+export { useMessageScroller };
