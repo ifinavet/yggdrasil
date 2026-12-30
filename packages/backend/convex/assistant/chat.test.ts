@@ -1,5 +1,6 @@
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertDocument, setupIntern } from "../../test/assistant";
 import {
 	asUser,
 	getProductId,
@@ -14,7 +15,6 @@ import {
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
 import { refreshEventStats } from "../engagement/stats";
 import { prepareDraft } from "./sources";
 import { searchWeb } from "./web";
@@ -104,36 +104,6 @@ const fakeModel = (...turns: Turn[]) => {
 			.map(({ content }) => content ?? "");
 	return { sent, toolResults };
 };
-
-async function insertDocument(
-	t: TestBackend,
-	title: string,
-	text: string,
-	overrides: Partial<Doc<"assistantDocuments">> = {},
-) {
-	await t.run(async (ctx) => {
-		const fields = {
-			driveId: title,
-			area: "boardMeetings" as const,
-			title,
-			path: "Styremøter/2026",
-			url: `https://docs.google.com/document/d/${title}/edit`,
-			mimeType: "application/vnd.google-apps.document",
-			modifiedAt: Date.parse("2026-11-24T12:00:00Z"),
-			hasText: true,
-			...overrides,
-		};
-		const documentId = await ctx.db.insert("assistantDocuments", fields);
-		await ctx.db.insert("assistantTexts", { documentId, area: fields.area, content: text });
-	});
-}
-
-async function setupIntern() {
-	const { t, companyId } = await setup();
-	const user = await insertUser(t, "intern@ifinavet.no");
-	await grantRole(t, user._id, "internal");
-	return { t, companyId, user, intern: asUser(t, user) };
-}
 
 const parseRows = (result = ""): Record<string, unknown>[] =>
 	result
