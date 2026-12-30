@@ -205,6 +205,22 @@ describe("manual invoice queue", () => {
 
 		await f.t.run((ctx) => ctx.db.patch(f.companyId, { deletedAt: Date.now() }));
 		expect(await getInvoiceCompany()).toBeUndefined();
+		const loadCompanyName = async () => (await list(f.admin, "pending")).page[0]?.companyName;
+		expect(await loadCompanyName()).toBe("");
+
+		await f.t.run(async (ctx) => {
+			const newCompany = {
+				orgNumber: "123456789",
+				registryName: "NY BEDRIFT AS",
+				displayName: "Ny bedrift",
+				description: "",
+				logo: await ctx.storage.store(new Blob(["logo"])),
+			};
+			await ctx.db.patch(f.orderId, { newCompany });
+		});
+		expect(await loadCompanyName()).toBe("Ny bedrift");
+		await f.t.run((ctx) => ctx.db.patch(f.orderId, { companyId: undefined }));
+		expect(await loadCompanyName()).toBe("Ny bedrift");
 	});
 
 	it("lists every invoice in the company history for admins only", async () => {
