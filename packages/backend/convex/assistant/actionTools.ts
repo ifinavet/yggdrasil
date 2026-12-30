@@ -62,7 +62,7 @@ export function createActionTools(
 				retryTool(async () => {
 					if (proposals.length >= MAX_PROPOSALS)
 						return { text: "Du kan ikke lage flere forslag i dette svaret.", outcome: "failed" };
-					const result = await ctx.runMutation(internal.assistant.proposals.propose, {
+					const result = await ctx.runMutation(internal.assistant.proposalDrafts.propose, {
 						...request,
 						isChannel,
 					});

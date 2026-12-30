@@ -88,8 +88,8 @@ describe("changing a listing", () => {
 		expect(card?.changes).toEqual([
 			{
 				label: "Søknadsfrist",
-				from: "Frist mandag 1. februar 2027",
-				to: "Frist mandag 1. mars 2027",
+				from: "mandag 1. februar 2027",
+				to: "mandag 1. mars 2027",
 			},
 		]);
 		expect(await listListings()).toMatchObject([

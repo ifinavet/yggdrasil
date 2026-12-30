@@ -66,6 +66,7 @@ import type * as assistant_lookups_insight from "../assistant/lookups/insight.js
 import type * as assistant_lookups_navet from "../assistant/lookups/navet.js";
 import type * as assistant_model from "../assistant/model.js";
 import type * as assistant_progress from "../assistant/progress.js";
+import type * as assistant_proposalDrafts from "../assistant/proposalDrafts.js";
 import type * as assistant_proposals from "../assistant/proposals.js";
 import type * as assistant_reportAccess from "../assistant/reportAccess.js";
 import type * as assistant_reports from "../assistant/reports.js";
@@ -382,6 +383,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/lookups/navet": typeof assistant_lookups_navet;
   "assistant/model": typeof assistant_model;
   "assistant/progress": typeof assistant_progress;
+  "assistant/proposalDrafts": typeof assistant_proposalDrafts;
   "assistant/proposals": typeof assistant_proposals;
   "assistant/reportAccess": typeof assistant_reportAccess;
   "assistant/reports": typeof assistant_reports;

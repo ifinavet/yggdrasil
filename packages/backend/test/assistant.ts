@@ -70,7 +70,7 @@ export async function setupMember(
 	await insertInternal(t, user._id, position);
 	const caller = asUser(t, user);
 	const propose = (action: string, input: Input) =>
-		caller.mutation(internal.assistant.proposals.propose, { action, input });
+		caller.mutation(internal.assistant.proposalDrafts.propose, { action, input });
 	return {
 		...user,
 		caller,

@@ -1,5 +1,5 @@
 import { ConvexError, type Infer, v } from "convex/values";
-import { api, internal } from "../_generated/api";
+import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import {
@@ -15,7 +15,7 @@ import type { Card } from "./actions/define";
 import { actionInput, proposalState } from "./schema";
 
 const MAX_ERASED_PROPOSALS = 50;
-type ActionRequest = { action: string; input: Infer<typeof actionInput> };
+export type ActionRequest = { action: string; input: Infer<typeof actionInput> };
 
 const STRAFFEPILS_ACTION = "boardMeetings.giveStraffepils";
 
@@ -49,16 +49,6 @@ async function planAction(
 	if (!action) throw new ConvexError("Handlingen finnes ikke. Se navnene i find_actions.");
 	if (!(await action.isAllowed(ctx, userId))) throw new ConvexError(ACCESS_ERROR);
 	return await action.plan(ctx, input);
-}
-
-async function buildActionCard(ctx: MutationCtx, request: ActionRequest): Promise<Card | string> {
-	try {
-		await ctx.runMutation(internal.assistant.proposals.rehearse, request);
-	} catch (error) {
-		if (!(error instanceof ConvexError)) throw error;
-		return error.data?.card ?? String(error.data);
-	}
-	throw new Error("A rehearsal must never be saved");
 }
 
 async function findUserProposal(ctx: QueryCtx, id: Id<"assistantProposals">) {
@@ -97,33 +87,14 @@ export const listActions = internalQuery({
 });
 
 export const rehearse = internalMutation({
-	args: { action: v.string(), input: actionInput },
+	args: { action: v.string(), input: actionInput, isChannel: v.optional(v.boolean()) },
 	returns: v.null(),
-	handler: async (ctx, request) => {
+	handler: async (ctx, { isChannel, ...request }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
+		if (isChannel && ACTIONS.get(request.action)?.isPrivate) throw new ConvexError(CHANNEL_ERROR);
 		const actionPlan = await planAction(ctx, userId, request);
 		await actionPlan.save();
 		throw new ConvexError({ card: actionPlan.card });
-	},
-});
-
-export const propose = internalMutation({
-	args: { action: v.string(), input: actionInput, isChannel: v.optional(v.boolean()) },
-	returns: v.union(v.object({ proposalId }), v.object({ problem: v.string() })),
-	handler: async (ctx, { isChannel, ...request }) => {
-		const { _id: userId } = await requireRole(ctx, internalRoles);
-		if (isChannel && ACTIONS.get(request.action)?.isPrivate) return { problem: CHANNEL_ERROR };
-		const card = await buildActionCard(ctx, request);
-		if (typeof card === "string") return { problem: card };
-		return {
-			proposalId: await ctx.db.insert("assistantProposals", {
-				userId,
-				...request,
-				card,
-				isAttached: false,
-				status: "open",
-			}),
-		};
 	},
 });
 

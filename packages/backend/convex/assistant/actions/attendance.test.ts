@@ -201,7 +201,7 @@ describe("finding a student", () => {
 			await givePoints(t, studentId, 1);
 			await givePoints(t, studentId, 2);
 			const admin = await setupMember(t, { role: "admin", firstName: "Ada" });
-			const result = await admin.caller.mutation(internal.assistant.proposals.propose, {
+			const result = await admin.caller.mutation(internal.assistant.proposalDrafts.propose, {
 				action: `attendance.${name}`,
 				input: { event, student: "Kari Prøvesen", status: "late", count: 1, reason: "Mat" },
 				isChannel: true,

@@ -56,7 +56,7 @@ type Contact = { contactId?: Id<"companyContacts">; name: string; email?: string
 type Target = { listing: string; listingDeadline?: string };
 
 const getListingPath = ({ _id }: Doc<"jobListings">) => `/job-listings/${_id}`;
-const formatDeadline = (deadline: number) => `Frist ${formatDay(getOsloDay(deadline), "long")}`;
+const formatDeadline = (deadline: number) => formatDay(getOsloDay(deadline), "long");
 
 async function findListing(ctx: QueryCtx, { listing, listingDeadline }: Target) {
 	const listings = await ctx.db.query("jobListings").order("desc").take(MAX_LISTINGS);
