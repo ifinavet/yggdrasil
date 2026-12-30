@@ -12,10 +12,10 @@ console.info = (...args: unknown[]) => {
 
 beforeEach(() => {
 	const { costUsd } = sumTokens(calls);
-	if (!(costUsd < BUDGET_USD))
-		throw new Error(
-			`Stopped at $${costUsd.toFixed(2)}. Set EVAL_BUDGET_USD to spend more than $${BUDGET_USD}.`,
-		);
+	if (costUsd < BUDGET_USD) return;
+	throw new Error(
+		`Stopped at $${costUsd.toFixed(2)}. Set EVAL_BUDGET_USD to spend more than $${BUDGET_USD}.`,
+	);
 });
 
 afterAll(() => {
