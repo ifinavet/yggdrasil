@@ -76,6 +76,53 @@ describe("asking", () => {
 		]);
 	});
 
+	it("caches the rules and the lookups between rounds", async () => {
+		const { t, intern } = await setupIntern();
+		await insertDocument(t, "guide", "Bestill mat til bedpres.");
+		const { sent } = fakeModel(
+			[{ name: "search_documents", args: { queries: ["bedpres"] } }],
+			[{ name: "read_document", args: { number: 1 } }],
+			"Bestill mat [1].",
+		);
+		await intern.action(ask, buildQuestion("Hva gjør jeg før en bedpres?"));
+		expect(sent).toHaveLength(3);
+		for (const [index, { messages, tools, cache_control }] of sent.entries()) {
+			const previous = sent[index - 1] ?? { messages: [], tools };
+			expect(cache_control).toEqual({ type: "ephemeral" });
+			expect(messages[0]?.content).toMatchObject([{ cache_control: { type: "ephemeral" } }]);
+			expect(messages.slice(0, previous.messages.length)).toEqual(previous.messages);
+			expect(tools).toEqual(previous.tools);
+		}
+	});
+
+	it("logs the tokens for all rounds without the question or the answer", async () => {
+		const { intern } = await setupIntern();
+		const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+		const usage = {
+			prompt_tokens: 100,
+			completion_tokens: 10,
+			total_tokens: 110,
+			prompt_tokens_details: { cached_tokens: 70, cache_write_tokens: 20 },
+		};
+		const lookup = { index: 0, id: "call", type: "function" };
+		fakeModel(
+			[
+				buildDelta({
+					tool_calls: [{ ...lookup, function: { name: "list_documents", arguments: "{}" } }],
+				}),
+				{ ...buildDelta({}, "tool_calls"), usage },
+			],
+			[buildDelta({ content: "Styret." }), { ...buildDelta({}, "stop"), usage }],
+		);
+		await intern.action(ask, buildQuestion("Hvem bestemmer?"));
+		expect(info.mock.calls).toEqual([
+			[
+				"Tokens for an answer",
+				{ inputTokens: 200, cacheReadTokens: 140, cacheWriteTokens: 40, outputTokens: 20 },
+			],
+		]);
+	});
+
 	it("opens the documents that a document links to", async () => {
 		const { t, intern } = await setupIntern();
 		const mail = "https://docs.google.com/document/u/2/d/mail-mal_1/edit#heading=h.1";
