@@ -639,7 +639,7 @@ describe("reporting an answer", () => {
 	const findComment = () => findReportForm()?.querySelector("textarea") as HTMLTextAreaElement;
 	const findComposer = () =>
 		document.querySelector<HTMLTextAreaElement>("[aria-label='Spørsmål']") as HTMLTextAreaElement;
-	const isExpanded = () => findButton("Meld feil").getAttribute("aria-expanded");
+	const readExpanded = () => findButton("Meld feil").getAttribute("aria-expanded");
 
 	async function showAnswer(...reports: object[]) {
 		data.reports = reports;
@@ -683,7 +683,7 @@ describe("reporting an answer", () => {
 		expect(findReportForm()).toBeUndefined();
 	});
 
-	it("sends without a comment", async () => {
+	it("report form: empty comment", async () => {
 		await showAnswer(buildReport());
 		await click("Meld feil");
 		await submitReport();
@@ -691,7 +691,7 @@ describe("reporting an answer", () => {
 		expect(findReportForm()).toBeUndefined();
 	});
 
-	it("sends once at a time", async () => {
+	it("report form: pending submission", async () => {
 		let finish: (value: null) => void = () => undefined;
 		mutate.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
 		await showAnswer(buildReport());
@@ -740,23 +740,23 @@ describe("reporting an answer", () => {
 		expect(mutate).toHaveBeenCalledWith("withdraw", { turnId: "t1" });
 	});
 
-	it("opens inline, focuses the comment and returns the focus", async () => {
+	it("report form: focus", async () => {
 		await showAnswer(buildReport());
-		expect(isExpanded()).toBe("false");
+		expect(readExpanded()).toBe("false");
 		await click("Meld feil");
-		expect(isExpanded()).toBe("true");
+		expect(readExpanded()).toBe("true");
 		expect(findDialog()?.contains(findComment())).toBe(true);
 		expect(document.querySelector("[data-slot=dialog-overlay]")).toBeNull();
 		expect(document.activeElement).toBe(findComment());
 		await click("Avbryt");
-		expect(isExpanded()).toBe("false");
+		expect(readExpanded()).toBe("false");
 		expect(document.activeElement).toBe(findButton("Meld feil"));
 	});
 
 	it.each([
 		["window", 1280],
 		["sheet", 390],
-	])("closes only the form with Escape: %s", async (_, width) => {
+	])("report form Escape: %s", async (_, width) => {
 		vi.stubGlobal("innerWidth", width);
 		await showAnswer(buildReport());
 		await click("Meld feil");
@@ -772,9 +772,9 @@ describe("reporting an answer", () => {
 	});
 
 	it.each([
-		["lost with the form", () => undefined, "Du har meldt feil i dette svaret.Trekk tilbake"],
-		["in the composer", () => findComposer().focus(), ""],
-	])("focus after sending: %s", async (_, moveFocus, focusedText) => {
+		["removed form", () => undefined, "Du har meldt feil i dette svaret.Trekk tilbake"],
+		["composer", () => findComposer().focus(), ""],
+	])("report receipt focus: %s", async (_, moveFocus, focusedText) => {
 		await showAnswer(buildReport());
 		await click("Meld feil");
 		mutate.mockImplementation(async (name: string) => {
@@ -796,7 +796,7 @@ describe("reporting an answer", () => {
 		}
 	});
 
-	it("keeps each comment while the conversation goes on", async () => {
+	it("report form: ongoing conversation", async () => {
 		let finish: (value: object) => void = () => undefined;
 		await showAnswer(buildReport(), buildReport({ turnId: "t2" }));
 		await click("Meld feil");
@@ -818,7 +818,7 @@ describe("reporting an answer", () => {
 		expect(document.activeElement).toBe(listReportForms()[1]?.querySelector("textarea"));
 	});
 
-	it("scrolls the whole form into view", async () => {
+	it("report form: scroll position", async () => {
 		await showAnswer(buildReport());
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
 			this: HTMLElement,

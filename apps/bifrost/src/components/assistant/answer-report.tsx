@@ -148,11 +148,11 @@ export function AnswerReport({
 	const { form, error, clearError } = useReportForm({ turnId, onSent: () => setIsOpen(false) });
 	const openButton = useRef<HTMLButtonElement>(null);
 	const receipt = useRef<HTMLDivElement>(null);
-	const wasReported = useRef(isReported);
+	const isReceiptShown = useRef(isReported);
 
 	useLayoutEffect(() => {
-		if (wasReported.current === isReported) return;
-		wasReported.current = isReported;
+		if (isReceiptShown.current === isReported) return;
+		isReceiptShown.current = isReported;
 		if (hasLostFocus()) (isReported ? receipt : openButton).current?.focus({ preventScroll: true });
 	}, [isReported]);
 
