@@ -211,7 +211,7 @@ describe("crossed figures", () => {
 		expect(answer.charts).toMatchObject([{ kind: expect.stringMatching(/grid|bar/) }]);
 		const [chart] = answer.charts ?? [];
 		const names = [...(chart?.series ?? []), ...(chart?.points ?? []).map(({ label }) => label)];
-		for (const name of [/tir/i, /tor/i, /1.*5/, /6.*10/])
+		for (const name of [/tir/i, /tor/i, /1[^1\n]*5/, /6[^6\n]*10/])
 			expect(names).toContainEqual(expect.stringMatching(name));
 	});
 });
