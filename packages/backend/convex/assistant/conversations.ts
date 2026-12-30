@@ -17,11 +17,14 @@ import { attachProposals, eraseProposals, removeProposals } from "./proposals";
 import { removeReport } from "./reports";
 import { answerFields } from "./schema";
 import { removeSlackThreads, removeUnansweredThreads } from "./slack/threads";
-import { getTurns, requireOwnConversation } from "./turns";
+import {
+	buildConversationTitle,
+	getTurns,
+	listUserConversations,
+	requireOwnConversation,
+} from "./turns";
 
-const MAX_LISTED = 100;
 const MAX_TURNS = 50;
-const MAX_TITLE_LENGTH = 80;
 const ERASE_BATCH_SIZE = 5;
 
 const conversationId = v.id("assistantConversations");
@@ -43,11 +46,7 @@ export const list = query({
 	returns: v.array(v.object({ _id: conversationId, title: v.string(), updatedAt: v.number() })),
 	handler: async (ctx) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
-		const conversations = await ctx.db
-			.query("assistantConversations")
-			.withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
-			.order("desc")
-			.take(MAX_LISTED);
+		const conversations = await listUserConversations(ctx, userId);
 		return conversations.map(({ _id, title, updatedAt }) => ({ _id, title, updatedAt }));
 	},
 });
@@ -89,7 +88,7 @@ export const save = internalMutation({
 			existing ??
 			(await ctx.db.insert("assistantConversations", {
 				userId,
-				title: question.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH),
+				title: buildConversationTitle(question),
 				updatedAt,
 			}));
 		const savedTurnId = await ctx.db.insert("assistantTurns", {

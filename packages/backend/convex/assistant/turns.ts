@@ -1,10 +1,22 @@
 import { ConvexError } from "convex/values";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import type { MutationCtx, QueryCtx } from "../functions";
 
+const MAX_LISTED = 100;
+const MAX_TITLE_LENGTH = 80;
 const MAX_RECENT_CONVERSATIONS = 10;
 const MAX_RECENT_TURNS = 5;
+
+export const buildConversationTitle = (question: string) =>
+	question.replaceAll(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH);
+
+export const listUserConversations = (ctx: QueryCtx, userId: Id<"users">) =>
+	ctx.db
+		.query("assistantConversations")
+		.withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(MAX_LISTED);
 
 export async function findOwnConversation(
 	ctx: QueryCtx | MutationCtx,
@@ -30,14 +42,12 @@ export const getTurns = (ctx: QueryCtx | MutationCtx, id: Id<"assistantConversat
 		.withIndex("by_conversationId", (q) => q.eq("conversationId", id))
 		.collect();
 
-export async function listRecentTurns(ctx: QueryCtx, userId: Id<"users">) {
-	const conversations = await ctx.db
-		.query("assistantConversations")
-		.withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
-		.order("desc")
-		.take(MAX_RECENT_CONVERSATIONS);
+export async function listRecentTurns(
+	ctx: QueryCtx,
+	conversations: readonly Doc<"assistantConversations">[],
+) {
 	const turns = await Promise.all(
-		conversations.map(({ _id }) =>
+		conversations.slice(0, MAX_RECENT_CONVERSATIONS).map(({ _id }) =>
 			ctx.db
 				.query("assistantTurns")
 				.withIndex("by_conversationId", (q) => q.eq("conversationId", _id))

@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { query } from "../functions";
 import { loadCaller } from "./caller";
 import { TOPICS } from "./suggestionTopics";
-import { listRecentTurns } from "./turns";
+import { buildConversationTitle, listRecentTurns, listUserConversations } from "./turns";
 
 const MAX_SUGGESTIONS = 3;
 const TIMELY_WEIGHT = 2;
@@ -14,8 +14,9 @@ export const list = query({
 	handler: async (ctx, { now }) => {
 		const caller = await loadCaller(ctx);
 		const situation = { ...caller, now, today: getOsloDay(now) };
+		const conversations = await listUserConversations(ctx, caller.userId);
 		const [turns, suggestionsByTopic] = await Promise.all([
-			listRecentTurns(ctx, caller.userId),
+			listRecentTurns(ctx, conversations),
 			Promise.all(
 				TOPICS.map(async ({ tools, suggest }) => ({
 					tools,
@@ -23,13 +24,15 @@ export const list = query({
 				})),
 			),
 		]);
-		const askedQuestions = new Set(turns.map(({ question }) => question));
+		const askedTitles = new Set(conversations.map(({ title }) => title));
 		const usedTools = new Set(
 			turns.flatMap(({ answer }) => (answer.toolCalls ?? []).map(({ name }) => name)),
 		);
 		return suggestionsByTopic
 			.flatMap(({ tools, suggestions }) => {
-				const newSuggestions = suggestions.filter(({ question }) => !askedQuestions.has(question));
+				const newSuggestions = suggestions.filter(
+					({ question }) => !askedTitles.has(buildConversationTitle(question)),
+				);
 				const suggestion = newSuggestions.find(({ isTimely }) => isTimely) ?? newSuggestions[0];
 				if (!suggestion) return [];
 				const isFamiliar = tools.some((name) => usedTools.has(name));

@@ -18,6 +18,7 @@ import { api } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { TOOL_READERS } from "./reportAccess";
 import { TOPICS } from "./suggestionTopics";
+import { buildConversationTitle } from "./turns";
 
 const { list } = api.assistant.suggestions;
 
@@ -45,7 +46,7 @@ const insertTurn = (
 	t.run(async (ctx) => {
 		const conversationId = await ctx.db.insert("assistantConversations", {
 			userId: user._id,
-			title: question,
+			title: buildConversationTitle(question),
 			updatedAt,
 		});
 		await ctx.db.insert("assistantTurns", {
@@ -289,13 +290,13 @@ describe("board suggestions", () => {
 		const { t, user, intern } = await setupIntern();
 		await insertInternal(t, user._id, "Økonomiansvarlig");
 		const questions = await intern.query(list, { now: Date.now() });
-		expect(questions).toContain("Hva er ansvaret mitt i vervet mitt?");
+		expect(questions).toContain("Hva har jeg ansvar for i vervet mitt?");
 		expect(questions.join().toLowerCase()).not.toContain("økonomiansvarlig");
 	});
 
 	it.each([
-		["member", false, "Hva er oppgavene mine i gruppen min?"],
-		["leader", true, "Hva er ansvaret mitt som gruppeleder?"],
+		["member", false, "Hva gjør gruppen min?"],
+		["leader", true, "Hva har jeg ansvar for som gruppeleder?"],
 	])("group %s", async (_name, isLeader, question) => {
 		const { t, user, intern } = await setupIntern();
 		const groupId = await t.run((ctx) =>
@@ -307,6 +308,23 @@ describe("board suggestions", () => {
 		);
 		await insertInternal(t, user._id, NO_POSITION, { groupId });
 		expect(await intern.query(list, { now: Date.now() })).toContain(question);
+	});
+
+	it.each([
+		["cancelled", [true], false],
+		["cancelled and replaced", [true, undefined], true],
+		["held", [undefined], true],
+		["not in the plan", [], true],
+	])("minutes of a meeting %s", async (_name, cancellations, isShown) => {
+		const { t, intern } = await setupIntern();
+		const date = "2026-10-06";
+		await insertDocument(t, date, "Vedtak", { meetingDate: date });
+		await t.run(async (ctx) => {
+			for (const cancelled of cancellations)
+				await ctx.db.insert("boardMeetings", { date, time: "07:30", room: "Awk", cancelled });
+		});
+		const questions = await intern.query(list, { now: Date.now() });
+		expect(questions.includes("Hva ble vedtatt på styremøtet 6. oktober 2026?")).toBe(isShown);
 	});
 
 	it("names the latest meeting that has been held", async () => {
@@ -365,13 +383,28 @@ describe("earlier conversations", () => {
 		]);
 	});
 
-	it("ignores other people's conversations and all but the ten latest", async () => {
+	it("ignores other people's conversations", async () => {
 		const context = await setupIntern();
 		const colleague = await insertUser(context.t, "kollega@ifinavet.no");
-		await insertTurn({ t: context.t, user: colleague }, IDEA);
-		await insertTurn(context, IDEA, undefined, 1);
-		for (let index = 0; index < 10; index++) await insertTurn(context, `Spørsmål ${index}`);
+		await insertTurn({ t: context.t, user: colleague }, IDEA, ["get_companies"]);
 		expect(await context.intern.query(list, { now: Date.now() })).toEqual([IDEA, ROUTINE, PRICE]);
+	});
+
+	it("remembers questions behind many newer conversations", async () => {
+		const context = await setupIntern();
+		await insertTurn(context, IDEA, undefined, 1);
+		for (let index = 0; index < 20; index++) await insertTurn(context, `Spørsmål ${index}`);
+		expect(await context.intern.query(list, { now: Date.now() })).toEqual([ROUTINE, PRICE]);
+	});
+
+	it("remembers questions with a long event title", async () => {
+		const context = await setupIntern();
+		const title = "Workshop i kunstig intelligens ".repeat(5).trim();
+		await insertOwnEvent(context, title, "2026-10-20");
+		const question = `Hva gjenstår før «${title}»?`;
+		expect(await context.intern.query(list, { now: Date.now() })).toContain(question);
+		await insertTurn(context, question);
+		expect(await context.intern.query(list, { now: Date.now() })).not.toContain(question);
 	});
 
 	it("knows every tool the subjects list", () => {

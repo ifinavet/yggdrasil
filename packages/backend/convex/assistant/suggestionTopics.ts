@@ -147,25 +147,23 @@ const responsibilities: Topic = {
 	tools: ["get_organization"],
 	suggest: (_ctx, { profile: { position, groups } }) => [
 		...(position && isBoardMember({ position })
-			? [{ question: "Hva er ansvaret mitt i vervet mitt?" }]
+			? [{ question: "Hva har jeg ansvar for i vervet mitt?" }]
 			: []),
 		...(groups.some(({ isLeader }) => isLeader)
-			? [{ question: "Hva er ansvaret mitt som gruppeleder?" }]
+			? [{ question: "Hva har jeg ansvar for som gruppeleder?" }]
 			: []),
-		...(groups.some(({ isMember }) => isMember)
-			? [{ question: "Hva er oppgavene mine i gruppen min?" }]
-			: []),
+		...(groups.some(({ isMember }) => isMember) ? [{ question: "Hva gjør gruppen min?" }] : []),
 	],
 };
 
 async function findHeldMeetingDate(ctx: QueryCtx, today: string) {
 	for (const { meetingDate } of await listAreaDocuments(ctx, "boardMeetings")) {
 		if (!meetingDate || meetingDate >= today) continue;
-		const meeting = await ctx.db
+		const meetings = await ctx.db
 			.query("boardMeetings")
 			.withIndex("by_date", (q) => q.eq("date", meetingDate))
-			.first();
-		if (!meeting?.cancelled) return meetingDate;
+			.collect();
+		if (meetings.length === 0 || meetings.some(({ cancelled }) => !cancelled)) return meetingDate;
 	}
 	return null;
 }
