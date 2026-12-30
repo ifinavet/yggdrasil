@@ -74,6 +74,16 @@ describe("AnswerChart", () => {
 		]);
 	});
 
+	it("shades a grid from the lowest to the highest figure", async () => {
+		await act(async () => root.render(<AnswerChart chart={{ ...chart, kind: "grid" }} />));
+		expect(listTexts("thead th")).toEqual(["Vår", "Høst"]);
+		expect(listTexts("tbody tr")).toEqual(["Bedpres30k1,23 mill.", "Annonse0Mangler tall"]);
+		const shades = [...page.querySelectorAll<HTMLElement>("tbody td")].map(
+			({ style }) => /(\d+)%/.exec(style.background)?.[1],
+		);
+		expect(shades).toEqual(["6", "45", "5", undefined]);
+	});
+
 	it("names each bar once with a single series", async () => {
 		const points = [{ label: "Kurs", values: [0] }];
 		await act(async () =>

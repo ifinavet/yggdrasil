@@ -888,6 +888,8 @@ describe("pages in Bifrost", () => {
 			events: 1,
 			lastEvent: "20.10.2026 18:00",
 			attendance: "50 %",
+			wantedShare: "50 %",
+			nextSemester: "Søknad til behandling",
 		});
 		expect(company?.[0]?.history).toEqual([
 			{ at: "20.10.2026 18:00", label: "Arrangement: Høstbedpres", detail: "Publisert" },
@@ -902,6 +904,31 @@ describe("pages in Bifrost", () => {
 			},
 		]);
 		expect(results.join()).not.toMatch(/Noe mer|Deltakersen|kontakt@|student\.no|Søknad,/);
+	});
+
+	it("compares events and says which values exist", async () => {
+		const { intern } = await setupHistory();
+		const only = (value: string) => [{ dimension: "weekday", values: [value] }];
+		const { results, sources } = await runLookups(
+			intern,
+			{ name: "get_event_figures", args: { groupBy: ["weekday", "company"] } },
+			{ name: "get_event_figures", args: { groupBy: ["company"], only: only("Fredag") } },
+			{ name: "get_event_figures", args: { groupBy: ["company"], only: only("Idag") } },
+		);
+		expect(parseRows(normalizeSpaces(results[0]))).toEqual([
+			{ groups: 1, shown: 1 },
+			expect.objectContaining({
+				weekday: "Tirsdag",
+				company: "Testbedrift",
+				seats: 4,
+				wanted: 2,
+				wantedShare: "50 %",
+				unusedSeats: 2,
+			}),
+		]);
+		expect(results[1]).toBe("Fant ingenting.");
+		expect(results[2]).toContain("Velg blant: Mandag, Tirsdag");
+		expect(sources).toHaveLength(1);
 	});
 
 	it("gives job listings and the semester plan", async () => {

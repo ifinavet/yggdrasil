@@ -1,3 +1,4 @@
+import { FIRST_INSIGHT_SEMESTER, formatInsightSemester } from "@workspace/shared/insight";
 import { formatNokFromOre } from "@workspace/shared/products";
 import { DATE_PATTERNS, EVENT_SEMESTERS, formatOsloDate } from "@workspace/shared/time";
 import { z } from "zod";
@@ -6,12 +7,15 @@ import type { ActionCtx } from "../../functions";
 const FIRST_TIMESTAMP = Date.UTC(2010, 0);
 const TIME = `${DATE_PATTERNS.numericDate} ${DATE_PATTERNS.time}`;
 
+export const INSIGHT_PATH = "/insight";
+export const INSIGHT_SINCE = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
+
 export type Found = Readonly<{ title: string; path: string; data: unknown }>;
 
 type Definition<Input> = Readonly<{
 	description: string;
 	input: z.ZodType<Input>;
-	find: (ctx: ActionCtx, input: Input) => Promise<Found | Found[]>;
+	find: (ctx: ActionCtx, input: Input) => Promise<Found | Found[] | string>;
 }>;
 
 export type Lookup = Definition<unknown>;

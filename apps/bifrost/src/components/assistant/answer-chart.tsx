@@ -12,13 +12,19 @@ import {
 import { Fold } from "@workspace/ui/components/fold";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
-import { PRODUCT_COLORS } from "@/components/common/chart-colors";
+import {
+	buildTintColor,
+	PRIMARY_SERIES_COLOR,
+	PRODUCT_COLORS,
+} from "@/components/common/chart-colors";
 import type { AssistantAnswer } from "./answer";
 
 type Chart = NonNullable<AssistantAnswer["charts"]>[number];
 type ChartProps = Readonly<{ chart: Chart }>;
 
 const BAR_HEIGHT = 10;
+const MIN_SHADE = 5;
+const MAX_SHADE = 45;
 const COMPACT_LIMIT = 10_000;
 const COMPACT_FIGURE = new Intl.NumberFormat("nb-NO", {
 	notation: "compact",
@@ -27,11 +33,14 @@ const COMPACT_FIGURE = new Intl.NumberFormat("nb-NO", {
 
 const buildSeriesKey = (index: number) => `series${index}`;
 
-const formatTick = (value: number) =>
+const formatCompactFigure = (value: number) =>
 	Math.abs(value) < COMPACT_LIMIT ? formatFigure(value) : COMPACT_FIGURE.format(value);
 
-function calculateDomain({ points }: Chart): [number, number] {
-	const figures = points.flatMap(({ values }) => values.filter((value) => value !== null));
+const listFigures = ({ points }: Chart) =>
+	points.flatMap(({ values }) => values.filter((value) => value !== null));
+
+function calculateDomain(chart: Chart): [number, number] {
+	const figures = listFigures(chart);
 	const lowest = Math.min(0, ...figures);
 	const highest = Math.max(0, ...figures);
 	return [lowest, highest === lowest ? lowest + 1 : highest];
@@ -103,7 +112,7 @@ function Lines({ chart: { title, series, points, unit } }: ChartProps) {
 					tickLine={false}
 					axisLine={false}
 					niceTicks="snap125"
-					tickFormatter={formatTick}
+					tickFormatter={formatCompactFigure}
 				/>
 				<ChartTooltip
 					content={
@@ -132,25 +141,80 @@ function Lines({ chart: { title, series, points, unit } }: ChartProps) {
 	);
 }
 
+function Grid({ chart }: ChartProps) {
+	const { title, series, points } = chart;
+	const figures = listFigures(chart);
+	const lowest = Math.min(...figures);
+	const range = Math.max(...figures) - lowest || 1;
+	const getShade = (value: number) =>
+		MIN_SHADE + ((value - lowest) / range) * (MAX_SHADE - MIN_SHADE);
+	return (
+		<table className="w-full table-fixed border-separate border-spacing-0.5 text-xs tabular-nums">
+			<caption className="sr-only">{title}</caption>
+			<thead>
+				<tr>
+					<td className="w-1/4" />
+					{series.map((name) => (
+						<th key={name} scope="col" className="pb-1 font-medium text-muted-foreground">
+							{name}
+						</th>
+					))}
+				</tr>
+			</thead>
+			<tbody>
+				{points.map(({ label, values }) => (
+					<tr key={label}>
+						<th scope="row" className="pr-1 text-left font-medium wrap-anywhere">
+							{label}
+						</th>
+						{series.map((name, index) => {
+							const value = values[index] ?? null;
+							return (
+								<td
+									key={name}
+									className="h-9 rounded-[3px] bg-muted/50 text-center text-foreground"
+									style={
+										value === null
+											? undefined
+											: {
+													background: buildTintColor(PRIMARY_SERIES_COLOR, getShade(value)),
+												}
+									}
+								>
+									{value === null ? (
+										<span className="sr-only">{formatFigure(value)}</span>
+									) : (
+										formatCompactFigure(value)
+									)}
+								</td>
+							);
+						})}
+					</tr>
+				))}
+			</tbody>
+		</table>
+	);
+}
+
 export function AnswerChart({ chart }: ChartProps) {
 	const { kind, title, unit } = chart;
-	const isLine = kind === "line";
+	const isBar = kind === "bar";
 	return (
 		<Panel
 			title={title}
-			aside={isLine && unit && <PanelNote>{unit}</PanelNote>}
+			aside={!isBar && unit && <PanelNote>{unit}</PanelNote>}
 			className="ph-no-capture text-sm"
 		>
 			<PanelBody className="grid grid-cols-1 gap-2">
-				{isLine ? (
+				{isBar ? (
+					<Bars chart={chart} />
+				) : (
 					<>
-						<Lines chart={chart} />
+						{kind === "line" ? <Lines chart={chart} /> : <Grid chart={chart} />}
 						<Fold variant="inline" title="Vis tallene">
 							<Bars chart={chart} />
 						</Fold>
 					</>
-				) : (
-					<Bars chart={chart} />
 				)}
 			</PanelBody>
 		</Panel>

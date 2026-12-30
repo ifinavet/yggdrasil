@@ -25,6 +25,12 @@ const buildChart = (...values: (number | null)[]): Chart => ({
 	points: values.map((value, index) => ({ label: `Punkt ${index}`, values: [value] })),
 });
 
+const buildWideChart = (kind: Chart["kind"], series: string[]) => ({
+	kind,
+	series,
+	points: chart.points.map(({ label }) => ({ label, values: series.map(() => 1) })),
+});
+
 async function showChart(input: Chart, messages: ModelMessage[], charts: Chart[] = []) {
 	const reply = await createChartTools(charts).show_chart.execute?.(input, {
 		toolCallId: "2",
@@ -114,7 +120,10 @@ describe("chart input", () => {
 		],
 		["long label", { points: [first, { ...second, label: "x".repeat(21) }] }, false],
 		["long title", { title: "x".repeat(51) }, false],
-		["too many series", { series: ["A", "B", "C", "D"] }, false],
+		["too many series", buildWideChart("bar", ["A", "B", "C", "D"]), false],
+		["grid", buildWideChart("grid", ["Man", "Tir", "Ons", "Tor", "Fre"]), true],
+		["too many columns", buildWideChart("grid", ["A", "B", "C", "D", "E", "F"]), false],
+		["long column", buildWideChart("grid", ["Mandag", "Tirsdag"]), false],
 	])("%s", (_name, changes, isValid) => {
 		expect(chartInput.safeParse({ ...chart, ...changes }).success).toBe(isValid);
 	});

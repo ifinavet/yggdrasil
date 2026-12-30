@@ -123,10 +123,12 @@ describe("buildChartMessage", () => {
 		);
 	});
 
-	it("lists the figures when one is missing", () => {
-		const points = [...chart.points, { label: "Bedpres", values: [null, 5] }];
-		const { text, blocks } = buildChartMessage({ ...chart, points });
+	it.each([
+		["a missing figure", { points: [{ label: "Bedpres", values: [null, 5] }] }, "Vår Mangler tall"],
+		["a grid", { kind: "grid" as const }, "Annonse: Vår 0"],
+	])("lists the figures for %s", (_name, changes, line) => {
+		const { text, blocks } = buildChartMessage({ ...chart, ...changes });
 		expect(blocks).toBeUndefined();
-		expect(text).toContain("Bedpres: Vår Mangler tall, Høst 5");
+		expect(text).toContain(line);
 	});
 });

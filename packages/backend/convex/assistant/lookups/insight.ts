@@ -1,8 +1,8 @@
 import {
+	APPLICATION_STATE_LABELS,
 	type CompanyStats,
 	calculateAverageRating,
 	collectCompanyStats,
-	FIRST_INSIGHT_SEMESTER,
 	formatInsightSemester,
 	formatRating,
 	formatSemesterCode,
@@ -23,15 +23,19 @@ import { pick } from "convex-helpers";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
-import { defineLookup, type Found, type Lookup, noInput } from "./define";
+import {
+	defineLookup,
+	type Found,
+	INSIGHT_PATH,
+	INSIGHT_SINCE,
+	type Lookup,
+	noInput,
+} from "./define";
 
 const MAX_COMPANIES = 80;
 const MAX_MATCHES = 3;
 const MAX_HISTORY = 40;
 const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|order|report)-/;
-
-const PATH = "/insight";
-const since = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
 
 const insight = api.engagement.insight;
 type Figures = {
@@ -82,7 +86,7 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 }
 
 export const statistics: Lookup = defineLookup({
-	description: `Hent tall per semester siden ${since}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).`,
+	description: `Hent tall per semester siden ${INSIGHT_SINCE}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).`,
 	input: noInput,
 	find: async (ctx) => {
 		const now = getHourStart(Date.now());
@@ -107,7 +111,7 @@ export const statistics: Lookup = defineLookup({
 		]);
 		return {
 			title: "Innsikt i Bifrost",
-			path: PATH,
+			path: INSIGHT_PATH,
 			data: [{ nextSemester: formatInsightSemester(target), ...confirmed }, ...semesters],
 		};
 	},
@@ -116,6 +120,8 @@ export const statistics: Lookup = defineLookup({
 const getCompanyFigures = (stats: CompanyStats) => ({
 	...pick(stats.company, ["name", "mainSponsor"]),
 	...pick(stats, ["events", "lastEvent", "listings", "revenueOre"]),
+	nextSemester: APPLICATION_STATE_LABELS[stats.company.status],
+	wantedShare: stats.demand === null ? undefined : formatShare(stats.demand),
 	attendance: stats.attendance === null ? undefined : formatShare(stats.attendance),
 	satisfaction: summarizeRatings(stats.ratings),
 	wouldWorkThere: getShare(stats.yes, stats.answers),
@@ -136,7 +142,7 @@ async function getCompanies(ctx: ActionCtx) {
 	);
 	return {
 		title: "Bedrifter i Innsikt",
-		path: PATH,
+		path: INSIGHT_PATH,
 		data: [
 			{ companies: ranked.length, shown: Math.min(ranked.length, MAX_COMPANIES) },
 			...ranked.slice(0, MAX_COMPANIES).map(getCompanyFigures),
@@ -155,7 +161,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 			const companyStats = stats.find(({ company }) => company.companyId === companyId);
 			return {
 				title,
-				path: PATH,
+				path: INSIGHT_PATH,
 				data: {
 					...(companyStats && getCompanyFigures(companyStats)),
 					history: history
@@ -169,7 +175,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 }
 
 export const companies: Lookup = defineLookup({
-	description: `Hent bedriftene Navet har hatt med å gjøre siden ${since}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, flest arrangementer først.`,
+	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_SINCE}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, flest arrangementer først. wantedShare er de som ville være med, medregnet venteliste, av plassene. nextSemester er hvor langt bedriften er kommet i søknaden for neste semester.`,
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),

@@ -32,6 +32,11 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_board_meetings: { icon: Database, verb: FETCH, object: "styremøter" },
 	get_companies: { icon: Database, verb: FETCH, object: "bedrifter" },
 	get_event_feedback: { icon: Database, verb: FETCH, object: "tilbakemeldinger" },
+	get_event_figures: {
+		icon: ChartNoAxesColumn,
+		verb: { active: "Sammenligner", finished: "Sammenlignet", failed: "Klarte ikke å sammenligne" },
+		object: "arrangementer",
+	},
 	get_event_tasks: { icon: ListChecks, verb: FETCH, object: "sjekklisten" },
 	get_events: { icon: Database, verb: FETCH, object: "arrangementer" },
 	get_job_listings: { icon: Database, verb: FETCH, object: "stillingsannonser" },
