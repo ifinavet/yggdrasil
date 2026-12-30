@@ -293,6 +293,23 @@ describe("search", () => {
 		expect(await listTitles(t, "kaffemaskin")).toEqual(["text", "words"]);
 	});
 
+	it("puts a resource before a document that matches in both the text and the words", async () => {
+		fakeWriter({ words: ["kaffemaskin"] });
+		const { t } = await setup();
+		await syncFiles(t, [{ ...buildFile("24.11"), text: MINUTES }]);
+		await runFill(t);
+		await t.run((ctx) =>
+			ctx.db.insert("resources", {
+				title: "Kaffe på kontoret",
+				content: "<p>Slik bruker du kaffetrakter og kaffemaskin.</p>",
+				excerpt: "",
+				published: true,
+				updatedAt: START,
+			}),
+		);
+		expect(await listTitles(t, "kaffe")).toEqual(["Kaffe på kontoret", "24.11"]);
+	});
+
 	it("keeps to the area", async () => {
 		fakeWriter({ words: ["kaffemaskin"] });
 		const { t } = await setup();

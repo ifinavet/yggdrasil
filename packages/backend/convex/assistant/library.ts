@@ -112,28 +112,40 @@ async function searchResources(ctx: QueryCtx, query: string) {
 	}));
 }
 
+type Hit = { found: Entry; score: number };
+
+function selectBestHits(lists: readonly { found: (Entry | null)[]; weight: number }[]) {
+	const hits = new Map<string, Hit>();
+	for (const { found: list, weight } of lists)
+		for (const [rank, found] of list.entries()) {
+			if (!found) continue;
+			const score = weight / (RANK_OFFSET + rank);
+			if (score > (hits.get(found.key)?.score ?? 0)) hits.set(found.key, { found, score });
+		}
+	return [...hits.values()];
+}
+
 export const search = internalQuery({
 	args: { queries: v.array(v.string()), area: v.optional(area) },
 	returns: v.array(entry),
 	handler: async (ctx, args) => {
 		const queries = args.queries.map((query) => getSearchWords(query).join(" ")).filter(Boolean);
-		const lists = await Promise.all(
-			queries.flatMap((query) => [
-				...DOCUMENT_FIELDS.map(async ({ field, weight }) => ({
-					found: await searchDocuments(ctx, field, query, args.area),
-					weight,
-				})),
-				searchResources(ctx, query).then((found) => ({ found, weight: RESOURCE_WEIGHT })),
-			]),
+		const results = await Promise.all(
+			queries.map((query) =>
+				Promise.all([
+					...DOCUMENT_FIELDS.map(async ({ field, weight }) => ({
+						found: await searchDocuments(ctx, field, query, args.area),
+						weight,
+					})),
+					searchResources(ctx, query).then((found) => ({ found, weight: RESOURCE_WEIGHT })),
+				]),
+			),
 		);
-		const hits = new Map<string, { found: Entry; score: number }>();
-		for (const { found: list, weight } of lists)
-			for (const [rank, found] of list.entries()) {
-				if (!found) continue;
-				const hit = hits.get(found.key) ?? { found, score: 0 };
-				hit.score += weight / (RANK_OFFSET + rank);
-				hits.set(found.key, hit);
-			}
+		const hits = new Map<string, Hit>();
+		for (const { found, score } of results.flatMap(selectBestHits)) {
+			const hit = hits.get(found.key) ?? { found, score: 0 };
+			hits.set(found.key, { ...hit, score: hit.score + score });
+		}
 		return [...hits.values()]
 			.sort((a, b) => b.score - a.score)
 			.slice(0, MAX_HITS)
