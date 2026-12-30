@@ -113,6 +113,14 @@ export const assistantSchema = {
 		answer: v.object(answerFields),
 	}).index("by_conversationId", ["conversationId"]),
 
+	assistantReports: defineTable({
+		turnId: v.id("assistantTurns"),
+		comment: v.optional(v.string()),
+		handledAt: v.optional(v.number()),
+	})
+		.index("by_turnId", ["turnId"])
+		.index("by_handledAt", ["handledAt"]),
+
 	assistantProposals: defineTable({
 		userId: v.id("users"),
 		action: v.string(),

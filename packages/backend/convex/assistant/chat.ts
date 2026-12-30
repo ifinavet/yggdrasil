@@ -136,6 +136,17 @@ function buildAnswer(
 	};
 }
 
+export const createAnswerTools = (
+	ctx: ActionCtx,
+	sources: SourceList,
+	proposals: Id<"assistantProposals">[],
+	charts: Chart[],
+) => ({
+	...createTools(ctx, sources),
+	...createActionTools(ctx, proposals),
+	...createChartTools(charts),
+});
+
 async function findAnswer(
 	ctx: ActionCtx,
 	messages: ModelMessage[],
@@ -145,11 +156,7 @@ async function findAnswer(
 	const sources = new SourceList();
 	const proposals: Id<"assistantProposals">[] = [];
 	const charts: Chart[] = [];
-	const tools = {
-		...createTools(ctx, sources),
-		...createActionTools(ctx, proposals),
-		...createChartTools(charts),
-	};
+	const tools = createAnswerTools(ctx, sources, proposals, charts);
 	const calls = new ToolCallLog(sources);
 	let nextDraftAt = 0;
 
@@ -213,12 +220,17 @@ export const ask = action({
 	},
 	returns: v.object({
 		conversationId: v.id("assistantConversations"),
+		turnId: v.id("assistantTurns"),
 		answer: v.object(answerFields),
 	}),
 	handler: async (
 		ctx,
 		{ conversationId, questionId, ...args },
-	): Promise<{ conversationId: Id<"assistantConversations">; answer: AssistantAnswer }> => {
+	): Promise<{
+		conversationId: Id<"assistantConversations">;
+		turnId: Id<"assistantTurns">;
+		answer: AssistantAnswer;
+	}> => {
 		const userId: Id<"users"> = await ctx.runQuery(internal.assistant.library.callerId, {});
 		const question = requireQuestion(args.question);
 		const turns = await getRecentTurns(ctx, conversationId);
@@ -257,7 +269,7 @@ export const ask = action({
 				question,
 				answer,
 			});
-			return { conversationId: saved, answer };
+			return { ...saved, answer };
 		} finally {
 			stopping.abort();
 			await ctx.runMutation(internal.assistant.progress.finish, progressKey);

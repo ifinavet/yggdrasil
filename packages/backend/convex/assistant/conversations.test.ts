@@ -51,21 +51,28 @@ afterEach(() => {
 describe("saved conversations", () => {
 	it("lists the last used first, with the first question as title", async () => {
 		const { intern } = await setupTwo();
-		const first = await intern.mutation(save, {
+		const { conversationId: first, turnId } = await intern.mutation(save, {
 			question: `Hva\ner ${"a".repeat(100)}`,
 			...answered,
 		});
 		vi.advanceTimersByTime(1000);
-		const second = await intern.mutation(save, { question: "Hva er FIF?", ...answered });
+		const { conversationId: second } = await intern.mutation(save, {
+			question: "Hva er FIF?",
+			...answered,
+		});
 		vi.advanceTimersByTime(1000);
-		await intern.mutation(save, { conversationId: first, question: "Og nå?", ...answered });
+		const { turnId: nextTurnId } = await intern.mutation(save, {
+			conversationId: first,
+			question: "Og nå?",
+			...answered,
+		});
 		const listed = await intern.query(list, {});
 		expect(listed.map(({ _id }) => _id)).toEqual([first, second]);
 		expect(listed[0]?.title).toMatch(/^Hva er a+$/);
 		expect(listed[0]?.title).toHaveLength(80);
 		expect(await intern.query(turns, { conversationId: first })).toEqual([
-			{ question: expect.stringContaining("Hva\ner"), answer },
-			{ question: "Og nå?", answer },
+			{ turnId, question: expect.stringContaining("Hva\ner"), answer },
+			{ turnId: nextTurnId, question: "Og nå?", answer },
 		]);
 	});
 
@@ -73,7 +80,7 @@ describe("saved conversations", () => {
 		const { t, intern, other } = await setupTwo();
 		const admin = await insertUser(t, "admin@ifinavet.no");
 		await grantRole(t, admin._id, "super-admin");
-		const conversationId = await intern.mutation(save, { question: "Hei", ...answered });
+		const { conversationId } = await intern.mutation(save, { question: "Hei", ...answered });
 		for (const caller of [other, asUser(t, admin)]) {
 			expect(await caller.query(list, {})).toEqual([]);
 			for (const refused of [
@@ -90,7 +97,7 @@ describe("saved conversations", () => {
 
 	it("refuses people without a role", async () => {
 		const { t, intern } = await setupTwo();
-		const conversationId = await intern.mutation(save, { question: "Hei", ...answered });
+		const { conversationId } = await intern.mutation(save, { question: "Hei", ...answered });
 		const student = asUser(t, await insertUser(t, "student@uio.no"));
 		for (const refused of [
 			student.query(list, {}),
@@ -104,8 +111,11 @@ describe("saved conversations", () => {
 
 	it("deletes one conversation for good, and does not bring it back", async () => {
 		const { t, intern } = await setupTwo();
-		const conversationId = await intern.mutation(save, { question: "Bort", ...answered });
-		const keptConversationId = await intern.mutation(save, { question: "Bli", ...answered });
+		const { conversationId } = await intern.mutation(save, { question: "Bort", ...answered });
+		const { conversationId: keptConversationId } = await intern.mutation(save, {
+			question: "Bli",
+			...answered,
+		});
 		await intern.mutation(remove, { conversationId });
 		const late = intern.mutation(save, { conversationId, question: "For sent", ...answered });
 		expect(await getRefusalMessage(late)).toContain("Samtalen er slettet");
@@ -118,7 +128,10 @@ describe("saved conversations", () => {
 		const { t, intern, other } = await setupTwo();
 		for (let count = 0; count < 12; count++)
 			await intern.mutation(save, { question: "Hei", ...answered });
-		const otherConversationId = await other.mutation(save, { question: "Min", ...answered });
+		const { conversationId: otherConversationId } = await other.mutation(save, {
+			question: "Min",
+			...answered,
+		});
 		await intern.mutation(removeAll, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		const { conversations, turns: rows } = await listStored(t);
@@ -130,7 +143,7 @@ describe("saved conversations", () => {
 		const { t, intern } = await setupTwo();
 		const ids: Id<"assistantConversations">[] = [];
 		for (let count = 0; count < 7; count++)
-			ids.push(await intern.mutation(save, { question: "Hei", ...answered }));
+			ids.push((await intern.mutation(save, { question: "Hei", ...answered })).conversationId);
 		vi.advanceTimersByTime(1000);
 		await intern.mutation(removeAll, {});
 		const left = (await listStored(t)).conversations.at(-1)?._id;
@@ -145,7 +158,7 @@ describe("saved conversations", () => {
 		const { t, userId, intern } = await setupTwo();
 		const ids: Id<"assistantConversations">[] = [];
 		for (let count = 0; count < 7; count++)
-			ids.push(await intern.mutation(save, { question: "Gammel", ...answered }));
+			ids.push((await intern.mutation(save, { question: "Gammel", ...answered })).conversationId);
 		const [used] = ids as [Id<"assistantConversations">];
 		await t.mutation(internal.assistant.progress.report, {
 			userId,
@@ -167,7 +180,7 @@ describe("saved conversations", () => {
 
 	it("stops a conversation that has become too long", async () => {
 		const { intern } = await setupTwo();
-		const conversationId = await intern.mutation(save, { question: "1", ...answered });
+		const { conversationId } = await intern.mutation(save, { question: "1", ...answered });
 		for (let count = 1; count < 50; count++)
 			await intern.mutation(save, { conversationId, question: "Mer", ...answered });
 		expect(await getRefusalMessage(intern.query(history, { conversationId }))).toContain(
@@ -191,12 +204,12 @@ describe("asking", () => {
 		});
 		const question = "Hva gjør jeg med 12345678901 og 1234 56 78903 når passordet er borte?";
 		const clean = "Hva gjør jeg med [fjernet] og [fjernet] når passordet er borte?";
-		const { conversationId } = await intern.action(api.assistant.chat.ask, {
+		const { conversationId, turnId } = await intern.action(api.assistant.chat.ask, {
 			question,
 			questionId: "1",
 		});
 		expect(bodies[0]).toContain(clean);
-		const saved = [{ question: clean, answer: { text: "Ok.", sources: [] } }];
+		const saved = [{ turnId, question: clean, answer: { text: "Ok.", sources: [] } }];
 		expect(await intern.query(turns, { conversationId })).toEqual(saved);
 		await getRefusalMessage(
 			intern.action(api.assistant.chat.ask, { conversationId, question: "Mer?", questionId: "2" }),
