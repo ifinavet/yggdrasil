@@ -7,7 +7,7 @@ import { ReportList } from "./report-list";
 
 export function AssistantReports() {
 	return (
-		<div className="mt-1 grid grid-cols-1 gap-6">
+		<div className="grid min-h-0 flex-1 [scrollbar-width:thin] auto-rows-max grid-cols-1 gap-6 overflow-y-auto px-(--gutter)">
 			<p className="text-sm text-muted-foreground">
 				Her ser du svarene noen har meldt feil i. En melding forsvinner når samtalen slettes, og det
 				skjer senest {ASSISTANT_RETENTION_DAYS} dager etter at den sist var i bruk.

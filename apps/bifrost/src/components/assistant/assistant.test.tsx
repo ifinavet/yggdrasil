@@ -81,9 +81,9 @@ const press = (init: KeyboardEventInit) =>
 const show = () =>
 	act(async () =>
 		root.render(
-			<AssistantProvider>
+			<AssistantProvider isAdmin={data.isAdmin}>
 				<AssistantLauncher />
-				{data.path === "/assistant" && <AssistantPage isAdmin={data.isAdmin} />}
+				{data.path === "/assistant" && <AssistantPage />}
 			</AssistantProvider>,
 		),
 	);
@@ -378,29 +378,28 @@ describe("assistant", () => {
 		expect(findDialog()?.textContent).toContain("Straffepils");
 	});
 
-	it("shows the reported answers in a tab for admins and keeps the unsent question", async () => {
-		const openTab = (name: string) =>
-			act(async () => {
-				findButton(name).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-			});
-		data.path = "/assistant";
+	it.each(["/events", "/assistant"])("shows reported answers to admins on %s", async (path) => {
+		data.path = path;
 		data.isAdmin = true;
 		await show();
-		await write("Halvferdig");
-		expect(container.textContent).not.toContain("Ingen åpne meldinger.");
-		await openTab("Meldte feil");
+		if (path === "/events") await click("Spør Navet");
+		await click("Meldte feil");
 		expect(container.textContent).toContain("Ingen åpne meldinger.");
-		expect(() => findButton("Ny samtale")).toThrow();
-		await openTab("Samtale");
+		expect(findTextarea()).toBeNull();
+		expect(findButton("Meldte feil").ariaPressed).toBe("true");
+		await click("Tidligere samtaler");
 		expect(container.textContent).not.toContain("Ingen åpne meldinger.");
-		expect(findTextarea().value).toBe("Halvferdig");
+		await click("Meldte feil");
+		await click("Meldte feil");
+		expect(findTextarea()).not.toBeNull();
+		await click("Meldte feil");
+		await click("Ny samtale");
+		expect(findTextarea()).not.toBeNull();
 	});
 
-	it("shows only the chat to others", async () => {
-		data.path = "/assistant";
-		await show();
-		expect(findTextarea()).not.toBeNull();
-		expect(findButton("Ny samtale")).toBeDefined();
+	it("hides reported answers from others", async () => {
+		await render();
+		expect(findButton("Tidligere samtaler")).toBeDefined();
 		expect(() => findButton("Meldte feil")).toThrow();
 	});
 
