@@ -27,7 +27,7 @@ export const toolCall = v.object({
 });
 
 export const chart = v.object({
-	kind: buildLiteralUnion(["bar", "line"]),
+	kind: buildLiteralUnion(["bar", "line", "grid"]),
 	title: v.string(),
 	unit: v.optional(v.string()),
 	series: v.array(v.string()),

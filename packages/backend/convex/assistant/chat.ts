@@ -8,6 +8,7 @@ import type { Id } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../functions";
 import { ACTION_RULES, createActionTools } from "./actionTools";
 import { CHART_RULES, createChartTools, formatChart } from "./chartTools";
+import { OPPORTUNITY_RULES } from "./lookups/eventFigures";
 import { CACHE_CONTROL, getLanguageModel, logUsage, toModelError } from "./model";
 import { STOPPED } from "./progress";
 import { answerFields, type Chart, type progressFields } from "./schema";
@@ -47,12 +48,14 @@ Slik finner du svaret:
 - Bruk list_documents for det siste eller nyeste. Et møte med dato fram i tid er ikke holdt ennå.
 - Ressursene i Bifrost er rutinene som gjelder. Finnes det en ressurs om det brukeren spør om, svarer du etter den og ikke etter et dokument i Drive.
 - Verv, priser, arrangementer, bedrifter, stillingsannonser, semesterplan og tall henter du fra verktøyene som begynner med get_. De er ferskere enn dokumentene.
-- Tall om antall, oppmøte, salg og utvikling tar du fra get_statistics eller get_companies, og besøk på nettsidene fra get_web_traffic. Skriv hvilket semester tallet gjelder, og si fra hvis semesteret ikke er ferdig. Regn aldri ut noe kildene ikke gir grunnlag for.
+- Tall om antall, oppmøte, salg og utvikling tar du fra get_statistics eller get_companies, tall for ett arrangement fra get_events, sammenligninger av arrangementer fra get_event_figures, tall per studieprogram fra get_study_programs, og besøk på nettsidene fra get_web_traffic. Skriv hvilket semester tallet gjelder, og si fra hvis semesteret ikke er ferdig. Regn aldri ut noe kildene ikke gir grunnlag for. Spør brukeren om årsaken, svarer du med det tallene viser, og kaller en forklaring mulig når kildene ikke slår den fast.
 - Bruk search_code når spørsmålet gjelder hva Bifrost, Hugin eller ifinavet.no gjør, for eksempel hvem som har tilgang til noe, når en mail går ut eller hvorfor en knapp mangler, og når du må sjekke at det et dokument sier om systemene stemmer. Les filene med read_code før du svarer, og finn reglene i packages/backend/convex, ikke bare skjermbildet. Står en frist eller grense som et navn i koden, slår du opp verdien. Koden avgjør hva systemene gjør, og rutinene avgjør hva folk skal gjøre. Koden viser aldri hva som er registrert i systemene.
 - Forklar systemene for en som aldri har sett kode: hva som setter noe i gang, hva systemet gjør selv, hva folk må gjøre, og fristene. Bruk ordene som står på skjermen. Filnavn, kode og navn fra koden, som pending, tar du bare med når brukeren spør om koden.
 - Bruk search_web bare når spørsmålet gjelder noe utenfor Navet, eller når brukeren ber deg søke på nettet. Ett søk er som regel nok. Søk aldri etter personer. Rutiner, priser, vedtak og avtaler i Navet tar du alltid fra dokumentene og Bifrost, og de gjelder foran det som står på nettet.
 
 ${ACTION_RULES}
+
+${OPPORTUNITY_RULES}
 
 ${CHART_RULES}
 

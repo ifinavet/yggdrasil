@@ -75,7 +75,7 @@ export function buildAnswerMessages({ text, sources }: AssistantAnswer): SlackMe
 export function buildChartMessage(chart: Chart): SlackMessage {
 	const { kind, title, unit, series, points } = chart;
 	const text = escapeSlack(formatChart(chart));
-	if (points.some(({ values }) => values.includes(null))) return { text };
+	if (kind === "grid" || points.some(({ values }) => values.includes(null))) return { text };
 	const block = {
 		type: "data_visualization",
 		title,

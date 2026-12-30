@@ -18,6 +18,13 @@ export const APPLICATION_STATE_LABELS: Record<ApplicationState, string> = {
 	declined: "Takket nei",
 };
 
+export function formatCompanyStatus({
+	mainSponsor,
+	status,
+}: Pick<InsightCompany, "mainSponsor" | "status">) {
+	return mainSponsor && status === "none" ? "Hovedsponsor" : APPLICATION_STATE_LABELS[status];
+}
+
 export type CompanyFeedback = { code: string; ratings: number[]; yes: number; answers: number };
 export type CompanySales = { code: string; ore: number; listings: number };
 
