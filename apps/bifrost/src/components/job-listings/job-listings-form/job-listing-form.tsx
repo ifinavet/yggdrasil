@@ -24,6 +24,8 @@ import {
 import { JobTypeLabel } from "../job-type-label";
 import ContactsSection from "./contacts-section";
 
+const renderJobType = (type: string) => <JobTypeLabel type={type} />;
+
 export default function JobListingForm({
 	onPrimarySubmitAction,
 	onSecondarySubmitAction,
@@ -97,7 +99,7 @@ export default function JobListingForm({
 								label="Type"
 								description="Velg hvilken type annonsen skal være"
 								options={jobTypes}
-								optionLabel={(type) => <JobTypeLabel type={type} />}
+								optionLabel={renderJobType}
 								placeholder="Velg type"
 							/>
 						)}

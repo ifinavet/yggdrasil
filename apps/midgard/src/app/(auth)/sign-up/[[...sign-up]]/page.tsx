@@ -73,7 +73,7 @@ function ClerkSignUpPage() {
 	const [loading, setLoading] = useState(false);
 	const [verifying, setVerifying] = useState(false);
 	const [pendingSignUp, setPendingSignUp] = useState<PendingSignUp | null>(null);
-	const [hasSignUpFailed, setSignUpCompletionFailed] = useState(false);
+	const [hasSignUpFailed, setHasSignUpFailed] = useState(false);
 
 	const router = useRouter();
 
@@ -148,7 +148,7 @@ function ClerkSignUpPage() {
 						),
 					),
 				]);
-				setSignUpCompletionFailed(true);
+				setHasSignUpFailed(true);
 				setLoading(false);
 			} finally {
 				isCreatingStudent.current = false;
@@ -160,7 +160,7 @@ function ClerkSignUpPage() {
 
 	const retryProfileCreation = () => {
 		setErrors([]);
-		setSignUpCompletionFailed(false);
+		setHasSignUpFailed(false);
 		setLoading(true);
 	};
 
