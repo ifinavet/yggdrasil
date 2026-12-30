@@ -2,6 +2,7 @@ import { HOUR_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setup, type TestBackend } from "../../test/fixtures";
 import { internal } from "../_generated/api";
+import { writeSearchWords } from "./searchWords";
 
 const { documents, library, searchWords } = internal.assistant;
 const START = Date.parse("2026-12-29T03:00:00Z");
@@ -249,6 +250,12 @@ describe("the reply", () => {
 		await runFill(t);
 		expect((await listTexts(t)).map(({ words }) => words)).toEqual(["kaffemaskin maskin kaffe"]);
 	});
+
+	it("handles a long run of angle brackets", async () => {
+		const sent = fakeWriter({ words: ["kaffemaskin"] });
+		await writeSearchWords("<".repeat(60_000));
+		expect(sent).toHaveLength(1);
+	}, 5000);
 
 	it("leaves out common words", async () => {
 		fakeWriter({ words: ["og", "Hva", "vi", "korleis", "the", "hvordan lage kaffemaskin"] });
