@@ -130,6 +130,18 @@ describe("written answers", () => {
 		expect(question?.answers).toEqual(Array(10).fill(`${"a".repeat(300)}…`));
 	});
 
+	it.each([
+		["exact at the read limit", 1000, 970],
+		["unknown past the read limit", 1001, "ukjent"],
+	])("gives a left out count that is %s", async (_case, length, leftOut) => {
+		const { listAnswers } = await setupReport({
+			answers: Array.from({ length }, () => ({ text: "Bra" })),
+		});
+		expect(await listAnswers()).toEqual([
+			{ question: THOUGHTS, answers: Array(30).fill("Bra"), leftOut },
+		]);
+	});
+
 	it("keeps a stable order that does not link answers across questions", async () => {
 		const respondents = Array.from({ length: 12 }, (_, index) => `${index}`);
 		const { listAnswers } = await setupReport({
