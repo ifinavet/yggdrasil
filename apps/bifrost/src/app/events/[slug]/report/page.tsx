@@ -6,7 +6,7 @@ import ProgramsChart from "@workspace/ui/components/feedback/programs-chart";
 import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
-import { fetchQuery, preloadQuery } from "convex/nextjs";
+import { fetchQuery, preloadedQueryResult, preloadQuery } from "convex/nextjs";
 import { Suspense } from "react";
 import DegreeTables from "@/components/events/report/table";
 import { EventFeedbackPanel } from "@/components/feedback/event-feedback-panel";
@@ -16,9 +16,6 @@ export default function RapportPage(props: Readonly<{ params: Promise<{ slug: st
 		<div className="space-y-4">
 			<Heading as="h3" size="3xl" underline>
 				Bedriftspresentasjons rapport
-			</Heading>
-			<Heading as="h4" size="xl">
-				Grader- og Studieretninger
 			</Heading>
 			<Suspense fallback={<ReportSkeleton />}>
 				<Report {...props} />
@@ -55,14 +52,22 @@ async function Report({ params }: Readonly<{ params: Promise<{ slug: string }> }
 	);
 
 	const { degreeTotals, programTotals } = calculateRegistrantTotals(registrantsInfo);
+	const isArchived = preloadedQueryResult(preloadedEvent).importedTurnout !== undefined;
 
 	return (
 		<>
-			<div className="grid gap-4 md:grid-cols-2">
-				<DegreeChart chartData={degreeTotals} />
-				<ProgramsChart chartData={programTotals} />
-			</div>
-			<DegreeTables data={registrantsInfo} />
+			{!isArchived && (
+				<>
+					<Heading as="h4" size="xl">
+						Grader- og Studieretninger
+					</Heading>
+					<div className="grid gap-4 md:grid-cols-2">
+						<DegreeChart chartData={degreeTotals} />
+						<ProgramsChart chartData={programTotals} />
+					</div>
+					<DegreeTables data={registrantsInfo} />
+				</>
+			)}
 			<Heading as="h4" size="xl">
 				Tilbakemeldinger
 			</Heading>

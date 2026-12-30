@@ -39,7 +39,17 @@ function getReportLabel(report: Report): string {
 	return REPORT_DELIVERY_LABELS[report.deliveryStatus ?? "pending"];
 }
 
-export function ReportReview({ report, answers }: Readonly<{ report: Report; answers: Answers }>) {
+type ReportProps = Readonly<{ report: Report; answers: Answers }>;
+
+export function ReportPreview({ report, answers }: ReportProps) {
+	return (
+		<Box className="mx-auto max-w-[800px] overflow-hidden">
+			<FeedbackReportView report={report} answers={answers} allowExport={false} />
+		</Box>
+	);
+}
+
+export function ReportReview({ report, answers }: ReportProps) {
 	const setVisibility = useMutation(api.feedback.reports.mutations.setAnswerVisibility);
 	const approve = useMutation(api.feedback.reports.mutations.approve);
 	const retry = useMutation(api.feedback.reports.mutations.retryDelivery);
@@ -223,9 +233,7 @@ export function ReportReview({ report, answers }: Readonly<{ report: Report; ans
 					</SheetContent>
 				</Sheet>
 			</div>
-			<Box className="mx-auto max-w-[800px] overflow-hidden">
-				<FeedbackReportView report={report} answers={answers} allowExport={false} />
-			</Box>
+			<ReportPreview report={report} answers={answers} />
 		</div>
 	);
 }

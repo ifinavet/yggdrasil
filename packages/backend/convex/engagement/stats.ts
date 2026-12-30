@@ -1,6 +1,7 @@
 import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
+import { isArchivedEvent } from "../events/archive/helper";
 import { hasShownUp } from "../events/registrations/helpers";
 import type { MutationCtx, QueryCtx } from "../functions";
 import { queueCurveRefresh } from "./curves";
@@ -9,12 +10,32 @@ import { computeSeatFacts } from "./seatFacts";
 
 export type EventNumbers = Omit<Doc<"eventStats">, "_id" | "_creationTime">;
 
+function buildArchivedStats(event: Doc<"events">): EventNumbers {
+	const { registered = 0, attended } = event.importedTurnout ?? {};
+	return {
+		eventId: event._id,
+		eventStart: event.eventStart,
+		participationLimit: event.participationLimit,
+		changedAt: 0,
+		registered,
+		waitlist: 0,
+		pending: 0,
+		attendanceRecorded: attended !== undefined,
+		showedUp: attended ?? 0,
+		noShows: attended === undefined ? 0 : Math.max(0, registered - attended),
+		filledAt: null,
+		lateUnregistrations: 0,
+		registrants: [],
+	};
+}
+
 export async function computeEventStats(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	cutoff = Number.POSITIVE_INFINITY,
 	preloaded?: Awaited<ReturnType<typeof loadRegistrationHistory>>,
 ): Promise<EventNumbers> {
+	if (isArchivedEvent(event)) return buildArchivedStats(event);
 	const history = preloaded ?? (await loadRegistrationHistory(ctx, event._id));
 	const entries = history.entries.filter(({ at }) => at <= cutoff);
 	const rows =
@@ -114,7 +135,9 @@ export async function refreshEventStats(
 		const history = await loadRegistrationHistory(ctx, event._id);
 		computed = {
 			...(await computeEventStats(ctx, event, Number.POSITIVE_INFINITY, history)),
-			...(event.eventStart <= Date.now() ? await computeSeatFacts(ctx, event, history) : {}),
+			...(event.eventStart <= Date.now() && !isArchivedEvent(event)
+				? await computeSeatFacts(ctx, event, history)
+				: {}),
 		};
 	} catch (error) {
 		if (!(error instanceof ConvexError)) throw error;

@@ -52,7 +52,8 @@ export const getEventFeedbackDelivery = query({
 	handler: async (ctx, { eventId }) => {
 		await requireRole(ctx, internalRoles);
 		const campaign = await findLatestCampaign(ctx, eventId);
-		if (!campaign || (campaign.status === "cancelled" && !campaign.failure)) return null;
+		if (!campaign || campaign.importKey !== undefined) return null;
+		if (campaign.status === "cancelled" && !campaign.failure) return null;
 		const [invites, deliveries, skippedOrganizers] = await Promise.all([
 			ctx.db
 				.query("feedbackInvites")

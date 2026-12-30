@@ -229,6 +229,119 @@ describe("deleting a user from Clerk", () => {
 		).toBe(false);
 	});
 
+	it.each([
+		{ role: "attendee", isAttendee: true },
+		{ role: "former attendee", isAttendee: true },
+		{ role: "former member", isAttendee: false },
+	])("written answers about: $role", async ({ role, isAttendee }) => {
+		vi.useFakeTimers();
+		try {
+			const { t, companyId } = await setup();
+			const user = await insertUser(t, "sletta@example.com", {
+				firstName: "Kristoffer Nord",
+				lastName: "Granheim",
+			});
+			const attendedEventId = await insertEvent(t, companyId);
+			const otherEventIds = await Promise.all(
+				Array.from({ length: 6 }, () => insertEvent(t, companyId)),
+			);
+			if (role === "attendee") await insertRegistration(t, attendedEventId, user._id, "registered");
+			if (role === "former attendee")
+				await t.run((ctx) =>
+					ctx.db.insert("registrationLog", {
+						eventId: attendedEventId,
+						userId: user._id,
+						at: 1,
+						change: "unregistered",
+						fromStatus: "registered",
+					}),
+				);
+			const answers = {
+				fullName: "Takk til Kristoffer Granheim, se www.example.com",
+				firstName: "Kristoffer var flink, ring 99 88 77 66",
+				other: "Se www.example.com",
+			};
+			await t.run(async (ctx) => {
+				for (const eventId of [attendedEventId, ...otherEventIds]) {
+					const campaignId = await ctx.db.insert("feedbackCampaigns", {
+						eventId,
+						status: "closed",
+						opensAt: 0,
+						closesAt: 1,
+						generation: 1,
+					});
+					const reportId = await ctx.db.insert("feedbackReports", {
+						campaignId,
+						eventId,
+						eventTitle: "Bedriftspresentasjon",
+						eventStart: 1,
+						companyName: "Testbedrift",
+						recipientEmail: "",
+						status: "draft",
+						questions: [
+							{
+								key: "word_of_mouth",
+								label: "Hvor hørte du om det?",
+								type: "options",
+								required: false,
+								options: ["Kristoffer"],
+								buckets: [{ value: "Kristoffer", label: "Kristoffer", count: 1 }],
+								answered: 1,
+							},
+						],
+						totalResponses: 1,
+						buildCursor: null,
+						revision: 0,
+						retentionAt: Date.now() + 1,
+					});
+					const responseId = await ctx.db.insert("formResponses", {
+						campaignId,
+						submittedAt: 1,
+						data: { ...answers, satisfaction: 5, word_of_mouth: "Kristoffer" },
+					});
+					for (const [fieldKey, text] of Object.entries(answers))
+						await ctx.db.insert("feedbackReportAnswers", {
+							reportId,
+							responseId,
+							fieldKey,
+							text,
+							visible: true,
+						});
+				}
+			});
+
+			await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+			const [responses, reportAnswers] = await t.run((ctx) =>
+				Promise.all([
+					ctx.db.query("formResponses").collect(),
+					ctx.db.query("feedbackReportAnswers").collect(),
+				]),
+			);
+			for (const [index, { data }] of responses.entries()) {
+				const isCleaned = isAttendee && index === 0;
+				expect(data).toEqual({
+					fullName: isCleaned
+						? "Takk til [fjernet] [fjernet], se www.example.com"
+						: "Takk til [fjernet], se www.example.com",
+					firstName: isCleaned ? "[fjernet] var flink, ring 99 88 77 66" : answers.firstName,
+					other: answers.other,
+					satisfaction: 5,
+					word_of_mouth: "Kristoffer",
+				});
+				expect(reportAnswers.slice(index * 3, index * 3 + 3).map(({ text }) => text)).toEqual([
+					data.fullName,
+					data.firstName,
+					data.other,
+				]);
+			}
+			expect(responses).toHaveLength(7);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("scrubs feedback authors across batches while preserving answers and other authors", async () => {
 		vi.useFakeTimers();
 		try {

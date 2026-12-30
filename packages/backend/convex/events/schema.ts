@@ -48,6 +48,11 @@ export const TRACKED_EVENT_FIELDS = [
 	"registrationOpens",
 ] as const;
 
+export const importedTurnout = v.object({
+	registered: v.optional(v.number()),
+	attended: v.optional(v.number()),
+});
+
 export const eventsSchema = {
 	events: defineTable({
 		...editableEventFields,
@@ -60,11 +65,14 @@ export const eventsSchema = {
 		semesterId: v.id("semesters"),
 		slug: v.optional(v.string()),
 		formId: v.optional(v.string()),
+		importKey: v.optional(v.string()),
+		importedTurnout: v.optional(importedTurnout),
 		...soldProductFields,
 		...softDeleteFields,
 	})
 		.index("by_eventStart", ["eventStart"])
 		.index("by_slug", ["slug"])
+		.index("by_importKey", ["importKey"])
 		.index("by_semesterId_and_eventStart", ["semesterId", "eventStart"])
 		.index("by_hostingCompany_and_eventStart", ["hostingCompany", "eventStart"]),
 	eventFieldChanges: defineTable({

@@ -29,6 +29,7 @@ function createOverviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEv
 		viewerRole: null,
 		registeredCount: 12,
 		waitlistCount: 0,
+		importedTurnout: null,
 		feedbackStatus: null,
 		...overrides,
 	};
@@ -169,5 +170,17 @@ describe("registrations", () => {
 describe("buildEventHref", () => {
 	it("uses the id, so events that share a slug open themselves", () => {
 		expect(buildEventHref(createOverviewEvent())).toBe("/events/event1");
+	});
+});
+
+describe("turnout of archived events", () => {
+	it.each([
+		{ turnout: { registered: 60, attended: 46 }, text: "60 påmeldte, 46 møtte" },
+		{ turnout: { attended: 46 }, text: "46 møtte" },
+		{ turnout: { registered: 60 }, text: "60 påmeldte" },
+		{ turnout: {}, text: "Ukjent" },
+	])("reads $text", ({ turnout, text }) => {
+		const event = createOverviewEvent({ importedTurnout: turnout, participationLimit: 0 });
+		expect(describeRegistrations(event, NOW)).toEqual({ kind: "note", text });
 	});
 });

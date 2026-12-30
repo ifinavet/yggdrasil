@@ -22,10 +22,11 @@ const HARD_DELETES: Record<string, string> = {
 	"engagement/curves.ts": "derived",
 	"engagement/forecastSeed.ts": "local seed",
 	"engagement/stats.ts": "derived",
+	"events/archive/remove.ts": "the imported archive, which an admin removes as a whole",
 	"events/registrations/undo.ts": "the log entry of an unregistration that was undone",
 	"events/reminders/mutations.ts": "an emptied text field",
 	"events/slack/state.ts": "technical Slack state",
-	"feedback/reports/build.ts": "privacy: feedback retention",
+	"feedback/reports/build.ts": "local email captures when a report is anonymized",
 	"iam/internal.ts": "derived",
 	"iam/localSeed.ts": "local seed",
 	"iam/mutations.ts": "derived",
@@ -39,6 +40,7 @@ const HARD_DELETES: Record<string, string> = {
 
 const PURGES: Record<string, string> = {
 	"companies/billingAddresses.ts": "typed addresses no company took over",
+	"events/archive/remove.ts": "the imported archive, which an admin removes as a whole",
 	"events/helper.ts": "organizers replaced by an edit",
 	"events/registrations/mutations.ts": "waitlist rows of deleted users",
 	"events/waitlist/mutations.ts": "waitlist cleared by a cron on the event day",

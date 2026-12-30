@@ -24,6 +24,8 @@ export type InsightEvent = {
 	pending: number;
 	showedUp: number;
 	fullyRecorded: boolean;
+	turnoutKnown: boolean;
+	isArchived: boolean;
 	product: string | null;
 	companyId: string;
 	companyName: string;
@@ -148,7 +150,23 @@ export function getAttendance(events: readonly InsightEvent[]) {
 	};
 }
 
-export function getDemand(events: readonly InsightEvent[]) {
+export function getAverageTurnout(events: readonly InsightEvent[]) {
+	const measuredEvents = events.filter((event) => event.turnoutKnown);
+	return {
+		average: calculateRatio(
+			sum(measuredEvents, (event) => event.showedUp),
+			measuredEvents.length,
+		),
+		measuredCount: measuredEvents.length,
+		heldCount: events.length,
+	};
+}
+
+export const filterRegisteredEvents = (events: readonly InsightEvent[]) =>
+	events.filter((event) => !event.isArchived);
+
+export function getDemand(heldEvents: readonly InsightEvent[]) {
+	const events = filterRegisteredEvents(heldEvents);
 	const seats = sum(events, (event) => event.limit);
 	const registered = sum(events, (event) => event.registered);
 	const demandedSeats = registered + sum(events, (event) => event.waitlist + event.pending);
@@ -161,7 +179,8 @@ export function getDemand(events: readonly InsightEvent[]) {
 	};
 }
 
-export function getCapacity(events: readonly InsightEvent[]) {
+export function getCapacity(heldEvents: readonly InsightEvent[]) {
+	const events = filterRegisteredEvents(heldEvents);
 	return {
 		unused: sum(events, (event) => Math.max(0, event.limit - event.registered)),
 		queue: sum(events, (event) => event.waitlist + event.pending),
@@ -236,7 +255,7 @@ export function calculateBucketDemand(
 	labels: readonly string[],
 	bucketIndex: (event: InsightEvent) => number | null,
 ): DemandRow[] {
-	return poolRows(events, labels, bucketIndex, calculateDemandMeasure);
+	return poolRows(filterRegisteredEvents(events), labels, bucketIndex, calculateDemandMeasure);
 }
 
 export type EventBuckets = Readonly<{
@@ -251,7 +270,7 @@ export const WEEKDAY_BUCKETS: EventBuckets = {
 
 export const SIZE_BUCKETS: EventBuckets = {
 	labels: SIZE_LABELS,
-	bucketIndex: ({ limit }) => getSizeBucket(limit),
+	bucketIndex: ({ limit }) => (limit > 0 ? getSizeBucket(limit) : null),
 };
 
 export function buildWeekBuckets(events: readonly InsightEvent[]): EventBuckets {
@@ -273,24 +292,30 @@ export function buildCompanyBuckets(events: readonly InsightEvent[]): EventBucke
 }
 
 export function buildProductBuckets(events: readonly InsightEvent[]) {
-	const names = [...new Set(events.map((event) => event.product ?? "Ukjent produkt"))].sort(
-		(a, b) => a.localeCompare(b, "nb"),
-	);
+	const registeredEvents = filterRegisteredEvents(events);
+	const names = [
+		...new Set(registeredEvents.map((event) => event.product ?? "Ukjent produkt")),
+	].sort((a, b) => a.localeCompare(b, "nb"));
 	return {
 		labels: names,
-		bucketIndex: (event: InsightEvent) => names.indexOf(event.product ?? "Ukjent produkt"),
+		bucketIndex: (event: InsightEvent) =>
+			event.isArchived ? null : names.indexOf(event.product ?? "Ukjent produkt"),
 	};
 }
 
 export function buildFoodBuckets(events: readonly InsightEvent[]) {
-	const names = [...new Set(events.map((event) => event.food ?? UNKNOWN_FOOD))].sort((a, b) => {
-		if (a === UNKNOWN_FOOD) return 1;
-		if (b === UNKNOWN_FOOD) return -1;
-		return a.localeCompare(b, "nb");
-	});
+	const registeredEvents = filterRegisteredEvents(events);
+	const names = [...new Set(registeredEvents.map((event) => event.food ?? UNKNOWN_FOOD))].sort(
+		(a, b) => {
+			if (a === UNKNOWN_FOOD) return 1;
+			if (b === UNKNOWN_FOOD) return -1;
+			return a.localeCompare(b, "nb");
+		},
+	);
 	return {
 		labels: names,
-		bucketIndex: (event: InsightEvent) => names.indexOf(event.food ?? UNKNOWN_FOOD),
+		bucketIndex: (event: InsightEvent) =>
+			event.isArchived ? null : names.indexOf(event.food ?? UNKNOWN_FOOD),
 	};
 }
 
@@ -363,6 +388,7 @@ export function getOutcome(events: readonly InsightEvent[]) {
 	const logged = eligible.filter(hasUnregistrationLog);
 	const measured = logged.length > 0 ? logged : eligible;
 	const late = sum(measured, (event) => event.late);
+	const registeredEvents = filterRegisteredEvents(measured);
 	const lateUnregistered = sum(logged, (event) => event.lateUnregistrations);
 	return {
 		seats: sum(measured, (event) => event.registered) + lateUnregistered,
@@ -371,6 +397,7 @@ export function getOutcome(events: readonly InsightEvent[]) {
 		noShows: sum(measured, (event) => event.noShows),
 		lateUnregistered,
 		unregistrationsKnown: logged.length > 0,
+		latenessKnown: registeredEvents.length > 0,
 		eligible: measured.length,
 		held: events.length,
 	};
@@ -444,17 +471,16 @@ export function getComeback(
 			events.filter((event) => isSemesterEvent(event, target)).map((event) => event.companyId),
 		);
 	const semesterCompanies = collectCompanies(semester);
-	if (semesterCompanies.size === 0) return null;
 	const next = collectCompanies(following);
+	if (semesterCompanies.size === 0 || next.size === 0) return null;
 	const laterSemester = getNextSemester(following);
-	const laterCompanies =
-		getSemesterOrder(laterSemester) >= getSemesterOrder(open)
-			? null
-			: collectCompanies(laterSemester);
+	const laterCompanies = collectCompanies(laterSemester);
+	const isYearMeasured =
+		getSemesterOrder(laterSemester) < getSemesterOrder(open) && laterCompanies.size > 0;
 	return {
 		companies: semesterCompanies.size,
 		returned: [...semesterCompanies].filter((companyId) => next.has(companyId)).length,
-		returnedWithinYear: laterCompanies
+		returnedWithinYear: isYearMeasured
 			? [...semesterCompanies].filter(
 					(companyId) => next.has(companyId) || laterCompanies.has(companyId),
 				).length

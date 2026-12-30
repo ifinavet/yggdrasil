@@ -74,7 +74,19 @@ export function groupByMonth(events: OverviewEvent[]): MonthGroup[] {
 	return groups;
 }
 
+export function formatTurnout({
+	registered,
+	attended,
+}: Readonly<{ registered?: number; attended?: number }>) {
+	const counts = [
+		...(registered === undefined ? [] : [`${registered} påmeldte`]),
+		...(attended === undefined ? [] : [`${attended} møtte`]),
+	];
+	return counts.length > 0 ? counts.join(", ") : "Ukjent";
+}
+
 export function describeRegistrations(event: OverviewEvent, now: number): Registrations {
+	if (event.importedTurnout) return { kind: "note", text: formatTurnout(event.importedTurnout) };
 	if (!event.published) return { kind: "note", text: "Upublisert" };
 	if (event.externalEvent) return { kind: "note", text: "Ekstern påmelding" };
 	if (event.registrationOpens > now) {

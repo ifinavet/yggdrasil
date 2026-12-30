@@ -144,10 +144,9 @@ function groupNameWords(fullNames: readonly string[]) {
 	return nameWordsByKey;
 }
 
-function createShortNamePattern(fullNames: readonly string[]) {
-	const phrases = fullNames
-		.map(splitName)
-		.filter((parts) => parts.length > 1 && !parts.some(isDistinctive))
+function createPhrasePattern(names: readonly string[][]) {
+	const phrases = names
+		.filter((parts) => parts.length > 1)
 		.flatMap((parts) => [parts, [...parts].reverse()])
 		.map((parts) => parts.join(String.raw`[\s\-]+`));
 	return phrases.length > 0
@@ -155,10 +154,20 @@ function createShortNamePattern(fullNames: readonly string[]) {
 		: undefined;
 }
 
-export function createAnonymizer(fullNames: readonly string[]) {
+const removePattern = (text: string, pattern: RegExp | undefined) =>
+	pattern ? text.replaceAll(pattern, REMOVED) : text;
+
+export function createFullNameRemover(fullName: string) {
+	const parts = splitName(fullName);
+	const pattern = createPhrasePattern([parts, [...parts.slice(0, 1), ...parts.slice(1).slice(-1)]]);
+	return (text: string) => removePattern(text, pattern);
+}
+
+export function createNameRemover(fullNames: readonly string[]) {
 	const nameWordsByKey = groupNameWords(fullNames);
-	const shortNamePattern = createShortNamePattern(fullNames);
-	const patterns = shortNamePattern ? [...CONTACT_PATTERNS, shortNamePattern] : CONTACT_PATTERNS;
+	const shortNamePattern = createPhrasePattern(
+		fullNames.map(splitName).filter((parts) => !parts.some(isDistinctive)),
+	);
 
 	function isName(word: string) {
 		const lowered = toLower(word);
@@ -171,11 +180,18 @@ export function createAnonymizer(fullNames: readonly string[]) {
 	}
 
 	return (text: string) =>
-		patterns
-			.reduce(
+		removePattern(text, shortNamePattern).replaceAll(WORD, (word) =>
+			isName(word) ? REMOVED : word,
+		);
+}
+
+export function createAnonymizer(fullNames: readonly string[]) {
+	const removeNames = createNameRemover(fullNames);
+	return (text: string) =>
+		removeNames(
+			CONTACT_PATTERNS.reduce(
 				(cleaned, pattern) => cleaned.replaceAll(pattern, REMOVED),
 				removeSecrets(text.normalize("NFKC").replaceAll(/\p{Cf}/gu, "")),
-			)
-			.replaceAll(LONG_NUMBER, (_match, ordinaryNumber?: string) => ordinaryNumber ?? REMOVED)
-			.replaceAll(WORD, (word) => (isName(word) ? REMOVED : word));
+			).replaceAll(LONG_NUMBER, (_match, ordinaryNumber?: string) => ordinaryNumber ?? REMOVED),
+		);
 }

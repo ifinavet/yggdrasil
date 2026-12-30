@@ -17,6 +17,7 @@ import {
 	formatSemesterCode,
 	formatShare,
 	formatShortProgramName,
+	getAverageTurnout,
 	getOutcome,
 	type InsightEvent,
 	isSameSemester,
@@ -38,7 +39,7 @@ import { useStableQuery } from "@/hooks/use-stable-query";
 import { buildDotBreakdown, sortRowsByMissed } from "./attendance-dots";
 import { BarTable, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { FilterSelect } from "./filter-select";
-import { formatWholePercent } from "./format";
+import { calculateCeiling, formatWholePercent } from "./format";
 import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { InsightSkeleton } from "./insight-skeleton";
 import { useSeasonFilter } from "./season-filter";
@@ -124,7 +125,9 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				key: "late",
 				name: OUTCOME_LABELS[1],
 				color: INSIGHT_LIGHT_COLOR,
-				values: outcomes.map(({ value }) => calculatePercentage(value.late, value.seats)),
+				values: outcomes.map(({ value }) =>
+					value.latenessKnown ? calculatePercentage(value.late, value.seats) : null,
+				),
 			},
 			{
 				key: "noShow",
@@ -160,6 +163,32 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 						name: lastYear.semester.year.toString(),
 					},
 	};
+	const turnouts = calculateSemesterValues(events, semesters, getAverageTurnout);
+	const lastYearTurnout = calculateLastYearValue(events, now, getAverageTurnout);
+	const turnoutTrend = {
+		columns: outcomeTrend.columns,
+		series: [
+			{
+				key: "turnout",
+				name: "Kom i snitt",
+				color: PRIMARY_SERIES_COLOR,
+				values: turnouts.map(({ value }) => value.average),
+			},
+		],
+		bases: turnouts.map(({ value }) =>
+			value.heldCount === 0
+				? null
+				: `${value.measuredCount} av ${value.heldCount} arrangementer der vi vet hvor mange som kom`,
+		),
+		lastYear:
+			lastYearTurnout === null || lastYearTurnout.value.average === null
+				? null
+				: { value: lastYearTurnout.value.average, name: "Kom i snitt" },
+	};
+	const turnoutMax = calculateCeiling(
+		Math.max(1, ...turnouts.map(({ value }) => value.average ?? 0)) * 1.15,
+		10,
+	);
 	const scoped = filterScopeEvents(events, scope);
 	const weeks = buildWeekBuckets(events);
 	const products = buildProductBuckets(scoped.filter((event) => event.fullyRecorded));
@@ -317,6 +346,17 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				height={280}
 				lastYearLabel="Kom, samme dato i fjor"
 				{...seasonFilter}
+			/>
+			<TrendPanel
+				title="Hvor mange kommer i snitt på et arrangement?"
+				kind="bar"
+				data={turnoutTrend}
+				max={turnoutMax}
+				format={(value) => formatCount(Math.round(value))}
+				selectedCode={getScopeCode(scope)}
+				season={season}
+				height={190}
+				lastYearLabel="Samme dato i fjor"
 			/>
 			<Breakdowns
 				items={items}

@@ -36,6 +36,7 @@ const FEEDBACK_BADGE: Record<FeedbackStatus, { variant: "default" | "secondary";
 		delivered: { variant: "secondary", label: REPORT_DELIVERY_LABELS.delivered },
 		open: CAMPAIGN_STATUS_BADGES.open,
 		scheduled: CAMPAIGN_STATUS_BADGES.scheduled,
+		archived: { variant: "secondary", label: "Fra arkivet" },
 	};
 
 function Registrations({ event, now }: Readonly<{ event: OverviewEvent; now: number }>) {

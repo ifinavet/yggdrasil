@@ -334,7 +334,7 @@ describe("company feedback reports", () => {
 				revision: 5,
 				recipientEmail: "company@example.test",
 			}),
-		).rejects.toThrow("utløpt");
+		).rejects.toThrow("anonymisert");
 	});
 	it("requires an internal role", async () => {
 		const f = await createReportFixture();
@@ -373,7 +373,7 @@ describe("company feedback reports", () => {
 		await f.t.run((ctx) => ctx.db.patch(f.campaignId, { status: "closed", retainedAt: now }));
 		await expect(f.prepare()).rejects.toThrow("avsluttet");
 		await f.t.run((ctx) => ctx.db.patch(f.campaignId, { retainedAt: undefined, retentionAt: now }));
-		await expect(f.prepare()).rejects.toThrow("utløpt");
+		await expect(f.prepare()).rejects.toThrow("anonymisert");
 		await f.t.run((ctx) => ctx.db.patch(f.campaignId, { retentionAt: now + 86400000 }));
 		const reportId = await f.prepare();
 		await expect(
@@ -418,35 +418,73 @@ describe("company feedback reports", () => {
 			await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect()),
 		).toHaveLength(1);
 	});
-	it("expires access at the exact retention boundary and removes text and captures in batches", async () => {
-		const f = await createReportFixture(40);
+	it("anonymizes the written answers after 18 months, and keeps them readable", async () => {
+		const f = await createReportFixture(60);
+		const [firstName, lastName] = ["Kristoffer", "Granheim"];
+		const attendee = await insertUser(f.t, "attendee@example.test", { firstName, lastName });
+		await insertRegistration(f.t, f.eventId, attendee._id, "registered");
+		await f.t.run(async (ctx) => {
+			const [response] = await ctx.db.query("formResponses").collect();
+			await ctx.db.patch(response._id, {
+				data: { ...response.data, toughts: `Takk til ${firstName} ${lastName} for praten` },
+			});
+		});
 		const reportId = await createQueuedReport(f);
-		await f.t.mutation(jobs.build.expireReport, { reportId });
-		expect(await f.t.run((ctx) => ctx.db.query("feedbackReportAnswers").collect())).toHaveLength(
-			120,
-		);
+		const listTexts = async () =>
+			(await f.t.run((ctx) => ctx.db.query("feedbackReportAnswers").collect())).map(
+				({ text }) => text,
+			);
+		const texts = await listTexts();
+		expect(texts).toContain(`Takk til ${firstName} ${lastName} for praten`);
+
 		vi.setSystemTime(now + 86400000 - 1);
+		await f.t.mutation(jobs.build.expireReport, { reportId });
+		expect(await listTexts()).toEqual(texts);
+
+		vi.setSystemTime(now + 86400000);
+		await f.t.mutation(jobs.build.expireReport, { reportId });
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const keptTexts = await listTexts();
+		expect(keptTexts).toHaveLength(texts.length);
+		expect(keptTexts.join(" ")).not.toContain(lastName);
+		expect(keptTexts.filter((text) => text.startsWith("Mer tid"))).toHaveLength(60);
+		const rows = await f.t.run(async (ctx) => ({
+			responses: await ctx.db.query("formResponses").collect(),
+			invites: await ctx.db.query("feedbackInvites").collect(),
+			captures: await ctx.db.query("feedbackReportLocalEmails").collect(),
+			campaign: await ctx.db.get(f.campaignId),
+			report: await ctx.db.get(reportId),
+		}));
+		expect(rows.responses).toHaveLength(60);
+		expect(JSON.stringify(rows.responses)).not.toContain(lastName);
+		expect(rows.responses[0].data).toMatchObject({ satisfaction: 5, want_to_work: "ja" });
+		expect(rows.invites.some(({ userId }) => userId)).toBe(false);
+		expect(rows.captures).toEqual([]);
+		expect(rows.campaign?.retainedAt).toBeGreaterThanOrEqual(now + 86400000);
+		expect(rows.report?.recipientEmail).toBe("");
+		expect(rows.report?.tokenHash).toBeUndefined();
 		expect(
 			(await f.client.query(reports.queries.getReportAnswers, { reportId, paginationOpts })).page,
-		).not.toHaveLength(0);
-		vi.setSystemTime(now + 86400000);
-		await expect(
-			f.client.query(reports.queries.getReportAnswers, { reportId, paginationOpts }),
-		).rejects.toThrow("Lagringstiden");
-		await f.t.mutation(jobs.build.expireReport, { reportId });
-		await expect(
-			f.client.query(reports.queries.getReportAnswers, { reportId, paginationOpts }),
-		).rejects.toThrow("Lagringstiden");
-		await f.t.mutation(jobs.build.expireReport, { reportId });
-		expect(await f.t.run((ctx) => ctx.db.query("feedbackReportAnswers").collect())).toHaveLength(0);
-		expect(
-			await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect()),
-		).toHaveLength(0);
-		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({
-			status: "revoked",
-			recipientEmail: "",
-		});
+		).toHaveLength(100);
+		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
 	});
+
+	it.each([
+		{ deliveryStatus: undefined, status: "revoked" },
+		{ deliveryStatus: "failed", status: "revoked" },
+		{ deliveryStatus: "delivered", status: "approved" },
+	] as const)(
+		"ends as $status when delivery was $deliveryStatus",
+		async ({ deliveryStatus, status }) => {
+			const f = await createReportFixture(1);
+			const reportId = await createQueuedReport(f);
+			await f.t.run((ctx) => ctx.db.patch(reportId, { status: "approved", deliveryStatus }));
+			vi.setSystemTime(now + 86400000);
+			await f.t.mutation(jobs.build.expireReport, { reportId });
+			expect((await f.t.run((ctx) => ctx.db.get(reportId)))?.status).toBe(status);
+		},
+	);
 });
 
 describe("live internal report", () => {
@@ -663,7 +701,7 @@ describe("report boundary cases", () => {
 		vi.setSystemTime(now + 86400000);
 		await expect(
 			f.client.mutation(reports.mutations.revoke, { reportId, revision: 0 }),
-		).rejects.toThrow("utløpt");
+		).rejects.toThrow("anonymisert");
 		vi.setSystemTime(now);
 		await f.client.mutation(reports.mutations.approve, {
 			reportId,

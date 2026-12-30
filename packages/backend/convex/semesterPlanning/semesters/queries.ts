@@ -64,7 +64,9 @@ export const list = query({
 			.withIndex("by_year_and_term")
 			.order("desc")
 			.take(MAX_SEMESTERS);
-		return semesters.sort((a, b) => compareSemesters(b, a));
+		return semesters
+			.filter(({ importKey }) => importKey === undefined)
+			.sort((a, b) => compareSemesters(b, a));
 	},
 });
 

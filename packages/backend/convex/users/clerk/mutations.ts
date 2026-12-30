@@ -9,6 +9,7 @@ import { removeStraffepils } from "../../boardMeetings/straffepils";
 import { purge, withDeleted } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { fillOpenSeats } from "../../events/registrations/mutations";
+import { removeNameFromFeedback } from "../../feedback/reports/names";
 import { internalMutation, type MutationCtx } from "../../functions";
 import { activateOnSignIn } from "../../iam/lifecycle";
 import { hashSha256 } from "../../lib/tokens";
@@ -208,6 +209,7 @@ export const deleteFromClerk = internalMutation({
 
 		if (user === null) return;
 
+		await removeNameFromFeedback(ctx, user);
 		await offboardRemovedMember(ctx, user._id);
 		await revokeAccessRights(ctx, user._id);
 		await removeInternalPositions(ctx, user._id);

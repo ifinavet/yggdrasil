@@ -13,6 +13,10 @@ export function EventFeedbackPanel({
 	preloadedEvent: Preloaded<typeof api.events.queries.getEvent>;
 }>) {
 	const event = usePreloadedQuery(preloadedEvent);
+	if (event.importedTurnout)
+		return (
+			<EventFeedbackReport eventId={event._id} emptyText="Ingen tilbakemeldinger er lagret." />
+		);
 	return (
 		<div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
 			<div className="min-w-0">

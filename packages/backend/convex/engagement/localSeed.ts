@@ -4,9 +4,9 @@ import { addResponseToReport, createReportQuestions } from "@workspace/shared/fe
 import {
 	countAccepted,
 	countApplicants,
-	FIRST_INSIGHT_SEMESTER,
-	FIRST_INSIGHT_START,
+	FIRST_TRACKED_SEMESTER,
 	getNextSemester,
+	getSemesterOrder,
 	INVOICE_START,
 	type InsightSemester,
 	listInsightSemesters,
@@ -82,9 +82,16 @@ const COMPANIES: readonly SeedCompany[] = [
 	{ name: "Notodden Nett", popularity: 0.9, from: 5 },
 ];
 
+const FIRST_SEED_START = getEventSemesterRange("vår", 2024).start;
+
+const listSeedSemesters = (now: number) =>
+	listInsightSemesters(now).filter(
+		(semester) => getSemesterOrder(semester) >= getSemesterOrder(FIRST_TRACKED_SEMESTER),
+	);
+
 function listActiveCompanyIndexes(day: number) {
 	const { semester, year } = getEventSemester(day);
-	const index = (year - FIRST_INSIGHT_SEMESTER.year) * 2 + (semester === "høst" ? 1 : 0);
+	const index = (year - FIRST_TRACKED_SEMESTER.year) * 2 + (semester === "høst" ? 1 : 0);
 	return [...COMPANIES.keys()].filter((companyIndex) => {
 		const company = COMPANIES[companyIndex] as SeedCompany;
 		return (
@@ -215,7 +222,7 @@ export const seedLocalEngagement = internalAction({
 		if (!foundation) return null;
 
 		const now = Date.now();
-		const seeded = listInsightSemesters(now);
+		const seeded = listSeedSemesters(now);
 		let events = 0;
 		for (const [index, semester] of seeded.entries()) {
 			const range = getEventSemesterRange(semester.semester, semester.year);
@@ -273,7 +280,7 @@ async function insertSoldListings(ctx: MutationCtx, now: number) {
 	if (!product || companies.length === 0) return;
 	const random = createRandomTools(createSeededRandom(512));
 	const listings: WithoutSystemFields<Doc<"jobListings">>[] = [];
-	for (const semester of listInsightSemesters(now)) {
+	for (const semester of listSeedSemesters(now)) {
 		const { start, end } = getEventSemesterRange(semester.semester, semester.year);
 		const last = Math.min(end, now);
 		for (let index = random.between({ min: 2, max: 7 }); index > 0; index--) {
@@ -389,7 +396,7 @@ export const refreshSeededStatsBatch = internalMutation({
 		const page = await ctx.db
 			.query("events")
 			.withIndex("by_eventStart", (q) =>
-				q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", until),
+				q.gte("eventStart", FIRST_SEED_START).lte("eventStart", until),
 			)
 			.paginate({ numItems: REFRESH_BATCH, cursor });
 		await Promise.all(page.page.map((event) => refreshEventStats(ctx, event._id)));

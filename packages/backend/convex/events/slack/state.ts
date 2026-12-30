@@ -16,6 +16,7 @@ import { findLatestCampaign } from "../../feedback/delivery/campaigns";
 import { findFollowupEnd } from "../../feedback/reports/lifecycle";
 import { internalMutation, internalQuery, type MutationCtx } from "../../functions";
 import { calculateSlackRetryDelayMs } from "../../lib/slackRetry";
+import { isArchivedEvent } from "../archive/helper";
 import { countRegistrationsWithStatus } from "../helper";
 import { getPlanningFollowupTime, isStalePlanningNotice } from "../planning/lifecycle";
 import { getOrganizers } from "../queries";
@@ -101,6 +102,7 @@ export const discover = internalMutation({
 		for await (const event of events.page) {
 			if (
 				event.externalEvent ||
+				isArchivedEvent(event) ||
 				getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) > now
 			)
 				continue;
