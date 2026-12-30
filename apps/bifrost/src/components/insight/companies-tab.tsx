@@ -38,7 +38,7 @@ import {
 import {
 	CompanyMap,
 	CompanyTenure,
-	isSalesUnknown,
+	isListingCountUnknown,
 	OutboundTargets,
 	Revenue,
 	RevenueByCompany,
@@ -493,9 +493,12 @@ export function CompaniesTab({
 
 	const renderCompanyDetail = (entry: CompanyRow, series: readonly (number | null)[]) => {
 		const companyEvents = events.filter((event) => event.companyId === entry.company.companyId);
-		const productName = companyEvents.at(-1)?.product ?? null;
+		const latestEvent = companyEvents.at(-1);
+		const productName = latestEvent?.isArchived ? null : (latestEvent?.product ?? null);
 		const peers = events.filter(
-			(event) => event.companyId !== entry.company.companyId && event.product === productName,
+			(event) =>
+				event.companyId !== entry.company.companyId &&
+				(event.isArchived ? null : event.product) === productName,
 		);
 		const peerSeries = buildDemandSeries(peers, semesters);
 		const shown = [...series, ...peerSeries].filter((value): value is number => value !== null);
@@ -602,7 +605,7 @@ export function CompaniesTab({
 					<Revenue stats={entry} />
 				</td>
 				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
-					{isSalesUnknown(entry) ? (
+					{isListingCountUnknown(entry) ? (
 						<span className="text-muted-foreground">Ikke målt</span>
 					) : (
 						formatCount(entry.listings)

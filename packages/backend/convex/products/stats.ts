@@ -3,6 +3,7 @@ import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { isActiveSponsor, type Sponsorship } from "../companies/sponsorship";
+import { isArchivedEvent } from "../events/archive/helper";
 import { type QueryCtx, query } from "../functions";
 import { getProductOrThrow } from "./helpers";
 
@@ -37,6 +38,7 @@ export function buildEventSales(
 	);
 	return sold.map(({ event, product }) => {
 		const company = companies.get(event.hostingCompany) as CompanyInfo;
+		const isArchived = isArchivedEvent(event);
 		return {
 			...getEventSemester(event.eventStart),
 			productId: product.productId,
@@ -46,11 +48,13 @@ export function buildEventSales(
 			companyName: company.name,
 			excluded: company.excluded,
 			quantity: 1,
-			revenueOre: isActiveSponsor(company.sponsorship, event.eventStart)
-				? 0
-				: (product.unitPriceOre ?? 0),
+			revenueOre:
+				!isArchived && isActiveSponsor(company.sponsorship, event.eventStart)
+					? 0
+					: (product.unitPriceOre ?? 0),
 			guessed: event.productGuessed ?? false,
 			soldAt: event.eventStart,
+			...(isArchived && { isArchived }),
 		};
 	});
 }
@@ -123,7 +127,10 @@ export const sales = query({
 		]);
 
 		return [
-			...buildEventSales(events, companies),
+			...buildEventSales(
+				events.filter((event) => !isArchivedEvent(event)),
+				companies,
+			),
 			...(await loadListingSales(ctx, listings, companies)),
 		];
 	},

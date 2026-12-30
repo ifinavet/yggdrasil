@@ -815,6 +815,7 @@ export const companies = query({
 			if (sale.category === "job_listing") entry.listings += sale.quantity;
 			salesByCode.set(code, entry);
 			sales.set(sale.companyId, salesByCode);
+			if (sale.isArchived) continue;
 			purchases.set(sale.companyId, [
 				...(purchases.get(sale.companyId) ?? []),
 				{ product: sale.productName, soldAt: sale.soldAt },
@@ -938,6 +939,7 @@ export type RevenueRow = {
 	quantity: number;
 	kind: "event" | "listing";
 	listingType: string | null;
+	isArchived: boolean;
 };
 
 export const revenue = query({
@@ -982,6 +984,7 @@ export const revenue = query({
 					quantity: sale.quantity,
 					kind: sale.category === "job_listing" ? ("listing" as const) : ("event" as const),
 					listingType: sale.listingType ?? null,
+					isArchived: sale.isArchived ?? false,
 				},
 			];
 		});
