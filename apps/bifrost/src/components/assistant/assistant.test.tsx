@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ASSISTANT_TITLE } from "@workspace/shared/constants";
+import { ASSISTANT_NAME, ASSISTANT_TITLE } from "@workspace/shared/constants";
 import { featureFlags } from "@workspace/shared/feature-flags";
 import { getFunctionName } from "convex/server";
 import { act } from "react";
@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Answer, renderAnswerText } from "./answer";
 import { AssistantPage } from "./assistant-page";
 import { AssistantProvider } from "./assistant-provider";
+import { BUTTON_HIDDEN_KEY } from "./button-visibility";
 import { CORNER_KEY } from "./corner";
 import { AssistantLauncher } from "./launcher";
 import { SIZE_KEY } from "./size";
@@ -567,6 +568,86 @@ describe("moving the panel", () => {
 		localStorage.setItem(CORNER_KEY, stored);
 		await render();
 		expect(findDialogCorner()).toEqual(expected);
+	});
+});
+
+describe("hiding the button", () => {
+	const findOpener = () => document.querySelector("[data-assistant-button]");
+	const visit = async (path: string) => {
+		data.path = path;
+		await show();
+	};
+	const openMenu = () =>
+		act(async () => {
+			findButton(ASSISTANT_TITLE).dispatchEvent(
+				new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
+			);
+		});
+	const hideButton = async () => {
+		await openMenu();
+		const choices = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
+		expect(choices.map(({ textContent }) => textContent)).toEqual([`Skjul ${ASSISTANT_NAME}`]);
+		await act(async () => choices[0]?.click());
+	};
+
+	it("right click", async () => {
+		await show();
+		await openMenu();
+		expect(findOpener()).not.toBeNull();
+		expect(findDialog()).toBeNull();
+		expect(localStorage.getItem(BUTTON_HIDDEN_KEY)).toBeNull();
+	});
+
+	it("click while menu is open", async () => {
+		await show();
+		await openMenu();
+		await act(async () => (findOpener() as HTMLButtonElement).click());
+		expect(document.querySelector("dialog")).toBeNull();
+		expect(document.querySelector("[role=menuitem]")).not.toBeNull();
+	});
+
+	it("other pages and reload", async () => {
+		await show();
+		await hideButton();
+		expect(findOpener()).toBeNull();
+		await visit("/members");
+		expect(findOpener()).toBeNull();
+		act(() => root.unmount());
+		root = createRoot(page);
+		await show();
+		expect(findOpener()).toBeNull();
+	});
+
+	it("chat visit", async () => {
+		await show();
+		await hideButton();
+		await visit("/assistant");
+		expect(findOpener()).toBeNull();
+		await visit("/events");
+		expect(findOpener()).not.toBeNull();
+		await click(ASSISTANT_TITLE);
+		expect(findDialog()).not.toBeNull();
+	});
+
+	it("chat visit after hiding in another tab", async () => {
+		await show();
+		localStorage.setItem(BUTTON_HIDDEN_KEY, "true");
+		await visit("/assistant");
+		expect(localStorage.getItem(BUTTON_HIDDEN_KEY)).toBe("false");
+	});
+
+	it("reload on chat page", async () => {
+		localStorage.setItem(BUTTON_HIDDEN_KEY, "true");
+		await visit("/assistant");
+		expect(localStorage.getItem(BUTTON_HIDDEN_KEY)).toBe("false");
+		await visit("/events");
+		expect(findOpener()).not.toBeNull();
+	});
+
+	it("invalid storage", async () => {
+		localStorage.setItem(BUTTON_HIDDEN_KEY, "tull");
+		await show();
+		expect(findOpener()).not.toBeNull();
 	});
 });
 

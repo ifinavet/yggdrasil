@@ -1,7 +1,13 @@
 "use client";
 
-import { ASSISTANT_TITLE } from "@workspace/shared/constants";
+import { ASSISTANT_NAME, ASSISTANT_TITLE } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuTrigger,
+} from "@workspace/ui/components/context-menu";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -14,14 +20,16 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { FeatureGate } from "@workspace/ui/components/feature-gate";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@workspace/ui/components/sheet";
+import { useHydrated } from "@workspace/ui/hooks/use-hydrated";
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import { cn } from "@workspace/ui/lib/utils";
-import { BotIcon, Maximize2Icon, MoveIcon, XIcon } from "lucide-react";
+import { BotIcon, EyeOffIcon, Maximize2Icon, MoveIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type CSSProperties, memo, type RefObject, useEffect, useRef } from "react";
+import { type CSSProperties, memo, type RefObject, useEffect, useRef, useState } from "react";
 import { Assistant, ConversationButtons, HeaderButton } from "./assistant";
 import { useAssistant } from "./assistant-provider";
+import { useButtonHidden } from "./button-visibility";
 import { CORNERS, type Corner, useCorner } from "./corner";
 import { ProgressOrb } from "./progress";
 import { buildSizeStyle, DEFAULT_SIZE, measureArea, resizeSize, type Size, useSize } from "./size";
@@ -257,40 +265,59 @@ function OpenButton({
 	button,
 	corner,
 	onMove,
-}: Movable & Readonly<{ button: RefObject<HTMLButtonElement | null> }>) {
+	onHide,
+}: Movable & Readonly<{ button: RefObject<HTMLButtonElement | null>; onHide: () => void }>) {
 	const {
 		conversation: { turns, pending },
 		setOpen,
 		status,
 	} = useAssistant();
 	const { drag, handlers } = useDragToCorner(button, onMove);
+	const [isMenuOpen, setMenuOpen] = useState(false);
 	const pendingId = pending && turns.at(-1)?.questionId;
 
 	return (
 		<>
 			{drag && <DropTarget className={cn(BUTTON_SIZE, BUTTON_PLACE[drag.target])} />}
-			<Button
-				ref={button}
-				data-assistant-button
-				className={cn(
-					BUTTON_SIZE,
-					BUTTON_PLACE[corner],
-					"pointer-events-auto touch-none shadow-lg select-none",
-					drag ? "cursor-grabbing transition-none" : SNAP,
-				)}
-				style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
-				{...handlers}
-				onClick={() => setOpen(true)}
+			<ContextMenu
+				onOpenChange={(isOpening) => {
+					setMenuOpen(isOpening);
+					if (isOpening) handlers.onPointerCancel();
+				}}
 			>
-				{pendingId ? <ProgressOrb questionId={pendingId} /> : <BotIcon className="size-6" />}
-				<span className="sr-only">{ASSISTANT_TITLE}</span>
-				<output className="empty:hidden">{status}</output>
-			</Button>
+				<ContextMenuTrigger asChild>
+					<Button
+						ref={button}
+						data-assistant-button
+						className={cn(
+							BUTTON_SIZE,
+							BUTTON_PLACE[corner],
+							"pointer-events-auto touch-none shadow-lg select-none",
+							drag ? "cursor-grabbing transition-none" : SNAP,
+						)}
+						style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
+						{...handlers}
+						onClick={() => {
+							if (!isMenuOpen) setOpen(true);
+						}}
+					>
+						{pendingId ? <ProgressOrb questionId={pendingId} /> : <BotIcon className="size-6" />}
+						<span className="sr-only">{ASSISTANT_TITLE}</span>
+						<output className="empty:hidden">{status}</output>
+					</Button>
+				</ContextMenuTrigger>
+				<ContextMenuContent>
+					<ContextMenuItem onSelect={onHide}>
+						<EyeOffIcon />
+						Skjul {ASSISTANT_NAME}
+					</ContextMenuItem>
+				</ContextMenuContent>
+			</ContextMenu>
 		</>
 	);
 }
 
-function Launcher() {
+function Launcher({ onHide }: Readonly<{ onHide: () => void }>) {
 	const { open } = useAssistant();
 	const isMobile = useIsMobile();
 	const [corner, moveCorner] = useCorner();
@@ -309,7 +336,7 @@ function Launcher() {
 				{open && !isMobile ? (
 					<FloatingPanel corner={corner} onMove={moveCorner} size={size} onResize={resizePanel} />
 				) : (
-					<OpenButton button={button} corner={corner} onMove={moveCorner} />
+					<OpenButton button={button} corner={corner} onMove={moveCorner} onHide={onHide} />
 				)}
 				{isMobile && <MobilePanel />}
 			</div>
@@ -319,5 +346,17 @@ function Launcher() {
 
 export function AssistantLauncher() {
 	const isOnPage = usePathname() === ASSISTANT_PATH;
-	return <FeatureGate feature="assistant">{!isOnPage && <Launcher />}</FeatureGate>;
+	const isHydrated = useHydrated();
+	const [isButtonHidden, setButtonHidden] = useButtonHidden();
+	const isButtonShown = isHydrated && !isOnPage && !isButtonHidden;
+
+	useEffect(() => {
+		if (isOnPage) setButtonHidden(false);
+	}, [isOnPage, setButtonHidden]);
+
+	return (
+		<FeatureGate feature="assistant">
+			{isButtonShown && <Launcher onHide={() => setButtonHidden(true)} />}
+		</FeatureGate>
+	);
 }
