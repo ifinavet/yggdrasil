@@ -13,8 +13,8 @@ import { parseOrThrow } from "../../lib/validators";
 import { findSemester } from "../../semesterPlanning/semesters/helper";
 import { insertEventWithOrganizers } from "../helper";
 import { archivedAnswers, insertArchivedFeedback } from "./feedback";
+import { splitBatches } from "./helper";
 
-const BATCH_SIZE = 10;
 const UNRECORDED_TEXT = "Ikke registrert";
 const ARCHIVE_TEXT = "Hentet fra Navets arkiv.";
 
@@ -47,12 +47,6 @@ const importOutcome = v.union(
 	v.literal("kept"),
 	v.literal("missing"),
 );
-
-function splitBatches<T>(items: readonly T[]) {
-	return Array.from({ length: Math.ceil(items.length / BATCH_SIZE) }, (_, index) =>
-		items.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
-	);
-}
 
 const getOsloDayRange = (at: number) => ({
 	start: convertOsloDateTime(getOsloDay(at), "00:00"),

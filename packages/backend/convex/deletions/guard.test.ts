@@ -52,6 +52,10 @@ const PURGES: Record<string, string> = {
 		"privacy: former members after two years, and the old row of a member who came back",
 };
 
+const DELETED_ROW_WRITES: Record<string, string> = {
+	"events/archive/organizers.ts": "the imported organizers, which an admin removes as a whole",
+};
+
 const OWN_DELETED_AT = ["admissionPeriods", "deletions"];
 
 const RAW_ACCESS = ["functions.ts", "deletions/database.ts"];
@@ -95,8 +99,8 @@ describe("nobody can delete for good by accident", () => {
 	});
 
 	it("only writes to deleted rows from the deletions module", () => {
-		const outside = findFiles(/\bunfilteredWriter\b/).filter(
-			(path) => !path.startsWith("deletions/"),
+		const outside = findFiles(/\bgetUnfilteredWriter\b/).filter(
+			(path) => !path.startsWith("deletions/") && !DELETED_ROW_WRITES[path],
 		);
 		expect(outside, "Use softDelete(), or a rule in deletions/registry.ts.").toEqual([]);
 	});

@@ -9,6 +9,7 @@ import {
 	createNameRemover,
 } from "../../assistant/anonymity";
 import { withDeleted } from "../../deletions/database";
+import { listImportedEvents } from "../../events/archive/helper";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
 import { formatFullName } from "../../users/names";
 import { findCampaignReport } from "./helpers";
@@ -44,8 +45,11 @@ async function loadFullNames(ctx: QueryCtx, eventId: Id<"events">) {
 						.collect()
 				: [],
 		]);
+	const importedOrganizers = event?.importedOrganizers ?? [];
 	const userIds = new Set(
-		[registrations, registrationLog, organizers, internals].flat().map(({ userId }) => userId),
+		[registrations, registrationLog, organizers, importedOrganizers, internals]
+			.flat()
+			.map(({ userId }) => userId),
 	);
 	const users = await getAll(db, [...userIds]);
 	return [
@@ -93,7 +97,15 @@ async function listUserEvents(ctx: MutationCtx, userId: Id<"users">) {
 			.withIndex("by_userId", (q) => q.eq("userId", userId))
 			.collect(),
 	]);
-	return [...new Set(rows.flat().map(({ eventId }) => eventId))];
+	const importedEvents = (await listImportedEvents(ctx)).filter(({ importedOrganizers }) =>
+		importedOrganizers?.some((organizer) => organizer.userId === userId),
+	);
+	return [
+		...new Set([
+			...rows.flat().map(({ eventId }) => eventId),
+			...importedEvents.map(({ _id }) => _id),
+		]),
+	];
 }
 
 export async function removeNameFromFeedback(ctx: MutationCtx, user: Doc<"users">) {
