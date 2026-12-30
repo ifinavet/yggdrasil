@@ -134,7 +134,7 @@ describe("organizer import", () => {
 		expect(await loadEvent()).toEqual(event);
 	});
 
-	it("keeps the first role of a person listed twice", async () => {
+	it("keeps the leading role of a person listed twice", async () => {
 		const { lead, importOrganizers, loadOrganizers } = await setupOrganizers();
 		await importOrganizers(
 			buildArchive({
@@ -142,8 +142,9 @@ describe("organizer import", () => {
 					{
 						eventKey: EVENT_KEY,
 						organizers: [
-							{ personKey: "p1", role: "hovedansvarlig" },
+							{ personKey: "p1", role: "medhjelper" },
 							{ personKey: "p1", role: "organsvarlig" },
+							{ personKey: "p1", role: "hovedansvarlig" },
 						],
 					},
 				],
@@ -202,6 +203,23 @@ describe("organizer import", () => {
 		await insertUser(t, "olastr@uio.no", { firstName: "Ola", lastName: "Strand" });
 		expect(await importOrganizers()).toMatchObject({ linked: 1, kept: 0 });
 		expect(await loadOrganizers()).toHaveLength(2);
+	});
+
+	it("clears an event when a corrected file links nobody", async () => {
+		const { importOrganizers, loadEvent } = await setupOrganizers();
+		await importOrganizers();
+		const people = [{ ...LEAD, name: "Siv Vik", emails: [] }, HELPER];
+		expect(await importOrganizers(buildArchive({ people }))).toMatchObject({ unlinked: 1 });
+		expect((await loadEvent())?.importedOrganizers).toBeUndefined();
+	});
+
+	it("reads an address with spaces and capitals", async () => {
+		const { importOrganizers } = await setupOrganizers();
+		const people = [{ ...LEAD, emails: [" KariNo@uio.no "] }, HELPER];
+		expect(await importOrganizers(buildArchive({ people }))).toMatchObject({
+			members: 1,
+			nameMatches: [],
+		});
 	});
 
 	it("leaves out events registered in Bifrost and events with organizers", async () => {
@@ -311,6 +329,35 @@ describe("member matching", () => {
 	it("leaves out a namesake with another UiO address", async () => {
 		const { result } = await importPerson((t) => insertNora(t, "noral@uio.no"));
 		expect(result).toMatchObject({ linked: 0, unsureMembers: ["Nora Lie"] });
+	});
+
+	it("leaves out a member with another UiO address", async () => {
+		const { result } = await importPerson(async (t) => {
+			const { _id: userId } = await insertNora(t, "nora@navet.test");
+			await insertAccount(t, {
+				workspaceEmail: "nora@navet.test",
+				uioEmail: "noral@uio.no",
+				userId,
+			});
+		});
+		expect(result).toMatchObject({ linked: 0, unsureMembers: ["Nora Lie"] });
+	});
+
+	it("finds a namesake with the whole name as first name", async () => {
+		const { result } = await importPerson(async (t) => {
+			await insertNora(t, "nora@example.test");
+			await insertNora(t, "other@example.test", "", "Nora Lie");
+		});
+		expect(result).toMatchObject({ linked: 0, unsureMembers: ["Nora Lie"] });
+	});
+
+	it("leaves out a name the file has twice", async () => {
+		const { t, importOrganizers } = await setupOrganizers();
+		await insertNora(t, "nora.lie@example.test");
+		const namesake = { ...person, key: "p4", emails: ["noral@uio.no"] };
+		await insertUser(t, "noral@uio.no", { firstName: "Per", lastName: "Dahl" });
+		const result = await importOrganizers({ people: [person, namesake], events: [] });
+		expect(result).toMatchObject({ members: 0, unsureMembers: ["Nora Lie", "Nora Lie"] });
 	});
 
 	it("never links two people to one user", async () => {

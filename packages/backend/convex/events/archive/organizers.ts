@@ -19,7 +19,7 @@ import {
 	type QueryCtx,
 	query,
 } from "../../functions";
-import { findAccountByEmail, findUsersByEmail } from "../../iam/accounts";
+import { findAccountByEmail, findUserAccount, findUsersByEmail } from "../../iam/accounts";
 import { parseOrThrow } from "../../lib/validators";
 import { formatFullName } from "../../users/names";
 import { importedOrganizer } from "../schema";
@@ -52,17 +52,27 @@ async function matchFullName(ctx: QueryCtx, person: ArchivedPerson): Promise<Mem
 	const names = splitSearchWords(person.name);
 	const lastName = names.at(-1);
 	if (!lastName || names.length < 2) return { kind: "unknown" };
-	const candidates = await ctx.db
-		.query("users")
-		.withSearchIndex("search_lastName", (q) => q.search("lastName", lastName))
-		.take(MAX_NAMESAKES);
+	const searches = await Promise.all([
+		ctx.db
+			.query("users")
+			.withSearchIndex("search_lastName", (q) => q.search("lastName", lastName))
+			.take(MAX_NAMESAKES),
+		ctx.db
+			.query("users")
+			.withSearchIndex("search_firstName", (q) => q.search("firstName", lastName))
+			.take(MAX_NAMESAKES),
+	]);
+	if (searches.some(({ length }) => length === MAX_NAMESAKES)) return { kind: "unsure" };
+	const candidates = new Map(searches.flat().map((user) => [user._id, user]));
 	const nameKey = buildNameKey(person.name);
-	const [namesake, otherNamesake] = candidates.filter(
+	const [namesake, otherNamesake] = [...candidates.values()].filter(
 		(user) => !user.deleted && buildNameKey(formatFullName(user)) === nameKey,
 	);
 	if (!namesake) return { kind: "unknown" };
-	const hasOtherUioEmail = isUioEmail(namesake.email) && person.emails.some(isUioEmail);
-	return otherNamesake || candidates.length === MAX_NAMESAKES || hasOtherUioEmail
+	const account = await findUserAccount(ctx, namesake._id, namesake.email);
+	const hasOtherUioEmail =
+		person.emails.some(isUioEmail) && isUioEmail(account?.uioEmail ?? namesake.email);
+	return otherNamesake || hasOtherUioEmail
 		? { kind: "unsure" }
 		: { kind: "name", userId: namesake._id };
 }
@@ -83,13 +93,21 @@ async function matchMember(ctx: QueryCtx, person: ArchivedPerson): Promise<Membe
 		: { kind: "unsure" };
 }
 
-function excludeSharedUsers(matches: readonly MemberMatch[]): MemberMatch[] {
-	const matchCounts = new Map<Id<"users">, number>();
-	for (const match of matches)
-		if ("userId" in match) matchCounts.set(match.userId, (matchCounts.get(match.userId) ?? 0) + 1);
-	return matches.map((match) =>
-		match.kind === "name" && matchCounts.get(match.userId) !== 1 ? { kind: "unsure" } : match,
-	);
+function excludeNamesakes(
+	people: readonly ArchivedPerson[],
+	matches: readonly MemberMatch[],
+): MemberMatch[] {
+	const nameKeys = people.map(({ name }) => buildNameKey(name));
+	const userIds = matches.map((match) => ("userId" in match ? match.userId : null));
+	return matches.map((match, index) => {
+		if (match.kind !== "name") return match;
+		const isShared = people.some(
+			(_, namesakeIndex) =>
+				namesakeIndex !== index &&
+				(nameKeys[namesakeIndex] === nameKeys[index] || userIds[namesakeIndex] === match.userId),
+		);
+		return isShared ? { kind: "unsure" } : match;
+	});
 }
 
 const buildOrganizerKey = (organizers: readonly (typeof importedOrganizer.type)[] = []) =>
@@ -112,11 +130,12 @@ async function linkEventOrganizers(
 		.withIndex("by_importKey", (q) => q.eq("importKey", eventKey))
 		.first();
 	if (!event || !isArchivedEvent(event)) return "missing";
-	if (organizers.length === 0) return "unlinked";
-	const isUnchanged = buildOrganizerKey(event.importedOrganizers) === buildOrganizerKey(organizers);
-	if (isUnchanged || (await hasRegisteredOrganizers(ctx, event._id))) return "kept";
-	await ctx.db.patch(event._id, { importedOrganizers: organizers });
-	return "linked";
+	if (await hasRegisteredOrganizers(ctx, event._id)) return "kept";
+	const isLinked = organizers.length > 0;
+	if (buildOrganizerKey(event.importedOrganizers) === buildOrganizerKey(organizers))
+		return isLinked ? "kept" : "unlinked";
+	await ctx.db.patch(event._id, { importedOrganizers: isLinked ? organizers : undefined });
+	return isLinked ? "linked" : "unlinked";
 }
 
 export const matchMembers = internalQuery({
@@ -180,13 +199,14 @@ export const importOrganizers = action({
 			memberMatches.push(
 				...(await ctx.runQuery(internal.events.archive.organizers.matchMembers, { people })),
 			);
-		const matches = excludeSharedUsers(memberMatches);
+		const matches = excludeNamesakes(archive.people, memberMatches);
 		const matchByKey = new Map(archive.people.map(({ key }, index) => [key, matches[index]]));
 		const events = archive.events.map(({ eventKey, organizers }) => {
 			const roles = new Map<Id<"users">, OrganizerRole>();
 			for (const { personKey, role } of organizers) {
 				const match = matchByKey.get(personKey);
-				if (match && "userId" in match && !roles.has(match.userId)) roles.set(match.userId, role);
+				if (!match || !("userId" in match)) continue;
+				if (role === "hovedansvarlig" || !roles.has(match.userId)) roles.set(match.userId, role);
 			}
 			return { eventKey, organizers: [...roles].map(([userId, role]) => ({ userId, role })) };
 		});

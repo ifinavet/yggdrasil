@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ORGANIZER_ROLES } from "../constants/organizer-roles";
+import { buildNormalizedEmailSchema } from "../iam";
 import { archiveKey } from "./archive";
 
 const NO_LISTS_MESSAGE = "Filen har ikke lister med personer og arrangementer.";
@@ -7,7 +8,7 @@ const NO_LISTS_MESSAGE = "Filen har ikke lister med personer og arrangementer.";
 const archivedPersonSchema = z.object({
 	key: archiveKey,
 	name: z.string().trim().min(1).max(200),
-	emails: z.array(z.email("En e-postadresse i filen er ugyldig.").trim().toLowerCase()).max(10),
+	emails: z.array(buildNormalizedEmailSchema("En e-postadresse i filen er ugyldig.")).max(10),
 });
 
 const archivedEventOrganizersSchema = z.object({
