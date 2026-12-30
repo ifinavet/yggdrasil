@@ -19,6 +19,7 @@ function createOverviewEvent(overrides: Partial<OverviewEvent> = {}): OverviewEv
 		title: "Workshop med JetBrains",
 		eventStart: FUTURE_TIME,
 		registrationOpens: PAST_TIME,
+		registrationPhase: "open",
 		location: "Escape",
 		participationLimit: 50,
 		externalEvent: false,
@@ -134,18 +135,20 @@ describe("groupByMonth", () => {
 
 describe("registrations", () => {
 	it("describes why an event has no count", () => {
-		expect(describeRegistrations(createOverviewEvent({ published: false }), NOW)).toEqual({
+		expect(describeRegistrations(createOverviewEvent({ published: false }))).toEqual({
 			kind: "note",
 			text: "Upublisert",
 		});
-		expect(describeRegistrations(createOverviewEvent({ externalEvent: true }), NOW)).toEqual({
+		expect(describeRegistrations(createOverviewEvent({ externalEvent: true }))).toEqual({
 			kind: "note",
 			text: "Ekstern påmelding",
 		});
 		expect(
 			describeRegistrations(
-				createOverviewEvent({ registrationOpens: Date.parse("2026-08-27T10:00:00Z") }),
-				NOW,
+				createOverviewEvent({
+					registrationOpens: Date.parse("2026-08-27T10:00:00Z"),
+					registrationPhase: "upcoming",
+				}),
 			),
 		).toEqual({ kind: "note", text: "Åpner 27. aug." });
 	});
@@ -157,7 +160,7 @@ describe("registrations", () => {
 			waitlistCount: 8,
 		});
 
-		expect(describeRegistrations(event, NOW)).toEqual({
+		expect(describeRegistrations(event)).toEqual({
 			kind: "count",
 			registered: 60,
 			limit: 60,

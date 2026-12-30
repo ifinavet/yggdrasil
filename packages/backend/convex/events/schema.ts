@@ -19,6 +19,14 @@ export const attendanceStatusValidator = v.union(
 	v.literal("no_show"),
 );
 
+/**
+ * Where an event's registration stands in time, for every event, published or external or not.
+ * Kept on the event by scheduled jobs. Only events saved before the field existed lack it, and
+ * those have passed, so a missing value means "closed".
+ */
+export const REGISTRATION_PHASES = ["upcoming", "open", "closed"] as const;
+export type RegistrationPhase = (typeof REGISTRATION_PHASES)[number];
+
 export const editableEventFields = {
 	title: v.string(),
 	teaser: v.string(),
@@ -60,6 +68,7 @@ export const eventsSchema = {
 		semesterId: v.id("semesters"),
 		slug: v.optional(v.string()),
 		formId: v.optional(v.string()),
+		registrationPhase: v.optional(buildLiteralUnion(REGISTRATION_PHASES)),
 		...soldProductFields,
 		...softDeleteFields,
 	})

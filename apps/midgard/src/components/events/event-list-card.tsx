@@ -6,53 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { EventWithParticipationCount } from "@/constants/event-types";
 import { buildEventPath } from "@/lib/sitemap";
-
-function getRegistrationStatus(event: EventWithParticipationCount) {
-	const now = new Date();
-
-	const registrationOpensDate = new Date(event.registrationOpens);
-	const eventStartDate = new Date(event.eventStart);
-
-	const participants = event.participationCount;
-	const participantsLimit = event.participationLimit;
-
-	const isRegistrationOpen = registrationOpensDate <= now;
-
-	const followingEventDay = new Date(eventStartDate);
-	followingEventDay.setDate(followingEventDay.getDate() + 1);
-	followingEventDay.setHours(0, 0, 0, 0);
-
-	const isBannerVisible = now < eventStartDate;
-	const isDayAfterEvent = now >= followingEventDay;
-
-	const todayStart = new Date(now);
-	todayStart.setHours(0, 0, 0, 0);
-	const tomorrowStart = new Date(todayStart);
-	tomorrowStart.setDate(tomorrowStart.getDate() + 1);
-
-	const isOpeningToday =
-		isRegistrationOpen &&
-		registrationOpensDate >= todayStart &&
-		registrationOpensDate < tomorrowStart;
-
-	let statusMessage = "Det er fortsatt ledige plasser";
-	if (!isRegistrationOpen) {
-		statusMessage = `Påmeldingen åpner ${formatOsloDate(registrationOpensDate.getTime(), DATE_PATTERNS.weekdayDateTime)}`;
-	} else if (participants >= participantsLimit) {
-		statusMessage = "Påmeldingen er full, sett deg på venteliste!";
-	} else if (isOpeningToday) {
-		statusMessage = "Påmeldingen er åpen";
-	}
-
-	return {
-		showBanner: isBannerVisible,
-		statusMessage,
-		cardColor:
-			isRegistrationOpen && !isDayAfterEvent
-				? "border-go-strong bg-go-strong"
-				: "border-idle-surface bg-idle-surface",
-	};
-}
+import { registrationStatus } from "@/utils/event-availability";
 
 function RegistrationStatusBanner({
 	show,
@@ -154,7 +108,11 @@ export default function EventCard({
 }: Readonly<{
 	event: EventWithParticipationCount;
 }>) {
-	const { showBanner: isBannerVisible, statusMessage, cardColor } = getRegistrationStatus(event);
+	const {
+		showBanner: isBannerVisible,
+		statusMessage,
+		cardColor,
+	} = registrationStatus(event, new Date());
 
 	return (
 		<Link href={buildEventPath(event)}>

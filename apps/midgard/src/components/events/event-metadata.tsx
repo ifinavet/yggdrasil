@@ -94,7 +94,6 @@ export function EventActionButton({
 	event: PublishedEvent;
 	registrationSummary: EventRegistrationSummary;
 }>) {
-	const hasMounted = useHasMounted();
 	const hasStarted = useHasPassed(event.eventStart);
 	const isEditingClosed = useHasPassed(event.eventStart + 30 * MINUTE_MS);
 	const availableSpots = Math.max(
@@ -125,7 +124,7 @@ export function EventActionButton({
 		);
 	}
 
-	if (hasMounted && event.registrationOpens > Date.now()) {
+	if (event.registrationPhase === "upcoming") {
 		return (
 			<Button type="button" className={actionClass.idle}>
 				Påmelding åpner {formatOsloDate(event.registrationOpens, DATE_PATTERNS.weekdayDateTime)}

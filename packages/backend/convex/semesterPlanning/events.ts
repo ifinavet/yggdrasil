@@ -18,7 +18,11 @@ import { getSponsorStatus } from "../companies/sponsorship";
 import { type Deletion, requireDeletedRow } from "../deletions/rules";
 import { type DeletionReceipt, softDelete } from "../deletions/softDelete";
 import { requireFoodItem } from "../events/food";
-import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
+import {
+	insertEventWithOrganizers,
+	scheduleRegistrationPhase,
+	setEventOrganizers,
+} from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
 import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import type { MutationCtx } from "../functions";
@@ -318,6 +322,7 @@ export async function moveApplicationWithEvent(
 		},
 		actor.type === "internal" ? actor.userId : undefined,
 	);
+	await scheduleRegistrationPhase(ctx, event._id);
 	await syncFeedbackCampaign(ctx, event._id);
 	await recordNewEventDate(ctx, application, event, eventStart, actor);
 }
