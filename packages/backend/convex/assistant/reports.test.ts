@@ -289,7 +289,7 @@ describe("answers with content for the board", () => {
 		for (const refusedTurnId of [boardTurnId, laterTurnId])
 			expect(
 				await getRefusalMessage(reporter.mutation(submit, { turnId: refusedTurnId })),
-			).toContain("styret");
+			).toContain("samtalen har brukt styremøtene eller laget et forslag til endring");
 		await reporter.mutation(submit, { turnId });
 		expect((await listOpen(admin)).reports).toHaveLength(1);
 		const states = await reporter.query(listByConversation, { conversationId });

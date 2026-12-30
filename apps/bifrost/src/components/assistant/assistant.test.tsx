@@ -653,7 +653,9 @@ describe("reporting an answer", () => {
 		const text = findReportDialog()?.textContent;
 		expect(text).toContain("får se spørsmålet ditt og dette svaret med kilder");
 		expect(text).toContain("også navn som står i teksten");
-		expect(text).toContain("De får ikke se hvem som meldte fra");
+		expect(text).toContain(
+			"Listen viser ikke hvem som meldte fra, men de kan skjønne det av teksten",
+		);
 		expect(mutate).not.toHaveBeenCalled();
 		await click("Avbryt");
 		expect(findReportDialog()).toBeNull();
@@ -681,6 +683,7 @@ describe("reporting an answer", () => {
 		await click("Avbryt");
 		await click("Meld feil");
 		expect(findComment().value).toBe("Prisen er gammel.");
+		expect(findReportDialog()?.querySelector("[role=alert]")).toBeNull();
 	});
 
 	it("refuses a comment that is too long", async () => {

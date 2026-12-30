@@ -33,7 +33,7 @@ type TurnProps = Readonly<{ turnId: Id<"assistantTurns"> }>;
 export function ReportDialog({ turnId }: TurnProps) {
 	const submit = useMutation(api.assistant.reports.submit);
 	const [isOpen, setIsOpen] = useState(false);
-	const { error, run } = useAsyncAction();
+	const { error, run, clearError } = useAsyncAction();
 	const form = useForm({
 		defaultValues,
 		validators: { onSubmit: assistantReportSchema },
@@ -47,7 +47,13 @@ export function ReportDialog({ turnId }: TurnProps) {
 	});
 
 	return (
-		<Dialog open={isOpen} onOpenChange={setIsOpen}>
+		<Dialog
+			open={isOpen}
+			onOpenChange={(isOpening) => {
+				clearError();
+				setIsOpen(isOpening);
+			}}
+		>
 			<DialogTrigger asChild>
 				<Button variant="ghost" size="sm" className="text-muted-foreground">
 					<FlagIcon />
@@ -68,8 +74,9 @@ export function ReportDialog({ turnId }: TurnProps) {
 						<DialogTitle>Meld feil i svaret</DialogTitle>
 						<DialogDescription>
 							Administratorene i Bifrost får se spørsmålet ditt og dette svaret med kilder, også
-							navn som står i teksten. De får ikke se hvem som meldte fra, og ikke resten av
-							samtalen.
+							navn som står i teksten. Listen viser ikke hvem som meldte fra, men de kan skjønne det
+							av teksten, for eksempel når du har spurt om dine egne oppgaver. Resten av samtalen
+							får de ikke se.
 						</DialogDescription>
 					</DialogHeader>
 					<form.Field name="comment">

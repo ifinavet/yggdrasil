@@ -79,8 +79,8 @@ export function ConversationView() {
 									{report?.isReported && <ReportReceipt turnId={report.turnId} />}
 									{turnId && turnId === blockedTurnId && (
 										<p className="text-caption text-muted-foreground">
-											Du kan ikke melde feil i dette svaret eller de neste i samtalen, for de kan
-											inneholde noe bare styret har tilgang til.
+											Du kan ikke melde feil i dette svaret eller de neste i samtalen, fordi den har
+											brukt styremøtene eller laget et forslag til endring.
 										</p>
 									)}
 									{!answer && !error && !stopped && <AnswerProgress questionId={questionId} />}
