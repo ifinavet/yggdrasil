@@ -113,10 +113,7 @@ export function InvoiceRows({
 										>
 											{invoice.companyName || "Ukjent bedrift"}
 										</InvoiceLink>
-										<span
-											aria-hidden
-											className="block text-xs text-muted-foreground sm:hidden"
-										>
+										<span aria-hidden className="block text-xs text-muted-foreground sm:hidden">
 											{formatOsloDate(invoice.serviceAt, DATE_PATTERNS.shortDate)}
 										</span>
 									</div>
