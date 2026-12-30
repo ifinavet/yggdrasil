@@ -23,6 +23,7 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 		path: "/events",
 		reads: 0,
 		isAdmin: false,
+		suggestions: { status: "pending" } as object,
 	},
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
@@ -31,6 +32,7 @@ vi.mock("convex/react", () => ({
 	useConvex: () => ({ query: open }),
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
+	useQuery_experimental: () => data.suggestions,
 	useQuery: (reference: never) => {
 		const [module, name] = getFunctionName(reference).split(":");
 		if (name === "listByConversation") {
@@ -50,6 +52,7 @@ const answer = {
 	],
 };
 
+const question = "Hvordan holder jeg en bedpres?";
 const released = featureFlags.assistant.uiEnabled;
 const conversationId = "c1";
 const reply = (given: object = answer) => ({ conversationId, turnId: "t1", answer: given });
@@ -121,6 +124,7 @@ beforeEach(() => {
 	data.saved = [];
 	data.reports = [];
 	data.isAdmin = false;
+	data.suggestions = { status: "success", data: [question, "Hva gjenstår før «Bedpres»?"] };
 	data.path = "/events";
 	localStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
@@ -139,12 +143,32 @@ afterEach(() => {
 });
 
 describe("assistant", () => {
-	it("asks an example and shows the answer with its source", async () => {
+	it.each([
+		["pending", { status: "pending" }, 3, 0],
+		["success", { status: "success", data: [question] }, 0, 1],
+		["empty", { status: "success", data: [] }, 0, 0],
+		["error", { status: "error", error: new Error("Unauthorized") }, 0, 0],
+	])("suggestions: %s", async (_name, suggestions, placeholders, buttons) => {
+		data.suggestions = suggestions;
 		await render();
-		await click("Hvordan holder jeg en bedpres?");
+		expect(container.textContent).toContain("Hva lurer du på?");
+		expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(placeholders);
+		expect(
+			[...document.querySelectorAll("button")].filter(
+				({ textContent }) => textContent === question,
+			),
+		).toHaveLength(buttons);
+		await write("Hva er FIF?");
+		await press({});
+		expect(ask).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks a suggestion and shows the answer with its source", async () => {
+		await render();
+		await click(question);
 		expect(ask).toHaveBeenCalledWith({
 			conversationId: undefined,
-			question: "Hvordan holder jeg en bedpres?",
+			question,
 			questionId: expect.any(String),
 		});
 		expect(container.querySelector("strong")?.textContent).toBe("vedtatt");

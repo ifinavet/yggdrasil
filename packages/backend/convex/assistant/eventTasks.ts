@@ -54,11 +54,28 @@ function getTasks(event: Doc<"events">, now: number) {
 		eventStart: event.eventStart,
 		isPublished: event.published,
 		isRegistrationOpen,
+		isExternal: event.externalEvent,
 		hasFeedbackForm: event.externalEvent ? undefined : event.feedbackEnabled === true,
 		doneSteps: steps.filter(({ isDone }) => isDone).map(({ label }) => label),
 		remainingSteps: steps
 			.filter(({ isDone }) => !isDone)
 			.map(({ step, label, dueDate }) => ({ step, label, dueDate })),
+	};
+}
+
+export async function loadEventTasks(
+	ctx: QueryCtx,
+	{ userId, now, event }: Readonly<{ userId: Id<"users">; now: number; event?: string }>,
+) {
+	const earliestStart = now - RECENT_DAYS * DAY_MS;
+	const events = event
+		? await searchEvents(ctx, { event }, earliestStart)
+		: await listOrganizedEvents(ctx, userId, earliestStart);
+	return {
+		total: events.length,
+		events: sortEvents(events, now)
+			.slice(0, MAX_EVENTS)
+			.map((match) => getTasks(match, now)),
 	};
 }
 
@@ -73,6 +90,7 @@ export const list = internalQuery({
 				eventStart: v.number(),
 				isPublished: v.boolean(),
 				isRegistrationOpen: v.boolean(),
+				isExternal: v.boolean(),
 				hasFeedbackForm: v.optional(v.boolean()),
 				doneSteps: v.array(v.string()),
 				remainingSteps: v.array(
@@ -83,16 +101,6 @@ export const list = internalQuery({
 	}),
 	handler: async (ctx, { event }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
-		const now = Date.now();
-		const earliestStart = now - RECENT_DAYS * DAY_MS;
-		const events = event
-			? await searchEvents(ctx, { event }, earliestStart)
-			: await listOrganizedEvents(ctx, userId, earliestStart);
-		return {
-			total: events.length,
-			events: sortEvents(events, now)
-				.slice(0, MAX_EVENTS)
-				.map((match) => getTasks(match, now)),
-		};
+		return await loadEventTasks(ctx, { userId, now: Date.now(), event });
 	},
 });

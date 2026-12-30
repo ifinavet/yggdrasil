@@ -571,6 +571,7 @@ describe("events", () => {
 		} = await intern.caller.query(list, {});
 		expect(organizedEvent).toMatchObject({
 			title: "Kveld med Testbedrift",
+			isExternal: false,
 			hasFeedbackForm: false,
 		});
 		expect(organizedEvent?.doneSteps).toContain("Bekreft matbestilling");
