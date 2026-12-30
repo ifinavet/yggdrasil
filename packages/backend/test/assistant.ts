@@ -1,3 +1,4 @@
+import { strToU8, zipSync } from "fflate";
 import type { Doc } from "../convex/_generated/dataModel";
 import { asUser, grantRole, insertUser, setup, type TestBackend } from "./fixtures";
 
@@ -23,6 +24,13 @@ export async function insertDocument(
 		await ctx.db.insert("assistantTexts", { documentId, area: fields.area, content: text });
 	});
 }
+
+export const buildCodeArchive = (files: Readonly<Record<string, string>>) =>
+	zipSync(
+		Object.fromEntries(
+			Object.entries(files).map(([path, text]) => [`yggdrasil-main/${path}`, strToU8(text)]),
+		),
+	);
 
 export async function setupIntern() {
 	const { t, companyId } = await setup();

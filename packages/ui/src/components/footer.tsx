@@ -1,4 +1,5 @@
 import { SiGithub } from "@icons-pack/react-simple-icons";
+import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { Button } from "@workspace/ui/components/button";
 import ThemeSwitcher from "@workspace/ui/components/theme-switcher";
 import Link from "next/link";
@@ -13,7 +14,7 @@ export default function Footer() {
 					<p className="leading-none">Institutt for informatikk</p>
 					<p className="leading-none">0316 Oslo, Norway</p>
 					<a
-						href="https://github.com/ifinavet/yggdrasil"
+						href={REPOSITORY_URL}
 						target="_blank"
 						rel="noopener noreferrer"
 						aria-label="Kildekoden på GitHub"

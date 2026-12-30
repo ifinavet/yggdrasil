@@ -1,6 +1,7 @@
 export const MIDGARD_URL = "https://ifinavet.no";
 export const BIFROST_URL = "https://bifrost.ifinavet.no";
 export const HUGIN_URL = "https://hugin.ifinavet.no";
+export const REPOSITORY_URL = "https://github.com/ifinavet/yggdrasil";
 
 export const MIDGARD_LOCAL_URL = "http://localhost:3000";
 export const BIFROST_LOCAL_URL = "http://localhost:3001";

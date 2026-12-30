@@ -9,7 +9,7 @@ export { buildNameKey } from "./name-key";
 export { buildPlaceholderKeys } from "./placeholder-keys";
 export { pluralize } from "./pluralize";
 export { pickRandomIndex } from "./random";
-export { hasSearchWords, matchesSearch } from "./search";
+export { hasSearchWords, matchesSearch, splitSearchWords } from "./search";
 export { buildAsciiSlug } from "./slug";
 export { isHttpUrl } from "./urls";
 export { toVariableName } from "./variable-names";

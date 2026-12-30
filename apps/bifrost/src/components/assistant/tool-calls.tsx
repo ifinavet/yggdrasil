@@ -4,6 +4,7 @@ import { Fold } from "@workspace/ui/components/fold";
 import { Step, StepList } from "@workspace/ui/components/step-list";
 import {
 	ChartNoAxesColumn,
+	Code,
 	Database,
 	FileText,
 	Globe,
@@ -41,7 +42,9 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_web_traffic: { icon: ChartNoAxesColumn, verb: FETCH, object: "besøkstall" },
 	list_documents: { icon: FileText, verb: READ, object: "dokumentlisten" },
 	propose_action: { icon: Pencil, verb: SUGGEST, object: "et forslag" },
+	read_code: { icon: Code, verb: READ, object: "koden" },
 	read_document: { icon: FileText, verb: READ },
+	search_code: { icon: Code, verb: SEARCH, object: "i koden" },
 	search_documents: { icon: Search, verb: SEARCH, object: "i dokumentene" },
 	search_web: { icon: Globe, verb: SEARCH, object: "på nettet" },
 };

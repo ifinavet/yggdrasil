@@ -6,6 +6,7 @@ describe("getToolActivity", () => {
 		[undefined, "listening"],
 		["read_document", "searching"],
 		["search_web", "searching"],
+		["read_code", "searching"],
 		["propose_action", "solving"],
 		["new_tool", "solving"],
 	])("%s", (name, activity) => {
@@ -18,6 +19,8 @@ describe("formatToolCall", () => {
 		["search_web", "Bekk", "active", "Søker på nettet: Bekk"],
 		["read_document", "Bedpresguide", "finished", "Leste Bedpresguide"],
 		["read_document", undefined, "failed", "Klarte ikke å lese et dokument"],
+		["search_code", "waitlist", "finished", "Søkte i koden: waitlist"],
+		["read_code", "apps/hugin/page.tsx", "finished", "Leste apps/hugin/page.tsx"],
 		["propose_action", "Fjelltopp", "failed", "Klarte ikke å lage et forslag: Fjelltopp"],
 		["new_tool", undefined, "finished", "Hentet informasjon"],
 	] as const)("%s %s %s", (name, detail, state, text) => {
