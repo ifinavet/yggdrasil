@@ -27,7 +27,7 @@ it("only alerts once at the current application deadline, never after closing", 
 	await notify();
 	expect(await listAlertTexts(t)).toHaveLength(1);
 	expect((await listAlertTexts(t))[0]).toContain("Søknadsfristen er ute");
-	expect((await listAlertTexts(t))[0]).toContain("/admissions");
+	expect((await listAlertTexts(t))[0]).toContain("/organization?tab=admissions");
 	const closingFixture = await createPeriodFixture({
 		status: "closing",
 		applicationEndAt: Date.now() - 1,

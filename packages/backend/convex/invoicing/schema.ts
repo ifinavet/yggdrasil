@@ -50,6 +50,5 @@ export const invoicingSchema = {
 		...softDeleteFields,
 	})
 		.index("by_sourceKey", ["sourceKey"])
-		.index("by_status_and_serviceAt", ["status", "serviceAt"])
-		.index("by_status_and_sentAt", ["status", "sentAt"]),
+		.index("by_status_and_serviceAt", ["status", "serviceAt"]),
 };

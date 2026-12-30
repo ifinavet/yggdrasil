@@ -8,7 +8,7 @@ export default function MeetingSettingsPage() {
 		<>
 			<PageBreadcrumb
 				className="mb-4"
-				trail={[{ label: "Møter", href: "/meetings" }, { label: "Innstillinger" }]}
+				trail={[{ label: "Styremøter", href: "/meetings" }, { label: "Innstillinger" }]}
 			/>
 			<MeetingSettings />
 		</>

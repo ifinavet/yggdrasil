@@ -3,6 +3,9 @@ export const BIFROST_URL = "https://bifrost.ifinavet.no";
 export const HUGIN_URL = "https://hugin.ifinavet.no";
 export const REPOSITORY_URL = "https://github.com/ifinavet/yggdrasil";
 
+export const ADMISSIONS_PATH = "/organization?tab=admissions";
+export const FINANCE_PATH = "/finance";
+
 export const MIDGARD_LOCAL_URL = "http://localhost:3000";
 export const BIFROST_LOCAL_URL = "http://localhost:3001";
 export const HUGIN_LOCAL_URL = "http://localhost:3003";
@@ -27,6 +30,10 @@ export const COMPANY_FIRST_CONTACT_TEMPLATE_URL =
 	"https://docs.google.com/document/d/1_uVBRa9qv0UJrnRwHTA689D_ZqOJqKeVFmvnki-pCIY/edit#heading=h.4irkmok4gxqa";
 
 export const EVENT_EXPENSE_GUIDE_URL = `${BIFROST_URL}/resources/kn7b9jtmm9r9y1zh6dzy2cyx8x8h3ctn`;
+
+export function buildInvoicePath(invoiceId: string) {
+	return `${FINANCE_PATH}?invoice=${invoiceId}`;
+}
 
 export function buildDocUrl(docId: string) {
 	return `https://docs.google.com/document/d/${docId}/edit`;

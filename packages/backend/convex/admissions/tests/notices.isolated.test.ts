@@ -22,8 +22,8 @@ describe.each([
 	{ where: "hosted", origin: BIFROST_URL, other: BIFROST_LOCAL_URL },
 ])("admission notices on a $where backend", ({ where, appEnv, origin, other }) => {
 	it.each([
-		{ notice: "deadline", reminder: "deadline" as const, path: "/admissions" },
-		{ notice: "retention", reminder: "retention" as const, path: "/admissions" },
+		{ notice: "deadline", reminder: "deadline" as const, path: "/organization?tab=admissions" },
+		{ notice: "retention", reminder: "retention" as const, path: "/organization?tab=admissions" },
 		{ notice: "incomplete accounts", closeSummary: summary, path: "/organization#interne" },
 		{
 			notice: "ready accounts",

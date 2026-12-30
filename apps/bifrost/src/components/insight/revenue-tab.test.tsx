@@ -3,7 +3,7 @@ import { getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { INSIGHT_NEUTRAL_COLOR } from "@/components/common/chart-colors";
+import { INSIGHT_NEUTRAL_COLOR, PRODUCT_COLORS } from "@/components/common/chart-colors";
 import { InsightContext, type InsightContextValue } from "./insight-context";
 import { RevenueTab } from "./revenue-tab";
 
@@ -62,6 +62,7 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 		openBudget: createBudget({ target: { semester: "høst", year: 2026 } }),
 		declines: { semesters: [], complete: true },
 		invoiced: { code: "H26", sentOre: 0, sent: 0, pendingOre: 0, pending: 0 },
+		productNames: ["Annonsepakke", "Bedriftspresentasjon", "Stillingsannonse"],
 	};
 	return renderToStaticMarkup(
 		<InsightContext.Provider value={context}>
@@ -89,6 +90,14 @@ describe("RevenueTab", () => {
 		expect(html).toMatch(/Sommerjobb<\/div>.*?>1<\/div>/);
 		expect(html).toMatch(/Bedriftspresentasjon<\/div>.*?>30\s000\skr<\/div>/);
 		expect(html).toMatch(/Stillingsannonse<\/div>.*?>6\s000\skr<\/div>/);
+	});
+
+	it("keeps a product's color when another product is unsold", () => {
+		const html = render(AFTER_AUTUMN, {});
+		const chart = html.slice(0, html.indexOf("Inntekt per produkt"));
+		expect(chart).not.toContain("Annonsepakke");
+		expect(chart).toContain(`fill="${PRODUCT_COLORS[1]}"`);
+		expect(chart).toContain(`fill="${PRODUCT_COLORS[2]}"`);
 	});
 
 	it("shows kroner on every chart amount", () => {

@@ -1,4 +1,5 @@
 import { calculateOfferDeadline, isAwaitingInterview } from "@workspace/shared/admissions";
+import { ADMISSIONS_PATH } from "@workspace/shared/constants/urls";
 import {
 	listAdmissionsChannelAliases,
 	SYSTEM_ALERTS_CHANNEL,
@@ -176,7 +177,7 @@ export const holdChangedRecipient = internalMutation({
 			: "Kontroller mottakeren og gi søkeren beskjed";
 		await enqueueSystemMessage(ctx, {
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret eller ikke bekreftet. <${getBifrostOrigin()}/admissions|${followUp}>.`,
+			text: `${message} i ${period.title} er ikke sendt på e-post fordi søkerens e-postadresse er endret eller ikke bekreftet. <${getBifrostOrigin()}${ADMISSIONS_PATH}|${followUp}>.`,
 			clientMsgId: `admissions-recipient-changed:${operation.idempotencyKey}`,
 		});
 		return true;

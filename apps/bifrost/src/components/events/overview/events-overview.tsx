@@ -2,13 +2,14 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import type { EventsListGuideStep } from "@workspace/shared/events/guide";
+import { ActionButton } from "@workspace/ui/components/action-button";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Fold } from "@workspace/ui/components/fold";
 import { SearchField } from "@workspace/ui/components/search-field";
 import { Heading } from "@workspace/ui/components/title";
 import type { Preloaded } from "convex/react";
-import { Plus } from "lucide-react";
+import { ClipboardList, Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useMemo, useState } from "react";
 import { buildSearchFolds } from "@/lib/search";
@@ -26,10 +27,12 @@ function SectionTitle({ children }: Readonly<{ children: ReactNode }>) {
 export function EventsOverview({
 	events,
 	now,
+	isAdmin,
 	preloadedPossibleSemesters,
 }: Readonly<{
 	events: OverviewEvent[];
 	now: number;
+	isAdmin: boolean;
 	preloadedPossibleSemesters: Preloaded<typeof api.events.queries.getPossibleSemesters>;
 }>) {
 	const [search, setSearch] = useState("");
@@ -53,7 +56,7 @@ export function EventsOverview({
 				<EventsListGuideReplay />
 				<span className="flex-1" />
 				<EventsListGuideHint step="search">
-					<div className="w-full sm:w-96">
+					<div className="w-full sm:w-80">
 						<SearchField
 							value={search}
 							onChange={setSearch}
@@ -67,6 +70,18 @@ export function EventsOverview({
 					</div>
 				</EventsListGuideHint>
 				<SelectedEvents />
+				{isAdmin && (
+					<ActionButton
+						asChild
+						hint="Tilbakemeldingsskjemaer og trekning"
+						variant="outline"
+						size="icon"
+					>
+						<Link href="/events/feedback-forms" aria-label="Tilbakemeldingsskjemaer og trekning">
+							<ClipboardList aria-hidden />
+						</Link>
+					</ActionButton>
+				)}
 				<EventsListGuideHint step="create">
 					<Button asChild>
 						<Link href="/events/new-event">

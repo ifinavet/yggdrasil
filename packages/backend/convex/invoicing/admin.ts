@@ -1,16 +1,27 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
+import { resolveLogoUrl } from "../companies/helper";
 import { mutation, type QueryCtx, query } from "../functions";
-import { findOrderCompanyName } from "../jobListingOrders/orders";
-import { type InvoiceResolution, resolveInvoice } from "./details";
+import { productCategory } from "../products/schema";
+import {
+	type InvoiceOrder,
+	type InvoiceResolution,
+	loadInvoiceOrder,
+	resolveInvoice,
+} from "./details";
 import { invoiceDetails, invoiceStatus } from "./schema";
 
 const invoiceSummary = v.object({
 	_id: v.id("invoices"),
 	kind: v.union(v.literal("jobListingOrder"), v.literal("companyApplication")),
 	companyName: v.string(),
+	logoUrl: v.union(v.string(), v.null()),
+	product: v.union(
+		v.object({ _id: v.id("products"), name: v.string(), category: productCategory }),
+		v.null(),
+	),
 	invoiceText: v.optional(v.string()),
 	serviceAt: v.number(),
 	status: invoiceStatus,
@@ -23,7 +34,16 @@ const invoiceSummary = v.object({
 const invoicePreview = v.union(
 	v.object({ kind: v.literal("ready"), details: invoiceDetails, serviceAt: v.number() }),
 	v.object({ kind: v.literal("cancel") }),
-	v.object({ kind: v.literal("fail"), error: v.string() }),
+	v.object({
+		kind: v.literal("fail"),
+		error: v.string(),
+		missing: v.optional(
+			v.union(
+				v.object({ kind: v.literal("product"), eventId: v.id("events") }),
+				v.object({ kind: v.literal("price"), productId: v.id("products") }),
+			),
+		),
+	}),
 	v.object({
 		kind: v.literal("reconcile"),
 		error: v.string(),
@@ -31,28 +51,12 @@ const invoicePreview = v.union(
 	}),
 );
 
-async function getCompanyName(ctx: QueryCtx, invoice: Doc<"invoices">): Promise<string> {
-	if (invoice.source.kind === "jobListingOrder") {
-		const order = await ctx.db.get(invoice.source.orderId);
-		return order ? await findOrderCompanyName(ctx, order) : "";
-	}
-	const application = await ctx.db.get(invoice.source.applicationId);
-	return application?.registry.name ?? "";
-}
-
-async function getCompanyId(
+async function summarize(
 	ctx: QueryCtx,
 	invoice: Doc<"invoices">,
-): Promise<Id<"companies"> | undefined> {
-	if (invoice.source.kind === "jobListingOrder") {
-		return (await ctx.db.get(invoice.source.orderId))?.companyId;
-	}
-	const application = await ctx.db.get(invoice.source.applicationId);
-	const event = application?.eventId ? await ctx.db.get(application.eventId) : null;
-	return event?.hostingCompany;
-}
-
-async function summarize(ctx: QueryCtx, invoice: Doc<"invoices">, preview: InvoiceResolution) {
+	preview: InvoiceResolution,
+	{ company, orderedName, product }: InvoiceOrder,
+) {
 	let issue: string | undefined;
 	if (preview.kind === "fail" || preview.kind === "reconcile") issue = preview.error;
 	else if (preview.kind === "cancel" && invoice.status === "pending") {
@@ -62,9 +66,12 @@ async function summarize(ctx: QueryCtx, invoice: Doc<"invoices">, preview: Invoi
 		_id: invoice._id,
 		kind: invoice.source.kind,
 		companyName:
-			invoice.status === "sent" && preview.kind === "ready"
+			company?.name ??
+			(invoice.status === "sent" && preview.kind === "ready"
 				? preview.details.customer.name
-				: await getCompanyName(ctx, invoice),
+				: orderedName),
+		logoUrl: company && (await resolveLogoUrl(ctx, company)),
+		product: product && { _id: product._id, name: product.name, category: product.category },
 		invoiceText: preview.kind === "ready" ? preview.details.invoiceText : undefined,
 		serviceAt: preview.kind === "ready" ? preview.serviceAt : invoice.serviceAt,
 		status: invoice.status,
@@ -76,28 +83,34 @@ async function summarize(ctx: QueryCtx, invoice: Doc<"invoices">, preview: Invoi
 }
 
 export const list = query({
-	args: { status: invoiceStatus, paginationOpts: paginationOptsValidator },
+	args: {
+		status: invoiceStatus,
+		service: v.optional(v.object({ start: v.number(), end: v.number() })),
+		paginationOpts: paginationOptsValidator,
+	},
 	returns: paginationResultValidator(invoiceSummary),
-	handler: async (ctx, { status, paginationOpts }) => {
+	handler: async (ctx, { status, service, paginationOpts }) => {
 		await requireRole(ctx, adminRoles);
-		const sortDirection = status === "pending" ? "asc" : "desc";
-		const invoices =
-			status === "sent"
-				? ctx.db
-						.query("invoices")
-						.withIndex("by_status_and_sentAt", (q) => q.eq("status", status))
-						.order("desc")
-				: ctx.db
-						.query("invoices")
-						.withIndex("by_status_and_serviceAt", (q) => q.eq("status", status))
-						.order(sortDirection);
-		const page = await invoices.paginate(paginationOpts);
+		const page = await ctx.db
+			.query("invoices")
+			.withIndex("by_status_and_serviceAt", (q) => {
+				const matching = q.eq("status", status);
+				return service
+					? matching.gte("serviceAt", service.start).lt("serviceAt", service.end)
+					: matching;
+			})
+			.order(status === "pending" ? "asc" : "desc")
+			.paginate(paginationOpts);
 		return {
 			...page,
 			page: await Promise.all(
-				page.page.map(async (invoice) =>
-					summarize(ctx, invoice, await resolveInvoice(ctx, invoice)),
-				),
+				page.page.map(async (invoice) => {
+					const [preview, order] = await Promise.all([
+						resolveInvoice(ctx, invoice),
+						loadInvoiceOrder(ctx, invoice.source),
+					]);
+					return await summarize(ctx, invoice, preview, order);
+				}),
 			),
 		};
 	},
@@ -118,12 +131,11 @@ export const get = query({
 		const invoice = await ctx.db.get(invoiceId);
 		if (!invoice) return null;
 		const preview = await resolveInvoice(ctx, invoice);
-		const companyId = await getCompanyId(ctx, invoice);
-		const company = companyId && (await ctx.db.get(companyId));
+		const order = await loadInvoiceOrder(ctx, invoice.source);
 		return {
-			invoice: await summarize(ctx, invoice, preview),
+			invoice: await summarize(ctx, invoice, preview, order),
 			preview,
-			companyId: company?._id,
+			companyId: order.company?._id,
 		};
 	},
 });

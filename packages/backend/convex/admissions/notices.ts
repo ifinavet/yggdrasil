@@ -1,4 +1,5 @@
 import { isOfferUnanswered } from "@workspace/shared/admissions";
+import { ADMISSIONS_PATH } from "@workspace/shared/constants/urls";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
@@ -28,7 +29,7 @@ export async function notifyApplicationDeadline(ctx: MutationCtx, period: Period
 			ctx,
 			period._id,
 			"retention",
-			`Søknader og notater slettes automatisk innen ett døgn. <${getBifrostOrigin()}/admissions|Sjekk ubesvarte tilbud i Bifrost> før navnene forsvinner.`,
+			`Søknader og notater slettes automatisk innen ett døgn. <${getBifrostOrigin()}${ADMISSIONS_PATH}|Sjekk ubesvarte tilbud i Bifrost> før navnene forsvinner.`,
 		);
 		return;
 	}
@@ -37,7 +38,7 @@ export async function notifyApplicationDeadline(ctx: MutationCtx, period: Period
 		ctx,
 		period._id,
 		"deadline",
-		`Søknadsfristen er ute for ${period.title}. <${getBifrostOrigin()}/admissions|Planlegg intervjuer i Bifrost>.`,
+		`Søknadsfristen er ute for ${period.title}. <${getBifrostOrigin()}${ADMISSIONS_PATH}|Planlegg intervjuer i Bifrost>.`,
 	);
 }
 

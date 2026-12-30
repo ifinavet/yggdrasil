@@ -24,7 +24,7 @@ export function CancelInvoiceButton({ invoiceId }: Readonly<{ invoiceId: Id<"inv
 		<ConfirmButton
 			align="start"
 			trigger={
-				<Button size="sm" variant="outline">
+				<Button variant="ghost" className="text-destructive">
 					Avbryt faktura
 				</Button>
 			}

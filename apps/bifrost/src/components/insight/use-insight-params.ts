@@ -1,7 +1,8 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { type SearchChanges, useSearchState } from "@/hooks/use-search-state";
 
 export const INSIGHT_TABS = [
 	{ key: "oppmote", label: "Oppmøte" },
@@ -18,27 +19,13 @@ export function parseTab(value: string | null): InsightTab {
 }
 
 export function useInsightParams() {
-	const search = useSearchParams();
 	const router = useRouter();
-	const pathname = usePathname();
-	const buildHref = useCallback(
-		(changes: Record<string, string | null>) => {
-			const next = new URLSearchParams(search.toString());
-			for (const [key, value] of Object.entries(changes)) {
-				if (value === null || value === "") next.delete(key);
-				else next.set(key, value);
-			}
-			const query = next.toString();
-			return query ? `${pathname}?${query}` : pathname;
-		},
-		[search, pathname],
-	);
+	const { get, buildHref } = useSearchState();
 	const update = useCallback(
-		(changes: Record<string, string | null>) =>
-			router.replace(buildHref(changes), { scroll: false }),
+		(changes: SearchChanges) => router.replace(buildHref(changes), { scroll: false }),
 		[router, buildHref],
 	);
-	return { get: (key: string) => search.get(key), update, buildHref };
+	return { get, update, buildHref };
 }
 
 const PHONE_QUERY = "(max-width: 760px)";

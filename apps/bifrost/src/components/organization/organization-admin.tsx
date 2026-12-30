@@ -13,7 +13,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/componen
 import { Heading } from "@workspace/ui/components/title";
 import { type Preloaded, usePreloadedQuery } from "convex/react";
 import { Award, BadgeCheck, Plus, UserPlus, Users } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import { useSearchState } from "@/hooks/use-search-state";
+import { PageSkeleton } from "../common/page-skeleton";
 import { AddBoardMember } from "./board-members/add-boardmember";
 import { BoardPositions } from "./board-positions";
 import { GuideHint, GuideReplay, OrganizationGuide } from "./guide";
@@ -25,6 +28,11 @@ import { OnboardMemberForm } from "./internals/onboard-member-form";
 import { type PreloadedMembers, useMembers } from "./internals/use-members";
 import UpdateMainSponsor from "./main-sponsor/update-main-sponsor";
 import { PageTitle } from "./page-title";
+
+const AdmissionsDashboard = dynamic(
+	() => import("../admissions/dashboard").then((module) => module.AdmissionsDashboard),
+	{ loading: () => <PageSkeleton label="Laster opptaket" /> },
+);
 
 type Entry = "member" | "boardMember" | "position" | "group";
 
@@ -48,10 +56,11 @@ export function OrganizationAdmin({
 }>) {
 	const access = usePreloadedQuery(preloadedAccess);
 	const members = useMembers(preloadedMembers);
-	const [tab, setTab] = useState<string>("members");
+	const search = useSearchState();
 	const [entry, setEntry] = useState<Entry>();
 	const pendingEntry = useRef<Entry>(undefined);
 	const addButton = useRef<HTMLButtonElement>(null);
+	const setTab = (value: string) => search.replace({ tab: value === "members" ? null : value });
 	const add = (next: Entry) => {
 		setTab(ENTRY_TABS[next]);
 		setEntry(next);
@@ -66,10 +75,12 @@ export function OrganizationAdmin({
 
 	const tabs = [
 		{ value: "members", label: "Medlemmer" },
+		{ value: "admissions", label: "Opptak" },
 		...(isSuperAdmin ? [{ value: "positions", label: "Verv" }] : []),
 		{ value: "groups", label: "Grupper" },
 		{ value: "sponsor", label: "Partner" },
 	];
+	const tab = tabs.find(({ value }) => value === search.get("tab"))?.value ?? "members";
 
 	return (
 		<OrganizationGuide
@@ -79,61 +90,60 @@ export function OrganizationAdmin({
 		>
 			<PageTitle>
 				{tab === "members" && <GuideReplay />}
-				<DropdownMenu>
-					<GuideHint step="board">
-						<span>
-							<GuideHint step="add">
-								<span>
-									<DropdownMenuTrigger asChild>
-										<Button ref={addButton}>
-											<Plus aria-hidden />
-											Legg til
-										</Button>
-									</DropdownMenuTrigger>
-								</span>
-							</GuideHint>
-						</span>
-					</GuideHint>
-					<DropdownMenuContent
-						align="end"
-						className="[&>*]:min-h-10"
-						onCloseAutoFocus={(event) => {
-							if (!pendingEntry.current) return;
-							event.preventDefault();
-							add(pendingEntry.current);
-							pendingEntry.current = undefined;
-						}}
-					>
-						<DropdownMenuItem onSelect={() => choose("member")}>
-							<UserPlus aria-hidden />
-							Nytt medlem
-						</DropdownMenuItem>
-						{isSuperAdmin && (
-							<>
-								<DropdownMenuItem onSelect={() => choose("boardMember")}>
-									<Award aria-hidden />
-									Nytt styremedlem
-								</DropdownMenuItem>
-								<DropdownMenuItem onSelect={() => choose("position")}>
-									<BadgeCheck aria-hidden />
-									Nytt verv
-								</DropdownMenuItem>
-							</>
-						)}
-						<DropdownMenuItem onSelect={() => choose("group")}>
-							<Users aria-hidden />
-							Ny arbeidsgruppe
-						</DropdownMenuItem>
-					</DropdownMenuContent>
-				</DropdownMenu>
+				{tab !== "admissions" && (
+					<DropdownMenu>
+						<GuideHint step="board">
+							<span>
+								<GuideHint step="add">
+									<span>
+										<DropdownMenuTrigger asChild>
+											<Button ref={addButton}>
+												<Plus aria-hidden />
+												Legg til
+											</Button>
+										</DropdownMenuTrigger>
+									</span>
+								</GuideHint>
+							</span>
+						</GuideHint>
+						<DropdownMenuContent
+							align="end"
+							className="[&>*]:min-h-10"
+							onCloseAutoFocus={(event) => {
+								if (!pendingEntry.current) return;
+								event.preventDefault();
+								add(pendingEntry.current);
+								pendingEntry.current = undefined;
+							}}
+						>
+							<DropdownMenuItem onSelect={() => choose("member")}>
+								<UserPlus aria-hidden />
+								Nytt medlem
+							</DropdownMenuItem>
+							{isSuperAdmin && (
+								<>
+									<DropdownMenuItem onSelect={() => choose("boardMember")}>
+										<Award aria-hidden />
+										Nytt styremedlem
+									</DropdownMenuItem>
+									<DropdownMenuItem onSelect={() => choose("position")}>
+										<BadgeCheck aria-hidden />
+										Nytt verv
+									</DropdownMenuItem>
+								</>
+							)}
+							<DropdownMenuItem onSelect={() => choose("group")}>
+								<Users aria-hidden />
+								Ny arbeidsgruppe
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				)}
 			</PageTitle>
 			<Tabs value={tab} onValueChange={setTab} className="gap-4">
-				<TabsList
-					variant="underline"
-					className="w-full max-sm:grid max-sm:auto-cols-fr max-sm:grid-flow-col"
-				>
+				<TabsList variant="underline" className="w-full max-sm:justify-between max-sm:gap-0">
 					{tabs.map(({ value, label }) => (
-						<TabsTrigger key={value} value={value} className="max-sm:px-1">
+						<TabsTrigger key={value} value={value} className="max-sm:px-1 max-[22rem]:text-xs">
 							{label}
 						</TabsTrigger>
 					))}
@@ -167,6 +177,9 @@ export function OrganizationAdmin({
 						/>
 					</TabsContent>
 				)}
+				<TabsContent value="admissions">
+					<AdmissionsDashboard />
+				</TabsContent>
 				<TabsContent value="groups">
 					<InternalGroups
 						members={members}

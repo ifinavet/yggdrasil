@@ -30,7 +30,7 @@ type ProductEdits = Partial<{
 	[Field in keyof typeof productFields]: z.output<(typeof productFields)[Field]>;
 }>;
 
-const getProductPath = ({ _id }: Doc<"products">) => `/products/${_id}`;
+const getProductPath = ({ _id }: Doc<"products">) => `/finance/products/${_id}`;
 const formatPrice = (ore?: number) => (ore === undefined ? undefined : formatNokFromOre(ore));
 const formatCount = (count?: number) => count?.toString();
 
@@ -68,7 +68,7 @@ export const create: Action = defineAction({
 				"Kort beskrivelse": shortDescription,
 				"Lang beskrivelse": longDescription,
 			}),
-			path: "/products",
+			path: "/finance?panel=prices",
 			save: () => ctx.runMutation(mutations.create, { ...product, category }),
 		};
 	},

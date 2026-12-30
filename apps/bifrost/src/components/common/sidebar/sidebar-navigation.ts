@@ -1,4 +1,5 @@
 import { ASSISTANT_TITLE } from "@workspace/shared/constants";
+import { FINANCE_PATH } from "@workspace/shared/constants/urls";
 import type { GatedFeature } from "@workspace/shared/feature-flags";
 import {
 	BanknoteIcon,
@@ -8,18 +9,14 @@ import {
 	BuildingIcon,
 	CalendarIcon,
 	CalendarRangeIcon,
-	ClipboardListIcon,
 	FileIcon,
 	GitForkIcon,
 	type LucideIcon,
 	PresentationIcon,
-	ReceiptIcon,
 	TrendingUpIcon,
-	UserPlusIcon,
 	UsersIcon,
 	UtensilsIcon,
 } from "lucide-react";
-import { PRODUCT_ROUTES } from "@/components/products/product-routes";
 
 export type SidebarItem = {
 	title: string;
@@ -28,131 +25,64 @@ export type SidebarItem = {
 	feature?: GatedFeature;
 };
 
-export type SidebarSection = {
-	title?: string;
-	items: SidebarItem[];
-};
-
 export const sidebarNavigation = {
 	main: [
 		{
-			items: [
-				{
-					title: "Arrangementer",
-					icon: CalendarIcon,
-					path: "/events",
-				},
-				{
-					title: "Stillingsannonser",
-					icon: BriefcaseIcon,
-					path: "/job-listings",
-				},
-				{
-					title: "Innsikt",
-					icon: TrendingUpIcon,
-					path: "/insight",
-				},
-				{
-					title: "Organisasjon",
-					icon: GitForkIcon,
-					path: "/organization",
-				},
-				{
-					title: "Ressurser",
-					icon: BookOpenIcon,
-					path: "/resources",
-				},
-				{
-					title: ASSISTANT_TITLE,
-					icon: BotIcon,
-					path: "/assistant",
-					feature: "assistant",
-				},
-			],
+			title: "Arrangementer",
+			icon: CalendarIcon,
+			path: "/events",
+		},
+		{
+			title: "Stillingsannonser",
+			icon: BriefcaseIcon,
+			path: "/job-listings",
+		},
+		{
+			title: "Innsikt",
+			icon: TrendingUpIcon,
+			path: "/insight",
+		},
+		{
+			title: "Organisasjon",
+			icon: GitForkIcon,
+			path: "/organization",
+		},
+		{
+			title: "Ressurser",
+			icon: BookOpenIcon,
+			path: "/resources",
+		},
+		{
+			title: ASSISTANT_TITLE,
+			icon: BotIcon,
+			path: "/assistant",
+			feature: "assistant",
 		},
 	],
 	pages: [
 		{
-			items: [
-				{
-					title: "Sider",
-					icon: FileIcon,
-					path: "/pages",
-				},
-			],
+			title: "Sider",
+			icon: FileIcon,
+			path: "/pages",
 		},
 	],
 	admin: [
-		{
-			title: "Personer",
-			items: [
-				{ title: "Opptak", icon: UserPlusIcon, path: "/admissions" },
-				{
-					title: "Studenter",
-					icon: UsersIcon,
-					path: "/students",
-				},
-			],
-		},
-		{
-			title: "Bedrifter og økonomi",
-			items: [
-				{
-					title: "Bedrifter",
-					icon: BuildingIcon,
-					path: "/companies",
-				},
-				{
-					title: "Produkter",
-					icon: BanknoteIcon,
-					path: PRODUCT_ROUTES.list,
-				},
-				{
-					title: "Fakturaer",
-					icon: ReceiptIcon,
-					path: "/invoicing",
-				},
-			],
-		},
-		{
-			title: "Planlegging",
-			items: [
-				{
-					title: "Semesterplan",
-					icon: CalendarRangeIcon,
-					path: "/semesterplan",
-				},
-				{
-					title: "Møter",
-					icon: PresentationIcon,
-					path: "/meetings",
-				},
-				{
-					title: "Mat",
-					icon: UtensilsIcon,
-					path: "/food",
-					feature: "food",
-				},
-				{
-					title: "Skjemaer",
-					icon: ClipboardListIcon,
-					path: "/feedback-forms",
-				},
-			],
-		},
+		{ title: "Studenter", icon: UsersIcon, path: "/students" },
+		{ title: "Bedrifter", icon: BuildingIcon, path: "/companies" },
+		{ title: "Økonomi", icon: BanknoteIcon, path: FINANCE_PATH },
+		{ title: "Semesterplan", icon: CalendarRangeIcon, path: "/semesterplan" },
+		{ title: "Styremøter", icon: PresentationIcon, path: "/meetings" },
+		{ title: "Mat", icon: UtensilsIcon, path: "/food", feature: "food" },
 	],
-} satisfies Record<string, SidebarSection[]>;
+} satisfies Record<string, SidebarItem[]>;
 
 export type SidebarGroupKey = keyof typeof sidebarNavigation;
 
-export function listVisibleSections(
+export function listVisibleItems(
 	group: SidebarGroupKey,
 	enabled: Record<GatedFeature, boolean>,
-): SidebarSection[] {
-	return sidebarNavigation[group]
-		.map((section: SidebarSection) => ({
-			...section,
-			items: section.items.filter((item) => item.feature === undefined || enabled[item.feature]),
-		}))
-		.filter((section) => section.items.length > 0);
+): SidebarItem[] {
+	return sidebarNavigation[group].filter(
+		(item: SidebarItem) => item.feature === undefined || enabled[item.feature],
+	);
 }

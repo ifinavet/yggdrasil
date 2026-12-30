@@ -74,7 +74,7 @@ it.each(["bounced", "failed", "complained", "delivery_delayed"])(
 		});
 		expect(notice).toHaveBeenCalledTimes(1);
 		const message = notice.mock.calls[0]?.[1];
-		expect(message).toContain("bifrost.ifinavet.no/admissions");
+		expect(message).toContain("bifrost.ifinavet.no/organization?tab=admissions");
 		expect(message).not.toContain("@");
 		expect(message).not.toContain("rejection");
 		expect(send).not.toHaveBeenCalled();
