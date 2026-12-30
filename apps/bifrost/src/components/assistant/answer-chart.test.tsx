@@ -85,6 +85,12 @@ describe("AnswerChart", () => {
 		expect(shades).toEqual(["6", "45", "5", undefined]);
 	});
 
+	it("keeps small amounts beside large ones in a grid", async () => {
+		const points = [{ label: "Bedpres", values: [400, 12_600] }];
+		await act(async () => root.render(<AnswerChart chart={{ ...chart, kind: "grid", points }} />));
+		expect(listTexts("tbody td")).toEqual(["0,4", "13"]);
+	});
+
 	it("names each bar once with a single series", async () => {
 		const points = [{ label: "Kurs", values: [0] }];
 		await act(async () =>
