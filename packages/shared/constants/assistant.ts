@@ -6,7 +6,7 @@ export const PROPOSAL_TEXTS = {
 	confirm: "Bekreft",
 	cancel: "Avbryt",
 	undo: "Angre",
-	saved: "Lagret",
+	saved: "Utført",
 	straffepilsGiven: "Straffepils gitt",
 	cancelled: "Avbrutt",
 	outdated: "Noe er endret. Se over på nytt.",

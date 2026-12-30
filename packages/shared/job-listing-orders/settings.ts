@@ -11,6 +11,8 @@ export function buildJobListingOrderUrl(huginOrigin: string): string {
 	return `${huginOrigin}${JOB_LISTING_ORDER_PATH}`;
 }
 
+export const MAX_LISTING_TEASER_LENGTH = 500;
+
 export const JOB_LISTING_ORDER_DEFAULTS = {
 	intro: `Annonsene publiseres manuelt etter at vi har gått gjennom bestillingen. Spørsmål kan sendes til ${JOB_LISTING_ORDER_EMAIL}.`,
 	jobTypes: [...JOB_TYPES],
@@ -27,7 +29,11 @@ export const jobListingOrderSettingsSchema = z.object({
 		.max(20, "Legg til høyst 20 ansettelsesformer.")
 		.refine((types) => new Set(types).size === types.length, "Ansettelsesformene må være unike."),
 	titleMaxLength: z.number().int().min(10, "Tittelen må tillate minst 10 tegn.").max(200),
-	teaserMaxLength: z.number().int().min(20, "Introen må tillate minst 20 tegn.").max(500),
+	teaserMaxLength: z
+		.number()
+		.int()
+		.min(20, "Introen må tillate minst 20 tegn.")
+		.max(MAX_LISTING_TEASER_LENGTH),
 	open: z.boolean(),
 });
 

@@ -1,3 +1,4 @@
+import { MAX_LISTING_TEASER_LENGTH } from "@workspace/shared/job-listing-orders";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import z from "zod";
 
@@ -6,7 +7,7 @@ const formSchema = z.object({
 	teaser: z
 		.string()
 		.min(1, "Vi trenger en liten teaser!")
-		.max(500, "Teaser kan være maks 500 tegn"),
+		.max(MAX_LISTING_TEASER_LENGTH, `Teaser kan være maks ${MAX_LISTING_TEASER_LENGTH} tegn`),
 	deadline: z.date("Dato og tid for når stillingsannonsen går ut"),
 	description: z.string().min(1, "Det er veldig viktig med en beskrivelse av stillingsannonsen"),
 	type: z.string().min(1, "Velg en ansettelsesform"),

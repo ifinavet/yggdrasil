@@ -1,14 +1,12 @@
 import { DAY_MS } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { insertArticle } from "../../test/assistant";
+import { insertArticle, setupMember } from "../../test/assistant";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertEvent,
 	insertFoodItem,
-	insertInternal,
 	insertOrganizer,
 	insertRegistration,
 	insertUser,
@@ -17,42 +15,10 @@ import {
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import type { AccessRole } from "../auth/accessRights";
 import type { actionInput } from "./schema";
 
 type Input = Infer<typeof actionInput>;
 const { proposals } = api.assistant;
-
-async function setupMember(
-	t: TestBackend,
-	{ position = "Intern", role = "internal" as AccessRole, firstName = "Test" } = {},
-) {
-	const user = await insertUser(t, `${firstName}-${position}-${role}@ifinavet.no`, { firstName });
-	await grantRole(t, user._id, role);
-	await insertInternal(t, user._id, position);
-	const caller = asUser(t, user);
-	const propose = (action: string, input: Input) =>
-		caller.mutation(internal.assistant.proposals.propose, { action, input });
-	return {
-		...user,
-		caller,
-		propose,
-		async createProposal(action: string, input: Input) {
-			const result = await propose(action, input);
-			if ("problem" in result) throw new Error(result.problem);
-			return result.proposalId;
-		},
-		async getProblem(action: string, input: Input) {
-			const result = await propose(action, input);
-			return "problem" in result ? result.problem : null;
-		},
-		get: (proposalId: Id<"assistantProposals">) => caller.query(proposals.get, { proposalId }),
-		confirm: (proposalId: Id<"assistantProposals">) =>
-			caller.mutation(proposals.confirm, { proposalId }),
-		cancel: (proposalId: Id<"assistantProposals">) =>
-			caller.mutation(proposals.cancel, { proposalId }),
-	};
-}
 
 const listMeetings = (t: TestBackend) => t.run((ctx) => ctx.db.query("boardMeetings").collect());
 const insertMeeting = (t: TestBackend, date = "2027-01-12") =>
@@ -174,27 +140,31 @@ describe("access", () => {
 		const { t } = await setup();
 		const intern = await setupMember(t);
 		const editor = await setupMember(t, { role: "editor" });
+		const admin = await setupMember(t, { role: "admin" });
 		const leader = await setupMember(t, { position: "Leder" });
-		const eventActions = ["events.setChecklistStep", "events.setFeedback", "events.update"];
-		const editorActions = ["resources.addText", "resources.create", "resources.replaceText"];
-		const boardActions = ["cancel", "create", "giveStraffepils", "reschedule", "setSecretary"].map(
-			(name) => `boardMeetings.${name}`,
+		const listAreas = async ({ caller }: typeof intern) =>
+			new Set((await listActionNames(caller))?.map((name) => name.split(".")[0]));
+		const internalAreas = ["events", "attendance", "jobListings", "orders"];
+		expect(await listAreas(intern)).toEqual(new Set(internalAreas));
+		expect(await listAreas(editor)).toEqual(new Set([...internalAreas, "resources", "pages"]));
+		expect(await listAreas(admin)).toEqual(
+			new Set([...internalAreas, "companies", "products", "resources", "pages"]),
 		);
-		expect((await listActionNames(intern.caller))?.sort()).toEqual(eventActions);
-		expect((await listActionNames(editor.caller))?.sort()).toEqual([
-			...eventActions,
-			...editorActions,
-		]);
-		expect((await listActionNames(leader.caller))?.sort()).toEqual([
-			...boardActions,
-			...eventActions,
-		]);
+		expect(await listAreas(leader)).toEqual(
+			new Set([...internalAreas, "semesters", "applications", "boardMeetings"]),
+		);
+		expect(await listActionNames(intern.caller)).not.toContain("attendance.removePoint");
+		for (const { caller } of [intern, editor])
+			expect(await listActionNames(caller)).not.toContain("attendance.givePoints");
+		expect(await listActionNames(admin.caller)).toContain("attendance.removePoint");
 	});
 
 	it("describes which fields an action needs", async () => {
 		const { t } = await setup();
 		const intern = await setupMember(t);
-		const actions = await intern.caller.query(internal.assistant.proposals.listActions, {});
+		const actions = await intern.caller.query(internal.assistant.proposals.listActions, {
+			area: "events",
+		});
 		const fields = /^events\.setChecklistStep: .*\nFelter: (.*)$/m.exec(actions)?.[1] ?? "";
 		expect(JSON.parse(fields)).toMatchObject({
 			properties: { eventDate: { type: "string", format: "date" }, isDone: { default: true } },
@@ -308,6 +278,28 @@ describe("board meetings", () => {
 		expect(await leader.getProblem("boardMeetings.cancel", { meeting })).toContain("ikke noe");
 	});
 
+	it.each([
+		["boardMeetings.reschedule", { date: "2027-01-13", room: "Java" }],
+		["boardMeetings.setSecretary", { secretary: "Kari" }],
+		["boardMeetings.cancel", {}],
+	])("undoes %s", async (action, change) => {
+		const { t } = await setup();
+		const leader = await setupMember(t, { position: "Leder", firstName: "Kari" });
+		await setupMember(t, { position: "Økonomiansvarlig", firstName: "Ola" });
+		const meetingId = await insertMeeting(t);
+		const getPlan = async () => {
+			const meeting = await t.run((ctx) => ctx.db.get(meetingId));
+			return [meeting?.date, meeting?.room, meeting?.secretary, meeting?.cancelled ?? false];
+		};
+		const originalPlan = await getPlan();
+		const { proposalId } = await leader.runAction(action, { meeting: "2027-01-12", ...change });
+		expect(await getPlan()).not.toEqual(originalPlan);
+		expect((await leader.get(proposalId))?.undoDeadline).toBeGreaterThan(Date.now());
+		await leader.undo(proposalId);
+		expect(await getPlan()).toEqual(originalPlan);
+		expect(await leader.get(proposalId)).toMatchObject({ status: "open" });
+	});
+
 	it("explains what is wrong with the fields", async () => {
 		const { t } = await setup();
 		const leader = await setupMember(t, { position: "Leder" });
@@ -350,7 +342,7 @@ describe("straffepils", () => {
 			card: {
 				changes: [
 					{ label: "Grunn", to: "Kom for sent" },
-					{ label: "Styremøte", to: "Styremøtet tirsdag 12. januar" },
+					{ label: "Styremøte", to: "tirsdag 12. januar" },
 				],
 				path: `/meetings/${nextId}`,
 			},
@@ -362,7 +354,7 @@ describe("straffepils", () => {
 		expect(await listNames(leader.caller, laterId)).toEqual([]);
 		expect(await listNames(leader.caller, cancelledId)).toEqual([]);
 
-		const undo = () => leader.caller.mutation(proposals.undoStraffepils, { proposalId: id });
+		const undo = () => leader.caller.mutation(proposals.undo, { proposalId: id });
 		await undo();
 		await undo();
 		expect(await listNames(leader.caller, nextId)).toEqual([]);
@@ -430,7 +422,7 @@ describe("straffepils", () => {
 		expect(await member.getProblem(action, { person: "Ola" })).toContain("ikke tilgang");
 		const id = await leader.createProposal(action, { person: "Ola" });
 		await leader.confirm(id);
-		const undo = deputy.caller.mutation(proposals.undoStraffepils, { proposalId: id });
+		const undo = deputy.caller.mutation(proposals.undo, { proposalId: id });
 		expect(await getRefusalMessage(undo)).toContain("slettet");
 		expect(await listNames(leader.caller, meetingId)).toHaveLength(1);
 	});
@@ -697,6 +689,7 @@ describe("articles", () => {
 			await editor.createProposal("resources.create", {
 				title: "Stand",
 				excerpt: "Slik står du på stand",
+				folder: "Guider",
 				text: "## Før\n\nBook bord.",
 			}),
 		);

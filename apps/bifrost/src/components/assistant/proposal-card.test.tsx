@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { getFunctionName } from "convex/server";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -92,6 +93,36 @@ describe("a suggested change", () => {
 		expect(page.querySelector("[role=alert]")).toBeNull();
 	});
 
+	it("can undo a deletion only while there is time, right after it was confirmed", async () => {
+		vi.useFakeTimers();
+		const deleted = { card, status: "done", undoDeadline: 1 };
+		await renderCard(deleted);
+		expect(findButton("Angre")).toBeUndefined();
+
+		await renderCard({ card, status: "open" });
+		await clickButton("Bekreft");
+		await renderCard(deleted);
+		await clickButton("Angre");
+		expect(mutate.mock.calls).toEqual([
+			["confirm", { proposalId }],
+			["undo", { proposalId }],
+		]);
+
+		await renderCard({ card, status: "open" });
+		await clickButton("Bekreft");
+		await renderCard(deleted);
+		await act(async () => vi.advanceTimersByTime(UNDO_WINDOW_MS));
+		expect(findButton("Angre")).toBeUndefined();
+		vi.useRealTimers();
+	});
+
+	it("offers no undo for what was not deleted", async () => {
+		await renderCard({ card, status: "open" });
+		await clickButton("Bekreft");
+		await renderCard({ card, status: "done" });
+		expect(findButton("Angre")).toBeUndefined();
+	});
+
 	it("asks for a new look when it is isOutdated, and shows nothing when it is erased", async () => {
 		await renderCard({ card, status: "open", isOutdated: true });
 		expect(page.textContent).toContain("Se over på nytt");
@@ -149,6 +180,6 @@ describe("a straffepils", () => {
 		await renderCard({ ...straffepils, status: "done" });
 		expect(page.textContent).toContain("Straffepils gitt");
 		await clickButton("Angre");
-		expect(mutate.mock.calls).toEqual([["undoStraffepils", { proposalId }]]);
+		expect(mutate.mock.calls).toEqual([["undo", { proposalId }]]);
 	});
 });

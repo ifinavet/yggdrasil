@@ -230,7 +230,10 @@ export function serializeEnvelope(envelope: Doc<"eventPlanningEmails">["envelope
 }
 export async function buildInvitationPreview(
 	ctx: QueryCtx,
-	planning: Doc<"eventPlanning">,
+	planning: Pick<
+		Doc<"eventPlanning">,
+		"companyId" | "contactEmail" | "contactName" | "productId" | "revision" | "signature"
+	>,
 	event: Doc<"events">,
 ) {
 	const sender = await getSender(ctx, event._id);

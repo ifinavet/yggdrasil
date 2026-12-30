@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { PROPOSAL_TEXTS } from "@workspace/shared/constants";
+import { PROPOSAL_TEXTS, UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { ChangeCard } from "@workspace/ui/components/change-card";
@@ -10,7 +10,7 @@ import { Note } from "@workspace/ui/components/note";
 import { useMutation, useQuery } from "convex/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const StraffepilsButton = dynamic(
 	() => import("./straffepils-button").then((module) => module.StraffepilsButton),
@@ -23,9 +23,16 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 	const proposal = useQuery(api.assistant.proposals.get, { proposalId });
 	const confirm = useMutation(api.assistant.proposals.confirm);
 	const cancel = useMutation(api.assistant.proposals.cancel);
-	const undoStraffepils = useMutation(api.assistant.proposals.undoStraffepils);
+	const undo = useMutation(api.assistant.proposals.undo);
 	const [isSaving, setIsSaving] = useState(false);
+	const [isUndoOpen, setIsUndoOpen] = useState(false);
 	const [problem, setProblem] = useState<string>();
+
+	useEffect(() => {
+		if (!isUndoOpen) return;
+		const timer = setTimeout(() => setIsUndoOpen(false), UNDO_WINDOW_MS);
+		return () => clearTimeout(timer);
+	}, [isUndoOpen]);
 
 	if (!proposal) return null;
 	const {
@@ -33,13 +40,16 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 		status,
 		isOutdated,
 		isStraffepils,
+		undoDeadline,
 	} = proposal;
+	const canUndo = isStraffepils || (undoDeadline !== undefined && isUndoOpen);
 
 	async function sendResponse(send: typeof confirm) {
 		setIsSaving(true);
 		setProblem(undefined);
 		try {
 			await send({ proposalId });
+			setIsUndoOpen(send === confirm);
 		} catch (error) {
 			setProblem(getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
 		} finally {
@@ -84,12 +94,12 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 					role="status"
 					action={
 						<>
-							{isStraffepils && (
+							{canUndo && (
 								<Button
 									variant="outline"
 									size="sm"
 									disabled={isSaving}
-									onClick={() => sendResponse(undoStraffepils)}
+									onClick={() => sendResponse(undo)}
 								>
 									{PROPOSAL_TEXTS.undo}
 								</Button>

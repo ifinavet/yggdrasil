@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Id } from "../../_generated/dataModel";
 
 const READABLE_SUBTYPES = new Set([undefined, "file_share"]);
-export const PROPOSAL_RESPONSES = ["confirm", "cancel", "undoStraffepils"] as const;
+export const PROPOSAL_RESPONSES = ["confirm", "cancel", "undo"] as const;
 export type ProposalResponse = (typeof PROPOSAL_RESPONSES)[number];
 
 const eventRequest = z.discriminatedUnion("type", [
