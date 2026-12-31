@@ -13,6 +13,7 @@ import {
 	Mail,
 	Pencil,
 	Search,
+	Users,
 } from "lucide-react";
 import type { AssistantAnswer } from "./answer";
 
@@ -42,6 +43,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_event_tasks: { icon: ListChecks, verb: FETCH, object: "sjekklisten" },
 	get_events: { icon: Database, verb: FETCH, object: "arrangementer" },
 	get_job_listings: { icon: Database, verb: FETCH, object: "stillingsannonser" },
+	get_members: { icon: Users, verb: FETCH, object: "kontaktinfo til interne" },
 	get_organization: { icon: Database, verb: FETCH, object: "organisasjonen" },
 	get_products: { icon: Database, verb: FETCH, object: "produkter" },
 	get_semester_plan: { icon: Database, verb: FETCH, object: "semesterplanen" },

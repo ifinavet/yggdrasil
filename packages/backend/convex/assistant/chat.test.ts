@@ -12,6 +12,7 @@ import {
 	insertEvent,
 	insertInternal,
 	insertMember,
+	insertPosition,
 	insertSemester,
 	insertUser,
 	setup,
@@ -755,11 +756,18 @@ describe("Bifrost sources", () => {
 		expect(documents.map(({ title }) => title)).toEqual(["Endret sist", "Laget sist"]);
 	});
 
-	it("gives positions, prices and events, but no contact details", async () => {
+	it("gives positions, shared addresses, prices and events, but no private contact details", async () => {
 		const { t, companyId, user, intern } = await setupIntern();
-		await insertInternal(t, user._id, "Bedriftskontakt", { contact: { phone: "41234567" } });
+		await insertInternal(t, user._id, "Bedriftskontakt", {
+			positionId: await insertPosition(t, "Bedriftskontakt", { email: "bedrift@ifinavet.no" }),
+			contact: { phone: "41234567" },
+		});
 		const groupId = await t.run((ctx) =>
-			ctx.db.insert("internalGroups", { name: "Webgruppa", description: "Lager nettsidene" }),
+			ctx.db.insert("internalGroups", {
+				name: "Webgruppa",
+				description: "Lager nettsidene",
+				email: "web@ifinavet.no",
+			}),
 		);
 		const member = await insertUser(t, "member@ifinavet.no");
 		await insertInternal(t, member._id, NO_POSITION, { groupId });
@@ -793,8 +801,17 @@ describe("Bifrost sources", () => {
 		expect(parseRows(organization)).toEqual([
 			{
 				internals: 2,
-				board: [{ position: "Bedriftskontakt", name: "Test Testesen" }],
-				groups: [{ name: "Webgruppa", description: "Lager nettsidene", internals: 1 }],
+				board: [
+					{ position: "Bedriftskontakt", name: "Test Testesen", email: "bedrift@ifinavet.no" },
+				],
+				groups: [
+					{
+						name: "Webgruppa",
+						description: "Lager nettsidene",
+						email: "web@ifinavet.no",
+						internals: 1,
+					},
+				],
 			},
 		]);
 		expect(organization).not.toContain("41234567");
@@ -808,6 +825,93 @@ describe("Bifrost sources", () => {
 			eventStart: "09.02.2027 17:00",
 			registrationOpens: "02.02.2027 12:00",
 		});
+	});
+});
+
+describe("contact details of members", () => {
+	async function setupMembers() {
+		const { t, intern } = await setupIntern();
+		const groupId = await t.run((ctx) =>
+			ctx.db.insert("internalGroups", { name: "Webgruppa", description: "" }),
+		);
+		const leader = await insertUser(t, "kari@student.invented", {
+			firstName: "Kari Anne",
+			lastName: "Østby",
+		});
+		await insertInternal(t, leader._id, "Leder", {
+			contact: {
+				phone: "+4741234567",
+				birthDate: "2002-02-28",
+				privateEmail: "kari@privat.invented",
+				cardNumber: "1234567",
+			},
+		});
+		await t.run((ctx) =>
+			ctx.db.insert("memberAccounts", {
+				userId: leader._id,
+				workspaceEmail: "kari@ifinavet.no",
+				uioEmail: "karios@uio.invented",
+				stage: "active",
+				google: "existing",
+				updatedAt: 1,
+			}),
+		);
+		const developer = await insertUser(t, "ola@ifinavet.no", { firstName: "Ola", lastName: "Li" });
+		await insertInternal(t, developer._id, NO_POSITION, { groupId });
+		await insertUser(t, "student@student.invented", { firstName: "Kari", lastName: "Student" });
+		return { t, intern };
+	}
+
+	async function findMembers(search: string, isChannel = false) {
+		const { intern } = await setupMembers();
+		const { getToolResults } = fakeModel([{ name: "get_members", args: { search } }], "Ok [1].");
+		await intern.action(ask, { ...buildQuestion("Hva er adressen?"), isChannel });
+		return getToolResults()[0] ?? "";
+	}
+
+	const leader = { name: "Kari Anne Østby", position: "Leder", email: "kari@ifinavet.no" };
+	const developer = {
+		name: "Ola Li",
+		position: NO_POSITION,
+		group: "Webgruppa",
+		email: "ola@ifinavet.no",
+	};
+
+	it.each([
+		["first name", "kari", [{ ...leader, phone: "+4741234567" }]],
+		["full name in any case", "KARI østby", [{ ...leader, phone: "+4741234567" }]],
+		["position", "leder", [{ ...leader, phone: "+4741234567" }]],
+		["group", "webgruppa", [developer]],
+	])("finds members by %s", async (_name, search, expected) => {
+		expect(parseRows(await findMembers(search))).toEqual(expected);
+	});
+
+	it.each([
+		["a student", "student"],
+		["the end of a name", "stby"],
+		["punctuation only", "?"],
+	])("finds nobody for %s", async (_name, search) => {
+		expect(await findMembers(search)).toBe("Fant ingenting.");
+	});
+
+	it("leaves out the phone number in a channel", async () => {
+		expect(parseRows(await findMembers("kari", true))).toEqual([leader]);
+	});
+
+	it("never gives private fields", async () => {
+		expect(await findMembers("kari")).not.toMatch(
+			/birthDate|2002|privat|cardNumber|"1234567"|uio|student/,
+		);
+	});
+
+	it("refuses a caller without access", async () => {
+		const { t } = await setupMembers();
+		const student = await insertUser(t, "utenfor@student.invented");
+		const { sent } = fakeModel([{ name: "get_members", args: { search: "kari" } }], "Ok.");
+		expect(
+			await getRefusalMessage(asUser(t, student).action(ask, buildQuestion("Hvem er Kari?"))),
+		).toContain("Unauthorized");
+		expect(sent).toEqual([]);
 	});
 });
 

@@ -31,8 +31,15 @@ async function requireOwnDraft(ctx: QueryCtx, draftId: Id<"emailDrafts">) {
 
 export async function createDraft(ctx: MutationCtx, { sender, ...input }: DraftInput) {
 	const user = await requireRole(ctx, internalRoles);
-	const { from, address } = await requireSender(ctx, user, sender);
-	const message = parseOrThrow(messageSchema, input, "E-posten er ugyldig.");
+	const [{ from, address }, { address: copyAddress }] = await Promise.all([
+		requireSender(ctx, user, sender),
+		requireSender(ctx, user),
+	]);
+	const message = parseOrThrow(
+		messageSchema,
+		{ ...input, bcc: [...input.bcc, copyAddress] },
+		"E-posten er ugyldig.",
+	);
 	return await ctx.db.insert("emailDrafts", {
 		...message,
 		from,
@@ -94,9 +101,12 @@ export async function approveDraft(
 	const senders = await listSenders(ctx, user);
 	if (!senders.some(({ from }) => from === draft.from))
 		throw new ConvexError(`Du kan ikke lenger sende fra ${draft.from}. Velg en annen avsender.`);
+	const receivers = [...draft.to, ...draft.cc, ...draft.bcc].filter(
+		(address) => address !== senders[0]?.address,
+	);
 	const { ok } = await mailRateLimiter.limit(ctx, "mailRecipient", {
 		key: user._id,
-		count: draft.to.length + draft.cc.length + draft.bcc.length,
+		count: Math.max(1, receivers.length),
 	});
 	if (!ok) throw new ConvexError("Du har sendt mye e-post på kort tid. Prøv igjen om en time.");
 	await ctx.db.patch(draftId, {

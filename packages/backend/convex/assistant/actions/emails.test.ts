@@ -130,7 +130,7 @@ describe("approval", () => {
 			replyTo: ["test-intern-internal@ifinavet.no"],
 			to: [CONTACT_ADDRESS, "b@annet.invented"],
 			cc: ["c@annet.invented"],
-			bcc: ["d@annet.invented"],
+			bcc: ["d@annet.invented", "test-intern-internal@ifinavet.no"],
 			subject: input.subject,
 			text: input.text,
 		});
@@ -155,6 +155,7 @@ describe("approval", () => {
 			["b@annet.invented", undefined],
 			["c@annet.invented", undefined],
 			["d@annet.invented", undefined],
+			["test-intern-internal@ifinavet.no", undefined],
 		]);
 		expect(await member.get(id)).toMatchObject({
 			status: "done",
@@ -234,18 +235,20 @@ describe("approval", () => {
 		await expectNothingSent(t, sent);
 	});
 
-	it("stops after 50 recipients at once, until an hour has passed", async () => {
+	it("stops after 50 recipients at once, not counting copies, until an hour has passed", async () => {
 		const { t, member, sent } = await setupMail();
-		const to = Array.from({ length: 50 }, (_, index) => `a${index}@annet.invented`).join(",");
+		const to = Array.from({ length: 49 }, (_, index) => `a${index}@annet.invented`).join(",");
 		const first = await member.createProposal(ACTION, { ...input, to });
+		const last = await member.createProposal(ACTION, input);
 		const second = await member.createProposal(ACTION, input);
 		await member.confirm(first, 1);
+		await member.confirm(last, 1);
 		expect(await getRefusalMessage(member.confirm(second, 1))).toContain("mye e-post");
-		expect(sent).toHaveLength(1);
-		expect(await listAll(t, "emails")).toHaveLength(1);
+		expect(sent).toHaveLength(2);
+		expect(await listAll(t, "emails")).toHaveLength(2);
 		vi.advanceTimersByTime(HOUR_MS);
 		await member.confirm(second, 1);
-		expect(sent).toHaveLength(2);
+		expect(sent).toHaveLength(3);
 	});
 
 	it("sends nothing in local development", async () => {
@@ -255,6 +258,43 @@ describe("approval", () => {
 		await member.confirm(id, 1);
 		expect(sent).toEqual([]);
 		expect(await listAll(t, "emails")).toMatchObject([{ status: "sent", text: input.text }]);
+	});
+});
+
+describe("copy to the sender", () => {
+	const OWN_ADDRESS = "test-intern-internal@ifinavet.no";
+
+	it.each([
+		["own address", {}, { bcc: [OWN_ADDRESS] }],
+		["address of the group", { sender: GROUP_ADDRESS }, { bcc: [OWN_ADDRESS] }],
+		["the user as recipient", { to: OWN_ADDRESS }, { to: [OWN_ADDRESS], bcc: [] }],
+		["the user on copy", { cc: OWN_ADDRESS }, { cc: [OWN_ADDRESS], bcc: [] }],
+		["the user on blind copy", { bcc: OWN_ADDRESS.toUpperCase() }, { bcc: [OWN_ADDRESS] }],
+	])("goes to the user once with %s", async (_name, overrides, expected) => {
+		const { t, member, sent } = await setupMail();
+		await joinGroup(t, member._id);
+		const id = await member.createProposal(ACTION, { ...input, ...overrides });
+		expect(await loadEmail(member, id)).toMatchObject(expected);
+		await member.confirm(id, 1);
+		expect(sent).toMatchObject([expected]);
+	});
+
+	it("still goes to the user after a change of sender", async () => {
+		const { t, member, sent } = await setupMail();
+		await joinGroup(t, member._id);
+		const id = await member.createProposal(ACTION, input);
+		const { draftId } = await loadEmail(member, id);
+		await member.caller.mutation(chooseSender, { draftId, address: GROUP_ADDRESS });
+		await member.confirm(id, 2);
+		expect(sent).toMatchObject([{ replyTo: [GROUP_ADDRESS], bcc: [OWN_ADDRESS] }]);
+	});
+
+	it("goes to the group when the user has no Navet address", async () => {
+		const { t, member } = await setupMail();
+		await joinGroup(t, member._id);
+		await t.run((ctx) => ctx.db.patch(member._id, { email: "test@uio.invented" }));
+		const id = await member.createProposal(ACTION, input);
+		expect(await loadEmail(member, id)).toMatchObject({ bcc: [GROUP_ADDRESS] });
 	});
 });
 
