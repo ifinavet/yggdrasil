@@ -11,6 +11,7 @@ import {
 	DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@workspace/ui/components/sheet";
+import { downloadFile } from "@workspace/ui/lib/download-file";
 import { focusPanel } from "@workspace/ui/lib/focus-panel";
 import { cn } from "@workspace/ui/lib/utils";
 import {
@@ -23,8 +24,8 @@ import {
 	UserPlus,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { useEventTracking } from "@/components/events/use-event-tracking";
-import { downloadCSV } from "@/utils/csv-creator";
 import { EventFeedbackSettings } from "../event-feedback-settings";
 import { type FeedbackDelivery, FeedbackDeliveryDetails } from "../feedback-delivery-status";
 import { FeedbackManualSend } from "../feedback-manual-send";
@@ -69,6 +70,15 @@ function listTools(eventId: Id<"events">, state: ReportState, delivery: Feedback
 		content: <EventFeedbackSettings eventId={eventId} />,
 	});
 	return tools;
+}
+
+async function downloadStudies(registrants: RegistrantStatistics) {
+	try {
+		const { buildStudyCsv } = await import("@workspace/shared/feedback/report-csv");
+		downloadFile(buildStudyCsv(registrants), "grades.csv", "text/csv");
+	} catch {
+		toast.error("Kunne ikke laste ned studiedata. Prøv igjen.");
+	}
 }
 
 export function ReportMenu({
@@ -124,7 +134,7 @@ export function ReportMenu({
 						</DropdownMenuItem>
 					))}
 					{!isArchived && (
-						<DropdownMenuItem onSelect={() => downloadCSV(registrants)}>
+						<DropdownMenuItem onSelect={() => void downloadStudies(registrants)}>
 							<Download aria-hidden />
 							Studiedata som CSV
 						</DropdownMenuItem>
