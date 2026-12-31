@@ -278,7 +278,6 @@ import type * as mail_message from "../mail/message.js";
 import type * as mail_queries from "../mail/queries.js";
 import type * as mail_rateLimits from "../mail/rateLimits.js";
 import type * as mail_recipients from "../mail/recipients.js";
-import type * as mail_schema from "../mail/schema.js";
 import type * as mail_send from "../mail/send.js";
 import type * as mail_senders from "../mail/senders.js";
 import type * as pages_favorites from "../pages/favorites.js";
@@ -620,7 +619,6 @@ declare const fullApi: ApiFromModules<{
   "mail/queries": typeof mail_queries;
   "mail/rateLimits": typeof mail_rateLimits;
   "mail/recipients": typeof mail_recipients;
-  "mail/schema": typeof mail_schema;
   "mail/send": typeof mail_send;
   "mail/senders": typeof mail_senders;
   "pages/favorites": typeof pages_favorites;
