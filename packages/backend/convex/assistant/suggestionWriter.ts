@@ -58,7 +58,7 @@ const cleanQuestion = (question: string) =>
 	removePrivateNumbers(
 		question
 			.replaceAll(/\s+/g, " ")
-			.replaceAll(/\s*\u2014\s*/g, ", ")
+			.replaceAll(/ ?\u2014 ?/g, ", ")
 			.trim(),
 	);
 

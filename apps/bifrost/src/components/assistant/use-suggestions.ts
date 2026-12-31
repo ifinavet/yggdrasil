@@ -12,17 +12,17 @@ export function useSuggestions() {
 	useEffect(() => {
 		if (!isAuthenticated) return;
 		let isCancelled = false;
-		async function load() {
+		async function loadQuestions() {
 			const now = Date.now();
 			const refreshed = refresh().catch(() => null);
 			if (!(await convex.query(api.assistant.suggestions.isReady, { now }))) await refreshed;
 			return await convex.query(api.assistant.suggestions.list, { now });
 		}
-		load()
-			.catch(() => [])
-			.then((loaded) => {
-				if (!isCancelled) setSuggestions(loaded);
-			});
+		async function showQuestions() {
+			const questions = await loadQuestions().catch(() => []);
+			if (!isCancelled) setSuggestions(questions);
+		}
+		void showQuestions();
 		return () => {
 			isCancelled = true;
 		};

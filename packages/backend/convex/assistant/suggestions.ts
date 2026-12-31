@@ -143,16 +143,16 @@ export const save = internalMutation({
 	handler: async (ctx, { claimedAt, questions }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		const saved = await findSuggestions(ctx, userId);
-		if (saved?.claimedAt !== claimedAt) return null;
-		await ctx.db.patch(saved._id, {
-			questions,
-			earlierQuestions: [...saved.questions, ...saved.earlierQuestions].slice(
-				0,
-				MAX_EARLIER_QUESTIONS,
-			),
-			writtenAt: claimedAt,
-			writeDeadline: undefined,
-		});
+		if (saved?.claimedAt === claimedAt)
+			await ctx.db.patch(saved._id, {
+				questions,
+				earlierQuestions: [...saved.questions, ...saved.earlierQuestions].slice(
+					0,
+					MAX_EARLIER_QUESTIONS,
+				),
+				writtenAt: claimedAt,
+				writeDeadline: undefined,
+			});
 		return null;
 	},
 });
