@@ -675,6 +675,28 @@ it("rechecks conditional text/promotion/checklist reminders and avoids completed
 	);
 });
 
+it.each([
+	{ name: "before deadline", days: 29, completed: [], keys: [] },
+	{ name: "at deadline", days: 28, completed: [], keys: ["unconfirmed-room"] },
+	{ name: "confirmed", days: 28, completed: ["room"], keys: [] },
+	{ name: "between reminders", days: 8, completed: [], keys: ["unconfirmed-room"] },
+	{ name: "last week", days: 7, completed: [], keys: ["unfinished-checklist"] },
+])("room reminder, $name", async ({ days, completed, keys }) => {
+	const { listDueOrganizerReminders } = await import("./reminders");
+	const { t, companyId } = await setup();
+	const eventId = await insertEvent(t, companyId, {
+		eventStart: START,
+		completedChecklistSteps: completed,
+	});
+	const reminders = await t.run(async (ctx) => {
+		const event = await ctx.db.get(eventId);
+		if (!event) throw new Error("Missing event");
+		return listDueOrganizerReminders(ctx, event, getEventPlanningTime(START, days));
+	});
+	const roomKeys = ["unconfirmed-room", "unfinished-checklist"];
+	expect(reminders.map(({ key }) => key).filter((key) => roomKeys.includes(key))).toEqual(keys);
+});
+
 it("asks organizers to review the reminder email and nags until it is sent", async () => {
 	const { listDueOrganizerReminders: dueOrganizerReminders } = await import("./reminders");
 	const { t, companyId } = await setup();

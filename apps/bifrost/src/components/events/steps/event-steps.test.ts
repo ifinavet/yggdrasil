@@ -342,6 +342,12 @@ describe("event steps", () => {
 		expect(steps.map(({ id }) => id)).not.toContain("preparations");
 	});
 
+	it("sets contact and location deadlines 28 days ahead", () => {
+		const at = convertOsloDateTime("2026-12-31", "09:00");
+		expect(findStep("location", {})).toMatchObject({ at });
+		expect(findStep("contact", createPlanning(uninvited))).toMatchObject({ at });
+	});
+
 	it("sorts late openings after location", () => {
 		const ids = buildEventSteps({
 			...SOURCE,

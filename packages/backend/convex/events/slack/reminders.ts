@@ -1,5 +1,9 @@
 import { EVENT_EXPENSE_GUIDE_URL } from "@workspace/shared/constants";
-import { EVENT_CHECKLIST, hasEventText } from "@workspace/shared/events/checklist";
+import {
+	EVENT_CHECKLIST,
+	getPhaseDueDates,
+	hasEventText,
+} from "@workspace/shared/events/checklist";
 import {
 	EVENT_PLANNING,
 	getEventPlanningTime,
@@ -149,6 +153,19 @@ const promotion = defineReminder<string[]>({
 	},
 });
 
+const unconfirmedRoom = defineReminder({
+	name: "unconfirmed-room",
+	audience: "organizers",
+	steps: ({ event }) => [
+		{
+			at: getPhaseDueDates(event).planning,
+			until: getEventPlanningTime(event.eventStart, EVENT_PLANNING.checklistDaysBefore),
+			text: () => "Rom eller restaurant er ikke bekreftet ennå. Kan dere få det på plass?",
+		},
+	],
+	facts: ({ event }) => (event.completedChecklistSteps?.includes("room") ? null : undefined),
+});
+
 const unfinishedChecklist = defineReminder<string[]>({
 	name: "unfinished-checklist",
 	audience: "organizers",
@@ -285,6 +302,7 @@ export const ORGANIZER_REMINDERS = [
 	expenses,
 	missingText,
 	promotion,
+	unconfirmedRoom,
 	unfinishedChecklist,
 	missingAttendance,
 	reportApproval,
