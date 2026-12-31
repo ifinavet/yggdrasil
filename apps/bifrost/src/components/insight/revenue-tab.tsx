@@ -4,7 +4,6 @@ import type { api } from "@workspace/backend/convex/api";
 import { JOB_TYPES } from "@workspace/shared/constants";
 import {
 	formatInsightSemester,
-	formatSemesterCode,
 	formatShare,
 	getInsightSemester,
 	getSameDateLastYear,
@@ -12,6 +11,7 @@ import {
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
 import { convertKronerToOre, formatCount, formatNokFromOre } from "@workspace/shared/products";
+import { formatSemesterCode } from "@workspace/shared/time";
 import { pluralize } from "@workspace/shared/utils";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";

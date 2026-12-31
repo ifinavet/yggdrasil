@@ -1,5 +1,5 @@
-import { formatSemesterLabel } from "@workspace/shared/products";
 import {
+	formatSemesterLabel,
 	getOsloDay,
 	getTermPair,
 	isSameSemester,

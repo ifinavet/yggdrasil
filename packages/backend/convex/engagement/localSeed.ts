@@ -8,12 +8,12 @@ import {
 	getNextSemester,
 	getSemesterOrder,
 	INVOICE_START,
-	type InsightSemester,
 	listInsightSemesters,
 	REGISTRATION_LOG_START,
 	REMINDER_LOG_START,
 } from "@workspace/shared/insight";
 import {
+	type CalendarSemester,
 	convertOsloDateTime,
 	DAY_MS,
 	type EventSemester,
@@ -514,7 +514,7 @@ export const insertNextSemesterPlan = internalMutation({
 	},
 });
 
-async function insertSeedDates(ctx: MutationCtx, semester: InsightSemester) {
+async function insertSeedDates(ctx: MutationCtx, semester: CalendarSemester) {
 	const { start } = getEventSemesterRange(semester.semester, semester.year);
 	const semesterId = (
 		await ctx.db

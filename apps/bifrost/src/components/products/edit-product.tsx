@@ -4,11 +4,11 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import {
 	formatNokFromOre,
-	formatSemesterLabel,
 	listCountedSales,
 	listStatsWindow,
 	summarizeProductSales,
 } from "@workspace/shared/products";
+import { formatSemesterLabel } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";

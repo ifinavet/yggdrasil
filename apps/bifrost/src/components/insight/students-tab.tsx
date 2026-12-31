@@ -6,13 +6,12 @@ import {
 	calculateRatio,
 	formatInsightSemester,
 	formatRating,
-	formatSemesterCode,
 	formatShare,
 	isSameSemester,
 	sumRatings,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
-import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, formatSemesterCode } from "@workspace/shared/time";
 import { BarTrack } from "@workspace/ui/components/bar-track";
 import type { FunctionReturnType } from "convex/server";
 import {

@@ -1,15 +1,9 @@
 import { TOP_COMPANIES } from "../products/stats";
+import { type CalendarSemester, formatSemesterCode } from "../time";
 import { sum } from "../utils/list";
 import { calculateRatio, computeMedian } from "./calculations";
 import type { InsightCompany } from "./companies";
-import {
-	formatSemesterCode,
-	getInsightSemester,
-	getNextSemester,
-	getSemesterOrder,
-	type InsightSemester,
-	isSameSemester,
-} from "./semesters";
+import { getInsightSemester, getNextSemester, getSemesterOrder, isSameSemester } from "./semesters";
 
 export type CompanyOffer = {
 	status: "pending" | "accepted" | "new_date_requested" | "declined" | "superseded";
@@ -38,7 +32,7 @@ export type FirstPurchase = { code: string; product: string; returned: boolean |
 
 export function getFirstPurchase(
 	purchases: readonly Purchase[],
-	{ unfinished, firstStart }: { unfinished: InsightSemester; firstStart: number | undefined },
+	{ unfinished, firstStart }: { unfinished: CalendarSemester; firstStart: number | undefined },
 ): FirstPurchase | null {
 	const [first, ...later] = [...purchases].sort((a, b) => a.soldAt - b.soldAt);
 	if (!first || (firstStart !== undefined && firstStart < first.soldAt)) return null;

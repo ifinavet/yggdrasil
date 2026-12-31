@@ -14,7 +14,6 @@ import {
 	calculateSemesterValues,
 	filterProduct,
 	filterScopeEvents,
-	formatSemesterCode,
 	formatShare,
 	formatShortProgramName,
 	getAverageTurnout,
@@ -27,6 +26,7 @@ import {
 	SMALL_PROGRAM,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
+import { formatSemesterCode } from "@workspace/shared/time";
 import { BarTrack } from "@workspace/ui/components/bar-track";
 import Link from "next/link";
 import {

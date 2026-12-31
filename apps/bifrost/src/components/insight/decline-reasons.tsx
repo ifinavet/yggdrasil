@@ -4,7 +4,6 @@ import {
 	DECLINE_REASON_START,
 	type DeclineCounts,
 	formatInsightSemester,
-	formatSemesterCode,
 	getSemesterOrder,
 	parseSemesterCode,
 	type SemesterDeclines,
@@ -16,7 +15,7 @@ import {
 	DECLINE_REASONS,
 	type DeclineReason,
 } from "@workspace/shared/semester/labels";
-import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { DATE_PATTERNS, formatOsloDate, formatSemesterCode } from "@workspace/shared/time";
 import { cn } from "@workspace/ui/lib/utils";
 import { PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { type Breakdown, RowShell, Rows } from "./bars";

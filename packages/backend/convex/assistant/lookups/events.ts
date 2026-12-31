@@ -3,9 +3,8 @@ import {
 	hasFillLog,
 	hasUnregistrationLog,
 	type InsightEvent,
-	type InsightSemester,
 } from "@workspace/shared/insight";
-import { getHourStart, TERM_BY_SEMESTER } from "@workspace/shared/time";
+import { type CalendarSemester, getHourStart, TERM_BY_SEMESTER } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
 import { z } from "zod";
@@ -120,7 +119,7 @@ export const eventFeedback: Lookup = defineLookup({
 	},
 });
 
-async function getPlan(ctx: ActionCtx, { semester: season, year }: InsightSemester) {
+async function getPlan(ctx: ActionCtx, { semester: season, year }: CalendarSemester) {
 	const semesters = await ctx.runQuery(api.semesterPlanning.semesters.queries.list, {});
 	const semesterRow = semesters.find(
 		(row) => row.year === year && row.term === TERM_BY_SEMESTER[season],

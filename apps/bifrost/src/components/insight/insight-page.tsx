@@ -3,14 +3,18 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	formatInsightSemester,
-	formatSemesterCode,
 	isSameSemester,
 	listInsightSemesters,
 	parseSeason,
 	parseSemesterCode,
 	type SemesterScope,
 } from "@workspace/shared/insight";
-import { getHourStart, getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
+import {
+	formatSemesterCode,
+	getHourStart,
+	getLatestSemester,
+	isSemesterRunning,
+} from "@workspace/shared/time";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
