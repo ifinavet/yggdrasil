@@ -750,6 +750,27 @@ function collectCompanyFeedback(
 	return feedback;
 }
 
+function countProgramReach(
+	eventCompanyIds: readonly Id<"companies">[],
+	studentsByEvent: readonly (readonly { userId: Id<"users">; studyProgram: string }[])[],
+) {
+	const programReach = new Map<string, Map<string, number>>();
+	const reachedByCompany = new Map<string, Set<string>>();
+	for (const [index, companyId] of eventCompanyIds.entries()) {
+		const students = studentsByEvent[index] ?? [];
+		const programCounts = programReach.get(companyId) ?? new Map<string, number>();
+		const reachedUserIds = reachedByCompany.get(companyId) ?? new Set<string>();
+		reachedByCompany.set(companyId, reachedUserIds);
+		for (const student of students) {
+			if (reachedUserIds.has(`${student.userId}`)) continue;
+			reachedUserIds.add(`${student.userId}`);
+			programCounts.set(student.studyProgram, (programCounts.get(student.studyProgram) ?? 0) + 1);
+		}
+		programReach.set(companyId, programCounts);
+	}
+	return programReach;
+}
+
 export const companies = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
@@ -779,25 +800,15 @@ export const companies = query({
 
 		const feedback = collectCompanyFeedback(held, reports);
 		const programPopulation = countPrograms(directory.population);
-		const programReach = new Map<string, Map<string, number>>();
 		const studentsByEvent = await Promise.all(
 			openEvents.map(({ registrants }) =>
 				directory.findStudents(registrants.map((userId) => ({ userId }))),
 			),
 		);
-		const reachedByCompany = new Map<Id<"companies">, Set<string>>();
-		for (const [index, { event }] of openEvents.entries()) {
-			const students = studentsByEvent[index] ?? [];
-			const programCounts = programReach.get(event.hostingCompany) ?? new Map<string, number>();
-			const reachedUserIds = reachedByCompany.get(event.hostingCompany) ?? new Set<string>();
-			reachedByCompany.set(event.hostingCompany, reachedUserIds);
-			for (const student of students) {
-				if (reachedUserIds.has(`${student.userId}`)) continue;
-				reachedUserIds.add(`${student.userId}`);
-				programCounts.set(student.studyProgram, (programCounts.get(student.studyProgram) ?? 0) + 1);
-			}
-			programReach.set(event.hostingCompany, programCounts);
-		}
+		const programReach = countProgramReach(
+			openEvents.map(({ event }) => event.hostingCompany),
+			studentsByEvent,
+		);
 
 		const companyIds = [
 			...new Set([
