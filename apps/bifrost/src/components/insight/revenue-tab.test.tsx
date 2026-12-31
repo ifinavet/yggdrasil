@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { INSIGHT_NEUTRAL_COLOR, PRODUCT_COLORS } from "@/components/common/chart-colors";
 import { InsightContext, type InsightContextValue } from "./insight-context";
-import { RevenueTab } from "./revenue-tab";
+import { buildRevenueTrend, RevenueTab } from "./revenue-tab";
 
 vi.mock("next/navigation", () => ({}));
 
@@ -26,7 +26,11 @@ const createBudget = (overrides: Partial<RevenueData["budget"]>): RevenueData["b
 	...overrides,
 });
 
-function render(now: number, next: Partial<RevenueData["budget"]>) {
+function render(
+	now: number,
+	next: Partial<RevenueData["budget"]>,
+	archivedRows: RevenueData["rows"] = [],
+) {
 	const context: InsightContextValue = {
 		now,
 		minute: now,
@@ -39,6 +43,7 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 	};
 	const data: RevenueData = {
 		rows: [
+			...archivedRows,
 			{
 				soldAt: Date.UTC(2026, 9, 6),
 				code: "H26",
@@ -47,6 +52,7 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 				quantity: 1,
 				kind: "event",
 				listingType: null,
+				isArchived: false,
 			},
 			...["Sommerjobb", "Fulltid", "Fulltid"].map((listingType) => ({
 				soldAt: Date.UTC(2026, 9, 6),
@@ -56,6 +62,7 @@ function render(now: number, next: Partial<RevenueData["budget"]>) {
 				quantity: 1,
 				kind: "listing" as const,
 				listingType,
+				isArchived: false,
 			})),
 		],
 		archivedListings: [
@@ -133,5 +140,39 @@ describe("RevenueTab", () => {
 		expect(html).not.toMatch(/>45\s000\skr<\/text>/);
 		expect(html).toContain("Bekreftet, ikke holdt ennå");
 		expect(html).toContain("Tilbud uten svar");
+	});
+
+	it("captions both revenue charts once they hold archived prices", () => {
+		const archivedRow = {
+			soldAt: Date.UTC(2016, 8, 15),
+			code: "H16",
+			product: "Bedriftspresentasjon",
+			ore: 1_700_000,
+			quantity: 1,
+			kind: "event" as const,
+			listingType: null,
+			isArchived: true,
+		};
+		const caption = "Inntektene fra arkivet er for det meste regnet av listeprisen";
+		expect(render(AFTER_AUTUMN, {})).not.toContain(caption);
+		expect(render(AFTER_AUTUMN, {}, [archivedRow]).split(caption)).toHaveLength(3);
+	});
+
+	it.each([
+		["archived", true, "Fra arkivet, for det meste listepriser"],
+		["registered", false, null],
+	])("states the basis of %s revenue", (_, isArchived, basis) => {
+		const row = {
+			soldAt: Date.UTC(2016, 8, 15),
+			code: "H16",
+			product: "Bedriftspresentasjon",
+			ore: 1_700_000,
+			quantity: 1,
+			kind: "event" as const,
+			listingType: null,
+			isArchived,
+		};
+		const column = { code: "H16", name: "Høsten 2016", season: "høst" as const, open: false };
+		expect(buildRevenueTrend([row], [column], null, [], []).trend.bases).toEqual([basis]);
 	});
 });

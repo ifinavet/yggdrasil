@@ -40,6 +40,7 @@ export function createActionTools(
 	ctx: ActionCtx,
 	proposals: Id<"assistantProposals">[],
 	isChannel: boolean,
+	canPropose = () => true,
 ) {
 	return {
 		find_actions: defineTool(
@@ -60,6 +61,8 @@ export function createActionTools(
 			}),
 			(request) =>
 				retryTool(async () => {
+					if (!canPropose())
+						return { text: "Forslaget ble ikke laget. Foreslå det på nytt.", outcome: "failed" };
 					if (proposals.length >= MAX_PROPOSALS)
 						return { text: "Du kan ikke lage flere forslag i dette svaret.", outcome: "failed" };
 					const result = await ctx.runMutation(internal.assistant.proposalDrafts.propose, {

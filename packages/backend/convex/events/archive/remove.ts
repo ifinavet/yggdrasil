@@ -50,7 +50,12 @@ async function isEventInUse(ctx: MutationCtx, { _id: eventId }: Doc<"events">) {
 
 async function removeEvent(ctx: MutationCtx, event: Doc<"events">) {
 	if (event.deletedAt === undefined && (await isEventInUse(ctx, event))) {
-		await ctx.db.patch(event._id, { importKey: undefined, importedOrganizers: undefined });
+		await ctx.db.patch(event._id, {
+			importKey: undefined,
+			importedOrganizers: undefined,
+			product: undefined,
+			productGuessed: undefined,
+		});
 		return;
 	}
 	await purge(ctx, event._id);

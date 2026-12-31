@@ -720,11 +720,11 @@ function countPrograms(students: readonly { studyProgram: string }[]) {
 	return counts;
 }
 
-function groupCompanyFeedback(
-	events: Awaited<ReturnType<typeof loadInsightEvents>>["events"],
-	reports: Awaited<ReturnType<typeof loadReports>>,
+function collectCompanyFeedback(
+	held: readonly Doc<"events">[],
+	reports: readonly Doc<"feedbackReports">[],
 ) {
-	const eventCompany = new Map(events.map((event) => [event._id, event.hostingCompany]));
+	const eventCompany = new Map(held.map((event) => [event._id, event.hostingCompany]));
 	const feedback = new Map<string, Map<string, CompanyFeedback>>();
 	for (const report of reports) {
 		const companyId = eventCompany.get(report.eventId);
@@ -777,7 +777,7 @@ export const companies = query({
 			loadPlanDemand(ctx, now),
 		]);
 
-		const feedback = groupCompanyFeedback(held, reports);
+		const feedback = collectCompanyFeedback(held, reports);
 		const programPopulation = countPrograms(directory.population);
 		const programReach = new Map<string, Map<string, number>>();
 		const studentsByEvent = await Promise.all(
@@ -828,6 +828,7 @@ export const companies = query({
 			const entry = getSemesterSales(sale.companyId, formatSemesterCode(semester));
 			entry.ore += sale.revenueOre;
 			if (sale.category === "job_listing") entry.listings += sale.quantity;
+			if (sale.isArchived) continue;
 			purchases.set(sale.companyId, [
 				...(purchases.get(sale.companyId) ?? []),
 				{ product: sale.productName, soldAt: sale.soldAt },
@@ -969,6 +970,7 @@ export type RevenueRow = {
 	quantity: number;
 	kind: "event" | "listing";
 	listingType: string | null;
+	isArchived: boolean;
 };
 
 export const revenue = query({
@@ -1023,6 +1025,7 @@ export const revenue = query({
 					quantity: sale.quantity,
 					kind: sale.category === "job_listing" ? ("listing" as const) : ("event" as const),
 					listingType: sale.listingType ?? null,
+					isArchived: sale.isArchived ?? false,
 				},
 			];
 		});

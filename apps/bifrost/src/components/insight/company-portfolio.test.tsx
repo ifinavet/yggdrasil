@@ -1,6 +1,8 @@
 import type { CompanyStats, InsightEvent } from "@workspace/shared/insight";
-import { describe, expect, it } from "vitest";
-import { isSalesUnknown } from "./company-portfolio";
+import { describe, expect, it, vi } from "vitest";
+import { appendListingCount, isRevenueUnknown } from "./company-portfolio";
+
+vi.mock("next/navigation", () => ({}));
 
 function buildStats(overrides: Partial<CompanyStats>): CompanyStats {
 	return {
@@ -31,7 +33,7 @@ function buildStats(overrides: Partial<CompanyStats>): CompanyStats {
 const archivedEvent = { isArchived: true } as InsightEvent;
 const registeredEvent = { isArchived: false } as InsightEvent;
 
-describe("isSalesUnknown", () => {
+describe("isRevenueUnknown", () => {
 	it.each([
 		{ name: "archived events", stats: { own: [archivedEvent] }, isUnknown: true },
 		{
@@ -45,8 +47,24 @@ describe("isSalesUnknown", () => {
 			stats: { own: [archivedEvent], listings: 3, archivedListings: 2 },
 			isUnknown: false,
 		},
+		{
+			name: "an archived event with a product",
+			stats: { own: [{ isArchived: true, product: "Bedriftspresentasjon" } as InsightEvent] },
+			isUnknown: false,
+		},
 		{ name: "revenue", stats: { own: [archivedEvent], revenueOre: 100 }, isUnknown: false },
 	])("is $isUnknown with $name", ({ stats, isUnknown }) => {
-		expect(isSalesUnknown(buildStats(stats))).toBe(isUnknown);
+		expect(isRevenueUnknown(buildStats(stats))).toBe(isUnknown);
+	});
+});
+
+describe("appendListingCount", () => {
+	it.each([
+		["only archived events", [archivedEvent], 0, "17 000 kr"],
+		["archived events and a listing", [archivedEvent], 2, "17 000 kr, 2 annonser"],
+		["archived and current events", [archivedEvent, registeredEvent], 0, "17 000 kr, 0 annonser"],
+		["no events", [], 0, "17 000 kr, 0 annonser"],
+	])("%s", (_, events, listings, expected) => {
+		expect(appendListingCount("17 000 kr", { own: events, listings })).toBe(expected);
 	});
 });

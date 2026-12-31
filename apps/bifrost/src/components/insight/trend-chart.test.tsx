@@ -80,4 +80,34 @@ describe("trend columns", () => {
 		expect(labels).not.toContain("H17");
 		expect(labels.length).toBeLessThan(columns.length / 2);
 	});
+
+	const renderTopLabels = (count: number) =>
+		renderToStaticMarkup(
+			<TrendSvg
+				data={{
+					...buildData(columns.map(({ code }) => code)),
+					columns: columns.slice(-count),
+					topLabels: columns.slice(-count).map(() => "544 000 kr"),
+					compactTopLabels: {
+						unit: "tusen kr",
+						labels: columns.slice(-count).map(() => "544"),
+					},
+				}}
+				kind="bar"
+				max={100}
+				format={String}
+				season="all"
+			/>,
+		);
+	const countText = (html: string, text: string) => html.split(`>${text}</text>`).length - 1;
+
+	it("name every amount in thousands once the full amounts no longer fit", () => {
+		const fullAmounts = renderTopLabels(6);
+		expect(countText(fullAmounts, "544 000 kr")).toBe(6);
+		expect(countText(fullAmounts, "tusen kr")).toBe(0);
+		const compactAmounts = renderTopLabels(columns.length);
+		expect(countText(compactAmounts, "544")).toBe(columns.length);
+		expect(countText(compactAmounts, "544 000 kr")).toBe(0);
+		expect(countText(compactAmounts, "tusen kr")).toBe(1);
+	});
 });

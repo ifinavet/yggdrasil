@@ -14,6 +14,7 @@ import { Table } from "@workspace/ui/components/table";
 import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { ARCHIVE_CAPTION } from "./archive-caption";
 import { BarList } from "./bars";
 import { calculateCeiling, formatWholePercent } from "./format";
 import { InsightPanel, InsightTable } from "./insight-panel";
@@ -64,7 +65,7 @@ function CompanyDot({
 					<div>{formatNokFromOre(stats.revenueOre)} i inntekt</div>
 					<div>{formatShare(stats.demand ?? 0)} etterspørsel</div>
 					<TipMuted>
-						{formatCount(stats.events)} arrangementer, {formatCount(stats.listings)} annonser
+						{appendListingCount(`${formatCount(stats.events)} arrangementer`, stats)}
 					</TipMuted>
 				</div>,
 			)}
@@ -158,6 +159,7 @@ export function CompanyMap({
 	return (
 		<InsightPanel
 			title="Inntekt og etterspørsel per bedrift"
+			caption={getArchiveCaption(shown)}
 			legend={[
 				{ name: "Bedrift", color: PRIMARY_SERIES_COLOR },
 				{ name: "Snitt", color: MUTED_SERIES_COLOR, mark: "dashed" },
@@ -281,7 +283,7 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 			key: entry.company.companyId,
 			name: entry.company.name,
 			ore: entry.revenueOre,
-			detail: `${formatCount(entry.events)} arrangementer, ${formatCount(entry.listings)} annonser`,
+			detail: appendListingCount(`${formatCount(entry.events)} arrangementer`, entry),
 		})),
 		...(rest.length > 0
 			? [
@@ -298,6 +300,7 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 	return (
 		<InsightPanel
 			title="Inntekt per bedrift"
+			caption={getArchiveCaption(ranked)}
 			table={
 				<InsightTable
 					head={[
@@ -381,18 +384,35 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	);
 }
 
-export function isSalesUnknown(stats: CompanyStats) {
+type ListingCount = Pick<CompanyStats, "own" | "listings">;
+
+export function isListingCountUnknown({ own, listings }: ListingCount) {
+	return own.length > 0 && own.every(({ isArchived }) => isArchived) && !listings;
+}
+
+export function appendListingCount(text: string, count: ListingCount) {
+	return isListingCountUnknown(count) ? text : `${text}, ${formatCount(count.listings)} annonser`;
+}
+
+export function isRevenueUnknown(stats: CompanyStats) {
 	return (
-		stats.own.every(({ isArchived }) => isArchived) &&
+		stats.own.every(({ isArchived, product }) => isArchived && !product) &&
 		!stats.revenueOre &&
 		!hasRegisteredListings(stats)
 	);
 }
 
+function getArchiveCaption(stats: readonly CompanyStats[]) {
+	const hasArchivedPrices = stats.some(({ own }) =>
+		own.some(({ isArchived, product }) => isArchived && product),
+	);
+	return hasArchivedPrices ? ARCHIVE_CAPTION : undefined;
+}
+
 export function Revenue({ stats }: Readonly<{ stats: CompanyStats }>) {
-	if (stats.company.mainSponsor)
+	if (stats.company.mainSponsor && !stats.revenueOre)
 		return <span className="text-muted-foreground">Ikke fakturert</span>;
-	if (isSalesUnknown(stats)) return <span className="text-muted-foreground">Ikke målt</span>;
+	if (isRevenueUnknown(stats)) return <span className="text-muted-foreground">Ikke målt</span>;
 	return formatNokFromOre(stats.revenueOre);
 }
 
