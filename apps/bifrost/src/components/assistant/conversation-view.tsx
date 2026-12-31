@@ -97,7 +97,8 @@ export function ConversationView() {
 									{turnId && turnId === blockedTurnId && (
 										<p className="text-caption text-muted-foreground">
 											Du kan ikke melde feil i dette svaret eller de neste i samtalen, fordi den har
-											brukt styremøtene eller en Slack-tråd, eller laget et forslag til endring.
+											brukt styremøtene, søknadene fra bedrifter eller en Slack-tråd, eller laget et
+											forslag til endring.
 										</p>
 									)}
 									{!answer && !error && !stopped && <AnswerProgress questionId={questionId} />}

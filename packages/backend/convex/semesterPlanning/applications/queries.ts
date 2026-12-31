@@ -11,6 +11,7 @@ import { offerStatus } from "../schema";
 import {
 	findApplicationFoodItem,
 	findApplicationLogoUrl,
+	findCompanyComment,
 	findCompanyProfile,
 	listApplicationsInSemester,
 	loadApplicationHistory,
@@ -66,16 +67,6 @@ export const listForSemester = query({
 		const rows = await Promise.all(
 			applications.map(async (application) => {
 				const offer = await findLatestOffer(ctx, application._id);
-				let companyComment: string | null = null;
-				for await (const row of ctx.db
-					.query("companyApplicationActivity")
-					.withIndex("by_applicationId", (q) => q.eq("applicationId", application._id))
-					.order("desc")) {
-					if (row.actor === "company" && row.comment) {
-						companyComment = row.comment;
-						break;
-					}
-				}
 				return {
 					...application,
 					latestOffer: offer
@@ -85,7 +76,7 @@ export const listForSemester = query({
 								...(offer.requestedDates ? { requestedDates: offer.requestedDates } : {}),
 							}
 						: null,
-					companyComment,
+					companyComment: await findCompanyComment(ctx, application._id),
 				};
 			}),
 		);

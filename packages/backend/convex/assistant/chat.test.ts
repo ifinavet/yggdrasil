@@ -1418,9 +1418,66 @@ describe("pages in Bifrost", () => {
 				applicationDeadline: "2026-12-04",
 				dates: [{ date: "2027-02-09" }, { date: "2027-02-11", closedLabel: "Karrieredag" }],
 				events: [],
+				applicationCounts: {},
+				applications: [],
+				applicationNotice: expect.stringContaining("bare aktive søknader"),
 			},
 		]);
 		expect(results[2]).toBe("Fant ingenting.");
+	});
+
+	it.each([
+		["Spør Odin", false],
+		["a channel", true],
+	])("gives the contacts of a company in %s", async (_, isChannel) => {
+		const { t, companyId, intern } = await setupIntern();
+		const contact = { name: "Kari Eksempel", email: "kari@example.test" };
+		const phone = "+4740000000";
+		await t.run((ctx) => ctx.db.insert("companyContacts", { companyId, ...contact, phone }));
+		const { getToolResults } = fakeModel(
+			[{ name: "get_companies", args: { name: "testbedrift" } }],
+			"Ok [1].",
+		);
+		await intern.action(ask, { ...buildQuestion("Hvem er kontaktpersonen?"), isChannel });
+		expect(parseRows(getToolResults()[0])[0]?.contacts).toEqual([
+			isChannel ? contact : { ...contact, phone },
+		]);
+	});
+
+	it("gives the orders that wait for an answer", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		const productId = await getProductId(t, "regularEvent");
+		await t.run(async (ctx) => {
+			const order = {
+				companyId,
+				productId,
+				productName: "Stillingsannonse",
+				startup: false,
+				quantity: 2,
+				priceOre: 500_000,
+				contact: { name: "Ada Eksempel", email: "ada@example.test" },
+				confirmedAt: Date.now(),
+			};
+			for (const status of ["confirmed", "published"] as const)
+				await ctx.db.insert("jobListingOrders", {
+					...order,
+					status,
+					reference: `JOB-${status}`,
+					submissionId: status,
+				});
+		});
+		const { results } = await runLookups(intern, { name: "get_job_listings", args: {} });
+		const [, orders] = (results[0] ?? "").split("\n\n");
+		expect(orders).toContain("Bestillinger som venter på svar");
+		expect(parseRows(orders)).toEqual([
+			{
+				companyName: "Testbedrift",
+				reference: "JOB-confirmed",
+				quantity: 2,
+				confirmedAt: "29.12.2026 11:00",
+				newCompany: false,
+			},
+		]);
 	});
 
 	it("answers without a lookup that fails", async () => {

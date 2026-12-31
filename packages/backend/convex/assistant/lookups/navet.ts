@@ -8,6 +8,7 @@ import { splitWords } from "../library";
 import { defineLookup, type Lookup, noInput } from "./define";
 
 const MAX_LISTINGS = 60;
+const LISTINGS_PATH = "/job-listings";
 
 export const organization: Lookup = defineLookup({
 	description:
@@ -80,16 +81,31 @@ export const products: Lookup = defineLookup({
 
 export const jobListings: Lookup = defineLookup({
 	description:
-		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert. Er archived true, er annonsen hentet fra Navets arkiv og ikke et utkast.",
+		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert. Er archived true, er annonsen hentet fra Navets arkiv og ikke et utkast. Du får også bestillingene fra bedrifter som venter på at noen i Navet godkjenner eller avviser dem.",
 	input: noInput,
-	find: async (ctx) => ({
-		title: "Stillingsannonser",
-		path: "/job-listings",
-		data: (await ctx.runQuery(api.jobListings.queries.getAll, { n: MAX_LISTINGS })).map(
-			(listing) => ({
+	find: async (ctx) => {
+		const [listings, orders] = await Promise.all([
+			ctx.runQuery(api.jobListings.queries.getAll, { n: MAX_LISTINGS }),
+			ctx.runQuery(api.jobListingOrders.admin.listPending, {}),
+		]);
+		const foundListings = {
+			title: "Stillingsannonser",
+			path: LISTINGS_PATH,
+			data: listings.map((listing) => ({
 				...pick(listing, ["title", "companyName", "type", "deadline", "published"]),
 				...(isArchivedListing(listing) && { archived: true }),
-			}),
-		),
-	}),
+			})),
+		};
+		if (orders.length === 0) return foundListings;
+		return [
+			foundListings,
+			{
+				title: "Bestillinger som venter på svar",
+				path: LISTINGS_PATH,
+				data: orders.map((order) =>
+					pick(order, ["companyName", "reference", "quantity", "confirmedAt", "newCompany"]),
+				),
+			},
+		];
+	},
 });

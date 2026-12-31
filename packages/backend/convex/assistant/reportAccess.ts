@@ -30,14 +30,16 @@ export const TOOL_READERS: ReadonlyMap<string, ToolReaders> = new Map([
 	["show_chart", "internals"],
 ]);
 
-function hasBoardContent({ answer, hasThread }: Doc<"assistantTurns">) {
+function hasRestrictedContent({ answer, hasThread }: Doc<"assistantTurns">) {
 	const { toolCalls, sources } = answer;
 	if (hasThread) return true;
 	if (!toolCalls) return sources.length > 0;
-	return toolCalls.some(({ name }) => TOOL_READERS.get(name) !== "internals");
+	return toolCalls.some(
+		({ name, isRestricted }) => isRestricted || TOOL_READERS.get(name) !== "internals",
+	);
 }
 
 export function listReportableTurns(turns: readonly Doc<"assistantTurns">[]) {
-	const boardIndex = turns.findIndex(hasBoardContent);
-	return boardIndex < 0 ? turns : turns.slice(0, boardIndex);
+	const restrictedIndex = turns.findIndex(hasRestrictedContent);
+	return restrictedIndex < 0 ? turns : turns.slice(0, restrictedIndex);
 }

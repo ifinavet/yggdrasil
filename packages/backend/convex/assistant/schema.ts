@@ -25,6 +25,7 @@ export const toolCall = v.object({
 	links: v.optional(v.array(v.object({ title: v.string(), url: v.string() }))),
 	hiddenLinks: v.optional(v.number()),
 	outcome: v.optional(buildLiteralUnion(["empty", "failed"])),
+	isRestricted: v.optional(v.boolean()),
 });
 
 export const chart = v.object({

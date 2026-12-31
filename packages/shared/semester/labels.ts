@@ -68,6 +68,13 @@ export function isActiveStatus(status: ApplicationStatus): boolean {
 	return status !== "declined" && status !== "rejected" && status !== "withdrawn";
 }
 
+export function isReadyForOffer({
+	status,
+	assignedDate,
+}: Readonly<{ status: ApplicationStatus; assignedDate?: string }>): boolean {
+	return status === "applied" && assignedDate !== undefined;
+}
+
 export const SEMESTER_LABEL = "Semester";
 
 export const TERM_LABELS: Record<SemesterTerm, string> = { spring: "Våren", autumn: "Høsten" };
