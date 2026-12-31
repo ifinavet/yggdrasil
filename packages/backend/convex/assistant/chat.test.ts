@@ -1482,11 +1482,14 @@ describe("pages in Bifrost", () => {
 
 	it("answers without a lookup that fails", async () => {
 		const { t, companyId, intern } = await setupIntern();
-		await t.run(async (ctx) => {
-			const company = await ctx.db.get(companyId);
-			if (company) await ctx.db.delete(company.logo);
-			await ctx.db.insert("jobListings", { ...listing, title: "Uten logo", company: companyId });
-		});
+		await t.run((ctx) =>
+			ctx.db.insert("jobListings", {
+				...listing,
+				title: "Ugyldig frist",
+				company: companyId,
+				deadline: Number.MAX_SAFE_INTEGER,
+			}),
+		);
 		const { results } = await runLookups(
 			intern,
 			{ name: "get_job_listings", args: {} },
