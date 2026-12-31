@@ -23,9 +23,9 @@ export const SOFT_DELETED_TABLES = [
 
 export type SoftDeletedTable = (typeof SOFT_DELETED_TABLES)[number];
 
-export const NEVER_HARD_DELETED = [...SOFT_DELETED_TABLES, "points"] as const;
+export const GUARDED_TABLES = [...SOFT_DELETED_TABLES, "points"] as const;
 
-export type GuardedTable = (typeof NEVER_HARD_DELETED)[number];
+export type GuardedTable = (typeof GUARDED_TABLES)[number];
 
 export const DELETION_KINDS = [
 	"billingAddress",

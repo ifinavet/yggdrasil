@@ -17,7 +17,7 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 	const studentsInfo = students
 		.filter((student) => student !== null)
 		.map((student) => ({
-			aar: student.year,
+			year: student.year,
 			program: student.studyProgram,
 			degree: findDegreeKey(student.degree),
 		}));
@@ -25,19 +25,19 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 	const result: {
 		[degree: string]: {
 			[program: string]: {
-				[aar: number]: number;
+				[year: number]: number;
 			};
 		};
 	} = {};
 
 	for (const info of studentsInfo) {
-		const { degree, program, aar } = info;
+		const { degree, program, year } = info;
 		const encodedProgram = toBase64(program);
 		result[degree] ??= {};
 		result[degree][encodedProgram] ??= {};
-		result[degree][encodedProgram][aar] ??= 0;
+		result[degree][encodedProgram][year] ??= 0;
 
-		result[degree][encodedProgram][aar]++;
+		result[degree][encodedProgram][year]++;
 	}
 
 	return result;

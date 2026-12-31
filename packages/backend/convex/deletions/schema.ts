@@ -1,7 +1,7 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { buildLiteralUnion } from "../lib/validators";
-import { DELETION_KINDS, NEVER_HARD_DELETED } from "./tables";
+import { DELETION_KINDS, GUARDED_TABLES } from "./tables";
 
 export const detachedApplication = v.object({
 	id: v.id("companyApplications"),
@@ -16,7 +16,7 @@ export const deletionsSchema = {
 		actor: v.id("users"),
 		deletedAt: v.number(),
 		undoUntil: v.number(),
-		rows: v.array(v.object({ table: buildLiteralUnion(NEVER_HARD_DELETED), id: v.string() })),
+		rows: v.array(v.object({ table: buildLiteralUnion(GUARDED_TABLES), id: v.string() })),
 		detachedApplication: v.optional(detachedApplication),
 		consequencesJob: v.optional(v.id("_scheduled_functions")),
 		undoneAt: v.optional(v.number()),

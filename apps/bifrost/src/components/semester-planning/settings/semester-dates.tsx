@@ -60,18 +60,13 @@ export function SemesterDates({
 				selected={openDate ? parseISO(openDate) : undefined}
 				onSelect={(day) => setOpenDate(day ? toIsoDay(day) : null)}
 				disabled={(day) => locked || !semesterDatesByDate.has(toIsoDay(day))}
-				components={{ DayButton: DateButton, Month: MonthWithClosedDates }}
+				components={{ DayButton: DateButton, Month: DateMonth }}
 			/>
 		</SemesterDatesContext.Provider>
 	);
 }
 
-function MonthWithClosedDates({
-	calendarMonth,
-	displayIndex: _displayIndex,
-	children,
-	...props
-}: MonthProps) {
+function DateMonth({ calendarMonth, displayIndex: _displayIndex, children, ...props }: MonthProps) {
 	const { byDate } = useContext(SemesterDatesContext);
 	const month = format(calendarMonth.date, "yyyy-MM");
 	const closed = [...byDate.values()]

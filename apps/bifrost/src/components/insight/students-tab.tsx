@@ -193,7 +193,7 @@ function buildFeedbackTrends(
 	feedbackLastYear: StudentData["feedbackLastYear"],
 ) {
 	const feedbackByCode = new Map(feedback.map((entry) => [entry.code, entry]));
-	const wantToWork = {
+	const workInterest = {
 		columns,
 		series: [
 			{
@@ -245,7 +245,7 @@ function buildFeedbackTrends(
 					}
 				: null,
 	};
-	return { wantToWork, satisfaction };
+	return { workInterest, satisfaction };
 }
 
 type ShareMeasure = {
@@ -596,7 +596,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 		participationByCode,
 		lastYear,
 	);
-	const { wantToWork, satisfaction } = buildFeedbackTrends(
+	const { workInterest, satisfaction } = buildFeedbackTrends(
 		columns,
 		data.feedback,
 		data.feedbackLastYear,
@@ -791,7 +791,7 @@ export function StudentsTab({ data }: Readonly<{ data: StudentData }>) {
 				/>
 				<TrendPanel
 					title="Kunne studentene tenkt seg å jobbe i bedriften?"
-					data={wantToWork}
+					data={workInterest}
 					min={0}
 					max={100}
 					format={formatWholePercent}

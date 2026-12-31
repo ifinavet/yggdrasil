@@ -106,7 +106,7 @@ describe("save", () => {
 		["the word for no position", "intern", "", "«Intern» er ikke et verv."],
 		["a bad address", "Leder", "leder", "Skriv en gyldig e-postadresse."],
 		["a taken name", "Nestleder", "", "Vervet «Nestleder» finnes allerede."],
-	])("refuses %s", async (_what, name, email, message) => {
+	])("refuses %s", async (_label, name, email, message) => {
 		await insertPosition(t, "Nestleder");
 		expect(await getRefusalMessage(save(name, email))).toBe(message);
 		expect(await loadPositionNames()).toEqual(["Nestleder"]);

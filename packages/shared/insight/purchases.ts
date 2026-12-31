@@ -38,10 +38,10 @@ export type FirstPurchase = { code: string; product: string; returned: boolean |
 
 export function getFirstPurchase(
 	purchases: readonly Purchase[],
-	{ unfinished, knownSince }: { unfinished: InsightSemester; knownSince: number | undefined },
+	{ unfinished, firstStart }: { unfinished: InsightSemester; firstStart: number | undefined },
 ): FirstPurchase | null {
 	const [first, ...later] = [...purchases].sort((a, b) => a.soldAt - b.soldAt);
-	if (!first || (knownSince !== undefined && knownSince < first.soldAt)) return null;
+	if (!first || (firstStart !== undefined && firstStart < first.soldAt)) return null;
 	const semester = getInsightSemester(first.soldAt);
 	if (!semester) return null;
 	const following = getNextSemester(semester);

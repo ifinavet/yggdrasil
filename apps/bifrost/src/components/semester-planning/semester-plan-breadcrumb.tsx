@@ -1,6 +1,6 @@
 import { type BreadcrumbStep, PageBreadcrumb } from "../common/page-breadcrumb";
 
-export function SemesterplanBreadcrumb({ trail = [] }: Readonly<{ trail?: BreadcrumbStep[] }>) {
+export function SemesterPlanBreadcrumb({ trail = [] }: Readonly<{ trail?: BreadcrumbStep[] }>) {
 	return (
 		<PageBreadcrumb
 			className="mb-4"

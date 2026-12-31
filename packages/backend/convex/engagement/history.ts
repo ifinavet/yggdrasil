@@ -8,13 +8,13 @@ export type AnalyticsRegistration = Pick<
 	"userId" | "status" | "registrationTime" | "attendanceStatus"
 >;
 
-const changeOfStatus = {
+const changeByStatus = {
 	registered: "registered",
 	pending: "offered",
 	waitlist: "waitlisted",
 } satisfies Record<AnalyticsRegistration["status"], LogEntry["change"]>;
 
-export const statusOfChange: Partial<Record<LogEntry["change"], AnalyticsRegistration["status"]>> =
+export const statusByChange: Partial<Record<LogEntry["change"], AnalyticsRegistration["status"]>> =
 	{
 		registered: "registered",
 		accepted: "registered",
@@ -45,7 +45,7 @@ export async function loadRegistrationHistory(ctx: QueryCtx, eventId: Id<"events
 			.map((row) => ({
 				userId: row.userId,
 				at: row.registrationTime,
-				change: changeOfStatus[row.status],
+				change: changeByStatus[row.status],
 			})),
 	].sort((a, b) => a.at - b.at);
 	return { entries, registrations, loggedUsers };
@@ -59,7 +59,7 @@ export function replayRegistrations(
 	const rows = new Map<Id<"users">, AnalyticsRegistration>();
 	for (const entry of history.entries) {
 		if (entry.at > cutoff) break;
-		const status = statusOfChange[entry.change];
+		const status = statusByChange[entry.change];
 		if (status === undefined) {
 			rows.delete(entry.userId);
 		} else {

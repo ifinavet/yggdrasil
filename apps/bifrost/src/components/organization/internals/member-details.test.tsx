@@ -150,7 +150,7 @@ describe("MemberDetails", () => {
 				"Rediger tilgangsrolle",
 			],
 		],
-	] as const)("offers the right edits to %s", async (_who, viewer, overrides, expected) => {
+	] as const)("offers the right edits to %s", async (_name, viewer, overrides, expected) => {
 		await open(viewer, overrides);
 		expect(listButtonLabels("Rediger")).toEqual(expected);
 	});
@@ -162,7 +162,7 @@ describe("MemberDetails", () => {
 		["a super-admin on an admin", SUPER_ADMIN, { role: "admin" }, true],
 		["a super-admin on the board", SUPER_ADMIN, { role: "admin", position: "Leder" }, false],
 		["a super-admin on themselves", SUPER_ADMIN, { role: "super-admin", isSelf: true }, false],
-	] as const)("lets %s remove: %#", async (_who, viewer, overrides, expected) => {
+	] as const)("lets %s remove: %#", async (_name, viewer, overrides, expected) => {
 		await open(viewer, overrides);
 		expect(listButtonLabels("Fjern medlem").length > 0).toBe(expected);
 	});
@@ -230,7 +230,7 @@ describe("MemberDetails", () => {
 	it.each([
 		["a known", "2027-01-15", true],
 		["an unknown", undefined, false],
-	] as const)("handles %s start date", async (_which, startDate, expected) => {
+	] as const)("handles %s start date", async (_name, startDate, expected) => {
 		await open(SUPER_ADMIN, { position: "Leder", termStartsOn: startDate });
 		expect(container.textContent?.includes("Verv fra15.01.2027")).toBe(expected);
 		expect(listButtonLabels("Rediger verv fra")).toEqual([]);
@@ -266,7 +266,7 @@ describe("MemberDetails", () => {
 		["an admin on the board", ADMIN, { position: "Leder" }, false],
 		["a super-admin on the board", SUPER_ADMIN, { position: "Leder" }, true],
 		["a member on themselves", MEMBER, { isSelf: true }, false],
-	] as const)("lets %s put an old group back: %#", async (_who, viewer, overrides, expected) => {
+	] as const)("lets %s put an old group back: %#", async (_name, viewer, overrides, expected) => {
 		vi.mocked(useQuery).mockReturnValue([
 			{ field: "group", before: "Bedrift", after: "Web", changedBy: "Ada", changedAt: 0 },
 		]);
@@ -284,7 +284,7 @@ describe("MemberDetails", () => {
 		["a member on others", MEMBER, {}, false],
 		["a member on themselves", MEMBER, { isSelf: true }, true],
 		["an admin on others", ADMIN, {}, true],
-	] as const)("lets %s see changes: %#", async (_who, viewer, overrides, expected) => {
+	] as const)("lets %s see changes: %#", async (_name, viewer, overrides, expected) => {
 		await open(viewer, overrides);
 		expect(listButtonLabels("Endringer").length > 0).toBe(expected);
 	});
@@ -358,7 +358,7 @@ describe("MemberDetails", () => {
 	it.each([
 		["an address", "leder@ifinavet.no", ["Kopier verv-e-post"]],
 		["no address", undefined, []],
-	])("shows a position with %s and leaves editing to Verv", async (_what, positionEmail, copy) => {
+	])("shows a position with %s and leaves editing to Verv", async (_name, positionEmail, copy) => {
 		await open(SUPER_ADMIN, { position: "Leder", positionEmail });
 		expect(listButtonLabels("Kopier verv-e-post")).toEqual(copy);
 		expect(listButtonLabels("Rediger verv-e-post")).toEqual([]);
@@ -395,7 +395,7 @@ describe("MemberDetails", () => {
 		it.each([
 			["another group", "Bedrift", "Bedrift"],
 			["no group", "Uten gruppe", ""],
-		])("saves %s for a member", async (_what, option, group) => {
+		])("saves %s for a member", async (_name, option, group) => {
 			await open(ADMIN, { role: "internal" });
 			await click("Rediger gruppe");
 			expect(document.querySelector('input[aria-label="Gruppe"]')).toBeNull();
@@ -451,7 +451,7 @@ describe("MemberDetails", () => {
 		["an admin on the board", ADMIN, "Leder", true],
 		["an admin on others", ADMIN, "Intern", false],
 		["a member on the board", MEMBER, "Leder", false],
-	] as const)("shows %s the end date: %#", async (_who, viewer, position, expected) => {
+	] as const)("shows %s the end date: %#", async (_name, viewer, position, expected) => {
 		await open(viewer, { position });
 		expect(container.textContent?.includes("Uten sluttdato")).toBe(expected);
 		expect(listButtonLabels("Rediger verv til")).toEqual([]);
@@ -461,7 +461,7 @@ describe("MemberDetails", () => {
 		["a super-admin on the board", SUPER_ADMIN, "Leder", true],
 		["a super-admin on others", SUPER_ADMIN, "Intern", false],
 		["an admin on the board", ADMIN, "Leder", false],
-	] as const)("lets %s transfer a position: %#", async (_who, viewer, position, expected) => {
+	] as const)("lets %s transfer a position: %#", async (_name, viewer, position, expected) => {
 		await open(viewer, { role: "admin", position });
 		expect(listButtonLabels("Overfør vervet").length > 0).toBe(expected);
 	});

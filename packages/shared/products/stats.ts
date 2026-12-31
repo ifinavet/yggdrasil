@@ -76,13 +76,13 @@ export function listDatedListingSales(
 	listings: readonly SoldListing[],
 	product: ListingProduct,
 ): Sale[] {
-	const soldBefore = new Map<string, number>();
+	const soldCounts = new Map<string, number>();
 	return [...listings]
 		.sort((a, b) => a.soldAt - b.soldAt)
 		.map((listing) => {
 			const key = `${listing.companyId}:${buildSemesterKey(listing)}`;
-			const sold = soldBefore.get(key) ?? 0;
-			soldBefore.set(key, sold + 1);
+			const sold = soldCounts.get(key) ?? 0;
+			soldCounts.set(key, sold + 1);
 			return {
 				semester: listing.semester,
 				year: listing.year,

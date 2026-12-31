@@ -81,7 +81,7 @@ describe("choosing a group", () => {
 		["a member", () => assign("webteamet")],
 		["a board member", () => takePosition("webteamet")],
 		["a new member", () => invite("webteamet")],
-	])("refuses an unknown group for %s", async (_who, choose) => {
+	])("refuses an unknown group for %s", async (_name, choose) => {
 		expect(await getRefusalMessage(choose())).toBe(
 			"Gruppen «webteamet» finnes ikke. Legg den til under Grupper først.",
 		);
@@ -130,7 +130,7 @@ describe("deleting a group", () => {
 	it.each([
 		["a member", () => assign("Webteamet")],
 		["a new member", () => invite("Webteamet")],
-	])("is refused while %s is in it", async (_who, join) => {
+	])("is refused while %s is in it", async (_name, join) => {
 		await join();
 		expect(
 			await getRefusalMessage(asUser(t, admin).mutation(groups.remove, { groupId: webId })),
