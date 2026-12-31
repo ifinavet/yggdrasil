@@ -50,7 +50,7 @@ export function Countdown({
 	);
 }
 
-export function UndoToast({
+function UndoToast({
 	message,
 	latestExpiry,
 	closerExpiry,

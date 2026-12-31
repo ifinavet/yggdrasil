@@ -100,7 +100,6 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 			? `${main.name}\n${position?.name ?? "Kontaktperson"} - Navet\n${main.email}`
 			: "",
 		complete: !!main && contacts.length >= 2 && contacts.every((o) => isValidContactEmail(o.email)),
-		mainName: main?.name ?? "",
 		mainEmail: main?.email ?? "",
 		contacts: contacts.map(({ name, email, role }) => ({ name, email, role })),
 	};

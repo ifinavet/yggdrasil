@@ -8,7 +8,6 @@ import { type ReportContent, ReportOverview } from "@workspace/ui/components/fee
 import { Heading } from "@workspace/ui/components/title";
 import { groupAnswers, labelFilters } from "@workspace/ui/lib/report-rows";
 import { CLOSED_VIEW, REPORT_TOPICS, type ReportTopic, type ReportView } from "@workspace/ui/lib/report-view";
-import { cn } from "@workspace/ui/lib/utils";
 import { ArrowLeft, Download } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -134,13 +133,11 @@ export function FeedbackReportView({
 	filters,
 	view: { topic, filterValues },
 	onViewChange,
-	className,
 	allowExport = true,
 }: Readonly<
 	CompanyReportData & {
 		view: ReportView;
 		onViewChange: (view: ReportView) => void;
-		className?: string;
 		allowExport?: boolean;
 	}
 >) {
@@ -148,7 +145,7 @@ export function FeedbackReportView({
 	const openTopic = topic && hasTopic(content, topic) ? topic : null;
 	const containerRef = useTopicFocus(openTopic);
 	return (
-		<article ref={containerRef} className={cn("@container scroll-mt-20 bg-card text-foreground", className)}>
+		<article ref={containerRef} className="@container scroll-mt-20 bg-card text-foreground">
 			<div className="grid grid-cols-[minmax(0,1fr)] gap-8 p-5 @min-[521px]:p-8">
 				{openTopic ? (
 					<>

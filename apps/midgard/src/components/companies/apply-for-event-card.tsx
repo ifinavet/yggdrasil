@@ -10,7 +10,6 @@ import {
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
-import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { ArrowRight } from "lucide-react";
 import { cacheLife } from "next/cache";
@@ -50,18 +49,16 @@ export function ApplyForEventCardContent({
 	semester,
 	today,
 	href = `${getHuginUrl()}/bestill-bedpres`,
-	className,
 }: Readonly<{
 	semester: SemesterRef & { applicationDeadline: string };
 	today: string;
 	href?: string;
-	className?: string;
 }>) {
 	const deadline = formatDay(semester.applicationDeadline, "long");
 	const deadlinePassed = semester.applicationDeadline < today;
 
 	return (
-		<ContainerCard className={cn(CARD, className)}>
+		<ContainerCard className={CARD}>
 			<Heading className="text-primary">
 				Søk om bedriftsarrangement{" "}
 				{formatSemesterName(semester.term, semester.year, { inSentence: true })}

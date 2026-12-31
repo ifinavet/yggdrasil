@@ -87,7 +87,5 @@ export const listingArchiveSchema = z.object({
 });
 
 export type ArchivedCompany = z.infer<typeof archivedCompanySchema>;
-export type ArchivedEvent = z.infer<typeof archivedEventSchema>;
-export type ArchivedFeedback = z.infer<typeof archivedFeedbackSchema>;
 export type EventArchive = z.infer<typeof eventArchiveSchema>;
 export type ListingArchive = z.infer<typeof listingArchiveSchema>;

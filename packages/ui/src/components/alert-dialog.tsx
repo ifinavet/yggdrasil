@@ -1,19 +1,12 @@
 "use client";
 
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
-import { buttonVariants } from "@workspace/ui/components/button";
 
 import { cn } from "@workspace/ui/lib/utils";
 import type * as React from "react";
 
 function AlertDialog({ ...props }: Readonly<React.ComponentProps<typeof AlertDialogPrimitive.Root>>) {
 	return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />;
-}
-
-function AlertDialogTrigger({
-	...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Trigger>) {
-	return <AlertDialogPrimitive.Trigger data-slot='alert-dialog-trigger' {...props} />;
 }
 
 function AlertDialogPortal({ ...props }: Readonly<React.ComponentProps<typeof AlertDialogPrimitive.Portal>>) {
@@ -65,16 +58,6 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
 	);
 }
 
-function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot='alert-dialog-footer'
-			className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
-			{...props}
-		/>
-	);
-}
-
 function AlertDialogTitle({
 	className,
 	...props
@@ -101,35 +84,12 @@ function AlertDialogDescription({
 	);
 }
 
-function AlertDialogAction({
-	className,
-	...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
-	return <AlertDialogPrimitive.Action className={cn(buttonVariants(), className)} {...props} />;
-}
-
-function AlertDialogCancel({
-	className,
-	...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
-	return (
-		<AlertDialogPrimitive.Cancel
-			className={cn(buttonVariants({ variant: "outline" }), className)}
-			{...props}
-		/>
-	);
-}
-
 export {
 	AlertDialog,
 	AlertDialogPortal,
 	AlertDialogOverlay,
-	AlertDialogTrigger,
 	AlertDialogContent,
 	AlertDialogHeader,
-	AlertDialogFooter,
 	AlertDialogTitle,
 	AlertDialogDescription,
-	AlertDialogAction,
-	AlertDialogCancel,
 };

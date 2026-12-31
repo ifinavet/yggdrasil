@@ -103,9 +103,8 @@ export async function loadEventNumbers(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	now: number,
-	preloaded?: Doc<"eventStats"> | null,
 ): Promise<EventNumbers> {
-	const stored = preloaded === undefined ? await findStatsRow(ctx, event._id) : preloaded;
+	const stored = await findStatsRow(ctx, event._id);
 	if (stored && isCurrentStats(stored, event, now)) return stored;
 	return await computeEventStats(ctx, event, now);
 }

@@ -51,13 +51,11 @@ export function SettingsDialog({
 	onOpenChange,
 	overview,
 	onSaved,
-	onClosed,
 }: Readonly<{
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	overview?: Overview;
 	onSaved: () => void;
-	onClosed?: () => void;
 }>) {
 	const board = useQuery(api.users.organization.queries.getBoard, {});
 	const period = overview?.period;
@@ -460,7 +458,6 @@ export function SettingsDialog({
 								onCancel={() => setIsClosing(false)}
 								onPeriodClosed={() => {
 									onOpenChange(false);
-									onClosed?.();
 								}}
 							/>
 						)}

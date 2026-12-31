@@ -3,10 +3,7 @@
 import { getDegreeName } from "@workspace/shared/constants";
 import { fromBase64 } from "@workspace/shared/utils";
 
-export function downloadCSV(
-	data: Record<string, Record<string, Record<string, number>>>,
-	filename: string = "grades.csv",
-) {
+export function downloadCSV(data: Record<string, Record<string, Record<string, number>>>) {
 	if (typeof window === "undefined") return;
 
 	const rows: string[] = [];
@@ -29,7 +26,7 @@ export function downloadCSV(
 	const link = document.createElement("a");
 	const url = URL.createObjectURL(blob);
 	link.setAttribute("href", url);
-	link.setAttribute("download", filename);
+	link.setAttribute("download", "grades.csv");
 	link.style.visibility = "hidden";
 	document.body.appendChild(link);
 	link.click();

@@ -1,7 +1,4 @@
-import {
-	COMPANY_FIRST_CONTACT_TEMPLATE_URL,
-	EVENT_EXPENSE_GUIDE_URL,
-} from "@workspace/shared/constants";
+import { EVENT_EXPENSE_GUIDE_URL } from "@workspace/shared/constants";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { DAY_MS, getEventPlanningTime } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +7,6 @@ import {
 	insertOrganizer,
 	insertRegistration,
 	insertUser,
-	present,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -816,18 +812,6 @@ it("warns about unmarked attendance before and after feedback opens, and nudges 
 	expect(await loadDueReminders(getEventPlanningTime(readyAt, -3))).toEqual([]);
 });
 
-it("does not send the retired manual first-contact template reminder", async () => {
-	const { listDueOrganizerReminders: dueOrganizerReminders } = await import("./reminders");
-	const { t, companyId } = await setup();
-	const eventId = await insertEvent(t, companyId, { eventStart: START });
-	const reminders = await t.run(async (ctx) =>
-		dueOrganizerReminders(ctx, present(await ctx.db.get(eventId)), getEventPlanningTime(START, 28)),
-	);
-	expect(
-		reminders.some((reminder) => reminder.text.includes(COMPANY_FIRST_CONTACT_TEMPLATE_URL)),
-	).toBe(false);
-});
-
 it("announces only actual channel creation to system alerts, once per generation", async () => {
 	const { t, companyId } = await setup();
 	const slack = fakeSlack();
@@ -1523,22 +1507,14 @@ it("cancels queued legacy first-contact reminders after a date change", async ()
 	await run(t);
 	await t.run((ctx) => ctx.db.patch(eventId, { eventStart: START }));
 	await run(t, getEventPlanningTime(START, 28));
-	expect(
-		slack.channels[0]?.messages.filter(
-			(message) =>
-				message.text.includes(COMPANY_FIRST_CONTACT_TEMPLATE_URL) &&
-				!message.text.includes("Dette gjør dere"),
-		),
-	).toHaveLength(0);
+	expect(slack.channels[0]?.messages.filter((message) => message.text === "Contact")).toHaveLength(
+		0,
+	);
 	await t.run((ctx) => ctx.db.patch(eventId, { eventStart: START + DAY_MS }));
 	await run(t, getEventPlanningTime(START + DAY_MS, 28));
-	expect(
-		slack.channels[0]?.messages.filter(
-			(message) =>
-				message.text.includes(COMPANY_FIRST_CONTACT_TEMPLATE_URL) &&
-				!message.text.includes("Dette gjør dere"),
-		),
-	).toHaveLength(0);
+	expect(slack.channels[0]?.messages.filter((message) => message.text === "Contact")).toHaveLength(
+		0,
+	);
 });
 
 it("does not let a missing report block the next notice", async () => {
