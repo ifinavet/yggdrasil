@@ -35,17 +35,24 @@ const AUTOFILL: Record<ContactField, string> = {
 	cardNumber: "off",
 };
 
-export function ContactPrompt({ initial }: Readonly<{ initial: MissingContact }>) {
+export function ContactPrompt({
+	initialMissingContact,
+}: Readonly<{ initialMissingContact: MissingContact }>) {
 	const { isAuthenticated } = useConvexAuth();
-	const live = useQuery(
+	const liveMissingContact = useQuery(
 		api.users.organization.contactPrompt.missing,
 		isAuthenticated ? {} : "skip",
 	);
-	const missing = live === undefined ? initial : live;
+	const missingContact =
+		liveMissingContact === undefined ? initialMissingContact : liveMissingContact;
 	const [openedAt] = useState(Date.now);
 
-	if (!missing || (missing.skippedAt && openedAt < missing.skippedAt + SKIP_MS)) return null;
-	return <ContactForm memberId={missing.memberId} fields={missing.fields} />;
+	if (
+		!missingContact ||
+		(missingContact.skippedAt && openedAt < missingContact.skippedAt + SKIP_MS)
+	)
+		return null;
+	return <ContactForm memberId={missingContact.memberId} fields={missingContact.fields} />;
 }
 
 function ContactForm({
@@ -53,9 +60,9 @@ function ContactForm({
 	fields,
 }: Readonly<Pick<NonNullable<MissingContact>, "memberId" | "fields">>) {
 	const headingId = useId();
-	const [expanded, setExpanded] = useState(false);
+	const [isExpanded, setIsExpanded] = useState(false);
 	const save = useMutation(api.users.organization.contact.save);
-	const skip = useMutation(api.users.organization.contactPrompt.skip).withOptimisticUpdate(
+	const skipPrompt = useMutation(api.users.organization.contactPrompt.skip).withOptimisticUpdate(
 		(store) => {
 			const current = store.getQuery(api.users.organization.contactPrompt.missing, {});
 			if (current)
@@ -83,7 +90,7 @@ function ContactForm({
 					toast.success("Takk! Kontaktinfoen din er komplett.");
 					return;
 				}
-				await skip({});
+				await skipPrompt({});
 				toast.success("Lagret. Bifrost spør om resten om en uke.");
 			} catch (error) {
 				toast.error("Kunne ikke lagre alt", {
@@ -95,7 +102,7 @@ function ContactForm({
 
 	const expand = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
 		const { form } = currentTarget;
-		flushSync(() => setExpanded(true));
+		flushSync(() => setIsExpanded(true));
 		form?.querySelector("input")?.focus();
 	};
 
@@ -128,7 +135,7 @@ function ContactForm({
 				<div
 					className={cn(
 						"grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4",
-						!expanded && "max-sm:hidden",
+						!isExpanded && "max-sm:hidden",
 					)}
 				>
 					{fields.map((name) => (
@@ -153,7 +160,7 @@ function ContactForm({
 					{(error) => typeof error === "string" && <FieldError>{error}</FieldError>}
 				</form.Subscribe>
 				<div className="flex gap-2">
-					{!expanded && (
+					{!isExpanded && (
 						<Button type="button" className="h-11 flex-1 sm:hidden" onClick={expand}>
 							Fyll inn
 						</Button>
@@ -162,7 +169,7 @@ function ContactForm({
 						{(isSubmitting) => (
 							<Button
 								type="submit"
-								className={cn("max-sm:flex-1", !expanded && "max-sm:hidden")}
+								className={cn("max-sm:flex-1", !isExpanded && "max-sm:hidden")}
 								disabled={isSubmitting}
 							>
 								Lagre
@@ -174,7 +181,7 @@ function ContactForm({
 						variant="outline"
 						className="max-sm:flex-1"
 						onClick={() => {
-							void skip({});
+							void skipPrompt({});
 							toast("Greit. Bifrost spør igjen om en uke.");
 						}}
 					>

@@ -7,7 +7,7 @@ import { UndoLabel } from "@workspace/ui/components/undo-label";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-const POSITION = "bottom-right";
+const TOAST_POSITION = "bottom-right";
 const TICK_MS = 200;
 
 function countRemainingSeconds(expiresAt: number) {
@@ -50,32 +50,32 @@ export function Countdown({
 	);
 }
 
-export function UndoToast({
+function UndoToast({
 	message,
-	latestExpiry,
-	closerExpiry,
+	defaultExpiresAt,
+	serverExpiresAt,
 	onUndo,
 	onExpire,
 }: Readonly<{
 	message: string;
-	latestExpiry: number;
-	closerExpiry?: Promise<number>;
+	defaultExpiresAt: number;
+	serverExpiresAt?: Promise<number>;
 	onUndo: () => Promise<void>;
 	onExpire: () => void;
 }>) {
-	const [expiresAt, setExpiresAt] = useState(latestExpiry);
-	const [undoing, setUndoing] = useState(false);
+	const [expiresAt, setExpiresAt] = useState(defaultExpiresAt);
+	const [isUndoing, setIsUndoing] = useState(false);
 
 	useEffect(() => {
-		void closerExpiry?.then((expiry) => setExpiresAt((current) => Math.min(current, expiry)));
-	}, [closerExpiry]);
+		void serverExpiresAt?.then((expiry) => setExpiresAt((current) => Math.min(current, expiry)));
+	}, [serverExpiresAt]);
 
 	return (
 		<div className="flex w-full items-center gap-3 rounded-md border bg-popover p-3 text-popover-foreground text-sm shadow-lg min-[601px]:w-[356px]">
 			<Countdown
 				expiresAt={expiresAt}
 				onExpire={() => {
-					if (!undoing) onExpire();
+					if (!isUndoing) onExpire();
 				}}
 			/>
 			<p role="status" className="min-w-0 flex-1 break-words">
@@ -85,9 +85,9 @@ export function UndoToast({
 				type="button"
 				variant="outline"
 				className="shrink-0"
-				disabled={undoing}
+				disabled={isUndoing}
 				onClick={() => {
-					setUndoing(true);
+					setIsUndoing(true);
 					void onUndo();
 				}}
 			>
@@ -100,37 +100,37 @@ export function UndoToast({
 export function showUndoToast({
 	id,
 	message,
-	latestExpiry,
-	closerExpiry,
+	defaultExpiresAt,
+	serverExpiresAt,
 	undo,
 }: Readonly<{
 	id?: string;
 	message: string;
-	latestExpiry: number;
-	closerExpiry?: Promise<number>;
+	defaultExpiresAt: number;
+	serverExpiresAt?: Promise<number>;
 	undo: () => Promise<unknown>;
 }>) {
 	toast.custom(
 		(toastId) => (
 			<UndoToast
-				key={latestExpiry}
+				key={defaultExpiresAt}
 				message={message}
-				latestExpiry={latestExpiry}
-				closerExpiry={closerExpiry}
+				defaultExpiresAt={defaultExpiresAt}
+				serverExpiresAt={serverExpiresAt}
 				onExpire={() => toast.dismiss(toastId)}
 				onUndo={async () => {
 					try {
 						await undo();
-						toast.success("Gjenopprettet", { position: POSITION });
+						toast.success("Gjenopprettet", { position: TOAST_POSITION });
 					} catch (error) {
 						toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen."), {
-							position: POSITION,
+							position: TOAST_POSITION,
 						});
 					}
 					toast.dismiss(toastId);
 				}}
 			/>
 		),
-		{ id, position: POSITION, duration: Number.POSITIVE_INFINITY },
+		{ id, position: TOAST_POSITION, duration: Number.POSITIVE_INFINITY },
 	);
 }

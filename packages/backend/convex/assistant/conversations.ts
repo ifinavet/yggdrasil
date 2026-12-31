@@ -24,6 +24,7 @@ import { attachProposals, eraseProposals, removeProposals } from "./proposals";
 import { removeReport } from "./reports";
 import { answerFields, attachedFile } from "./schema";
 import { removeSlackThreads, removeUnansweredThreads } from "./slack/threads";
+import { eraseSuggestions } from "./suggestions";
 import {
 	buildConversationTitle,
 	getTurns,
@@ -71,10 +72,10 @@ export const history = internalQuery({
 	args: { conversationId },
 	returns: v.array(turn),
 	handler: async (ctx, args) => {
-		const earlier = await getOwnTurns(ctx, args.conversationId);
-		if (earlier.length >= MAX_TURNS)
+		const previousTurns = await getOwnTurns(ctx, args.conversationId);
+		if (previousTurns.length >= MAX_TURNS)
 			throw new ConvexError("Samtalen er blitt for lang. Start en ny samtale.");
-		return earlier;
+		return previousTurns;
 	},
 });
 
@@ -131,16 +132,17 @@ type Erasure = { userId?: Id<"users">; until: number };
 
 export async function eraseConversations(ctx: MutationCtx, { userId, until }: Erasure) {
 	const conversations = ctx.db.query("assistantConversations");
-	const conversationsToErase = await (userId
+	const expiredConversations = await (userId
 		? conversations.withIndex("by_userId", (q) =>
 				q.eq("userId", userId).lt("_creationTime", until + 1),
 			)
 		: conversations.withIndex("by_updatedAt", (q) => q.lte("updatedAt", until))
 	).take(ERASE_BATCH_SIZE);
-	for (const { _id } of conversationsToErase) await eraseConversation(ctx, _id);
+	for (const { _id } of expiredConversations) await eraseConversation(ctx, _id);
+	await eraseSuggestions(ctx, { userId, until });
 	const hasMoreProposals = await eraseProposals(ctx, { userId, until });
 	const hasMoreFiles = userId !== undefined && (await eraseUserFiles(ctx, { userId, until }));
-	if (conversationsToErase.length === ERASE_BATCH_SIZE || hasMoreProposals || hasMoreFiles)
+	if (expiredConversations.length === ERASE_BATCH_SIZE || hasMoreProposals || hasMoreFiles)
 		await ctx.scheduler.runAfter(0, internal.assistant.conversations.erase, { userId, until });
 }
 
@@ -169,7 +171,9 @@ export const remove = mutation({
 	args: { conversationId },
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		await eraseConversation(ctx, (await requireOwnConversation(ctx, args.conversationId))._id);
+		const { _id, userId } = await requireOwnConversation(ctx, args.conversationId);
+		await eraseConversation(ctx, _id);
+		await eraseSuggestions(ctx, { userId, until: Date.now() });
 		return null;
 	},
 });

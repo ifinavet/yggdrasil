@@ -1,6 +1,6 @@
 import { companyChangesSchema, isRichTextEmpty } from "@workspace/shared/job-listing-orders";
 
-export type CompanyOnFile = Readonly<{ name: string; description: string }>;
+export type RegisteredCompany = Readonly<{ name: string; description: string }>;
 
 export type CompanyReview = {
 	companyCorrect: "" | "yes" | "no";
@@ -18,14 +18,17 @@ function omitEmptyValues<T extends Record<string, string | undefined>>(record: T
 	) as Partial<T>;
 }
 
-export function buildChangePayload(review: CompanyReview, companyOnFile: CompanyOnFile | null) {
+export function buildChangePayload(
+	review: CompanyReview,
+	registeredCompany: RegisteredCompany | null,
+) {
 	if (review.companyCorrect !== "no") return undefined;
 	const displayName = review.companyChanges.displayName.trim();
 	const { description, logo } = review.companyChanges;
 	return omitEmptyValues({
-		displayName: displayName === companyOnFile?.name ? undefined : displayName,
+		displayName: displayName === registeredCompany?.name ? undefined : displayName,
 		description:
-			isRichTextEmpty(description) || description === companyOnFile?.description
+			isRichTextEmpty(description) || description === registeredCompany?.description
 				? undefined
 				: description,
 		logo,
@@ -34,9 +37,11 @@ export function buildChangePayload(review: CompanyReview, companyOnFile: Company
 
 export function findCompanyChangeErrors(
 	review: CompanyReview,
-	companyOnFile: CompanyOnFile | null,
+	registeredCompany: RegisteredCompany | null,
 ): Record<string, string> {
-	const result = companyChangesSchema.safeParse(buildChangePayload(review, companyOnFile) ?? {});
+	const result = companyChangesSchema.safeParse(
+		buildChangePayload(review, registeredCompany) ?? {},
+	);
 	const errors: Record<string, string> = {};
 	for (const issue of result.success ? [] : result.error.issues) {
 		errors[["companyChanges", ...issue.path].join(".")] ??= issue.message;

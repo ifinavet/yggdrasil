@@ -14,7 +14,7 @@ function buildStats(overrides: Partial<CompanyStats>): CompanyStats {
 			sales: [],
 			feedback: [],
 		},
-		own: [],
+		companyEvents: [],
 		events: 0,
 		demand: null,
 		attendance: null,
@@ -35,24 +35,30 @@ const registeredEvent = { isArchived: false } as InsightEvent;
 
 describe("isRevenueUnknown", () => {
 	it.each([
-		{ name: "archived events", stats: { own: [archivedEvent] }, isUnknown: true },
+		{ name: "archived events", stats: { companyEvents: [archivedEvent] }, isUnknown: true },
 		{
 			name: "archived listings",
 			stats: { listings: 2, archivedListings: 2 },
 			isUnknown: true,
 		},
-		{ name: "a registered event", stats: { own: [registeredEvent] }, isUnknown: false },
+		{ name: "a registered event", stats: { companyEvents: [registeredEvent] }, isUnknown: false },
 		{
 			name: "a registered listing beside archived ones",
-			stats: { own: [archivedEvent], listings: 3, archivedListings: 2 },
+			stats: { companyEvents: [archivedEvent], listings: 3, archivedListings: 2 },
 			isUnknown: false,
 		},
 		{
 			name: "an archived event with a product",
-			stats: { own: [{ isArchived: true, product: "Bedriftspresentasjon" } as InsightEvent] },
+			stats: {
+				companyEvents: [{ isArchived: true, product: "Bedriftspresentasjon" } as InsightEvent],
+			},
 			isUnknown: false,
 		},
-		{ name: "revenue", stats: { own: [archivedEvent], revenueOre: 100 }, isUnknown: false },
+		{
+			name: "revenue",
+			stats: { companyEvents: [archivedEvent], revenueOre: 100 },
+			isUnknown: false,
+		},
 	])("is $isUnknown with $name", ({ stats, isUnknown }) => {
 		expect(isRevenueUnknown(buildStats(stats))).toBe(isUnknown);
 	});
@@ -65,6 +71,6 @@ describe("appendListingCount", () => {
 		["archived and current events", [archivedEvent, registeredEvent], 0, "17 000 kr, 0 annonser"],
 		["no events", [], 0, "17 000 kr, 0 annonser"],
 	])("%s", (_, events, listings, expected) => {
-		expect(appendListingCount("17 000 kr", { own: events, listings })).toBe(expected);
+		expect(appendListingCount("17 000 kr", { companyEvents: events, listings })).toBe(expected);
 	});
 });

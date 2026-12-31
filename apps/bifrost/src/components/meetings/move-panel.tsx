@@ -14,10 +14,10 @@ export function MovePanel({
 	onClose,
 }: Readonly<{ meeting: Meeting; onClose: () => void }>) {
 	const { changePlan, cancelMeeting } = useMeetingEdits(meeting);
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 	const { _id, date, status, suggestions } = meeting;
 	const dateId = `${_id}-date`;
-	const move = (next: string) => {
+	const moveMeeting = (next: string) => {
 		if (next && next !== date) void run(() => changePlan({ date: next }), onClose);
 	};
 
@@ -35,8 +35,8 @@ export function MovePanel({
 								key={option}
 								type="button"
 								variant="outline"
-								disabled={pending}
-								onClick={() => move(option)}
+								disabled={isPending}
+								onClick={() => moveMeeting(option)}
 							>
 								{capitalize(formatDay(option))}
 							</Button>
@@ -50,8 +50,8 @@ export function MovePanel({
 					<DatePicker
 						id={dateId}
 						value={date}
-						onChange={move}
-						disabled={pending}
+						onChange={moveMeeting}
+						disabled={isPending}
 						disabledDays={{ before: new Date() }}
 					/>
 				</div>
@@ -63,7 +63,7 @@ export function MovePanel({
 						type="button"
 						variant="ghost"
 						className="text-destructive hover:text-destructive"
-						disabled={pending}
+						disabled={isPending}
 						onClick={() => void run(cancelMeeting, onClose)}
 					>
 						Avlys møtet

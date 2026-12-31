@@ -93,7 +93,7 @@ export async function findActiveApplicationOnDate(
 	ctx: QueryCtx | MutationCtx,
 	semesterId: Id<"semesters">,
 	date: string,
-	exceptId?: Id<"companyApplications">,
+	excludedId?: Id<"companyApplications">,
 ): Promise<Doc<"companyApplications"> | null> {
 	const dateApplications = await ctx.db
 		.query("companyApplications")
@@ -104,7 +104,7 @@ export async function findActiveApplicationOnDate(
 
 	return (
 		dateApplications.find(
-			(application) => application._id !== exceptId && isActiveStatus(application.status),
+			(application) => application._id !== excludedId && isActiveStatus(application.status),
 		) ?? null
 	);
 }
@@ -129,11 +129,12 @@ export async function requireAssignableDate(
 		throw new ConvexError(`Datoen er stengt: ${formatClosedLabel(semesterDate.closedLabel)}.`);
 	}
 
-	const holder = await findActiveApplicationOnDate(
+	const activeApplication = await findActiveApplicationOnDate(
 		ctx,
 		application.semesterId,
 		date,
 		application._id,
 	);
-	if (holder) throw new ConvexError(`Datoen er allerede gitt til ${holder.registry.name}.`);
+	if (activeApplication)
+		throw new ConvexError(`Datoen er allerede gitt til ${activeApplication.registry.name}.`);
 }

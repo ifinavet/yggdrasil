@@ -21,7 +21,7 @@ export function getStudentCapIssue(
 	return `${product.name} har plass til ${product.maxStudents}.`;
 }
 
-export const MISSING_PRODUCT = "Velg hva slags arrangement dere ønsker.";
+export const MISSING_PRODUCT_MESSAGE = "Velg hva slags arrangement dere ønsker.";
 
 export const applicationContactSchema = z.object({
 	name: buildTextSchema(100, "Skriv navnet til kontaktpersonen."),
@@ -37,7 +37,7 @@ const applicationFields = z.object({
 	newCompany: newCompanySchema.optional(),
 	companyChanges: companyChangesSchema.optional(),
 	contact: applicationContactSchema,
-	productId: z.string({ error: MISSING_PRODUCT }).min(1, MISSING_PRODUCT),
+	productId: z.string({ error: MISSING_PRODUCT_MESSAGE }).min(1, MISSING_PRODUCT_MESSAGE),
 	minStudents: studentCountSchema,
 	maxStudents: studentCountSchema,
 	description: buildTextSchema(2000, "Beskriv arrangementet med høyst 2000 tegn."),

@@ -25,11 +25,11 @@ export function createSubmissionId(): string {
 function readStoredDrafts(): z.infer<typeof storedDraftsSchema> | null {
 	const stored = storedDraftsSchema.safeParse(readJson(getLocalStorage, DRAFT_KEY));
 	if (stored.success) return stored.data;
-	const legacy = storedDraftSchema.safeParse(readJson(getLocalStorage, LEGACY_DRAFT_KEY));
-	if (!legacy.success) return null;
+	const legacyDraft = storedDraftSchema.safeParse(readJson(getLocalStorage, LEGACY_DRAFT_KEY));
+	if (!legacyDraft.success) return null;
 	return {
-		lastSemesterId: legacy.data.semesterId,
-		drafts: { [legacy.data.semesterId]: legacy.data },
+		lastSemesterId: legacyDraft.data.semesterId,
+		drafts: { [legacyDraft.data.semesterId]: legacyDraft.data },
 	};
 }
 
@@ -42,22 +42,22 @@ export function loadDraft(semesterId: string): StoredDraft | null {
 	if (!stored) return null;
 	const semesterDraft = stored.drafts[semesterId];
 	if (semesterDraft) return semesterDraft;
-	const last = stored.drafts[stored.lastSemesterId];
-	if (!last) return null;
+	const lastDraft = stored.drafts[stored.lastSemesterId];
+	if (!lastDraft) return null;
 	return {
 		semesterId,
 		submissionId: createSubmissionId(),
-		values: { ...last.values, availableDates: [] },
+		values: { ...lastDraft.values, availableDates: [] },
 	};
 }
 
 export function saveDraft(draft: StoredDraft): void {
 	const drafts = readStoredDrafts()?.drafts ?? {};
-	const saved = writeJson(getLocalStorage, DRAFT_KEY, {
+	const isSaved = writeJson(getLocalStorage, DRAFT_KEY, {
 		lastSemesterId: draft.semesterId,
 		drafts: { ...drafts, [draft.semesterId]: draft },
 	});
-	if (saved) removeItem(getLocalStorage, LEGACY_DRAFT_KEY);
+	if (isSaved) removeItem(getLocalStorage, LEGACY_DRAFT_KEY);
 }
 
 export function clearDraft(semesterId: string): void {

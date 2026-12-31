@@ -10,10 +10,10 @@ export function FeatureGate({
 	children,
 	fallback = null,
 }: Readonly<{ feature: GatedFeature; children: ReactNode; fallback?: ReactNode }>) {
-	const enabled = useFeatureEnabled(feature);
-	const hydrated = useHydrated();
+	const isEnabled = useFeatureEnabled(feature);
+	const isHydrated = useHydrated();
 
 	if (featureFlags[feature].uiEnabled) return children;
-	if (!hydrated) return null;
-	return enabled ? children : fallback;
+	if (!isHydrated) return null;
+	return isEnabled ? children : fallback;
 }

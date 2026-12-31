@@ -17,16 +17,7 @@ export function StatusBadge({
 	);
 }
 
-export function StatusIcon({
-	status,
-	className,
-}: Readonly<{ status: ApplicationStatus; className?: string }>) {
+export function StatusIcon({ status }: Readonly<{ status: ApplicationStatus }>) {
 	const { icon: Icon, className: colour } = STATUS_ICONS[status];
-	return (
-		<Icon
-			aria-hidden
-			className={cn("size-[18px] shrink-0", colour, className)}
-			strokeWidth={2.25}
-		/>
-	);
+	return <Icon aria-hidden className={cn("size-[18px] shrink-0", colour)} strokeWidth={2.25} />;
 }

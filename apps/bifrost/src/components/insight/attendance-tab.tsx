@@ -100,7 +100,7 @@ function sortPrograms(rows: readonly AttendanceRow[]) {
 }
 
 export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
-	const { now, semesters, scope, season, running, open, params } = useInsight();
+	const { now, semesters, scope, season, isRunning, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const detail = useStableQuery(api.engagement.insight.attendanceDetail, { now });
 	const product = params.get("foodProduct");
@@ -113,7 +113,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 		return value === null ? null : value * 100;
 	};
 	const outcomeTrend = {
-		columns: buildTrendColumns(semesters, running),
+		columns: buildTrendColumns(semesters, isRunning),
 		series: [
 			{
 				key: "onTime",
@@ -150,7 +150,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 			const attended = calculateRatio(value.onTime + value.late, value.seats);
 			return attended === null ? null : formatShare(attended);
 		}),
-		bases: outcomes.map(({ value }) =>
+		basisLabels: outcomes.map(({ value }) =>
 			value.held === 0
 				? null
 				: `${value.eligible} av ${value.held} arrangementer der vi vet hvem som kom, ${formatCount(value.seats)} påmeldte`,
@@ -175,7 +175,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 				values: turnouts.map(({ value }) => value.average),
 			},
 		],
-		bases: turnouts.map(({ value }) =>
+		basisLabels: turnouts.map(({ value }) =>
 			value.heldCount === 0
 				? null
 				: `${value.measuredCount} av ${value.heldCount} arrangementer der vi vet hvor mange som kom`,
@@ -209,9 +209,9 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 	);
 	const repeatShare = calculateRatio(repeatTotals.repeats, repeatTotals.noShows);
 	const repeaterShare = calculateRatio(repeatTotals.repeaterSeats, repeatTotals.seats);
-	const openScope = scope !== "all" && isSameSemester(scope, open);
-	const kullRows = openScope ? detail.kull : [];
-	const programRows = openScope ? sortPrograms(detail.program) : [];
+	const isOpenSemester = scope !== "all" && isSameSemester(scope, open);
+	const kullRows = isOpenSemester ? detail.kull : [];
+	const programRows = isOpenSemester ? sortPrograms(detail.program) : [];
 
 	const newcomerEntries = detail.newcomers.filter(
 		(entry) => scope === "all" || entry.code === formatSemesterCode(scope),
@@ -336,7 +336,7 @@ export function AttendanceTab({ events }: Readonly<{ events: readonly InsightEve
 			<TrendPanel
 				title="Hvor mange av de påmeldte kom?"
 				kind="bar"
-				stacked
+				isStacked
 				data={outcomeTrend}
 				min={0}
 				max={100}

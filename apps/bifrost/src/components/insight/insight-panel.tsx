@@ -16,23 +16,29 @@ const HATCH = (color: string) =>
 	`repeating-linear-gradient(45deg, ${color} 0 1.5px, transparent 1.5px 4px)`;
 
 function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; color?: string }>) {
-	const ink = color ?? "var(--foreground)";
+	const markColor = color ?? "var(--foreground)";
 	if (mark === "line") {
-		return <i aria-hidden className="inline-block w-3.5 border-t-2" style={{ borderColor: ink }} />;
+		return (
+			<i aria-hidden className="inline-block w-3.5 border-t-2" style={{ borderColor: markColor }} />
+		);
 	}
 	if (mark === "dashed") {
 		return (
 			<i
 				aria-hidden
 				className="inline-block w-3.5 border-t-2 border-dashed"
-				style={{ borderColor: ink }}
+				style={{ borderColor: markColor }}
 			/>
 		);
 	}
 	if (mark === "text") return null;
 	if (mark === "dot") {
 		return (
-			<i aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: ink }} />
+			<i
+				aria-hidden
+				className="inline-block size-2.5 rounded-full"
+				style={{ background: markColor }}
+			/>
 		);
 	}
 	if (mark === "hollow") {
@@ -40,7 +46,7 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 			<i
 				aria-hidden
 				className="inline-block size-2.5 rounded-full border-2 bg-card"
-				style={{ borderColor: ink }}
+				style={{ borderColor: markColor }}
 			/>
 		);
 	}
@@ -49,7 +55,7 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 			<i
 				aria-hidden
 				className="inline-block size-2.5 rounded-[2px] border"
-				style={{ borderColor: ink, backgroundImage: HATCH(ink) }}
+				style={{ borderColor: markColor, backgroundImage: HATCH(markColor) }}
 			/>
 		);
 	}
@@ -58,7 +64,7 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 			<i
 				aria-hidden
 				className="inline-block size-2.5 rounded-[2px] border border-dashed"
-				style={{ borderColor: ink }}
+				style={{ borderColor: markColor }}
 			/>
 		);
 	}
@@ -67,12 +73,16 @@ function LegendGlyph({ mark = "swatch", color }: Readonly<{ mark?: LegendMark; c
 			<i
 				aria-hidden
 				className="inline-block h-3 border-l-[1.5px] border-dashed"
-				style={{ borderColor: ink }}
+				style={{ borderColor: markColor }}
 			/>
 		);
 	}
 	return (
-		<i aria-hidden className="inline-block size-2.5 rounded-[2px]" style={{ background: ink }} />
+		<i
+			aria-hidden
+			className="inline-block size-2.5 rounded-[2px]"
+			style={{ background: markColor }}
+		/>
 	);
 }
 
@@ -110,8 +120,8 @@ export function InsightPanel({
 	children: ReactNode;
 	table?: ReactNode;
 }>) {
-	const [showTable, setShowTable] = useState(false);
-	const phone = useIsPhone();
+	const [isTableShown, setIsTableShown] = useState(false);
+	const isPhone = useIsPhone();
 	const fade =
 		"[@media(hover:hover)]:group-[:not(:hover,:focus-within)]/panel:opacity-0 transition-opacity";
 	return (
@@ -135,14 +145,14 @@ export function InsightPanel({
 							variant="link"
 							size="inline"
 							className={fade}
-							onClick={() => setShowTable((value) => !value)}
+							onClick={() => setIsTableShown((value) => !value)}
 						>
-							{VIEW_TOGGLE_LABELS[showTable ? "chart" : "table"][phone ? "short" : "long"]}
+							{VIEW_TOGGLE_LABELS[isTableShown ? "chart" : "table"][isPhone ? "short" : "long"]}
 						</Button>
 					)}
 				</div>
 			</div>
-			{showTable && table ? (
+			{isTableShown && table ? (
 				<div className="overflow-x-auto pb-2">{table}</div>
 			) : (
 				<>
@@ -155,22 +165,22 @@ export function InsightPanel({
 }
 
 export function InsightTable({
-	head,
+	headings,
 	rows,
 }: Readonly<{
-	head: readonly { label: string; right?: boolean }[];
+	headings: readonly { label: string; isRightAligned?: boolean }[];
 	rows: readonly (readonly ReactNode[])[];
 }>) {
 	return (
 		<Table className="border-collapse tabular-nums">
 			<thead>
 				<tr>
-					{head.map((cell) => (
+					{headings.map((cell) => (
 						<th
 							key={cell.label}
 							className={cn(
 								"border-b px-4 py-2 text-left text-caption font-normal whitespace-nowrap text-muted-foreground",
-								cell.right && "text-right",
+								cell.isRightAligned && "text-right",
 							)}
 						>
 							{cell.label}
@@ -183,8 +193,11 @@ export function InsightTable({
 					<tr key={row.join("|")} className="[&:last-child>td]:border-b-0">
 						{row.map((cell, cellIndex) => (
 							<td
-								key={head[cellIndex]?.label}
-								className={cn("border-b px-4 py-2", head[cellIndex]?.right && "text-right")}
+								key={headings[cellIndex]?.label}
+								className={cn(
+									"border-b px-4 py-2",
+									headings[cellIndex]?.isRightAligned && "text-right",
+								)}
 							>
 								{cell}
 							</td>

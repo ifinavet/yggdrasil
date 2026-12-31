@@ -126,17 +126,17 @@ export function getSemesterPeriod({ year, term }: SemesterRef) {
 	return { firstDate: `${year}-${first}`, lastDate: `${year}-${last}` };
 }
 
-export function getFollowingTerm({ year, term }: SemesterRef): SemesterRef {
+export function getNextTerm({ year, term }: SemesterRef): SemesterRef {
 	return term === "spring" ? { year, term: "autumn" } : { year: year + 1, term: "spring" };
 }
 
 export function getUpcomingTerm(today: string): SemesterRef {
-	return getFollowingTerm(getDayTerm(today));
+	return getNextTerm(getDayTerm(today));
 }
 
 export function getTermPair(today: string): [SemesterRef, SemesterRef] {
 	const current = getDayTerm(today);
-	return [current, getFollowingTerm(current)];
+	return [current, getNextTerm(current)];
 }
 
 export function buildSemesterSortKey({ year, term }: SemesterRef): number {
@@ -160,15 +160,15 @@ export function hasDeadlinePassed(
 
 export function pickDefaultSemester<T extends SemesterRef & { applicationDeadline?: string }>(
 	today: string,
-	choices: readonly T[],
+	semesters: readonly T[],
 ): T | null {
-	const openChoices = choices.filter((choice) => !hasDeadlinePassed(choice, today));
-	const sorted = [...(openChoices.length > 0 ? openChoices : choices)].sort(compareSemesters);
-	const current = buildSemesterSortKey(getDayTerm(today));
-	const next = buildSemesterSortKey(getUpcomingTerm(today));
+	const openSemesters = semesters.filter((choice) => !hasDeadlinePassed(choice, today));
+	const sorted = [...(openSemesters.length > 0 ? openSemesters : semesters)].sort(compareSemesters);
+	const currentKey = buildSemesterSortKey(getDayTerm(today));
+	const nextKey = buildSemesterSortKey(getUpcomingTerm(today));
 	return (
-		sorted.find((choice) => buildSemesterSortKey(choice) === next) ??
-		sorted.find((choice) => buildSemesterSortKey(choice) >= current) ??
+		sorted.find((choice) => buildSemesterSortKey(choice) === nextKey) ??
+		sorted.find((choice) => buildSemesterSortKey(choice) >= currentKey) ??
 		sorted.at(-1) ??
 		null
 	);
@@ -176,11 +176,14 @@ export function pickDefaultSemester<T extends SemesterRef & { applicationDeadlin
 
 const MAX_TERM_LOOKAHEAD = 20;
 
-export function findFirstMissingTerm(today: string, existing: readonly SemesterRef[]): SemesterRef {
+export function findFirstMissingTerm(
+	today: string,
+	semesters: readonly SemesterRef[],
+): SemesterRef {
 	let candidate = getDayTerm(today);
 	for (let step = 0; step < MAX_TERM_LOOKAHEAD; step++) {
-		if (!existing.some((semester) => isSameSemester(semester, candidate))) return candidate;
-		candidate = getFollowingTerm(candidate);
+		if (!semesters.some((semester) => isSameSemester(semester, candidate))) return candidate;
+		candidate = getNextTerm(candidate);
 	}
 	return candidate;
 }

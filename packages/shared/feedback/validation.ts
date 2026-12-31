@@ -111,11 +111,6 @@ export function buildFeedbackAnswersSchema(fields: FeedbackField[]) {
 	);
 }
 
-export function validateFeedbackFields(fields: unknown): string | null {
-	const result = feedbackFieldsSchema.safeParse(fields);
-	return result.success ? null : (result.error.issues[0]?.message ?? "Ugyldig skjema.");
-}
-
 export function collectFeedbackErrors(
 	fields: FeedbackField[],
 	data: unknown,

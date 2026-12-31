@@ -21,7 +21,7 @@ import { useSearchState } from "@/hooks/use-search-state";
 import { buildProductColors } from "../common/chart-colors";
 import { LoadMoreButton } from "../common/load-more-button";
 import {
-	groupPending,
+	groupPendingInvoices,
 	INVOICE_VIEWS,
 	listInvoiceSemesters,
 	parseInvoiceView,
@@ -72,15 +72,15 @@ export function FinanceOverview() {
 	const semesters = listInvoiceSemesters(now);
 	const semester = selectInvoiceSemester(search.get("semester"), semesters, now);
 	const products = useQuery(api.products.queries.listAll, {});
-	const pending = useAllPages(api.invoicing.admin.list, { status: "pending" });
+	const pendingInvoices = useAllPages(api.invoicing.admin.list, { status: "pending" });
 	const sent = useAllPages(api.invoicing.admin.list, {
 		status: "sent",
 		service: getEventSemesterRange(semester.semester, semester.year),
 	});
-	const groups = { ...groupPending(pending.results, now), sent: sent.results };
-	const isComplete = {
-		ready: pending.isComplete,
-		upcoming: pending.isComplete,
+	const groups = { ...groupPendingInvoices(pendingInvoices.results, now), sent: sent.results };
+	const isCompleteByGroup = {
+		ready: pendingInvoices.isComplete,
+		upcoming: pendingInvoices.isComplete,
 		sent: sent.isComplete,
 	};
 	const colors = buildProductColors(products?.map((product) => product.name) ?? []);
@@ -117,7 +117,7 @@ export function FinanceOverview() {
 								{label}
 								{key === "sent" && ` ${formatSemesterCode(semester)}`}
 							</span>
-							{isComplete[key] ? (
+							{isCompleteByGroup[key] ? (
 								<span className="text-base font-semibold text-foreground tabular-nums sm:text-2xl">
 									{formatCount(sumInvoices(groups[key]) / ORE_PER_KRONE)}
 									<span className="max-sm:sr-only"> kr</span>
@@ -128,7 +128,7 @@ export function FinanceOverview() {
 						</TabsTrigger>
 					))}
 				</TabsList>
-				{pending.isComplete && sent.isComplete ? (
+				{pendingInvoices.isComplete && sent.isComplete ? (
 					<RevenueBar groups={groups} view={view} colors={colors} />
 				) : (
 					<Skeleton className="h-3 rounded-full" />
@@ -142,9 +142,11 @@ export function FinanceOverview() {
 								onChange={(value) => search.replace({ semester: value })}
 							/>
 						)}
-						{!isComplete[key] && <InvoiceListSkeleton />}
-						{isComplete[key] && groups[key].length === 0 && <EmptyState>{emptyText}</EmptyState>}
-						{isComplete[key] && groups[key].length > 0 && (
+						{!isCompleteByGroup[key] && <InvoiceListSkeleton />}
+						{isCompleteByGroup[key] && groups[key].length === 0 && (
+							<EmptyState>{emptyText}</EmptyState>
+						)}
+						{isCompleteByGroup[key] && groups[key].length > 0 && (
 							<InvoiceRows invoices={groups[key]} {...context} />
 						)}
 					</TabsContent>

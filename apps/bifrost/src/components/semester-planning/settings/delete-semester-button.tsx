@@ -37,7 +37,7 @@ export function DeleteSemesterButton({ semester }: Readonly<{ semester: Doc<"sem
 				title={`Slette ${formatSemesterName(semester.term, semester.year, { inSentence: true })}?`}
 				description="Semesteret slettes med alle datoer og søknader som venter på bekreftelse på e-post. Arrangementer lagt inn i planen blir liggende."
 				confirmLabel={`Slett ${name}`}
-				destructive
+				isDestructive
 				error={error}
 				onConfirm={() =>
 					run(

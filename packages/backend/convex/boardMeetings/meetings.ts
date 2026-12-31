@@ -7,7 +7,7 @@ import type { Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 import { buildLiteralUnion, parseOrThrow } from "../lib/validators";
 import { requireBoard } from "./access";
-import { type Collision, loadCollisions, loadSeries, type Series } from "./helper";
+import { type CollisionLookup, loadCollisions, loadSeries, type Series } from "./helper";
 import {
 	calculateNoticeDate,
 	calculateStartTime,
@@ -22,7 +22,7 @@ import { countStraffepils } from "./straffepils";
 
 const ANNOUNCE_DELAY_MS = UNDO_WINDOW_MS + 5000;
 
-const planArgs = { date: v.string(), time: v.string(), room: v.string() };
+const planSlotFields = { date: v.string(), time: v.string(), room: v.string() };
 
 const meetingStatus = buildLiteralUnion([
 	"held",
@@ -35,7 +35,7 @@ const meetingStatus = buildLiteralUnion([
 
 const meetingRow = v.object({
 	_id: v.id("boardMeetings"),
-	...planArgs,
+	...planSlotFields,
 	status: meetingStatus,
 	collision: v.optional(v.string()),
 	noticeDate: v.optional(v.string()),
@@ -66,7 +66,7 @@ function resolveNoticeDate(meeting: Meeting, settings: Settings | null, today: s
 }
 
 async function createRowBuilder(ctx: QueryCtx, series: Series, meetings: readonly Meeting[]) {
-	const { today, settings, upcoming, collision, board, findSecretary } = series;
+	const { today, settings, upcoming, findCollision, board, findSecretary } = series;
 	const names = await loadSecretaryNames(
 		ctx,
 		board,
@@ -90,15 +90,17 @@ async function createRowBuilder(ctx: QueryCtx, series: Series, meetings: readonl
 		const noticeDate = resolveNoticeDate(meeting, settings, today);
 		return {
 			...row,
-			status: getNoticeStatus(meeting, collision(date)),
-			collision: collision(date),
+			status: getNoticeStatus(meeting, findCollision(date)),
+			collision: findCollision(date),
 			noticeDate,
 			noticeOn: noticeDate,
 			error: lastError,
 			suggestions: suggestDates(date, {
 				today,
-				collision,
-				taken: activeMeetings.filter((other) => other._id !== _id).map((other) => other.date),
+				findCollision,
+				meetingDates: activeMeetings
+					.filter((other) => other._id !== _id)
+					.map((other) => other.date),
 			}),
 		};
 	};
@@ -163,10 +165,10 @@ export const get = query({
 	},
 });
 
-async function requireFreeDate(ctx: MutationCtx, plan: Plan, collision: Collision) {
+async function requireFreeDate(ctx: MutationCtx, plan: Plan, findCollision: CollisionLookup) {
 	if (calculateStartTime(plan) <= Date.now())
 		throw new ConvexError("Velg et tidspunkt frem i tid.");
-	const reason = collision(plan.date);
+	const reason = findCollision(plan.date);
 	if (reason) throw new ConvexError(`Datoen kolliderer med ${reason}. Velg en annen dato.`);
 	const dayMeetings = await ctx.db
 		.query("boardMeetings")
@@ -176,7 +178,7 @@ async function requireFreeDate(ctx: MutationCtx, plan: Plan, collision: Collisio
 		throw new ConvexError("Det er allerede et styremøte denne dagen.");
 }
 
-async function requireUpcoming(ctx: MutationCtx, meetingId: Id<"boardMeetings">) {
+async function requireUpcomingMeeting(ctx: MutationCtx, meetingId: Id<"boardMeetings">) {
 	await requireBoard(ctx);
 	const meeting = await ctx.db.get(meetingId);
 	if (!meeting) throw new ConvexError("Møtet ble ikke funnet.");
@@ -204,7 +206,7 @@ async function changePlan(ctx: MutationCtx, meeting: Meeting, plan: Plan) {
 }
 
 export const create = mutation({
-	args: planArgs,
+	args: planSlotFields,
 	returns: v.id("boardMeetings"),
 	handler: async (ctx, args) => {
 		await requireBoard(ctx);
@@ -217,10 +219,10 @@ export const create = mutation({
 });
 
 export const reschedule = mutation({
-	args: { meetingId: v.id("boardMeetings"), ...planArgs },
+	args: { meetingId: v.id("boardMeetings"), ...planSlotFields },
 	returns: v.null(),
 	handler: async (ctx, { meetingId, ...args }) => {
-		const meeting = await requireUpcoming(ctx, meetingId);
+		const meeting = await requireUpcomingMeeting(ctx, meetingId);
 		const plan = {
 			...toPlan(meeting),
 			...parseOrThrow(meetingPlanSchema, args, "Møtet er ugyldig."),
@@ -239,7 +241,7 @@ export const setSecretary = mutation({
 	args: { meetingId: v.id("boardMeetings"), userId: v.id("users") },
 	returns: v.null(),
 	handler: async (ctx, { meetingId, userId }) => {
-		const meeting = await requireUpcoming(ctx, meetingId);
+		const meeting = await requireUpcomingMeeting(ctx, meetingId);
 		if (!(await listBoardMembers(ctx)).some((member) => member.userId === userId))
 			throw new ConvexError("Referenten må sitte i styret.");
 		if (meeting.secretary === userId) return null;
@@ -252,7 +254,7 @@ export const cancel = mutation({
 	args: { meetingId: v.id("boardMeetings") },
 	returns: v.null(),
 	handler: async (ctx, { meetingId }) => {
-		const meeting = await requireUpcoming(ctx, meetingId);
+		const meeting = await requireUpcomingMeeting(ctx, meetingId);
 		await changePlan(ctx, meeting, { ...toPlan(meeting), cancelled: true });
 		return null;
 	},

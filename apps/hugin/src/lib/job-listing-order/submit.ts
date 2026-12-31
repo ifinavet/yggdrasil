@@ -5,13 +5,16 @@ import {
 	type JobListingOrderSettings,
 } from "@workspace/shared/job-listing-orders";
 import type { FunctionArgs } from "convex/server";
-import { buildChangePayload, type CompanyOnFile } from "@/lib/company-changes";
+import { buildChangePayload, type RegisteredCompany } from "@/lib/company-changes";
 import { companyCopy } from "./copy";
 import type { OrderFormValues } from "./form-values";
 
 export type OrderFormArgs = FunctionArgs<typeof api.jobListingOrders.submit.submit>["form"];
 
-export type OrderContext = Readonly<{ productId: string; companyOnFile: CompanyOnFile | null }>;
+export type OrderContext = Readonly<{
+	productId: string;
+	registeredCompany: RegisteredCompany | null;
+}>;
 
 function buildOrderCompany({ company }: OrderFormValues): OrderFormArgs["company"] {
 	if (company.kind === "existing") return { kind: "existing", companyId: company.companyId };
@@ -35,7 +38,7 @@ function buildOrderBilling({
 export function toOrderForm(values: OrderFormValues, context: OrderContext): OrderFormArgs {
 	const changes =
 		values.company.kind === "existing"
-			? buildChangePayload(values, context.companyOnFile)
+			? buildChangePayload(values, context.registeredCompany)
 			: undefined;
 	const note = values.note.trim();
 	const { name, email, phone } = values.contact;
@@ -86,8 +89,10 @@ export type SubmissionAttempt = { payload: string; submissionId: string };
 
 export function buildSubmissionAttempt(
 	form: OrderFormArgs,
-	previous?: SubmissionAttempt,
+	previousAttempt?: SubmissionAttempt,
 ): SubmissionAttempt {
 	const payload = JSON.stringify(form);
-	return previous?.payload === payload ? previous : { payload, submissionId: crypto.randomUUID() };
+	return previousAttempt?.payload === payload
+		? previousAttempt
+		: { payload, submissionId: crypto.randomUUID() };
 }

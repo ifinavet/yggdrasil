@@ -57,7 +57,7 @@ function formatUnconfirmedMessage(account: Account, owner: string) {
 	return `${account.workspaceEmail} finnes allerede i Google Workspace${holder}. Bruk den bare hvis den tilhører ${formatFullName(account)}.`;
 }
 
-function describe(error: unknown) {
+function describeError(error: unknown) {
 	return error instanceof Error ? error.message : "Ukjent feil.";
 }
 
@@ -114,13 +114,13 @@ async function rememberGoogleUser(
 	ctx: ActionCtx,
 	account: Account,
 	user: GoogleUser,
-	reactivated?: true,
+	isReactivated?: true,
 ) {
 	await ctx.runMutation(internal.iam.internal.recordGoogleUser, {
 		accountId: account._id,
 		googleUserId: user.id,
 		workspaceEmail: user.email,
-		reactivated,
+		reactivated: isReactivated,
 	});
 }
 
@@ -165,8 +165,8 @@ async function ensureGoogleAccount(ctx: ActionCtx, account: Account) {
 		throw new Error(`Google sier at ${account.workspaceEmail} finnes, men fant den ikke.`);
 	const isActiveSamePerson =
 		existing.hasSignedIn && !existing.suspended && isSamePerson(existing, account);
-	const reactivating = account.googleConfirmed && existing.suspended;
-	await rememberGoogleUser(ctx, account, existing, reactivating ? true : undefined);
+	const isReactivating = account.googleConfirmed && existing.suspended;
+	await rememberGoogleUser(ctx, account, existing, isReactivating ? true : undefined);
 	if (isActiveSamePerson) return { state: "existing" as const, password: undefined };
 	if (!account.googleConfirmed) throw new UnconfirmedGoogleAccount(existing.name);
 	if (existing.hasSignedIn) {
@@ -201,11 +201,13 @@ export const provision = internalAction({
 				welcomeSent: true,
 			});
 		} catch (error) {
-			const unconfirmed = error instanceof UnconfirmedGoogleAccount;
+			const isUnconfirmed = error instanceof UnconfirmedGoogleAccount;
 			await ctx.runMutation(internal.iam.internal.recordFailure, {
 				accountId,
-				message: unconfirmed ? formatUnconfirmedMessage(account, error.owner) : describe(error),
-				googleOwner: unconfirmed ? error.owner : undefined,
+				message: isUnconfirmed
+					? formatUnconfirmedMessage(account, error.owner)
+					: describeError(error),
+				googleOwner: isUnconfirmed ? error.owner : undefined,
 			});
 		}
 	},
@@ -253,14 +255,14 @@ export const offboard = internalAction({
 		try {
 			google = await suspendGoogle(ctx, account);
 		} catch (error) {
-			errors.push(describe(error));
+			errors.push(describeError(error));
 		}
 
 		let slackUserId = account.slackUserId;
 		try {
 			if (readSlackConfig()) slackUserId = (await findSlackUser(account)) ?? undefined;
 		} catch (error) {
-			errors.push(describe(error));
+			errors.push(describeError(error));
 		}
 
 		await ctx.runMutation(internal.iam.internal.recordOffboarded, {
@@ -290,7 +292,7 @@ async function loadOptional<T>(load: (() => Promise<T>) | null) {
 	try {
 		return await load();
 	} catch (error) {
-		console.error("IAM reconcile could not read directory", describe(error));
+		console.error("IAM reconcile could not read directory", describeError(error));
 		return null;
 	}
 }
@@ -338,15 +340,16 @@ export const reconcile = internalAction({
 			...(googleUsers ? (["google_without_member", "member_google_suspended"] as const) : []),
 			...(slackMembers ? (["slack_without_member"] as const) : []),
 		];
-		const { slackLinks, slackDeactivated, activeSlackAccountIds } = matchSlack(
-			directory.slackCandidates,
-			slackMembers,
-		);
+		const {
+			slackLinks,
+			slackDeactivated: deactivatedAccountIds,
+			activeSlackAccountIds,
+		} = matchSlack(directory.slackCandidates, slackMembers);
 		await ctx.runMutation(internal.iam.internal.applyReconcile, {
 			drift,
 			googleLinks,
 			slackLinks,
-			slackDeactivated,
+			slackDeactivated: deactivatedAccountIds,
 			activeSlackAccountIds,
 			checkedKinds,
 		});
@@ -381,7 +384,7 @@ type SlackCandidate = Readonly<{
 	stage: string;
 	email: string;
 	slackUserId?: string;
-	markedDeactivated?: boolean;
+	isMarkedDeactivated?: boolean;
 }>;
 
 export function matchSlack(
@@ -389,9 +392,10 @@ export function matchSlack(
 	members: readonly SlackMember[] | null,
 ) {
 	const slackLinks: { accountId: Id<"memberAccounts">; slackUserId: string }[] = [];
-	const slackDeactivated: Id<"memberAccounts">[] = [];
+	const deactivatedAccountIds: Id<"memberAccounts">[] = [];
 	const activeSlackAccountIds: Id<"memberAccounts">[] = [];
-	if (!members) return { slackLinks, slackDeactivated, activeSlackAccountIds };
+	if (!members)
+		return { slackLinks, slackDeactivated: deactivatedAccountIds, activeSlackAccountIds };
 	const slackMemberById = new Map(members.map((member) => [member.id, member]));
 	const slackMemberByEmail = new Map(members.map((member) => [member.email, member]));
 	for (const candidate of candidates) {
@@ -403,10 +407,10 @@ export function matchSlack(
 			slackLinks.push({ accountId: candidate.accountId, slackUserId: member.id });
 		if (
 			candidate.stage !== "offboarded" ||
-			member.deactivated === (candidate.markedDeactivated ?? false)
+			member.deactivated === (candidate.isMarkedDeactivated ?? false)
 		)
 			continue;
-		(member.deactivated ? slackDeactivated : activeSlackAccountIds).push(candidate.accountId);
+		(member.deactivated ? deactivatedAccountIds : activeSlackAccountIds).push(candidate.accountId);
 	}
-	return { slackLinks, slackDeactivated, activeSlackAccountIds };
+	return { slackLinks, slackDeactivated: deactivatedAccountIds, activeSlackAccountIds };
 }

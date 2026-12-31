@@ -61,15 +61,15 @@ export const startDueNotices = internalMutation({
 		const settings = await findSettings(ctx);
 		if (!settings) return;
 		const now = Date.now();
-		const [meetings, collision] = await Promise.all([
+		const [meetings, findCollision] = await Promise.all([
 			findUpcomingMeetings(ctx, getOsloDay(now)),
 			loadCollisions(ctx, now),
 		]);
-		const due = meetings.filter(
-			(meeting) => findPendingNotice(meeting, settings, collision(meeting.date), now) !== null,
+		const dueMeetings = meetings.filter(
+			(meeting) => findPendingNotice(meeting, settings, findCollision(meeting.date), now) !== null,
 		);
 		await Promise.all(
-			due.map(({ _id }) =>
+			dueMeetings.map(({ _id }) =>
 				ctx.scheduler.runAfter(0, internal.boardMeetings.actions.sendNotice, { meetingId: _id }),
 			),
 		);
@@ -82,9 +82,9 @@ export const claim = internalMutation({
 	handler: async (ctx, { meetingId }): Promise<NoticeJob | null> => {
 		const now = Date.now();
 		const [meeting, series] = await Promise.all([ctx.db.get(meetingId), loadSeries(ctx, now)]);
-		const { settings, collision, board, findSecretary } = series;
+		const { settings, findCollision, board, findSecretary } = series;
 		if (!meeting || !settings || (meeting.leaseUntil ?? 0) > now) return null;
-		const kind = findPendingNotice(meeting, settings, collision(meeting.date), now);
+		const kind = findPendingNotice(meeting, settings, findCollision(meeting.date), now);
 		if (!kind) return null;
 		await ctx.db.patch(meetingId, { leaseUntil: now + LEASE_MS });
 		const { announced } = meeting;

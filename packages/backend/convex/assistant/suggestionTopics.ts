@@ -13,15 +13,14 @@ import { isBoardCaller } from "../boardMeetings/access";
 import { findSettings } from "../boardMeetings/helper";
 import { calculateNoticeDate } from "../boardMeetings/rules";
 import { findNextMeeting } from "../boardMeetings/straffepils";
-import { findLatestCampaign } from "../feedback/delivery/campaigns";
-import { findCampaignReport } from "../feedback/reports/helpers";
+import { findEventReport } from "../feedback/reports/helpers";
 import type { QueryCtx } from "../functions";
 import { findSemester } from "../semesterPlanning/semesters/helper";
 import type { loadCaller } from "./caller";
 import { loadEventTasks } from "./eventTasks";
 import { listAreaDocuments } from "./library";
 
-type Situation = Awaited<ReturnType<typeof loadCaller>> & { now: number; today: string };
+export type Situation = Awaited<ReturnType<typeof loadCaller>> & { now: number; today: string };
 type Suggestion = { question: string; isTimely?: boolean };
 
 type Topic = Readonly<{
@@ -53,8 +52,7 @@ function suggestTaskQuestion(event: EventTasks, { now, today }: Situation): Sugg
 }
 
 async function hasFinishedReport(ctx: QueryCtx, eventId: Id<"events">) {
-	const campaign = await findLatestCampaign(ctx, eventId);
-	const report = campaign && (await findCampaignReport(ctx, campaign._id));
+	const report = await findEventReport(ctx, eventId);
 	return Boolean(report && report.status !== "building" && report.totalResponses > 0);
 }
 
@@ -176,14 +174,17 @@ const minutes: Topic = {
 	},
 };
 
+export const listUpcomingEvents = (ctx: QueryCtx, now: number, limit: number) =>
+	ctx.db
+		.query("events")
+		.withIndex("by_eventStart", (q) => q.gte("eventStart", now))
+		.filter((q) => q.eq(q.field("published"), true))
+		.take(limit);
+
 const upcomingEvents: Topic = {
 	tools: ["get_events"],
 	suggest: async (ctx, { now }) => {
-		const event = await ctx.db
-			.query("events")
-			.withIndex("by_eventStart", (q) => q.gte("eventStart", now))
-			.filter((q) => q.eq(q.field("published"), true))
-			.first();
+		const [event] = await listUpcomingEvents(ctx, now, 1);
 		return event ? [{ question: "Hvilke arrangementer har vi fremover?" }] : [];
 	},
 };
@@ -212,3 +213,11 @@ export const TOPICS: readonly Topic[] = [
 	routines,
 	companies,
 ];
+
+export const listTopicSuggestions = (ctx: QueryCtx, situation: Situation) =>
+	Promise.all(
+		TOPICS.map(async ({ tools, suggest }) => ({
+			tools,
+			suggestions: await suggest(ctx, situation),
+		})),
+	);

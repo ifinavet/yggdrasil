@@ -92,13 +92,13 @@ export function Registrations({
 		[updateRegistration, postHog],
 	);
 
-	const handleSendEmail = (registered: boolean, copy: boolean) => {
-		const recipientRegistrations = registered ? registrations.registered : registrations.waitlist;
+	const handleSendEmail = (isRegistered: boolean, isCopyOnly: boolean) => {
+		const recipientRegistrations = isRegistered ? registrations.registered : registrations.waitlist;
 		const emails = recipientRegistrations
-			.filter((reg) => reg.status !== "pending" && reg.userEmail !== "")
-			.map((reg) => reg.userEmail);
+			.filter((registration) => registration.status !== "pending" && registration.userEmail !== "")
+			.map((registration) => registration.userEmail);
 
-		if (copy) {
+		if (isCopyOnly) {
 			copyText(
 				emails.join("\n"),
 				"E-postlisten er kopiert til utklippstavlen",
@@ -148,15 +148,15 @@ export function Registrations({
 					attendanceStatus: registration.attendanceStatus,
 				}) as Registration,
 		);
-	const registeredData = toRows(registrations?.registered);
-	const waitlistData = toRows(registrations.waitlist);
+	const registeredRows = toRows(registrations?.registered);
+	const waitlistRows = toRows(registrations.waitlist);
 
 	return (
 		<Tabs defaultValue="registered">
 			<div className="flex w-full justify-between">
 				<TabsList>
 					<TabsTrigger value="registered">Påmeldte</TabsTrigger>
-					<TabsTrigger value="waitlist" disabled={waitlistData.length === 0}>
+					<TabsTrigger value="waitlist" disabled={waitlistRows.length === 0}>
 						Venteliste
 					</TabsTrigger>
 				</TabsList>
@@ -199,21 +199,21 @@ export function Registrations({
 				</div>
 				<DataTable
 					columns={columns}
-					data={registeredData}
+					data={registeredRows}
 					getRowId={({ registrationId }) => registrationId}
-					empty_message="Fant ingen påmeldte"
+					emptyMessage="Fant ingen påmeldte"
 				/>
 			</TabsContent>
 
 			<TabsContent value="waitlist">
 				<div className="mt-4 mb-2">
-					<Heading underline>Venteliste</Heading>
+					<Heading hasUnderline>Venteliste</Heading>
 				</div>
 				<DataTable
 					columns={columns}
-					data={waitlistData}
+					data={waitlistRows}
 					getRowId={({ registrationId }) => registrationId}
-					empty_message="Ingen på venteliste"
+					emptyMessage="Ingen på venteliste"
 				/>
 			</TabsContent>
 		</Tabs>

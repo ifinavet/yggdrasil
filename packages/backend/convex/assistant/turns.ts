@@ -3,7 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import type { MutationCtx, QueryCtx } from "../functions";
 
-const MAX_LISTED = 100;
+const MAX_LISTED_CONVERSATIONS = 100;
 const MAX_TITLE_LENGTH = 80;
 const MAX_RECENT_CONVERSATIONS = 10;
 const MAX_RECENT_TURNS = 5;
@@ -16,7 +16,7 @@ export const listUserConversations = (ctx: QueryCtx, userId: Id<"users">) =>
 		.query("assistantConversations")
 		.withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
 		.order("desc")
-		.take(MAX_LISTED);
+		.take(MAX_LISTED_CONVERSATIONS);
 
 export async function findOwnConversation(
 	ctx: QueryCtx | MutationCtx,

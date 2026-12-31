@@ -24,9 +24,9 @@ export type BrregHit = {
 
 export class RegistryUnavailableError extends Error {}
 
-type Json = Record<string, unknown>;
+type JsonObject = Record<string, unknown>;
 
-function isObject(value: unknown): value is Json {
+function isObject(value: unknown): value is JsonObject {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -56,7 +56,7 @@ async function getJson(url: string): Promise<{ status: number; body: unknown }> 
 	return { status: response.status, body };
 }
 
-function findBlockedReason(unit: Json): BlockedReason | null {
+function findBlockedReason(unit: JsonObject): BlockedReason | null {
 	if (readText(unit.slettedato)) return "deleted";
 	if (unit.konkurs === true) return "bankrupt";
 	if (unit.underAvvikling === true || unit.underTvangsavviklingEllerTvangsopplosning === true) {
@@ -65,7 +65,7 @@ function findBlockedReason(unit: Json): BlockedReason | null {
 	return null;
 }
 
-function toBrregSnapshot(unit: Json, fetchedAt: number): BrregSnapshot {
+function toBrregSnapshot(unit: JsonObject, fetchedAt: number): BrregSnapshot {
 	const address = isObject(unit.forretningsadresse) ? unit.forretningsadresse : undefined;
 	const addressLines = Array.isArray(address?.adresse)
 		? address.adresse.filter((line): line is string => typeof line === "string" && line !== "")

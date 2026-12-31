@@ -160,6 +160,15 @@ export const assistantSchema = {
 		.index("by_userId", ["userId"])
 		.index("by_isAttached", ["isAttached"]),
 
+	assistantSuggestions: defineTable({
+		userId: v.id("users"),
+		questions: v.array(v.string()),
+		earlierQuestions: v.array(v.string()),
+		claimedAt: v.number(),
+		writtenAt: v.optional(v.number()),
+		writeDeadline: v.optional(v.number()),
+	}).index("by_userId", ["userId"]),
+
 	assistantReports: defineTable({
 		turnId: v.id("assistantTurns"),
 		comment: v.optional(v.string()),

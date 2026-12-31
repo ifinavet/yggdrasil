@@ -86,14 +86,14 @@ export function parseOrderForm(
 
 async function generateOrderReference(ctx: MutationCtx, now: number): Promise<string> {
 	const year = Number(getOsloDay(now).slice(0, 4));
-	const counter = await ctx.db
+	const orderCounter = await ctx.db
 		.query("jobListingOrderCounters")
 		.withIndex("by_year", (q) => q.eq("year", year))
 		.unique();
-	const next = (counter?.last ?? 0) + 1;
-	if (counter) await ctx.db.patch(counter._id, { last: next });
-	else await ctx.db.insert("jobListingOrderCounters", { year, last: next });
-	return `JL-${year}-${String(next).padStart(4, "0")}`;
+	const sequenceNumber = (orderCounter?.last ?? 0) + 1;
+	if (orderCounter) await ctx.db.patch(orderCounter._id, { last: sequenceNumber });
+	else await ctx.db.insert("jobListingOrderCounters", { year, last: sequenceNumber });
+	return `JL-${year}-${String(sequenceNumber).padStart(4, "0")}`;
 }
 
 async function addConfirmation(ctx: MutationCtx, orderId: Id<"jobListingOrders">, token: string) {
@@ -117,31 +117,31 @@ type OrderCompany = {
 
 async function resolveOrderCompany(
 	ctx: MutationCtx,
-	parsed: JobListingOrderForm,
+	orderForm: JobListingOrderForm,
 	registryName: string | undefined,
 ): Promise<OrderCompany> {
-	if (parsed.company.kind === "existing") {
-		const companyId = ctx.db.normalizeId("companies", parsed.company.companyId);
+	if (orderForm.company.kind === "existing") {
+		const companyId = ctx.db.normalizeId("companies", orderForm.company.companyId);
 		const company = companyId ? await ctx.db.get(companyId) : null;
 		if (!company) throw new ConvexError("Fant ikke bedriften. Last inn siden på nytt.");
 		return {
 			companyId: company._id,
-			companyChanges: await sanitizeCompanyChanges(ctx, parsed.companyChanges),
+			companyChanges: await sanitizeCompanyChanges(ctx, orderForm.companyChanges),
 			companyName: company.name,
 		};
 	}
 
 	if (!registryName) throw new ConvexError("Fant ikke bedriften i Enhetsregisteret.");
-	if (await findCompanyByOrgNumber(ctx, Number(parsed.company.orgNumber))) {
+	if (await findCompanyByOrgNumber(ctx, Number(orderForm.company.orgNumber))) {
 		throw new ConvexError("Bedriften er allerede registrert. Velg den fra listen.");
 	}
 	return {
 		newCompany: {
-			orgNumber: parsed.company.orgNumber,
+			orgNumber: orderForm.company.orgNumber,
 			registryName,
-			...(await requireCompanyProfile(ctx, parsed.company)),
+			...(await requireCompanyProfile(ctx, orderForm.company)),
 		},
-		companyName: parsed.company.displayName,
+		companyName: orderForm.company.displayName,
 	};
 }
 
@@ -181,9 +181,9 @@ export const insertOrder = internalMutation({
 		const now = Date.now();
 		const settings = await loadOrderSettings(ctx);
 		if (!settings.open) throw new ConvexError("Bestillingsskjemaet er stengt.");
-		const parsed = parseOrderForm(form, settings, now);
+		const orderForm = parseOrderForm(form, settings, now);
 
-		const productId = ctx.db.normalizeId("products", parsed.productId);
+		const productId = ctx.db.normalizeId("products", orderForm.productId);
 		const product = productId ? await ctx.db.get(productId) : null;
 		if (!product?.active || product.category !== "job_listing" || !product.volumeTiers?.length) {
 			throw new ConvexError("Pakken finnes ikke lenger. Last inn siden på nytt.");
@@ -191,7 +191,7 @@ export const insertOrder = internalMutation({
 
 		const { companyId, newCompany, companyChanges, companyName } = await resolveOrderCompany(
 			ctx,
-			parsed,
+			orderForm,
 			registryName,
 		);
 		const reference = await generateOrderReference(ctx, now);
@@ -204,16 +204,16 @@ export const insertOrder = internalMutation({
 			companyChanges,
 			productId: product._id,
 			productName: product.name,
-			startup: parsed.startup,
-			quantity: parsed.listings.length,
-			priceOre: calculateOrderPriceOre(product, parsed.listings.length, parsed.startup),
+			startup: orderForm.startup,
+			quantity: orderForm.listings.length,
+			priceOre: calculateOrderPriceOre(product, orderForm.listings.length, orderForm.startup),
 			vatRate: product.vatRate,
-			contact: parsed.contact,
-			billing: await linkBilling(ctx, companyId, parsed.billing),
-			ehfInvoice: parsed.ehfInvoice,
-			note: parsed.note || undefined,
+			contact: orderForm.contact,
+			billing: await linkBilling(ctx, companyId, orderForm.billing),
+			ehfInvoice: orderForm.ehfInvoice,
+			note: orderForm.note || undefined,
 		});
-		for (const [position, listing] of parsed.listings.entries()) {
+		for (const [position, listing] of orderForm.listings.entries()) {
 			await ctx.db.insert("jobListingOrderItems", {
 				orderId,
 				position,
@@ -226,7 +226,7 @@ export const insertOrder = internalMutation({
 		return {
 			orderId,
 			reference,
-			email: parsed.contact.email,
+			email: orderForm.contact.email,
 			companyName,
 			send: true,
 		};
@@ -314,30 +314,31 @@ async function openLink(ctx: QueryCtx, token: string, now: number) {
 	return { state: "pending" as const, confirmation, order };
 }
 
-const closedLink = buildClosedLinkStates(receipt);
+const closedStates = buildClosedLinkStates(receipt);
 
 export const link = query({
 	args: { token: v.string() },
-	returns: v.union(v.object({ state: v.literal("pending") }), ...closedLink),
+	returns: v.union(v.object({ state: v.literal("pending") }), ...closedStates),
 	handler: async (ctx, { token }) => {
-		const link = await openLink(ctx, token, Date.now());
-		if (link.state === "confirmed") {
-			return { state: link.state, receipt: await buildReceipt(ctx, link.order) };
+		const linkState = await openLink(ctx, token, Date.now());
+		if (linkState.state === "confirmed") {
+			return { state: linkState.state, receipt: await buildReceipt(ctx, linkState.order) };
 		}
-		return { state: link.state };
+		return { state: linkState.state };
 	},
 });
 
 export const confirm = mutation({
 	args: { token: v.string() },
-	returns: v.union(...closedLink),
+	returns: v.union(...closedStates),
 	handler: async (ctx, { token }) => {
 		const now = Date.now();
-		const link = await openLink(ctx, token, now);
-		if (link.state === "expired" || link.state === "invalid") return { state: link.state };
-		const { confirmation, order } = link;
+		const linkState = await openLink(ctx, token, now);
+		if (linkState.state === "expired" || linkState.state === "invalid")
+			return { state: linkState.state };
+		const { confirmation, order } = linkState;
 
-		if (link.state === "pending") {
+		if (linkState.state === "pending") {
 			await ctx.db.patch(confirmation._id, { usedAt: now });
 			await ctx.db.patch(order._id, { status: "confirmed", confirmedAt: now });
 			if (order.companyId && order.companyChanges) {

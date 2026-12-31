@@ -1,18 +1,18 @@
 import {
+	isDuringLunch,
 	isValidAvailability,
 	makeSchedulingDays,
 	makeSchedulingSlots,
 	matchInterviews,
-	overlapsLunch,
 } from "@workspace/shared/admissions";
 import {
 	buildLocalWindow,
 	getLocalDateMinute,
+	isOverlapping,
 	isValidTimeWindows,
 	isWindowCovered,
 	listCalendarDays,
 	MINUTES_PER_DAY,
-	overlaps,
 } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 
@@ -77,7 +77,7 @@ describe("production admissions scheduling", () => {
 			minute: 20 * 60 + 30,
 		});
 		const target = buildLocalWindow(Date.parse("2027-03-28T01:30:00Z"), 30, "Europe/Oslo");
-		expect(overlaps(target, { day: target.day, start: 220, end: 240 })).toBe(true);
+		expect(isOverlapping(target, { day: target.day, start: 220, end: 240 })).toBe(true);
 		expect(
 			isWindowCovered(
 				[
@@ -106,7 +106,7 @@ describe("production admissions scheduling", () => {
 		);
 		expect(slots.every((slot) => slot.start >= 540 && slot.end <= 960)).toBe(true);
 		expect(slots.some((slot) => slot.start < 660 && slot.end > 600)).toBe(false);
-		expect(slots.every((slot) => !overlapsLunch(slot))).toBe(true);
+		expect(slots.every((slot) => !isDuringLunch(slot))).toBe(true);
 	});
 
 	it("balances interviewers, uses scarce applicant availability first and never invents availability", () => {

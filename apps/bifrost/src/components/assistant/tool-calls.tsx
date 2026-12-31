@@ -27,7 +27,7 @@ const FETCH: Verb = { active: "Henter", finished: "Hentet", failed: "Klarte ikke
 const READ: Verb = { active: "Leser", finished: "Leste", failed: "Klarte ikke å lese" };
 const SEARCH: Verb = { active: "Søker", finished: "Søkte", failed: "Klarte ikke å søke" };
 const CHECK: Verb = { active: "Sjekker", finished: "Sjekket", failed: "Klarte ikke å sjekke" };
-const SUGGEST: Verb = { active: "Lager", finished: "Laget", failed: "Klarte ikke å lage" };
+const CREATE: Verb = { active: "Lager", finished: "Laget", failed: "Klarte ikke å lage" };
 
 const UNKNOWN_TOOL: Tool = { icon: Database, verb: FETCH, object: "informasjon" };
 const TOOLS: Readonly<Record<string, Tool>> = {
@@ -61,13 +61,13 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_study_programs: { icon: ChartNoAxesColumn, verb: FETCH, object: "tall per studieprogram" },
 	get_web_traffic: { icon: ChartNoAxesColumn, verb: FETCH, object: "besøkstall" },
 	list_documents: { icon: FileText, verb: READ, object: "dokumentlisten" },
-	propose_action: { icon: Pencil, verb: SUGGEST, object: "et forslag" },
+	propose_action: { icon: Pencil, verb: CREATE, object: "et forslag" },
 	read_code: { icon: Code, verb: READ, object: "koden" },
 	read_document: { icon: FileText, verb: READ },
 	search_code: { icon: Code, verb: SEARCH, object: "i koden" },
 	search_documents: { icon: Search, verb: SEARCH, object: "i dokumentene" },
 	search_web: { icon: Globe, verb: SEARCH, object: "på nettet" },
-	show_chart: { icon: ChartNoAxesColumn, verb: SUGGEST, object: "et diagram" },
+	show_chart: { icon: ChartNoAxesColumn, verb: CREATE, object: "et diagram" },
 };
 
 const getTool = (name: string) => TOOLS[name] ?? UNKNOWN_TOOL;

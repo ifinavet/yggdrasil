@@ -35,7 +35,7 @@ type QuestionCardProps = Readonly<{
 	question: FeedbackField;
 	index: number;
 	isOpen: boolean;
-	readOnly: boolean;
+	isReadOnly: boolean;
 	onToggle: () => void;
 	onChange?: (question: FeedbackField) => void;
 	onDuplicate?: () => void;
@@ -56,7 +56,7 @@ export function QuestionCard({
 	question,
 	index,
 	isOpen,
-	readOnly,
+	isReadOnly,
 	onToggle,
 	onChange,
 	onDuplicate,
@@ -70,7 +70,7 @@ export function QuestionCard({
 	isLast,
 }: QuestionCardProps) {
 	const update = (change: Partial<FeedbackField>) => onChange?.({ ...question, ...change });
-	const idPrefix = `${readOnly ? "version" : "draft"}-${question.key}`;
+	const idPrefix = `${isReadOnly ? "version" : "draft"}-${question.key}`;
 	const ChevronIcon = isOpen ? ChevronUpIcon : ChevronDownIcon;
 	return (
 		<Box
@@ -105,7 +105,7 @@ export function QuestionCard({
 					{!question.required && <Badge variant="muted">Valgfritt</Badge>}
 					<ChevronIcon className="size-4 shrink-0 text-muted-foreground" />
 				</button>
-				{readOnly ? (
+				{isReadOnly ? (
 					<span className="w-4 pointer-coarse:hidden" />
 				) : (
 					<button
@@ -126,8 +126,11 @@ export function QuestionCard({
 				)}
 			</div>
 			{isOpen && (
-				<fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4 px-4 pb-4 @4xl:pl-12">
-					<Labelled label="Spørsmål" htmlFor={`${idPrefix}-label`}>
+				<fieldset
+					disabled={isReadOnly}
+					className="flex min-w-0 flex-col gap-4 px-4 pb-4 @4xl:pl-12"
+				>
+					<LabeledControl label="Spørsmål" htmlFor={`${idPrefix}-label`}>
 						<Input
 							id={`${idPrefix}-label`}
 							className={inputClass}
@@ -135,13 +138,13 @@ export function QuestionCard({
 							placeholder="Skriv spørsmålet"
 							onChange={(event) => update({ label: event.target.value })}
 						/>
-					</Labelled>
+					</LabeledControl>
 					<div className="flex flex-wrap items-center justify-between gap-4">
 						<SegmentedControl
 							aria-label="Svartype"
 							className="@max-[23rem]:w-full @max-[23rem]:grid-flow-row @max-[23rem]:grid-cols-2"
 							value={question.type}
-							disabled={readOnly}
+							disabled={isReadOnly}
 							onValueChange={(type) =>
 								onChange?.(changeQuestionType(question, type as QuestionType))
 							}
@@ -166,10 +169,10 @@ export function QuestionCard({
 					<QuestionTypeDetails
 						question={question}
 						idPrefix={idPrefix}
-						readOnly={readOnly}
+						isReadOnly={isReadOnly}
 						onChange={(changed) => onChange?.(changed)}
 					/>
-					{!readOnly && (
+					{!isReadOnly && (
 						<div className="flex flex-wrap items-center justify-end gap-1 border-t pt-3">
 							<div className="mr-auto hidden gap-1 any-pointer-coarse:flex">
 								<Button
@@ -217,39 +220,39 @@ export function QuestionCard({
 function QuestionTypeDetails({
 	question,
 	idPrefix,
-	readOnly,
+	isReadOnly,
 	onChange,
 }: Readonly<{
 	question: FeedbackField;
 	idPrefix: string;
-	readOnly: boolean;
+	isReadOnly: boolean;
 	onChange: (question: FeedbackField) => void;
 }>) {
 	switch (question.type) {
 		case "rating":
 			return (
 				<div className="grid grid-cols-2 gap-3">
-					<Labelled label="Tekst ved 1" htmlFor={`${idPrefix}-low`}>
+					<LabeledControl label="Tekst ved 1" htmlFor={`${idPrefix}-low`}>
 						<Input
 							id={`${idPrefix}-low`}
 							className={inputClass}
 							value={question.low ?? ""}
 							onChange={(event) => onChange({ ...question, low: event.target.value })}
 						/>
-					</Labelled>
-					<Labelled label="Tekst ved 5" htmlFor={`${idPrefix}-high`}>
+					</LabeledControl>
+					<LabeledControl label="Tekst ved 5" htmlFor={`${idPrefix}-high`}>
 						<Input
 							id={`${idPrefix}-high`}
 							className={inputClass}
 							value={question.high ?? ""}
 							onChange={(event) => onChange({ ...question, high: event.target.value })}
 						/>
-					</Labelled>
+					</LabeledControl>
 				</div>
 			);
 		case "text":
 			return (
-				<Labelled label="Plassholder" htmlFor={`${idPrefix}-placeholder`}>
+				<LabeledControl label="Plassholder" htmlFor={`${idPrefix}-placeholder`}>
 					<Input
 						id={`${idPrefix}-placeholder`}
 						className={inputClass}
@@ -257,14 +260,14 @@ function QuestionTypeDetails({
 						placeholder="Skriv svaret ditt her"
 						onChange={(event) => onChange({ ...question, placeholder: event.target.value })}
 					/>
-				</Labelled>
+				</LabeledControl>
 			);
 		case "options":
 			return (
 				<OptionsEditor
 					question={question}
 					idPrefix={idPrefix}
-					readOnly={readOnly}
+					isReadOnly={isReadOnly}
 					onChange={onChange}
 				/>
 			);
@@ -273,7 +276,7 @@ function QuestionTypeDetails({
 	}
 }
 
-function Labelled({
+function LabeledControl({
 	label,
 	htmlFor,
 	children,
@@ -291,12 +294,12 @@ function Labelled({
 function OptionsEditor({
 	question,
 	idPrefix,
-	readOnly,
+	isReadOnly,
 	onChange,
 }: Readonly<{
 	question: FeedbackField;
 	idPrefix: string;
-	readOnly: boolean;
+	isReadOnly: boolean;
 	onChange: (question: FeedbackField) => void;
 }>) {
 	const options = question.options ?? [];
@@ -321,7 +324,7 @@ function OptionsEditor({
 							})
 						}
 					/>
-					{!readOnly && options.length > minOptions && (
+					{!isReadOnly && options.length > minOptions && (
 						<Button
 							type="button"
 							variant="ghost"
@@ -338,7 +341,7 @@ function OptionsEditor({
 					)}
 				</div>
 			))}
-			{!readOnly && (
+			{!isReadOnly && (
 				<Button
 					type="button"
 					variant="ghost"

@@ -23,6 +23,7 @@ import { buildUserMessage, FILE_RULES, loadFiles } from "./files";
 import { FinishedLookups } from "./finishedLookups";
 import { formatData } from "./lookups/define";
 import { OPPORTUNITY_RULES } from "./lookups/eventFigures";
+import { FORECAST_RULES } from "./lookups/insight";
 import { getErrorCode, isTemporaryError, SHARED_CACHE_CONTROL, toModelError } from "./model";
 import { ModelChoice } from "./modelChoice";
 import { STOPPED } from "./progress";
@@ -89,6 +90,8 @@ ${CALLER_RULES}
 ${ACTION_RULES}
 
 ${OPPORTUNITY_RULES}
+
+${FORECAST_RULES}
 
 ${CHART_RULES}
 
@@ -289,7 +292,7 @@ async function findAnswer(
 			onToolExecutionEnd: ({ toolCall, toolOutput }) => {
 				if (toolCall.toolName === PROPOSE_TOOL) runningProposals--;
 				if (toolOutput.type === "tool-result")
-					lookups.addResult(toolCall, (toolOutput.output as ToolOutput).text);
+					lookups.addResult(toolCall, toolOutput.output as ToolOutput);
 			},
 			onStepEnd: (step) => {
 				modelChoice.finishStep(step);
@@ -324,6 +327,8 @@ async function findAnswer(
 	async function writeAnswer(tries: number) {
 		while (runningProposals > 0 && !abortSignal.aborted) await delay(PROPOSAL_CHECK_MS);
 		abortSignal.throwIfAborted();
+		for (const { call, output } of lookups.interruptedCalls)
+			calls.record({ type: "tool-result", ...call, output });
 		const found = lookups.collect();
 		const isLastTry = tries === MAX_MODEL_TRIES && found.length > 0;
 		if (tries > 1) await reportCalls();

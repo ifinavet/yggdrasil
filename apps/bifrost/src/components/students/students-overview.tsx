@@ -10,7 +10,7 @@ import { useState } from "react";
 import type { DataTableFeatures } from "@/components/common/tables/data-table";
 import { StudentTable } from "./student-table";
 
-type StudentColumns = {
+type StudentRow = {
 	id: string;
 	name: string;
 	status: "Aktiv" | "Låst" | "Ikke registrert";
@@ -24,7 +24,7 @@ const statusColors = {
 	Låst: "bg-danger-surface text-danger-surface-foreground",
 } as const;
 
-const columns: ColumnDef<DataTableFeatures, StudentColumns>[] = [
+const columns: ColumnDef<DataTableFeatures, StudentRow>[] = [
 	{
 		id: "status",
 		header: "Status",
@@ -65,7 +65,7 @@ export default function StudentsOverview() {
 		status: student.status,
 		program: student.studyProgram,
 		year: student.year,
-	})) as StudentColumns[];
+	})) as StudentRow[];
 
 	return (
 		<div className="flex flex-col gap-4">

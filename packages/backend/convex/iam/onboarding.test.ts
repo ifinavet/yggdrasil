@@ -20,8 +20,8 @@ import {
 import {
 	configureGoogle,
 	configureSlack,
-	fakeDirectories,
 	spyOnWelcomeEmails,
+	stubFakeDirectories,
 } from "../../test/iamFakes";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -36,7 +36,7 @@ const newMember = {
 
 let t: TestBackend;
 let admin: TestUser;
-let directories: ReturnType<typeof fakeDirectories>;
+let directories: ReturnType<typeof stubFakeDirectories>;
 let emails: ReturnType<typeof spyOnWelcomeEmails>;
 
 beforeEach(async () => {
@@ -47,7 +47,7 @@ beforeEach(async () => {
 	await insertInternalGroup(t, newMember.group);
 	await configureGoogle();
 	configureSlack();
-	directories = fakeDirectories();
+	directories = stubFakeDirectories();
 	emails = spyOnWelcomeEmails();
 });
 

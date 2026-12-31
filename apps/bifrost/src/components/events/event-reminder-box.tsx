@@ -4,12 +4,12 @@ import { EditorContent } from "@tiptap/react";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { REMINDER_INFO_MAX_LENGTH } from "@workspace/shared/events/reminder";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CharacterCount } from "@workspace/ui/components/character-count";
 import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
 import { Heading } from "@workspace/ui/components/title";
+import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useInlineRegion } from "@workspace/ui/hooks/use-inline-region";
 import { cn } from "@workspace/ui/lib/utils";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -30,7 +30,7 @@ export function EventReminderBox({
 			<ReminderForm
 				eventId={eventId}
 				savedInfo={reminder.info}
-				sent={reminder.approvedAt !== null}
+				isSent={reminder.approvedAt !== null}
 				onClose={onClose}
 			/>
 		)
@@ -40,70 +40,68 @@ export function EventReminderBox({
 function ReminderForm({
 	eventId,
 	savedInfo,
-	sent,
+	isSent,
 	onClose,
 }: Readonly<{
 	eventId: Id<"events">;
 	savedInfo: string;
-	sent: boolean;
+	isSent: boolean;
 	onClose: () => void;
 }>) {
-	const box = useInlineRegion<HTMLElement>(onClose);
+	const region = useInlineRegion<HTMLElement>(onClose);
 	const headingId = useId();
-	const [info, setInfo] = useState(savedInfo);
+	const [infoText, setInfoText] = useState(savedInfo);
 	const editor = useContentEditor({
 		placeholder: "",
 		initialContent: savedInfo,
-		onContentChange: setInfo,
-		markdown: true,
+		onContentChange: setInfoText,
+		isMarkdown: true,
 	});
-	const [busy, setBusy] = useState(false);
+	const { isPending, run } = useAsyncAction(toast.error);
 	const [preview, setPreview] = useState<Preview | null>(null);
 	const saveInfo = useMutation(api.events.reminders.mutations.saveReminderInfo);
 	const approve = useMutation(api.events.reminders.mutations.approveEventReminder);
 	const loadPreview = useAction(api.events.reminders.emails.previewEventReminder);
 	const showPreview = (next: Preview | null) => {
 		setPreview(next);
-		box.current?.focus();
+		region.current?.focus();
 	};
-	const isInfoOversized = info.length > REMINDER_INFO_MAX_LENGTH;
-
-	const run = async (task: () => Promise<void>, failure: string) => {
-		setBusy(true);
-		try {
-			await task();
-		} catch (error) {
-			toast.error(getConvexErrorMessage(error, failure));
-		} finally {
-			setBusy(false);
-		}
-	};
+	const isInfoOversized = infoText.length > REMINDER_INFO_MAX_LENGTH;
 
 	const onSave = () =>
-		run(async () => {
-			await saveInfo({ eventId, text: info });
-			toast.success("Informasjonen er lagret.");
-			onClose();
-		}, "Kunne ikke lagre informasjonen. Prøv igjen.");
+		run(
+			() => saveInfo({ eventId, text: infoText }),
+			() => {
+				toast.success("Informasjonen er lagret.");
+				onClose();
+			},
+			"Kunne ikke lagre informasjonen. Prøv igjen.",
+		);
 
 	const onReview = () =>
-		run(async () => {
-			const result = await loadPreview({ eventId, info });
-			if (result) showPreview(result);
-			else toast.error("Påminnelsen kan ikke sendes for dette arrangementet.");
-		}, "Kunne ikke lage forhåndsvisning. Prøv igjen.");
+		run(
+			() => loadPreview({ eventId, info: infoText }),
+			(result) => {
+				if (result) showPreview(result);
+				else toast.error("Påminnelsen kan ikke sendes for dette arrangementet.");
+			},
+			"Kunne ikke lage forhåndsvisning. Prøv igjen.",
+		);
 
 	const onSend = () =>
-		run(async () => {
-			await approve({ eventId, text: info });
-			toast.success("Påminnelsen sendes nå.");
-			onClose();
-		}, "Kunne ikke sende påminnelsen. Prøv igjen.");
+		run(
+			() => approve({ eventId, text: infoText }),
+			() => {
+				toast.success("Påminnelsen sendes nå.");
+				onClose();
+			},
+			"Kunne ikke sende påminnelsen. Prøv igjen.",
+		);
 
 	return (
 		<Box
 			as="section"
-			ref={box}
+			ref={region}
 			aria-labelledby={headingId}
 			className="grid max-w-3xl grid-cols-1 gap-4 p-4"
 		>
@@ -127,14 +125,14 @@ function ReminderForm({
 						<Button
 							type="button"
 							variant="outline"
-							disabled={busy}
+							disabled={isPending}
 							onClick={() => showPreview(null)}
 						>
 							Tilbake
 						</Button>
 						<Button
 							type="button"
-							disabled={busy || preview.recipients === 0}
+							disabled={isPending || preview.recipients === 0}
 							onClick={() => void onSend()}
 						>
 							Send til {preview.recipients} påmeldte
@@ -163,26 +161,26 @@ function ReminderForm({
 						</div>
 						<CharacterCount
 							id="event-reminder-info-count"
-							length={info.length}
+							length={infoText.length}
 							max={REMINDER_INFO_MAX_LENGTH}
 						/>
 					</Field>
 					<div className="flex flex-wrap justify-end gap-2">
-						<Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+						<Button type="button" variant="outline" disabled={isPending} onClick={onClose}>
 							Avbryt
 						</Button>
 						<Button
 							type="button"
-							variant={sent ? "default" : "outline"}
-							disabled={busy || isInfoOversized || info.trim() === savedInfo}
+							variant={isSent ? "default" : "outline"}
+							disabled={isPending || isInfoOversized || infoText.trim() === savedInfo}
 							onClick={() => void onSave()}
 						>
 							Lagre
 						</Button>
-						{sent ? null : (
+						{isSent ? null : (
 							<Button
 								type="button"
-								disabled={busy || isInfoOversized}
+								disabled={isPending || isInfoOversized}
 								onClick={() => void onReview()}
 							>
 								Se over og send

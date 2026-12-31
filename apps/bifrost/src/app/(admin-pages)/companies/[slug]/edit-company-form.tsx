@@ -14,11 +14,11 @@ import { CompanyContacts } from "./company-contacts";
 import { CompanyHistory } from "./company-history";
 
 export default function EditCompanyForm({
-	company_id,
+	companyId,
 }: Readonly<{
-	readonly company_id: Id<"companies">;
+	readonly companyId: Id<"companies">;
 }>) {
-	const company = useQuery(api.companies.queries.getById, { id: company_id });
+	const company = useQuery(api.companies.queries.getById, { id: companyId });
 
 	const router = useRouter();
 
@@ -26,7 +26,7 @@ export default function EditCompanyForm({
 	const handleSubmit = (values: CompanyFormValues) =>
 		notifySave(
 			updateCompany({
-				id: company_id,
+				id: companyId,
 				orgNumber: Number.parseInt(values.orgNumber, 10),
 				name: values.name,
 				description: values.description,
@@ -47,7 +47,7 @@ export default function EditCompanyForm({
 	}
 
 	const handleDelete = () =>
-		undoableDelete(`${company.name} er slettet`, () => deleteCompany({ id: company_id }))
+		undoableDelete(`${company.name} er slettet`, () => deleteCompany({ id: companyId }))
 			.then(() => router.push("/companies"))
 			.catch(showSaveError);
 
@@ -65,9 +65,9 @@ export default function EditCompanyForm({
 				onPrimarySubmitAction={handleSubmit}
 				onSecondarySubmitAction={handleDelete}
 			/>
-			<CompanyContacts companyId={company_id} />
-			<CompanyBilling companyId={company_id} />
-			<CompanyHistory companyId={company_id} />
+			<CompanyContacts companyId={companyId} />
+			<CompanyBilling companyId={companyId} />
+			<CompanyHistory companyId={companyId} />
 		</>
 	);
 }

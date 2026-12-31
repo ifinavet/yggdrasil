@@ -62,15 +62,16 @@ function trimAddress({ address = "", email = "" }: Omit<BillingInput, "addressId
 export async function linkBilling(
 	ctx: MutationCtx,
 	companyId: Id<"companies"> | undefined,
-	{ addressId, ...typed }: Omit<BillingInput, "addressId"> & { addressId?: string },
-	linked?: Id<"billingAddresses">,
+	{ addressId, ...billingInput }: Omit<BillingInput, "addressId"> & { addressId?: string },
+	linkedAddressId?: Id<"billingAddresses">,
 ): Promise<Billing> {
-	const { reference, ehfInvoice } = typed;
-	if (addressId && addressId === linked) return { addressId: linked, reference, ehfInvoice };
+	const { reference, ehfInvoice } = billingInput;
+	if (addressId && addressId === linkedAddressId)
+		return { addressId: linkedAddressId, reference, ehfInvoice };
 	return {
 		addressId: addressId
 			? await requireBillingAddress(ctx, companyId, addressId)
-			: await ctx.db.insert("billingAddresses", trimAddress(typed)),
+			: await ctx.db.insert("billingAddresses", trimAddress(billingInput)),
 		reference,
 		ehfInvoice,
 	};
@@ -91,9 +92,9 @@ export async function claimBilling(
 	companyId: Id<"companies">,
 	billing: Billing,
 ): Promise<Billing> {
-	const unclaimed = await dropUnclaimedAddress(ctx, billing.addressId);
-	if (!unclaimed) return billing;
-	return { ...billing, addressId: await findOrInsertAddress(ctx, companyId, unclaimed) };
+	const unclaimedAddress = await dropUnclaimedAddress(ctx, billing.addressId);
+	if (!unclaimedAddress) return billing;
+	return { ...billing, addressId: await findOrInsertAddress(ctx, companyId, unclaimedAddress) };
 }
 
 export const resolvedBilling = v.object({

@@ -75,17 +75,21 @@ async function updateStatus(
 }
 
 function getDeliveryStatus(
-	provider: EmailStatus | null,
-	overdue: boolean,
+	providerStatus: EmailStatus | null,
+	isOverdue: boolean,
 ): EmailDeliveryStatus | undefined {
-	if (provider?.complained) return "complained";
-	if (provider?.bounced || provider?.status === "bounced") return "bounced";
-	if (provider?.failed || provider?.status === "failed" || provider?.status === "cancelled")
+	if (providerStatus?.complained) return "complained";
+	if (providerStatus?.bounced || providerStatus?.status === "bounced") return "bounced";
+	if (
+		providerStatus?.failed ||
+		providerStatus?.status === "failed" ||
+		providerStatus?.status === "cancelled"
+	)
 		return "failed";
-	if (provider?.status === "delivered") return "delivered";
-	if (provider?.status === "delivery_delayed" || provider?.deliveryDelayed || overdue)
+	if (providerStatus?.status === "delivered") return "delivered";
+	if (providerStatus?.status === "delivery_delayed" || providerStatus?.deliveryDelayed || isOverdue)
 		return "delayed";
-	if (provider?.status === "sent") return "sent";
+	if (providerStatus?.status === "sent") return "sent";
 }
 
 export const recover = internalMutation({
@@ -103,8 +107,8 @@ export const recover = internalMutation({
 				deliveries.map(async (delivery) => {
 					await ctx.db.patch(delivery._id, { nextCheckAt: now + HOUR_MS });
 					if (isLocalEmail(delivery.emailId)) return;
-					const provider = await trackedEmail.status(ctx, delivery.emailId as EmailId);
-					const next = getDeliveryStatus(provider, now - delivery._creationTime >= HOUR_MS);
+					const providerStatus = await trackedEmail.status(ctx, delivery.emailId as EmailId);
+					const next = getDeliveryStatus(providerStatus, now - delivery._creationTime >= HOUR_MS);
 					if (next) await updateStatus(ctx, delivery, next);
 				}),
 			);

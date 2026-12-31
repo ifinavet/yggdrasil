@@ -13,18 +13,18 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import React, { useState } from "react";
 
-type DegreeTablesProps = {
-	data: Record<string, Record<string, Record<number, number>>>;
+type DegreeTableProps = {
+	registrants: Record<string, Record<string, Record<number, number>>>;
 };
 
-export default function DegreeTables({ data }: Readonly<DegreeTablesProps>) {
-	const [selectedDegree, setSelectedDegree] = useState<string>(Object.keys(data)[0] || "Bachelor");
+export default function DegreeTable({ registrants }: Readonly<DegreeTableProps>) {
+	const [selectedDegree, setSelectedDegree] = useState<string>(Object.keys(registrants)[0] || "Bachelor");
 
 	return (
 		<div className="my-2">
 			<Tabs defaultValue={selectedDegree} onValueChange={setSelectedDegree}>
 				<TabsList>
-					{Object.keys(data).map((degree) => (
+					{Object.keys(registrants).map((degree) => (
 						<TabsTrigger value={degree} key={degree}>
 							{getDegreeName(degree)}
 						</TabsTrigger>
@@ -40,7 +40,7 @@ export default function DegreeTables({ data }: Readonly<DegreeTablesProps>) {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{Object.entries(data[selectedDegree] ?? {}).map(([program, semesters]) => (
+							{Object.entries(registrants[selectedDegree] ?? {}).map(([program, semesters]) => (
 								<React.Fragment key={program}>
 									<TableRow>
 										<TableCell colSpan={3}>{fromBase64(program)}</TableCell>

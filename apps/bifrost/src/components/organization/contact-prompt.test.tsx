@@ -58,7 +58,7 @@ const show = (
 	live: ReturnType<typeof buildPrompt> | null | undefined = initial,
 ) => {
 	vi.mocked(useQuery).mockReturnValue(live);
-	return act(async () => root.render(<ContactPrompt initial={initial} />));
+	return act(async () => root.render(<ContactPrompt initialMissingContact={initial} />));
 };
 
 const listLabels = () =>

@@ -5,7 +5,7 @@ import { getFunctionName } from "convex/server";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { LINGER_MS, useLingeringQueries } from "./use-lingering-queries";
+import { RETAIN_MS, useRetainedQueries } from "./use-retained-queries";
 
 vi.mock("convex/react", () => ({ useConvex: vi.fn() }));
 
@@ -14,7 +14,7 @@ const names = QUERIES.map((query) => getFunctionName(query));
 const open: string[] = [];
 
 function Page() {
-	useLingeringQueries(QUERIES);
+	useRetainedQueries(QUERIES);
 	return null;
 }
 
@@ -44,7 +44,7 @@ it("stays subscribed until the linger time ends", async () => {
 	const leave = await visit();
 	expect(open).toEqual(names);
 	await leave();
-	vi.advanceTimersByTime(LINGER_MS - 1);
+	vi.advanceTimersByTime(RETAIN_MS - 1);
 	expect(open).toEqual(names);
 	vi.advanceTimersByTime(1);
 	expect(open).toEqual([]);
@@ -53,8 +53,8 @@ it("stays subscribed until the linger time ends", async () => {
 it("keeps a return visit subscribed when the first visit expires", async () => {
 	const leave = await visit();
 	await leave();
-	vi.advanceTimersByTime(LINGER_MS / 2);
+	vi.advanceTimersByTime(RETAIN_MS / 2);
 	await visit();
-	vi.advanceTimersByTime(LINGER_MS);
+	vi.advanceTimersByTime(RETAIN_MS);
 	expect(open).toEqual(names);
 });

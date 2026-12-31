@@ -28,7 +28,7 @@ type DirectoryUser = {
 
 export class GoogleError extends Error {}
 
-async function fail(
+async function throwGoogleError(
 	response: Response,
 	message: string,
 	secrets: readonly string[] = [],
@@ -101,7 +101,7 @@ async function fetchGoogleAccessToken(config: GoogleConfig) {
 		if (error && typeof error === "object" && "response" in error) {
 			const response = error.response as { status?: number; data?: unknown } | undefined;
 			if (response?.status)
-				return fail(
+				return throwGoogleError(
 					Response.json(response.data ?? null, { status: response.status }),
 					`Google avviste innloggingen (${response.status}).`,
 					[config.privateKey, config.privateKey.replaceAll("\n", String.raw`\n`)],
@@ -127,7 +127,7 @@ export function createGoogleClient(
 ) {
 	let token: Promise<string> | undefined;
 
-	async function call(path: string, init: RequestInit = {}) {
+	async function callGoogle(path: string, init: RequestInit = {}) {
 		token ??= (async () => {
 			const startedAt = Date.now();
 			let value: string;
@@ -162,7 +162,7 @@ export function createGoogleClient(
 			password: string;
 			recoveryEmail?: string;
 		}): Promise<GoogleUser | "exists"> {
-			const response = await call("", {
+			const response = await callGoogle("", {
 				method: "POST",
 				body: JSON.stringify({
 					primaryEmail: user.email,
@@ -174,20 +174,23 @@ export function createGoogleClient(
 			});
 			if (response.status === 409) return "exists";
 			if (!response.ok)
-				return fail(response, `Google svarte ${response.status} da vi skulle opprette kontoen.`, [
-					(await token) ?? "",
-					user.password,
-				]);
+				return throwGoogleError(
+					response,
+					`Google svarte ${response.status} da vi skulle opprette kontoen.`,
+					[(await token) ?? "", user.password],
+				);
 			return toUser((await response.json()) as DirectoryUser);
 		},
 
 		async getUser(key: string): Promise<GoogleUser | null> {
-			const response = await call(`/${encodeURIComponent(key)}`);
+			const response = await callGoogle(`/${encodeURIComponent(key)}`);
 			if (response.status === 404) return null;
 			if (!response.ok)
-				return fail(response, `Google svarte ${response.status} da vi skulle hente kontoen.`, [
-					(await token) ?? "",
-				]);
+				return throwGoogleError(
+					response,
+					`Google svarte ${response.status} da vi skulle hente kontoen.`,
+					[(await token) ?? ""],
+				);
 			return toUser((await response.json()) as DirectoryUser);
 		},
 
@@ -195,7 +198,7 @@ export function createGoogleClient(
 			key: string,
 			fields: Readonly<{ suspended?: boolean; password?: string; recoveryEmail?: string }>,
 		): Promise<GoogleUser | null> {
-			const response = await call(`/${encodeURIComponent(key)}`, {
+			const response = await callGoogle(`/${encodeURIComponent(key)}`, {
 				method: "PATCH",
 				body: JSON.stringify(
 					fields.password ? { ...fields, changePasswordAtNextLogin: true } : fields,
@@ -203,10 +206,11 @@ export function createGoogleClient(
 			});
 			if (response.status === 404) return null;
 			if (!response.ok)
-				return fail(response, `Google svarte ${response.status} da vi skulle oppdatere kontoen.`, [
-					(await token) ?? "",
-					fields.password ?? "",
-				]);
+				return throwGoogleError(
+					response,
+					`Google svarte ${response.status} da vi skulle oppdatere kontoen.`,
+					[(await token) ?? "", fields.password ?? ""],
+				);
 			return toUser((await response.json()) as DirectoryUser);
 		},
 
@@ -216,11 +220,13 @@ export function createGoogleClient(
 			for (let page = 0; page < MAX_PAGES; page++) {
 				const params = new URLSearchParams({ domain: config.domain, maxResults: "500" });
 				if (pageToken) params.set("pageToken", pageToken);
-				const response = await call(`?${params}`);
+				const response = await callGoogle(`?${params}`);
 				if (!response.ok)
-					return fail(response, `Google svarte ${response.status} da vi skulle liste kontoene.`, [
-						(await token) ?? "",
-					]);
+					return throwGoogleError(
+						response,
+						`Google svarte ${response.status} da vi skulle liste kontoene.`,
+						[(await token) ?? ""],
+					);
 				const body = (await response.json()) as { users?: DirectoryUser[]; nextPageToken?: string };
 				users.push(...(body.users ?? []).map(toUser));
 				pageToken = body.nextPageToken;

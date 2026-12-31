@@ -3,7 +3,7 @@
 import { Authenticated } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "@workspace/shared/constants";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 import { ActionNote } from "@/components/common/action-note";

@@ -8,7 +8,7 @@ export function HomeLayout({
 }: Readonly<{ title: ReactNode; events: ReactNode; favorites: ReactNode }>) {
 	return (
 		<div className="flex max-h-full flex-col gap-4 overflow-clip">
-			<Heading as="h3" size="3xl" underline>
+			<Heading as="h3" size="3xl" hasUnderline>
 				{title}
 			</Heading>
 

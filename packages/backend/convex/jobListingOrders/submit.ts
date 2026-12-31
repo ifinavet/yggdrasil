@@ -34,19 +34,21 @@ export const submit = action({
 
 		const now = Date.now();
 		const settings = await ctx.runQuery(internal.jobListingOrders.settings.getInternalSettings, {});
-		const parsed = parseOrderForm(form, settings, now);
+		const orderForm = parseOrderForm(form, settings, now);
 
 		const companyKey =
-			parsed.company.kind === "existing" ? parsed.company.companyId : parsed.company.orgNumber;
-		const perCompany = await orderRateLimiter.limit(ctx, "submitJobListingOrder", {
+			orderForm.company.kind === "existing"
+				? orderForm.company.companyId
+				: orderForm.company.orgNumber;
+		const companyLimit = await orderRateLimiter.limit(ctx, "submitJobListingOrder", {
 			key: companyKey,
 		});
-		const overall = await orderRateLimiter.limit(ctx, "submitJobListingOrderGlobal");
-		if (!perCompany.ok || !overall.ok) throw new ConvexError(RATE_LIMIT_MESSAGE);
+		const globalLimit = await orderRateLimiter.limit(ctx, "submitJobListingOrderGlobal");
+		if (!companyLimit.ok || !globalLimit.ok) throw new ConvexError(RATE_LIMIT_MESSAGE);
 
 		const registryName =
-			parsed.company.kind === "new"
-				? await getRegistryName(parsed.company.orgNumber, now)
+			orderForm.company.kind === "new"
+				? await getRegistryName(orderForm.company.orgNumber, now)
 				: undefined;
 
 		const token = generateLinkToken();

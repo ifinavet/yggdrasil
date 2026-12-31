@@ -13,10 +13,10 @@ import InternalMemberSelect from "@/components/common/forms/internal-member-sele
 import {
 	type BoardMemberFormValues,
 	boardMemberSchema,
-} from "@/constants/schemas/boardmember-form-schema";
+} from "@/constants/schemas/board-member-form-schema";
 import { EntryForm } from "../entry-form";
 import type { Member } from "../internals/members";
-import { NameField } from "../internals/name-choice";
+import { NameField } from "../internals/name-editor";
 
 const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
 	userId: "",
@@ -28,8 +28,7 @@ const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
 export function AddBoardMember({
 	members,
 	onClose,
-	className,
-}: Readonly<{ members: readonly Member[]; onClose: () => void; className?: string }>) {
+}: Readonly<{ members: readonly Member[]; onClose: () => void }>) {
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const active = members.filter((member) => !member.pending);
 	const boardUserIds = new Set<string>(
@@ -66,7 +65,6 @@ export function AddBoardMember({
 			isSubmitting={isSubmitting}
 			onSubmit={form.handleSubmit}
 			onClose={onClose}
-			className={className}
 		>
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				<form.Field name="userId">

@@ -65,10 +65,10 @@ function EditForm({
 }: EditFormProps & Readonly<{ title: string; toDetails: () => Details; children: ReactNode }>) {
 	const update = useMutation(api.semesterPlanning.applications.mutations.updateDetails);
 	const [issue, setIssue] = useState<string>();
-	const { error, pending, run, clearError } = useAsyncAction();
+	const { error, isPending, run, clearError } = useAsyncAction();
 	const products = useEventProducts();
 	const close = () => {
-		if (!pending) onClose();
+		if (!isPending) onClose();
 	};
 	const form = useInlineRegion<HTMLFormElement>(close);
 
@@ -108,10 +108,10 @@ function EditForm({
 			{children}
 			<FieldError>{issue ?? error}</FieldError>
 			<div className="flex flex-wrap justify-end gap-2">
-				<Button type="button" variant="outline" disabled={pending} onClick={close}>
+				<Button type="button" variant="outline" disabled={isPending} onClick={close}>
 					Avbryt
 				</Button>
-				<Button type="submit" disabled={pending}>
+				<Button type="submit" disabled={isPending}>
 					Lagre
 				</Button>
 			</div>
@@ -155,7 +155,7 @@ export function EventInfoForm({ application, onClose }: EditFormProps) {
 			<form.Field name="productId">
 				{(field) => {
 					const value = field.state.value ?? matchRowProduct(products, application)?._id;
-					const offered = products.filter(
+					const selectableProducts = products.filter(
 						(product) =>
 							(product.active && product.unitPriceOre !== undefined) || product._id === value,
 					);
@@ -165,8 +165,10 @@ export function EventInfoForm({ application, onClose }: EditFormProps) {
 								<OptionSelect
 									{...control}
 									value={value}
-									options={offered.map((product) => product._id)}
-									optionLabel={(id) => offered.find((product) => product._id === id)?.name}
+									options={selectableProducts.map((product) => product._id)}
+									optionLabel={(id) =>
+										selectableProducts.find((product) => product._id === id)?.name
+									}
 									onChange={field.handleChange}
 								/>
 							)}

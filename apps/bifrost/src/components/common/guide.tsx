@@ -38,9 +38,9 @@ function useSeenGuideSteps(guide: GuideKey) {
 	const seenSteps = useQuery(api.users.guides.queries.listSeenSteps, { guide });
 	const markSeenMutation = useMutation(api.users.guides.mutations.markSeen).withOptimisticUpdate(
 		(store, { step }) => {
-			const current = store.getQuery(api.users.guides.queries.listSeenSteps, { guide });
-			if (current && !current.includes(step))
-				store.setQuery(api.users.guides.queries.listSeenSteps, { guide }, [...current, step]);
+			const cachedSteps = store.getQuery(api.users.guides.queries.listSeenSteps, { guide });
+			if (cachedSteps && !cachedSteps.includes(step))
+				store.setQuery(api.users.guides.queries.listSeenSteps, { guide }, [...cachedSteps, step]);
 		},
 	);
 	const resetMutation = useMutation(api.users.guides.mutations.reset).withOptimisticUpdate(

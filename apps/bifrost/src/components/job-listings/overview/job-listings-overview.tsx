@@ -39,16 +39,16 @@ import {
 
 function PublishToggle({ listing }: Readonly<{ listing: OverviewListing }>) {
 	const setPublished = useMutation(api.jobListings.mutations.setPublished);
-	const [pending, setPending] = useState(false);
+	const [isPending, setIsPending] = useState(false);
 
 	const toggle = async () => {
-		setPending(true);
+		setIsPending(true);
 		try {
 			await setPublished({ id: listing._id, published: !listing.published });
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error));
 		} finally {
-			setPending(false);
+			setIsPending(false);
 		}
 	};
 
@@ -56,7 +56,7 @@ function PublishToggle({ listing }: Readonly<{ listing: OverviewListing }>) {
 		<Button
 			size="sm"
 			variant={listing.published ? "outline" : "default"}
-			disabled={pending}
+			disabled={isPending}
 			onClick={() => void toggle()}
 		>
 			{listing.published ? "Avpubliser" : "Publiser"}
@@ -68,9 +68,9 @@ function ListingRow({
 	listing,
 	now,
 	archived,
-	guided,
-}: Readonly<{ listing: OverviewListing; now: number; archived: boolean; guided: boolean }>) {
-	const soon = !archived && listing.published && isDeadlineNear(listing, now);
+	isGuided,
+}: Readonly<{ listing: OverviewListing; now: number; archived: boolean; isGuided: boolean }>) {
+	const hasUpcomingDeadline = !archived && listing.published && isDeadlineNear(listing, now);
 
 	const identity = (
 		<div className="flex min-w-0 items-center gap-3">
@@ -90,7 +90,7 @@ function ListingRow({
 	return (
 		<TableRow isLinkStretched>
 			<TableCell className={LIST_CELL}>
-				{guided ? <GuideHint step="publish">{identity}</GuideHint> : identity}
+				{isGuided ? <GuideHint step="publish">{identity}</GuideHint> : identity}
 			</TableCell>
 			<TableCell className={cn(LIST_CELL, "hidden sm:table-cell")}>
 				<span className="inline-flex items-center gap-2">
@@ -101,7 +101,7 @@ function ListingRow({
 				className={cn(
 					LIST_CELL,
 					"whitespace-nowrap tabular-nums",
-					soon && "font-medium text-attention",
+					hasUpcomingDeadline && "font-medium text-attention",
 				)}
 			>
 				{formatOsloDate(listing.deadline, DATE_PATTERNS.shortDateWithYear)}
@@ -167,7 +167,7 @@ function ListingsTable({
 								listing={listing}
 								now={now}
 								archived={archived}
-								guided={listing._id === guidedId}
+								isGuided={listing._id === guidedId}
 							/>
 						))}
 					</Fragment>
@@ -195,7 +195,7 @@ export function JobListingsOverview({
 		() => splitIntoSections(listings, now, search),
 		[listings, now, search],
 	);
-	const folds = buildSearchFolds(search);
+	const searchFold = buildSearchFolds(search);
 	const activeGroups = [
 		{ label: "Upubliserte", listings: unpublished },
 		{ label: "Publiserte", listings: published },
@@ -263,7 +263,11 @@ export function JobListingsOverview({
 				{expired.length > 0 ? (
 					<GuideHint step="expired">
 						<div>
-							<Fold key={folds.key} title={`Utløpte, ${expired.length}`} open={folds.open}>
+							<Fold
+								key={searchFold.key}
+								title={`Utløpte, ${expired.length}`}
+								open={searchFold.open}
+							>
 								<ListingsTable groups={[{ listings: expired }]} now={now} archived />
 							</Fold>
 						</div>

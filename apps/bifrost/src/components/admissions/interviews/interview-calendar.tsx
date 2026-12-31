@@ -24,24 +24,24 @@ export function InterviewCalendar({
 	candidates,
 	interviews,
 	settings,
-	approved,
-	publication,
+	isApproved,
+	publicationLabelById,
 	onApprove,
 	onOpenCandidate,
 	onOpenCalendars,
 	onAssignRoom,
 	onGenerateSchedule,
 	days,
-	team,
+	interviewers,
 }: Readonly<{
 	candidates: Candidate[];
 	interviews: Interview[];
 	settings: Settings | null;
-	approved: boolean;
-	publication?: ReadonlyMap<string, string>;
+	isApproved: boolean;
+	publicationLabelById?: ReadonlyMap<string, string>;
 	onApprove: () => void;
 	days: string[];
-	team: Interviewer[];
+	interviewers: Interviewer[];
 	onOpenCandidate: (id: string) => void;
 	onOpenCalendars: () => void;
 	onAssignRoom: (ids: string[], room: string) => boolean | Promise<boolean>;
@@ -49,8 +49,8 @@ export function InterviewCalendar({
 }>) {
 	const [week, setWeek] = useState(0);
 	const [day, setDay] = useState<string | null>(null);
-	const [isSelectingRooms, setSelectingRooms] = useState(false);
-	const [roomSelection, setRoomSelection] = useState<string[]>([]);
+	const [isSelectingRooms, setIsSelectingRooms] = useState(false);
+	const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
 	const [bulkRoom, setBulkRoom] = useState("");
 	const weeks = new Map<string, string[]>();
 	for (const date of days) {
@@ -62,12 +62,14 @@ export function InterviewCalendar({
 	const unmatched = candidates.filter(
 		(candidate) => !candidate.interview && isAwaitingInterview(candidate),
 	);
-	const cancelled = unmatched.filter(
+	const cancelledCount = unmatched.filter(
 		(candidate) => candidate.interviewStatus === "cancelled",
 	).length;
-	const notifications = interviews.filter(
+	const notificationCount = interviews.filter(
 		(row) =>
-			row.publishedAt && roomSelection.includes(row.applicationId) && row.room !== bulkRoom.trim(),
+			row.publishedAt &&
+			selectedCandidateIds.includes(row.applicationId) &&
+			row.room !== bulkRoom.trim(),
 	).length;
 	const visibleDays = day ? [day] : currentWeek;
 	const timezone = settings?.timezone ?? OSLO_TIME_ZONE;
@@ -76,16 +78,16 @@ export function InterviewCalendar({
 			onOpenCandidate(id);
 			return;
 		}
-		setRoomSelection((ids) =>
+		setSelectedCandidateIds((ids) =>
 			ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id],
 		);
 	};
 	const assignRoom = async () => {
-		if (!bulkRoom.trim() || !roomSelection.length) return;
-		const saved = await onAssignRoom(roomSelection, bulkRoom);
+		if (!bulkRoom.trim() || !selectedCandidateIds.length) return;
+		const saved = await onAssignRoom(selectedCandidateIds, bulkRoom);
 		if (saved === false) return;
-		setRoomSelection([]);
-		setSelectingRooms(false);
+		setSelectedCandidateIds([]);
+		setIsSelectingRooms(false);
 	};
 
 	return (
@@ -148,8 +150,8 @@ export function InterviewCalendar({
 						variant={isSelectingRooms ? "secondary" : "outline"}
 						disabled={!settings}
 						onClick={() => {
-							setSelectingRooms(!isSelectingRooms);
-							setRoomSelection([]);
+							setIsSelectingRooms(!isSelectingRooms);
+							setSelectedCandidateIds([]);
 						}}
 					>
 						<MapPin />
@@ -180,15 +182,15 @@ export function InterviewCalendar({
 					<GuideHint step="approve">
 						<ActionButton
 							hint={
-								approved
+								isApproved
 									? "Alle utkast er godkjent. Se status for utsending på hvert intervju."
 									: "Se gjennom invitasjonene før du sender dem og oppdaterer kalenderne."
 							}
-							disabled={approved || interviews.length === 0}
+							disabled={isApproved || interviews.length === 0}
 							onClick={onApprove}
 						>
 							<Check />
-							{approved ? "Godkjent forslag" : "Godkjenn forslag"}
+							{isApproved ? "Godkjent forslag" : "Godkjenn forslag"}
 						</ActionButton>
 					</GuideHint>
 				</div>
@@ -207,7 +209,7 @@ export function InterviewCalendar({
 							type="button"
 							variant="outline"
 							onClick={() =>
-								setRoomSelection(
+								setSelectedCandidateIds(
 									interviews
 										.filter((i) =>
 											visibleDays.includes(buildLocalWindow(i.startAt, 0, timezone).day),
@@ -222,13 +224,13 @@ export function InterviewCalendar({
 							hint="Fjern alle avmerkinger. Rommene beholdes."
 							type="button"
 							variant="ghost"
-							onClick={() => setRoomSelection([])}
+							onClick={() => setSelectedCandidateIds([])}
 						>
 							Fjern valg
 						</ActionButton>
-						<span>{roomSelection.length} valgt</span>
-						{notifications > 0 && bulkRoom.trim() && (
-							<span>{notifications} får e-post om nytt rom.</span>
+						<span>{selectedCandidateIds.length} valgt</span>
+						{notificationCount > 0 && bulkRoom.trim() && (
+							<span>{notificationCount} får e-post om nytt rom.</span>
 						)}
 					</div>
 					<div className="admissions-actions flex flex-wrap items-center gap-3">
@@ -243,7 +245,7 @@ export function InterviewCalendar({
 						<ActionButton
 							hint="Oppdater rom for valgte intervjuer. E-post til varslede søkere vises først."
 							type="submit"
-							disabled={!roomSelection.length || !bulkRoom.trim()}
+							disabled={!selectedCandidateIds.length || !bulkRoom.trim()}
 						>
 							Bruk på valgte
 						</ActionButton>
@@ -259,14 +261,15 @@ export function InterviewCalendar({
 							<UnmatchedCandidates
 								candidates={unmatched}
 								settings={settings}
-								team={team}
+								interviewers={interviewers}
 								onOpenCandidate={onOpenCandidate}
 							/>
 						)
 					}
 				>
 					<strong>
-						{unmatched.length - cancelled} trenger en tid{cancelled > 0 && `, ${cancelled} avlyst`}
+						{unmatched.length - cancelledCount} trenger en tid
+						{cancelledCount > 0 && `, ${cancelledCount} avlyst`}
 					</strong>
 				</Note>
 			)}
@@ -312,14 +315,16 @@ export function InterviewCalendar({
 											className="admissions-interview h-auto w-full min-w-0 flex-col items-stretch gap-1.5 p-3 text-left wrap-anywhere whitespace-normal aria-pressed:border-primary aria-pressed:bg-accent [&_strong]:text-sm [&_time]:text-xs [&_time]:text-muted-foreground [&_time]:tabular-nums [&>span]:text-xs [&>span]:leading-relaxed [&>span]:text-muted-foreground"
 											style={{ order: slot.start }}
 											key={i.applicationId}
-											aria-pressed={isSelectingRooms ? roomSelection.includes(c._id) : undefined}
+											aria-pressed={
+												isSelectingRooms ? selectedCandidateIds.includes(c._id) : undefined
+											}
 											onClick={() => selectCandidate(c._id)}
 										>
 											<time>
 												{clock(slot.start)}–{clock(slot.end)}
 											</time>
 											<strong className="wrap-anywhere">{c.name}</strong>
-											<span>{publication?.get(i._id)}</span>
+											<span>{publicationLabelById?.get(i._id)}</span>
 											<span>{c.program}</span>
 											<span className="inline-flex items-center gap-1">
 												<MapPin size={13} />
@@ -328,7 +333,7 @@ export function InterviewCalendar({
 											<div className="admissions-interview-footer mt-1 flex items-center justify-between gap-2 text-xs">
 												<span>{c.year}. år</span>
 												<div className="admissions-avatars flex gap-1">
-													<InterviewerAvatars ids={i.interviewerIds} team={team} />
+													<InterviewerAvatars ids={i.interviewerIds} interviewers={interviewers} />
 												</div>
 											</div>
 										</ActionButton>
@@ -357,9 +362,12 @@ export function InterviewCalendar({
 	);
 }
 
-function InterviewerAvatars({ ids, team }: Readonly<{ ids: string[]; team: Interviewer[] }>) {
+function InterviewerAvatars({
+	ids,
+	interviewers,
+}: Readonly<{ ids: string[]; interviewers: Interviewer[] }>) {
 	return ids.map((id) => {
-		const person = team.find((member) => member.id === id);
+		const person = interviewers.find((member) => member.id === id);
 		if (!person) return null;
 		return (
 			<Avatar key={id} title={person.name} className="size-9">

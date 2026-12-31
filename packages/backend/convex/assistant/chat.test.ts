@@ -1029,6 +1029,18 @@ describe("pages in Bifrost", () => {
 		const { intern } = await setupHistory();
 		const { results, sources } = await runLookups(intern, { name: "get_statistics", args: {} });
 		expect(sources[0]?.url).toMatch(/\/insight$/);
+		expect(parseRows(normalizeSpaces(results[0]))[0]).toEqual({
+			plannedSemester: "Våren 2027",
+			lowEvents: 0,
+			highEvents: 0,
+			confirmedEvents: 0,
+			undecidedCompanies: 0,
+			bookedOre: "0 kr",
+			confirmedListings: 0,
+			confirmedOre: "0 kr",
+			offerLowOre: "0 kr",
+			offerHighOre: "0 kr",
+		});
 		expect(parseRows(normalizeSpaces(results[0]))[1]).toMatchObject({
 			semester: expect.stringMatching(/^høsten 2026$/i),
 			finished: true,
@@ -1040,6 +1052,34 @@ describe("pages in Bifrost", () => {
 			salesOre: "30 000 kr",
 			products: [{ name: "Ordinær bedpres", ore: "30 000 kr", quantity: 1 }],
 		});
+	});
+
+	it("gives what is planned for the running semester and the next", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		const springId = await insertSemester(t);
+		const autumnId = await insertSemester(t, { term: "autumn" });
+		const product = { productId: await getProductId(t, "regularEvent"), name: "Bedpres" };
+		for (const day of ["2027-02-09", "2027-02-16", "2027-04-13"]) {
+			const eventStart = Date.parse(`${day}T16:00:00Z`);
+			const eventId = await insertEvent(t, companyId, { eventStart, product });
+			await t.run((ctx) => refreshEventStats(ctx, eventId));
+		}
+		await insertApplication(t, springId, { status: "offer_sent" });
+		await insertApplication(t, autumnId, { status: "confirmed", assignedDate: "2027-09-07" });
+		vi.setSystemTime("2027-03-01T10:00:00Z");
+		const { results } = await runLookups(intern, { name: "get_statistics", args: {} });
+		expect(parseRows(results[0]).slice(0, 3)).toMatchObject([
+			{
+				plannedSemester: "Våren 2027",
+				applicationDeadline: "2026-12-04",
+				lowEvents: 3,
+				highEvents: 4,
+				confirmedEvents: 1,
+				undecidedCompanies: 1,
+			},
+			{ plannedSemester: "Høsten 2027", lowEvents: 1, highEvents: 1 },
+			{ semester: "Våren 2027", finished: false, eventsHeld: 2 },
+		]);
 	});
 
 	async function seedPrograms(t: TestBackend, companyId: Id<"companies">) {

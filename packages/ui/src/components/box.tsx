@@ -1,7 +1,7 @@
 import { cn } from "@workspace/ui/lib/utils";
 import type { ComponentProps, ElementType } from "react";
 
-const TONES = {
+const BOX_TONES = {
 	card: "bg-card text-card-foreground",
 	plain: "",
 	muted: "bg-muted/40",
@@ -10,16 +10,16 @@ const TONES = {
 export function Box<T extends ElementType = "div">({
 	as,
 	tone = "card",
-	divided = false,
+	isDivided = false,
 	className,
 	...props
-}: Readonly<{ as?: T; tone?: keyof typeof TONES; divided?: boolean; className?: string }> &
+}: Readonly<{ as?: T; tone?: keyof typeof BOX_TONES; isDivided?: boolean; className?: string }> &
 	Omit<ComponentProps<T>, "as" | "tone" | "divided" | "className">) {
 	const Element: ElementType = as ?? "div";
 	return (
 		<Element
 			{...props}
-			className={cn("rounded-lg border", TONES[tone], divided && "divide-y", className)}
+			className={cn("rounded-lg border", BOX_TONES[tone], isDivided && "divide-y", className)}
 		/>
 	);
 }

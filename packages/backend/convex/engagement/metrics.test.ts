@@ -8,7 +8,7 @@ import {
 	calculateActivityWindowMs,
 	calculateMedianCurve,
 	calculateSeatDelta,
-	classify,
+	classifyEngagement,
 	computeProgress,
 	filterRecentUnregistrations,
 	interpolateCurve,
@@ -206,11 +206,14 @@ describe("classify", () => {
 	};
 
 	it("reports events that have not opened", () => {
-		expect(classify({ ...base, now: OPENS - 1 })).toEqual({ kind: "notOpen", opensAt: OPENS });
+		expect(classifyEngagement({ ...base, now: OPENS - 1 })).toEqual({
+			kind: "notOpen",
+			opensAt: OPENS,
+		});
 	});
 
 	it("prefers a wave over every other status", () => {
-		expect(classify({ ...base, now: OPENS + DAY_MS, unregistrations: 5 })).toEqual({
+		expect(classifyEngagement({ ...base, now: OPENS + DAY_MS, unregistrations: 5 })).toEqual({
 			kind: "wave",
 			count: 5,
 		});
@@ -218,20 +221,27 @@ describe("classify", () => {
 
 	it("reports how fast a full event filled", () => {
 		const full = { ...base, now: OPENS + DAY_MS, registered: 10 };
-		expect(classify({ ...full, filledAt: OPENS + 9 * MINUTE_MS })).toEqual({
+		expect(classifyEngagement({ ...full, filledAt: OPENS + 9 * MINUTE_MS })).toEqual({
 			kind: "full",
 			minutesToFull: 9,
 		});
-		expect(classify({ ...full, filledAt: OPENS })).toEqual({ kind: "full", minutesToFull: 1 });
+		expect(classifyEngagement({ ...full, filledAt: OPENS })).toEqual({
+			kind: "full",
+			minutesToFull: 1,
+		});
 	});
 
 	it("flags no registrations only after a day", () => {
-		expect(classify({ ...base, now: OPENS + DAY_MS })).toEqual({ kind: "noRegistrations" });
-		expect(classify({ ...base, now: OPENS + HOUR_MS })).toEqual({ kind: "open" });
+		expect(classifyEngagement({ ...base, now: OPENS + DAY_MS })).toEqual({
+			kind: "noRegistrations",
+		});
+		expect(classifyEngagement({ ...base, now: OPENS + HOUR_MS })).toEqual({ kind: "open" });
 	});
 
 	it("leaves an open event with registrations unflagged however slow it fills", () => {
-		expect(classify({ ...base, now: START - DAY_MS, registered: 2 })).toEqual({ kind: "open" });
+		expect(classifyEngagement({ ...base, now: START - DAY_MS, registered: 2 })).toEqual({
+			kind: "open",
+		});
 	});
 });
 

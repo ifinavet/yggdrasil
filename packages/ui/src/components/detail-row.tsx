@@ -13,30 +13,30 @@ export function DetailRow({
 	label,
 	value,
 	href,
-	copy,
+	copyableText,
 	icon,
-	muted = false,
+	isMuted = false,
 	className,
 	renderEditor,
 }: Readonly<{
 	label: string;
 	value?: string;
 	href?: string;
-	copy?: string;
+	copyableText?: string;
 	icon?: ReactNode;
-	muted?: boolean;
+	isMuted?: boolean;
 	className?: string;
 	renderEditor?: (close: () => void) => ReactNode;
 }>) {
 	const [isEditRequested, setEditRequested] = useState(false);
-	const editing = isEditRequested && renderEditor !== undefined;
+	const isEditing = isEditRequested && renderEditor !== undefined;
 	const editButton = useRef<HTMLButtonElement>(null);
 	const wasEditing = useRef(false);
 
 	useEffect(() => {
-		if (wasEditing.current && !editing) editButton.current?.focus();
-		wasEditing.current = editing;
-	}, [editing]);
+		if (wasEditing.current && !isEditing) editButton.current?.focus();
+		wasEditing.current = isEditing;
+	}, [isEditing]);
 
 	const text = "min-w-0 py-0.5 text-base wrap-anywhere sm:text-sm";
 
@@ -45,7 +45,7 @@ export function DetailRow({
 			<div className="grid min-w-0 flex-1 gap-0.5">
 				<dt className="text-xs text-muted-foreground">{label}</dt>
 				<dd className="flex min-w-0 items-center gap-2">
-					{editing ? (
+					{isEditing ? (
 						renderEditor(() => setEditRequested(false))
 					) : (
 						<>
@@ -62,7 +62,7 @@ export function DetailRow({
 									{value}
 								</a>
 							) : (
-								<span className={cn(text, (muted || !value) && "text-muted-foreground", className)}>
+								<span className={cn(text, (isMuted || !value) && "text-muted-foreground", className)}>
 									{value || "Mangler"}
 								</span>
 							)}
@@ -70,19 +70,19 @@ export function DetailRow({
 					)}
 				</dd>
 			</div>
-			{!editing && value && copy && (
+			{!isEditing && value && copyableText && (
 				<ActionButton
 					hint="Kopier"
 					variant="ghost"
 					size="icon-lg"
 					className={ACTION}
 					aria-label={`Kopier ${label.toLowerCase()}`}
-					onClick={() => copyText(copy, `${label} er kopiert`)}
+					onClick={() => copyText(copyableText, `${label} er kopiert`)}
 				>
 					<Copy aria-hidden />
 				</ActionButton>
 			)}
-			{!editing && renderEditor && (
+			{!isEditing && renderEditor && (
 				<ActionButton
 					ref={editButton}
 					hint="Rediger"

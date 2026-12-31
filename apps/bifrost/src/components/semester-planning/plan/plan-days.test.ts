@@ -103,12 +103,12 @@ describe("buildPlanDays with events in the plan", () => {
 			["2027-02-09", "event"],
 			["2027-02-11", "free"],
 		]);
-		expect(days[0]).toMatchObject({ extraDay: false });
+		expect(days[0]).toMatchObject({ isExtraDay: false });
 	});
 
 	it("calls no day extra in a semester without dates", () => {
 		expect(buildPlanDays([], [], undefined, [buildPlanEvent("w", "2025-10-08")])).toMatchObject([
-			{ kind: "event", date: "2025-10-08", extraDay: false },
+			{ kind: "event", date: "2025-10-08", isExtraDay: false },
 		]);
 	});
 
@@ -125,7 +125,7 @@ describe("buildPlanDays with events in the plan", () => {
 			["2027-02-10", "event"],
 			["2027-02-11", "free"],
 		]);
-		expect(days[1]).toMatchObject({ extraDay: true });
+		expect(days[1]).toMatchObject({ isExtraDay: true });
 	});
 
 	it("keeps both the application and an event on the same date, and an event next to a closed date", () => {

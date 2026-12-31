@@ -7,7 +7,7 @@ import {
 	type CompanyOption,
 	CompanyPicker,
 	formatHitMeta,
-	type PickedCompany,
+	type SelectedCompany,
 } from "@/components/company-picker/company-picker";
 import { formatFieldError } from "@/components/input-cards/question-block";
 import {
@@ -15,7 +15,7 @@ import {
 	CompanyConfirmCard,
 } from "@/components/job-listing-order/company-confirm-card";
 import { NewCompanyFields } from "@/components/job-listing-order/new-company-fields";
-import { type ChosenCompany, emptyNewCompany } from "@/lib/company-application";
+import { type DraftCompany, emptyNewCompany } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import { emptyCompanyReview } from "@/lib/company-changes";
 import {
@@ -29,12 +29,12 @@ import type { ApplicationFormApi } from "./use-application-form";
 
 const NO_COMPANIES: readonly CompanyOption[] = [];
 
-function toChosenCompany(picked: PickedCompany): ChosenCompany {
-	if (picked.kind === "existing") {
-		const { _id, orgNumber, name } = picked.company;
+function toDraftCompany(company: SelectedCompany): DraftCompany {
+	if (company.kind === "existing") {
+		const { _id, orgNumber, name } = company.company;
 		return { orgNumber: String(orgNumber), name, companyId: _id };
 	}
-	const { orgNumber, name, organizationForm, city } = picked.hit;
+	const { orgNumber, name, organizationForm, city } = company.hit;
 	return { orgNumber, name, organizationForm, ...(city ? { city } : {}) };
 }
 
@@ -70,11 +70,11 @@ export function CompanyQuestions({
 									companies.find((option) => String(option.orgNumber) === company?.orgNumber)?._id
 								}
 								companies={companies}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								describedBy={buildAnswerAria("company", error)["aria-describedby"]}
 								contactEmail={COMPANY_CONTACT_EMAIL}
-								onChange={(picked) => {
-									const selectedCompany = toChosenCompany(picked);
+								onChange={(pickerCompany) => {
+									const selectedCompany = toDraftCompany(pickerCompany);
 									field.handleChange(selectedCompany);
 									form.setFieldValue("newCompany", {
 										...emptyNewCompany,
@@ -146,7 +146,7 @@ export function CompanyQuestions({
 										id="contact-name"
 										value={contact.name}
 										onValueChange={(name) => field.handleChange({ ...contact, name })}
-										invalid={Boolean(error)}
+										isInvalid={Boolean(error)}
 										autoComplete="name"
 										{...aria}
 									/>
@@ -158,7 +158,7 @@ export function CompanyQuestions({
 										inputMode="email"
 										value={contact.email}
 										onValueChange={(email) => field.handleChange({ ...contact, email })}
-										invalid={Boolean(error)}
+										isInvalid={Boolean(error)}
 										autoComplete="email"
 										{...aria}
 									/>
@@ -170,7 +170,7 @@ export function CompanyQuestions({
 										inputMode="tel"
 										value={contact.phone}
 										onValueChange={(phone) => field.handleChange({ ...contact, phone })}
-										invalid={Boolean(error)}
+										isInvalid={Boolean(error)}
 										autoComplete="tel"
 										{...aria}
 									/>

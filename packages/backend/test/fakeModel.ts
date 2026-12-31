@@ -18,7 +18,7 @@ type WebPages = { found: { text?: string; citations?: object[] }[] };
 
 export type Turn = string | { name: string; args: object }[] | number | object[] | WebPages;
 
-const isCalls = (turn: object[]): turn is { name: string; args: object }[] =>
+const isToolCalls = (turn: object[]): turn is { name: string; args: object }[] =>
 	turn.every((part) => "args" in part);
 
 function buildStream(chunks: object[], end = "data: [DONE]\n\n") {
@@ -59,7 +59,7 @@ export function createFakeModel(...turns: Turn[]) {
 				buildDelta({}, "stop"),
 			]);
 		if ("found" in turn) return Response.json({ content: turn.found });
-		if (!isCalls(turn)) return buildStream(turn, "");
+		if (!isToolCalls(turn)) return buildStream(turn, "");
 		return buildStream([
 			...["Først ", "søker jeg."].map((text) =>
 				buildDelta({ reasoning_details: [{ type: "reasoning.text", index: 0, text }] }),

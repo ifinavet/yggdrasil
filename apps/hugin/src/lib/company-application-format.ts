@@ -31,8 +31,8 @@ export function formatDateList(dates: readonly string[]): string {
 	const parts = sorted.map((date, index) => {
 		const day = parseISO(date);
 		const next = sorted[index + 1];
-		const lastInMonth = next?.slice(0, 7) !== date.slice(0, 7);
-		return lastInMonth
+		const isLastInMonth = next?.slice(0, 7) !== date.slice(0, 7);
+		return isLastInMonth
 			? `${format(day, "d.")} ${stripTrailingDot(format(day, "MMM", { locale: nb }))}`
 			: format(day, "d.");
 	});

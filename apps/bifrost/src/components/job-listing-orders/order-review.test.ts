@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
 	APPROVE_BLOCKED_MESSAGE,
-	approveBlocker,
 	buildCompanyChangeRows,
+	findApprovalBlocker,
 	formatBilling,
 } from "./order-review";
 
 describe("approveBlocker", () => {
 	it("blocks approval while the company update is pending", () => {
-		expect(approveBlocker({ status: "pending" })).toBe(APPROVE_BLOCKED_MESSAGE);
+		expect(findApprovalBlocker({ status: "pending" })).toBe(APPROVE_BLOCKED_MESSAGE);
 	});
 
 	it("allows approval without an update or after it is decided", () => {
-		expect(approveBlocker(null)).toBeUndefined();
-		expect(approveBlocker({ status: "approved" })).toBeUndefined();
-		expect(approveBlocker({ status: "rejected" })).toBeUndefined();
+		expect(findApprovalBlocker(null)).toBeUndefined();
+		expect(findApprovalBlocker({ status: "approved" })).toBeUndefined();
+		expect(findApprovalBlocker({ status: "rejected" })).toBeUndefined();
 	});
 });
 

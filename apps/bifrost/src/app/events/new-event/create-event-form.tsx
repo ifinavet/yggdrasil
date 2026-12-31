@@ -32,9 +32,9 @@ export default function CreateEventForm() {
 	};
 
 	const router = useRouter();
-	const createEventMutation = useMutation(api.events.mutations.create);
+	const createEvent = useMutation(api.events.mutations.create);
 	const handleSubmit = (values: EventFormValues, published: boolean) =>
-		notifySave(createEventMutation(toEventMutationArgs(values, published)), {
+		notifySave(createEvent(toEventMutationArgs(values, published)), {
 			title: "Arrangementet ble opprettet!",
 			description: "Arrangement opprettet",
 			onSuccess: () => router.push("/events"),
@@ -49,7 +49,7 @@ export default function CreateEventForm() {
 			onDefaultSubmitAction={onDefaultSubmit}
 			onSecondarySubmitAction={onHiddenSubmit}
 			defaultValues={defaultValues}
-			productRequired
+			isProductRequired
 		/>
 	);
 }

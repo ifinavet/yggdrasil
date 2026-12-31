@@ -12,7 +12,7 @@ import {
 	insertRegistration,
 	insertStudent,
 	insertUser,
-	present,
+	requireValue,
 	skipDelays,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
@@ -43,7 +43,7 @@ async function setupProposal(...turns: Parameters<typeof setupSlack>) {
 		foodItem: await insertFoodItem(slack.t),
 	});
 	await slack.ask({ text: "<@UBOT> endre til 60 plasser" });
-	const card = present(slack.getMessages()[0]);
+	const card = requireValue(slack.getMessages()[0]);
 	const getSeats = async () =>
 		(await slack.t.run((ctx) => ctx.db.get(eventId)))?.participationLimit;
 	return { ...slack, card, eventId, getSeats };
@@ -134,7 +134,7 @@ describe("Slack questions", () => {
 		expect(others).toEqual([]);
 		expect(conversation?.title).toBe("Første?");
 		await slack.intern.action(api.assistant.chat.ask, {
-			conversationId: present(conversation)._id,
+			conversationId: requireValue(conversation)._id,
 			question: "Tredje?",
 			questionId: "web",
 		});
@@ -317,7 +317,7 @@ describe("Slack thread context", () => {
 		const slack = await setupThread("Bare for styret");
 		await slack.ask(followUp);
 		const [turn] = await slack.t.run((ctx) => ctx.db.query("assistantTurns").collect());
-		const turnId = present(turn)._id;
+		const turnId = requireValue(turn)._id;
 		await expect(slack.intern.mutation(api.assistant.reports.submit, { turnId })).rejects.toThrow(
 			"en Slack-tråd",
 		);
@@ -624,7 +624,7 @@ describe("Slack proposal cards", () => {
 		expect(JSON.stringify(card?.blocks)).toContain("Noe er endret");
 		expect(JSON.stringify(card?.blocks)).toContain("50 plasser → 60 plasser");
 		expect(await slack.getSeats()).toBe(50);
-		await slack.click("confirm", present(card));
+		await slack.click("confirm", requireValue(card));
 		expect(await slack.getSeats()).toBe(60);
 	});
 
@@ -684,7 +684,7 @@ describe("Slack proposal cards", () => {
 			],
 			"Skriv til meg direkte.",
 		);
-		const internalChannel = present(slack.directory.slackChannels.get(CHANNEL));
+		const internalChannel = requireValue(slack.directory.slackChannels.get(CHANNEL));
 		slack.directory.slackChannels.set("D1", { ...internalChannel, id: "D1", messages: [] });
 		const eventId = await insertEvent(slack.t, slack.companyId, {
 			title: EVENT,
@@ -749,10 +749,10 @@ describe("Slack proposal cards", () => {
 		await slack.ask({ text: "<@UBOT> gi Ola en straffepils" });
 		const [card] = slack.getMessages();
 		expect(JSON.stringify(card?.blocks)).toContain("Gi straffepils?");
-		await slack.click("confirm", present(card));
+		await slack.click("confirm", requireValue(card));
 		expect(await countStraffepils()).toBe(1);
-		const [given] = slack.getMessages();
-		await slack.click("undo", present(given));
+		const [postedMessage] = slack.getMessages();
+		await slack.click("undo", requireValue(postedMessage));
 		expect(await countStraffepils()).toBe(0);
 	});
 });

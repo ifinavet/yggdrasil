@@ -8,16 +8,16 @@ import { FieldError } from "@workspace/ui/components/field";
 import { DateField, TextField } from "@workspace/ui/components/form-fields";
 import { useState } from "react";
 
-export type Plan = { date: string; time: string; room: string };
+export type MeetingPlan = { date: string; time: string; room: string };
 
 export function PlanForm({
 	plan,
 	submitLabel,
 	onSubmit,
 }: Readonly<{
-	plan: Plan;
+	plan: MeetingPlan;
 	submitLabel: string;
-	onSubmit: (plan: Plan) => Promise<unknown>;
+	onSubmit: (plan: MeetingPlan) => Promise<unknown>;
 }>) {
 	const [saveError, setSaveError] = useState<string>();
 	const form = useForm({

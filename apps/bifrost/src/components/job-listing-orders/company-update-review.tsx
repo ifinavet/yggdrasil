@@ -17,17 +17,17 @@ const UPDATE_STATUS_LABELS = {
 
 export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate }>) {
 	const decideUpdate = useMutation(api.jobListingOrders.admin.decideUpdate);
-	const [deciding, setDeciding] = useState(false);
+	const [isDeciding, setIsDeciding] = useState(false);
 
 	async function decide(approve: boolean) {
-		setDeciding(true);
+		setIsDeciding(true);
 		try {
 			await decideUpdate({ requestId: update._id, approve });
 			toast.success(approve ? "Endringen er godkjent" : "Endringen er avvist");
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Kunne ikke behandle endringen."));
 		} finally {
-			setDeciding(false);
+			setIsDeciding(false);
 		}
 	}
 
@@ -51,10 +51,10 @@ export function CompanyUpdateReview({ update }: Readonly<{ update: CompanyUpdate
 			</div>
 			{update.status === "pending" && (
 				<div className="flex justify-end gap-2">
-					<Button variant="outline" disabled={deciding} onClick={() => void decide(false)}>
+					<Button variant="outline" disabled={isDeciding} onClick={() => void decide(false)}>
 						Avvis endring
 					</Button>
-					<Button disabled={deciding} onClick={() => void decide(true)}>
+					<Button disabled={isDeciding} onClick={() => void decide(true)}>
 						Godkjenn endring
 					</Button>
 				</div>

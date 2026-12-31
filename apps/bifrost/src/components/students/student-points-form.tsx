@@ -34,10 +34,10 @@ const SEVERITIES = [
 ];
 
 export default function StudentPointsForm({
-	student_id,
+	studentId,
 	onClose,
 }: Readonly<{
-	student_id: Id<"students">;
+	studentId: Id<"students">;
 	onClose: () => void;
 }>) {
 	const posthog = usePostHog();
@@ -53,7 +53,7 @@ export default function StudentPointsForm({
 		},
 		onSubmit: ({ value }) => {
 			return giveStudentPoints({
-				id: student_id,
+				id: studentId,
 				reason: value.reason,
 				severity: value.severity,
 			})
@@ -61,7 +61,7 @@ export default function StudentPointsForm({
 					toast.success("Prikken(e) ble vellykket gitt");
 
 					posthog.capture("bifrost-student_points_given", {
-						student_id: student_id,
+						student_id: studentId,
 						reason: value.reason,
 						severity: value.severity,
 					});

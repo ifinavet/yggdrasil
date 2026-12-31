@@ -13,11 +13,11 @@ import { useState } from "react";
 
 export function CalendarDialog({
 	period,
-	people,
+	interviewers,
 	onClose,
 }: Readonly<{
 	period: Doc<"admissionPeriods">;
-	people: { id: Id<"users">; name: string; image: string }[];
+	interviewers: { id: Id<"users">; name: string; image: string }[];
 	onClose: () => void;
 }>) {
 	const sources = useAction(api.admissions.interviews.calendar.sources);
@@ -25,8 +25,8 @@ export function CalendarDialog({
 	const [calendars, setCalendars] = useState<
 		Record<string, { items: SearchSelectItem[]; selectedIds: string[] }>
 	>({});
-	const { pending, error, run } = useAsyncAction();
-	function refresh(id: Id<"users">) {
+	const { isPending, error, run } = useAsyncAction();
+	function refreshCalendars(id: Id<"users">) {
 		return run(
 			async () => {
 				const result = await sources({ periodId: period._id, interviewerId: id });
@@ -51,7 +51,7 @@ export function CalendarDialog({
 	const ready = period.interviewers.filter(
 		(person) => (calendars[person.userId]?.selectedIds ?? person.selectedCalendarIds).length > 0,
 	).length;
-	function persist() {
+	function saveCalendars() {
 		return run(
 			async () => {
 				await save({
@@ -111,7 +111,7 @@ export function CalendarDialog({
 					</p>
 				)}
 				<output>{ready} intervjuere har valgt kalender. Det trengs minst to.</output>
-				{people.map((person) => {
+				{interviewers.map((person) => {
 					const selection = calendars[person.id];
 					return (
 						<section key={person.id} className="grid gap-3">
@@ -133,8 +133,8 @@ export function CalendarDialog({
 								<ActionButton
 									hint="Hent kalenderne som denne intervjueren kan dele."
 									variant="outline"
-									disabled={pending}
-									onClick={() => void refresh(person.id)}
+									disabled={isPending}
+									onClick={() => void refreshCalendars(person.id)}
 									aria-label={`Hent kalendere for ${person.name}`}
 								>
 									<RefreshCw />
@@ -153,7 +153,7 @@ export function CalendarDialog({
 											[person.id]: { ...selection, selectedIds },
 										}))
 									}
-									disabled={pending}
+									disabled={isPending}
 									placeholder="Velg kalendere"
 									searchPlaceholder="Søk etter kalender"
 								/>
@@ -163,8 +163,8 @@ export function CalendarDialog({
 				})}
 				<ActionButton
 					hint="Bruk de valgte kalenderne neste gang styret finner tider."
-					disabled={pending}
-					onClick={() => void persist()}
+					disabled={isPending}
+					onClick={() => void saveCalendars()}
 				>
 					Lagre kalendere
 				</ActionButton>

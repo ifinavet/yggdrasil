@@ -13,11 +13,11 @@ export function OrderPage() {
 	const settings = useQuery(api.jobListingOrders.settings.current);
 	const product = useQuery(api.jobListingOrders.form.product);
 	const companies = useQuery(api.companies.queries.pickerOptions);
-	const [submitted, setSubmitted] = useState<SubmittedOrder>();
+	const [submittedOrder, setSubmittedOrder] = useState<SubmittedOrder>();
 	const resend = useAction(api.jobListingOrders.submit.resendConfirmation);
 
-	if (submitted) {
-		const { email, submissionId } = submitted;
+	if (submittedOrder) {
+		const { email, submissionId } = submittedOrder;
 		return (
 			<div className="mx-auto w-full max-w-3xl">
 				<EmailCheckScreen
@@ -41,7 +41,7 @@ export function OrderPage() {
 			settings={settings}
 			product={product}
 			companies={companies}
-			onSubmitted={setSubmitted}
+			onSubmitted={setSubmittedOrder}
 		/>
 	);
 }

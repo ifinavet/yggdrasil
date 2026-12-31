@@ -4,7 +4,7 @@ import { InsightSkeleton } from "@/components/insight/insight-skeleton";
 
 export const instant = false;
 
-export default function EngagementPage() {
+export default function InsightRoute() {
 	return (
 		<Suspense fallback={<InsightSkeleton />}>
 			<InsightPage />

@@ -41,11 +41,11 @@ export function OrganizationGuide({
 	isSuperAdmin: boolean;
 	children: ReactNode;
 }>) {
-	const internals = usePreloadedQuery(preloadedInternals);
+	const members = usePreloadedQuery(preloadedInternals);
 	const access = usePreloadedQuery(preloadedAccess);
 	const available = new Set<OrganizationGuideStep>(["add"]);
 	if (isSuperAdmin) available.add("board");
-	if (internals.some((member) => !isBoardMember(member))) available.add("remove");
+	if (members.some((member) => !isBoardMember(member))) available.add("remove");
 	if (
 		access.accounts.some((account) =>
 			getAccountStatus(account).actions.includes("slackDeactivated"),

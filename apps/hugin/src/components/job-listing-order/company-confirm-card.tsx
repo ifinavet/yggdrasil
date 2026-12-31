@@ -37,10 +37,10 @@ type ReviewFields = Readonly<{
 
 export function CompanyConfirmCard(props: ReviewFields) {
 	const { id, card, answer, changes, onSaved } = props;
-	const [changesSaved, setChangesSaved] = useState(false);
+	const [hasSavedChanges, setHasSavedChanges] = useState(false);
 
 	const answerNo = () => {
-		setChangesSaved(false);
+		setHasSavedChanges(false);
 		if (answer.state.value !== "no") {
 			changes.handleChange((current) =>
 				current.displayName || current.description
@@ -70,7 +70,7 @@ export function CompanyConfirmCard(props: ReviewFields) {
 						size="icon"
 						variant="outline"
 						aria-label={companyCopy.editLogo}
-						disabled={logo.uploading}
+						disabled={logo.isUploading}
 						onClick={logo.open}
 						className="absolute -right-2 -bottom-2 size-7 rounded-full"
 					>
@@ -80,7 +80,7 @@ export function CompanyConfirmCard(props: ReviewFields) {
 				</div>
 				<span className="min-w-0 text-lg font-semibold">{card.name}</span>
 			</div>
-			{logo.uploading && (
+			{logo.isUploading && (
 				<span className="text-sm text-muted-foreground">{companyCopy.logoUploading}</span>
 			)}
 			{logo.error && <FieldError>{logo.error}</FieldError>}
@@ -111,13 +111,13 @@ export function CompanyConfirmCard(props: ReviewFields) {
 				<FieldError>{formatErrorText(answer.state.meta.errors)}</FieldError>
 			</div>
 			{answer.state.value === "no" &&
-				(changesSaved ? (
-					<SavedChanges onEdit={() => setChangesSaved(false)} />
+				(hasSavedChanges ? (
+					<SavedChanges onEdit={() => setHasSavedChanges(false)} />
 				) : (
 					<CompanyChangeFields
 						{...props}
 						onSaved={() => {
-							setChangesSaved(true);
+							setHasSavedChanges(true);
 							requestAnimationFrame(onSaved);
 						}}
 					/>

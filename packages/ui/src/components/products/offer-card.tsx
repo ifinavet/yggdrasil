@@ -2,7 +2,7 @@ import { Heading } from "@workspace/ui/components/title";
 import { formatOfferCost, splitProductParagraphs } from "@workspace/shared/products";
 import type { ReactNode } from "react";
 
-export function OfferCard({
+function OfferCard({
 	title,
 	cost,
 	children,

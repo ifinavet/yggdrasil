@@ -36,14 +36,14 @@ export function SuggestInput<Item extends Suggestion>({
 }> &
 	Omit<ComponentProps<typeof Input>, "id" | "ref" | "value" | "onChange" | "onBlur" | "onFocus">) {
 	const inputRef = useRef<HTMLInputElement>(null);
-	const [navigated, setNavigated] = useState(false);
+	const [hasNavigated, setHasNavigated] = useState(false);
 	const open = active && suggestions.length > 0;
 
 	useEffect(() => onInputId?.(inputRef.current?.id), [onInputId]);
 
 	const close = () => {
 		onActiveChange(false);
-		setNavigated(false);
+		setHasNavigated(false);
 	};
 
 	const pick = (item: Item) => {
@@ -52,13 +52,13 @@ export function SuggestInput<Item extends Suggestion>({
 	};
 
 	const handleInputKey = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (getAddressKeyTarget(event, { open, navigated }) === "input") {
+		if (getAddressKeyTarget(event, { open, hasNavigated }) === "input") {
 			event.stopPropagation();
 			if (event.key === "Enter") close();
 			onKeyDown?.(event);
 			return;
 		}
-		if (isHighlightMoveKey(event)) setNavigated(true);
+		if (isHighlightMoveKey(event)) setHasNavigated(true);
 	};
 
 	return (
@@ -85,7 +85,7 @@ export function SuggestInput<Item extends Suggestion>({
 							onChange={(event) => {
 								onChange(event.target.value);
 								onActiveChange(true);
-								setNavigated(false);
+								setHasNavigated(false);
 							}}
 						/>
 					</CommandPrimitive.Input>

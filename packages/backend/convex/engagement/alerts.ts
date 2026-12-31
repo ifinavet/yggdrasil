@@ -46,16 +46,16 @@ export function describeAlert(
 	};
 }
 
-const SLACK_INTRO: Record<AlertRule, { title: string; hint: string; tag: boolean }> = {
+const SLACK_INTRO: Record<AlertRule, { title: string; hint: string; hasMention: boolean }> = {
 	unregisterWave: {
 		title: "🏃💨 Mange meldte seg av på kort tid",
 		hint: "Det kan bety at noe har endret seg, for eksempel tidspunkt, sted eller at noe annet kolliderer.",
-		tag: false,
+		hasMention: false,
 	},
 	noRegistrations: {
 		title: "🦗 Ingen har meldt seg på ennå",
 		hint: "Sjekk at arrangementet er publisert og har blitt delt i kanalene våre.",
-		tag: true,
+		hasMention: true,
 	},
 };
 
@@ -68,19 +68,19 @@ export function formatSlackText(
 	organizers: Organizer[],
 	origin: string,
 ) {
-	const { title, hint, tag } = SLACK_INTRO[rule];
+	const { title, hint, hasMention } = SLACK_INTRO[rule];
 	return [
 		title,
 		formatAlertSentence(alert.summary, alert.detail),
 		...(organizers.length > 0
-			? [`🙋 Hovedansvarlig: ${formatOrganizerNames(organizers, tag).join(", ")}`]
+			? [`🙋 Hovedansvarlig: ${formatOrganizerNames(organizers, hasMention).join(", ")}`]
 			: []),
 		`💡 ${hint}`,
 		`👉 <${origin}/events/${eventId}|Åpne arrangementet> · <${origin}/insight|Se innsikt>`,
 	].join("\n");
 }
 
-async function findMainOrganizers(ctx: MutationCtx, eventId: Doc<"events">["_id"]) {
+async function findLeadOrganizers(ctx: MutationCtx, eventId: Doc<"events">["_id"]) {
 	return (await getOrganizers(ctx, eventId)).filter(({ role }) => role === "hovedansvarlig");
 }
 
@@ -116,7 +116,7 @@ export const detectAlerts = internalMutation({
 		await Promise.all(
 			triggered.map(async ({ event, rule, summary, detail }) => {
 				const [organizers] = await Promise.all([
-					findMainOrganizers(ctx, event._id),
+					findLeadOrganizers(ctx, event._id),
 					ctx.db.insert("engagementAlerts", {
 						eventId: event._id,
 						rule,

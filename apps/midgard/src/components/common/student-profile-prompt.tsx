@@ -46,25 +46,25 @@ function GraduatedProfile() {
 	const profile = useQuery(api.users.students.queries.graduatedProfile);
 	const updateProfile = useMutation(api.users.students.mutations.updateCurrent);
 	const [isDismissed, setIsDismissed] = useState(false);
-	const box = useRef<HTMLElement>(null);
+	const promptSection = useRef<HTMLElement>(null);
 	const id = useId();
 
 	const dismiss = useCallback(() => {
 		const reopen = () => {
 			flushSync(() => setIsDismissed(false));
-			box.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
+			promptSection.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
 		};
 		setIsDismissed(true);
 		toast("Vi spør igjen neste gang du er innom.", {
 			action: { label: "Svar nå", onClick: reopen },
 		});
 	}, []);
-	useEscape(box, dismiss);
+	useEscape(promptSection, dismiss);
 
 	if (!profile) return null;
 	return (
 		<div hidden={isDismissed} className="mx-4 mb-6 max-w-6xl sm:mx-auto sm:w-full sm:px-6">
-			<Box as="section" ref={box} aria-labelledby={id} className="grid gap-4 p-4 sm:p-6">
+			<Box as="section" ref={promptSection} aria-labelledby={id} className="grid gap-4 p-4 sm:p-6">
 				<div className="grid gap-1.5">
 					<Heading id={id} size="lg">
 						Hva studerer du nå?
@@ -83,9 +83,9 @@ function GraduatedProfile() {
 
 function MissingProfile() {
 	const pathname = usePathname();
-	const missing = useQuery(api.users.students.queries.missingProfile);
+	const missingProfile = useQuery(api.users.students.queries.missingProfile);
 	const createProfile = useMutation(api.users.students.mutations.createByExternalId);
-	if (!missing || pathname.startsWith("/sign-up")) return null;
+	if (!missingProfile || pathname.startsWith("/sign-up")) return null;
 	return (
 		<Dialog open>
 			<DialogContent showCloseButton={false}>
@@ -97,7 +97,7 @@ function MissingProfile() {
 				</DialogHeader>
 				<StudyForm
 					defaultValues={{ studyProgram: STUDY_PROGRAMS[0], degree: DEGREE_TYPES[1], year: 1 }}
-					save={(value) => createProfile({ ...value, ...missing })}
+					save={(value) => createProfile({ ...value, ...missingProfile })}
 				/>
 			</DialogContent>
 		</Dialog>

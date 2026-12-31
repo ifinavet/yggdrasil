@@ -10,12 +10,12 @@ import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import { getMeetingYear, type MeetingEntry, mergeMeetings } from "./history";
 
 function StepButton({ meeting, label }: Readonly<{ meeting?: MeetingEntry; label: string }>) {
-	const older = label === "Forrige møte";
+	const isPrevious = label === "Forrige møte";
 	const content = (
 		<>
-			{older && <ChevronLeft aria-hidden />}
+			{isPrevious && <ChevronLeft aria-hidden />}
 			{meeting ? formatDay(meeting.date) : label}
-			{!older && <ChevronRight aria-hidden />}
+			{!isPrevious && <ChevronRight aria-hidden />}
 		</>
 	);
 	if (!meeting)

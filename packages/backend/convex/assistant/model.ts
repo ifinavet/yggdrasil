@@ -14,7 +14,7 @@ export const SHARED_CACHE_CONTROL = { ...CACHE_CONTROL, ttl: "1h" as const };
 const UNAVAILABLE = "Assistenten svarer ikke akkurat nå. Prøv igjen om litt.";
 const CONNECTION_ERROR = `${ASSISTANT_TITLE} får ikke brukt språkmodellen. Si fra til webansvarlig.`;
 
-const MESSAGES: Record<number, string> = {
+const STATUS_MESSAGES: Record<number, string> = {
 	401: CONNECTION_ERROR,
 	402: CONNECTION_ERROR,
 	403: CONNECTION_ERROR,
@@ -30,6 +30,12 @@ export const getLanguageModel = (name?: string) =>
 export const getSmallModel = () =>
 	openrouter.chat(SMALL_MODEL, { provider: PROVIDER, reasoning: { effort: "none" } });
 
+export const getQuickModel = () =>
+	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
+		provider: PROVIDER,
+		reasoning: { effort: "low" },
+	});
+
 const getStatus = (error: unknown) =>
 	APICallError.isInstance(error) ? error.statusCode : undefined;
 
@@ -44,5 +50,5 @@ export function toModelError(error: unknown) {
 	const status = getStatus(error);
 	console.error("The model did not answer", getErrorCode(error));
 	if (LoadAPIKeyError.isInstance(error)) return new ConvexError(CONNECTION_ERROR);
-	return new ConvexError((status && MESSAGES[status]) || UNAVAILABLE);
+	return new ConvexError((status && STATUS_MESSAGES[status]) || UNAVAILABLE);
 }

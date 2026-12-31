@@ -1,5 +1,7 @@
 import { getDegreeName } from "@workspace/shared/constants";
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
+	type AnswerFilter,
 	channelQuestionKey,
 	countRegistrants,
 	type RegistrantStatistics,
@@ -9,16 +11,21 @@ import {
 } from "@workspace/shared/feedback/report";
 import { formatRating } from "@workspace/shared/insight";
 import { sum } from "@workspace/shared/utils";
-import type { Result } from "@/components/common/result-bars";
+import type { ResultBar } from "@workspace/ui/components/result-bars";
 
 const MIN_SHADE = 0.15;
 const SHADE_STEP = 0.65;
 
-const SHORT_NAMES = new Map([
+const SHORT_QUESTION_NAMES = new Map([
 	["satisfaction", "Arrangementet"],
 	["impression", "Bedriften"],
 	["expectation", "Som forventet"],
 	["want_to_work", "Vil jobbe der"],
+]);
+
+const FILTER_NAMES = new Map([
+	["satisfaction", "Karakter til arrangementet"],
+	["want_to_work", "Vil jobbe hos dere"],
 ]);
 
 export type Segment = { id: string; label: string; count: number; shade: number };
@@ -28,11 +35,20 @@ export type ReportRowContent = {
 	unit?: string;
 	segments: Segment[];
 };
+export type ReportFilter = AnswerFilter & { label: string };
 export type AnswerGroup = { key: string; label: string; answers: ReportTextAnswer[] };
+
+export const isDefaultLabel = ({ key, label }: Pick<ReportQuestion, "key" | "label">) =>
+	defaultFeedbackFields.some((field) => field.key === key && field.label === label);
+
+export const getQuestionName = (
+	question: Pick<ReportQuestion, "key" | "label">,
+	shortNames: ReadonlyMap<string, string>,
+) => (isDefaultLabel(question) && shortNames.get(question.key)) || question.label;
 
 const getShade = (rank: number) => Math.max(MIN_SHADE, SHADE_STEP ** rank);
 
-const shadeByRank = (buckets: readonly ReportBucket[]): Segment[] =>
+const buildSegments = (buckets: readonly ReportBucket[]): Segment[] =>
 	buckets.map(({ value, label, count }, rank) => ({
 		id: value,
 		label,
@@ -44,7 +60,7 @@ function buildRatingRow({ buckets, answered }: ReportQuestion) {
 	const total = sum(buckets, ({ value, count }) => Number(value) * count);
 	return {
 		...(answered > 0 ? { value: formatRating(total / answered) } : { value: "0", unit: "svar" }),
-		segments: shadeByRank(buckets).reverse(),
+		segments: buildSegments(buckets).reverse(),
 	};
 }
 
@@ -65,26 +81,28 @@ function formatChannel(channel: string) {
 	return `Via ${isProperNoun ? channel : channel.charAt(0).toLowerCase() + channel.slice(1)}`;
 }
 
-function buildOptionsRow({ key, label, buckets, answered }: ReportQuestion) {
+function buildOptionsRow(question: ReportQuestion) {
+	const { key, label, buckets, answered } = question;
 	const ranked = [...buckets].sort((a, b) => b.count - a.count);
 	const [top] = ranked;
-	const isChannel = key === channelQuestionKey && top !== undefined && top.count > 0;
+	const isChannelQuestion =
+		key === channelQuestionKey && isDefaultLabel(question) && top !== undefined && top.count > 0;
 	return {
-		name: isChannel ? formatChannel(top.label) : label,
+		name: isChannelQuestion ? formatChannel(top.label) : label,
 		value: String(top?.count ?? 0),
 		unit: `av ${answered}`,
-		segments: shadeByRank(ranked),
+		segments: buildSegments(ranked),
 	};
 }
 
 export function buildQuestionRow(question: ReportQuestion): ReportRowContent {
-	const name = SHORT_NAMES.get(question.key) ?? question.label;
+	const name = getQuestionName(question, SHORT_QUESTION_NAMES);
 	if (question.type === "rating") return { name, ...buildRatingRow(question) };
 	if (question.type === "yesNo") return { name, ...buildYesNoRow(question) };
 	return buildOptionsRow(question);
 }
 
-export function buildQuestionResults({ buckets, answered }: ReportQuestion): Result[] {
+export function buildQuestionResults({ buckets, answered }: ReportQuestion): ResultBar[] {
 	return buckets.map(({ value, label, count }) => ({
 		id: value,
 		label,
@@ -93,7 +111,7 @@ export function buildQuestionResults({ buckets, answered }: ReportQuestion): Res
 	}));
 }
 
-const buildCountResults = (rows: readonly { label: string; count: number }[]): Result[] => {
+export const buildCountResults = (rows: readonly { label: string; count: number }[]): ResultBar[] => {
 	const largest = Math.max(1, ...rows.map(({ count }) => count));
 	return rows.map(({ label, count }) => ({ label, value: String(count), share: count / largest }));
 };
@@ -110,7 +128,7 @@ export function summarizeStudies(registrants: RegistrantStatistics) {
 			name: top.label,
 			value: String(top.count),
 			unit: `av ${sum(ranked, ({ count }) => count)}`,
-			segments: shadeByRank(ranked),
+			segments: buildSegments(ranked),
 		} satisfies ReportRowContent,
 		degrees: buildCountResults(ranked),
 		programs: buildCountResults(programs.map(({ program, count }) => ({ label: program, count }))),
@@ -129,4 +147,15 @@ export function groupAnswers(
 			answers: answers.filter(({ fieldKey }) => fieldKey === key),
 		}))
 		.filter((group) => group.answers.length > 0);
+}
+
+export function labelFilters(
+	filters: readonly AnswerFilter[],
+	questions: readonly ReportQuestion[],
+): ReportFilter[] {
+	return filters.flatMap((filter) => {
+		const question = questions.find(({ key }) => key === filter.questionKey);
+		if (!question) return [];
+		return [{ ...filter, label: getQuestionName(question, FILTER_NAMES) }];
+	});
 }

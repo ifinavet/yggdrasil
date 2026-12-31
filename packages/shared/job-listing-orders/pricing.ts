@@ -8,10 +8,10 @@ export type ListingProduct = Readonly<{
 export function calculateOrderPriceOre(
 	product: ListingProduct,
 	quantity: number,
-	startup: boolean,
+	isStartup: boolean,
 ): number {
 	if (!product.volumeTiers?.length)
 		throw new Error("Pakken mangler pris. Kontakt oss før du bestiller.");
-	if (startup && product.startupPriceOre !== undefined) return product.startupPriceOre * quantity;
+	if (isStartup && product.startupPriceOre !== undefined) return product.startupPriceOre * quantity;
 	return calculateTierTotalOre(product.volumeTiers, quantity);
 }

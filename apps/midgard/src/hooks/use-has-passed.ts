@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 
 export function watchDeadline(timestamp: number, onChange: (hasPassed: boolean) => void) {
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	const check = () => {
+	const checkDeadline = () => {
 		const remaining = timestamp - Date.now();
 		onChange(remaining <= 0);
-		if (remaining > 0) timer = setTimeout(check, Math.min(remaining, DAY_MS));
+		if (remaining > 0) timer = setTimeout(checkDeadline, Math.min(remaining, DAY_MS));
 	};
-	check();
+	checkDeadline();
 	return () => clearTimeout(timer);
 }
 

@@ -2,7 +2,7 @@ import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { Note } from "@workspace/ui/components/note";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatDayList, formatMoment } from "../format";
+import { formatDayList, formatTimestamp } from "../format";
 import { StatusIcon } from "../status-badge";
 import { UnfinalizePlanButton } from "./finalize-plan-button";
 
@@ -47,7 +47,7 @@ export function DistributionBanners({
 					status="confirmed"
 					action={semester.status !== "closed" && <UnfinalizePlanButton semester={semester} />}
 				>
-					Planen ble ferdigstilt {formatMoment(semester.planFinalizedAt, "longDay")}
+					Planen ble ferdigstilt {formatTimestamp(semester.planFinalizedAt, "longDay")}
 					{finalizedByName ? ` av ${finalizedByName}` : ""}.
 					{semester.status === "closed"
 						? " Søknadene er stengt."

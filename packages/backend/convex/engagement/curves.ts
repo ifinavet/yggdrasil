@@ -112,12 +112,12 @@ export async function loadCurves(
 	events: readonly Doc<"events">[],
 ): Promise<PastCurve[]> {
 	const rows = await Promise.all(events.map((event) => findCurveRow(ctx, event._id)));
-	let cold = 0;
+	let coldReplays = 0;
 	const curves = await Promise.all(
 		events.map(async (event, index) => {
 			const stored = rows[index];
 			if (stored && matchesEvent(stored, event)) return toPastCurve(stored);
-			if (cold++ >= MAX_COLD_CURVES) return null;
+			if (coldReplays++ >= MAX_COLD_CURVES) return null;
 			return toPastCurve(await computeCurve(ctx, event));
 		}),
 	);
@@ -173,8 +173,8 @@ export const backfillCurves = internalMutation({
 		const state = await ctx.db.query("curveBackfill").first();
 		const end = until ?? Date.now();
 		if (cursor === undefined) {
-			const stale = state && !state.done && state._creationTime < end - CURVE_BACKFILL_STALE_MS;
-			if (state && !stale) return { finished: state.done };
+			const isStale = state && !state.done && state._creationTime < end - CURVE_BACKFILL_STALE_MS;
+			if (state && !isStale) return { finished: state.done };
 			if (state) await ctx.db.delete(state._id);
 			await ctx.db.insert("curveBackfill", { done: false });
 		}
@@ -193,8 +193,8 @@ export const backfillCurves = internalMutation({
 			});
 			return { finished: false };
 		}
-		const running = await ctx.db.query("curveBackfill").first();
-		if (running) await ctx.db.patch(running._id, { done: true });
+		const backfill = await ctx.db.query("curveBackfill").first();
+		if (backfill) await ctx.db.patch(backfill._id, { done: true });
 		else await ctx.db.insert("curveBackfill", { done: true });
 		return { finished: true };
 	},

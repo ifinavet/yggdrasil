@@ -17,8 +17,8 @@ export function requireLocalDeployment() {
 export function createRandomTools(next: () => number) {
 	return {
 		next,
-		between: ({ min, max }: { min: number; max: number }) =>
+		drawInteger: ({ min, max }: { min: number; max: number }) =>
 			min + Math.floor(next() * (max - min + 1)),
-		pick: <T>(items: readonly T[]) => items[Math.floor(next() * items.length)] as T,
+		drawItem: <T>(items: readonly T[]) => items[Math.floor(next() * items.length)] as T,
 	};
 }

@@ -6,6 +6,7 @@ import {
 	calculateAverageRating,
 	calculateLastYearValue,
 	calculateRatio,
+	calculateReturnRates,
 	calculateSemesterValues,
 	collectCompanyStats,
 	collectOutboundTargets,
@@ -15,7 +16,6 @@ import {
 	formatRating,
 	formatShare,
 	getAttendance,
-	getComeback,
 	getCompanyKind,
 	getDemand,
 	getNextSemester,
@@ -77,33 +77,33 @@ const STATUS_FILTERS = ["uten", "bekreftet"] as const;
 
 function SortHeader({
 	label,
-	active,
-	ascending,
+	isActive,
+	isAscending,
 	onSort,
-	right = false,
+	isRightAligned = false,
 }: Readonly<{
 	label: string;
-	active: boolean;
-	ascending: boolean;
+	isActive: boolean;
+	isAscending: boolean;
 	onSort: () => void;
-	right?: boolean;
+	isRightAligned?: boolean;
 }>) {
-	const direction = ascending ? "ascending" : "descending";
-	const arrow = ascending ? " ↑" : " ↓";
+	const direction = isAscending ? "ascending" : "descending";
+	const arrow = isAscending ? " ↑" : " ↓";
 	return (
 		<th
-			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${right ? "text-right" : ""}`}
-			aria-sort={active ? direction : "none"}
+			className={`border-b px-3 py-2 font-normal whitespace-nowrap ${isRightAligned ? "text-right" : ""}`}
+			aria-sort={isActive ? direction : "none"}
 		>
 			<Button
 				type="button"
 				variant={null}
 				size="inline"
-				className={`hover:text-foreground ${active ? "text-foreground" : "font-normal"}`}
+				className={`hover:text-foreground ${isActive ? "text-foreground" : "font-normal"}`}
 				onClick={onSort}
 			>
 				{label}
-				{active && arrow}
+				{isActive && arrow}
 			</Button>
 		</th>
 	);
@@ -212,9 +212,11 @@ function buildDemandSeries(
 	events: readonly InsightEvent[],
 	semesters: ReturnType<typeof useInsight>["semesters"],
 ) {
-	return calculateSemesterValues(events, semesters, (own) => getDemand(own).demand).map((point) =>
-		point.value === null ? null : point.value * 100,
-	);
+	return calculateSemesterValues(
+		events,
+		semesters,
+		(semesterEvents) => getDemand(semesterEvents).demand,
+	).map((point) => (point.value === null ? null : point.value * 100));
 }
 
 function WorkInterest({ yes, answers }: Readonly<{ yes: number; answers: number }>) {
@@ -284,7 +286,7 @@ function Reach({
 function Attendance({ stats }: Readonly<{ stats: CompanyRow }>) {
 	const tip = useTip();
 	if (stats.attendance === null) return <span className="text-muted-foreground">Ikke målt</span>;
-	const measured = getAttendance(stats.own);
+	const measured = getAttendance(stats.companyEvents);
 	return (
 		<span
 			className="outline-none"
@@ -309,19 +311,19 @@ export function CompaniesTab({
 	events,
 	data,
 }: Readonly<{ events: readonly InsightEvent[]; data: CompaniesData }>) {
-	const { now, semesters, scope, season, running, open, params } = useInsight();
+	const { now, semesters, scope, season, isRunning, open, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = buildTrendColumns(semesters, running);
+	const columns = buildTrendColumns(semesters, isRunning);
 	const codes = columns.map((column) => column.code);
 	const selectedCode = getScopeCode(scope);
 
-	const countCompanyKinds = (own: InsightEvent[]) => {
+	const countCompanyKinds = (periodEvents: InsightEvent[]) => {
 		const kinds = new Map<string, number>();
-		for (const event of own) {
+		for (const event of periodEvents) {
 			if (!kinds.has(event.companyId)) kinds.set(event.companyId, getCompanyKind(event));
 		}
 		const returning = [...kinds.values()].filter((kind) => kind === 0).length;
-		return { returning, fresh: kinds.size - returning, events: own.length };
+		return { returning, fresh: kinds.size - returning, events: periodEvents.length };
 	};
 	const points = calculateSemesterValues(events, semesters, countCompanyKinds);
 	const listKindCounts = (pick: (value: ReturnType<typeof countCompanyKinds>) => number) =>
@@ -343,7 +345,7 @@ export function CompaniesTab({
 				values: listKindCounts(({ fresh }) => fresh),
 			},
 		],
-		bases: points.map(({ value }) =>
+		basisLabels: points.map(({ value }) =>
 			value.events === 0
 				? null
 				: `${value.returning + value.fresh} bedrifter, ${value.events} arrangementer`,
@@ -356,8 +358,10 @@ export function CompaniesTab({
 			: null,
 	};
 
-	const unfinished = running ? open : getNextSemester(open);
-	const comebacks = semesters.map((semester) => getComeback(events, semester, unfinished));
+	const unfinishedSemester = isRunning ? open : getNextSemester(open);
+	const comebacks = semesters.map((semester) =>
+		calculateReturnRates(events, semester, unfinishedSemester),
+	);
 	const comebackTrend = {
 		columns,
 		series: [
@@ -380,7 +384,7 @@ export function CompaniesTab({
 				),
 			},
 		],
-		bases: comebacks.map((entry) => {
+		basisLabels: comebacks.map((entry) => {
 			if (entry === null) return null;
 			const withinYear =
 				entry.returnedWithinYear === null
@@ -419,7 +423,7 @@ export function CompaniesTab({
 				values: planColumns.map((column) => planByCode.get(column.code)?.dates ?? null),
 			},
 		],
-		bases: planColumns.map((column) => {
+		basisLabels: planColumns.map((column) => {
 			const entry = planByCode.get(column.code);
 			return entry ? `${entry.applications} søknader, ${entry.dates} ledige datoer` : null;
 		}),
@@ -438,17 +442,17 @@ export function CompaniesTab({
 	const program = params.get("program");
 	const population = data.programs.find((entry) => entry.program === program)?.population ?? 0;
 	const statusFilter = STATUS_FILTERS.find((value) => value === params.get("status")) ?? null;
-	const expanded = params.get("company");
+	const expandedCompanyId = params.get("company");
 	const sort = parseSort(params.get("sort"), program !== null);
-	const ascending = params.get("dir") === "asc";
-	const sortBy = (key: SortKey) => {
-		const flipping = key === sort && !ascending;
+	const isAscending = params.get("dir") === "asc";
+	const updateSort = (key: SortKey) => {
+		const isFlippingDirection = key === sort && !isAscending;
 		params.update({
-			sort: !flipping && key === DEFAULT_SORT ? null : key,
-			dir: flipping ? "asc" : null,
+			sort: !isFlippingDirection && key === DEFAULT_SORT ? null : key,
+			dir: isFlippingDirection ? "asc" : null,
 		});
 	};
-	const targetName = formatInsightSemester(data.target).toLowerCase();
+	const targetSemesterName = formatInsightSemester(data.target).toLowerCase();
 
 	const rows = stats
 		.filter(
@@ -479,7 +483,7 @@ export function CompaniesTab({
 		if (sort === "reach") return calculateRatio(row.reach ?? -1, population) ?? -1;
 		return entry.revenueOre;
 	};
-	rows.sort((a, b) => (getSortValue(b) - getSortValue(a)) * (ascending ? -1 : 1));
+	rows.sort((a, b) => (getSortValue(b) - getSortValue(a)) * (isAscending ? -1 : 1));
 	const sparkStart = getTrackedIndex(codes);
 	const sparkMax = calculateSparklineCeiling(rows.flatMap((row) => row.series));
 	const tableLegend: Legend[] = [
@@ -487,9 +491,9 @@ export function CompaniesTab({
 		{ name: "100 %", color: MUTED_SERIES_COLOR, mark: "dashed" },
 	];
 	const columnCount = program ? 12 : 11;
-	const pick = (companyId: string) =>
+	const toggleCompany = (companyId: string) =>
 		params.update({
-			company: expanded === companyId ? null : companyId,
+			company: expandedCompanyId === companyId ? null : companyId,
 			...(rows.some((row) => row.stats.company.companyId === companyId) ? {} : { status: null }),
 		});
 
@@ -503,7 +507,9 @@ export function CompaniesTab({
 				(event.isArchived ? null : event.product) === productName,
 		);
 		const peerSeries = buildDemandSeries(peers, semesters);
-		const shown = [...series, ...peerSeries].filter((value): value is number => value !== null);
+		const plottedValues = [...series, ...peerSeries].filter(
+			(value): value is number => value !== null,
+		);
 		const salesByCode = new Map(entry.company.sales.map((sale) => [sale.code, sale]));
 		return (
 			<tr>
@@ -544,21 +550,21 @@ export function CompaniesTab({
 									values: peerSeries,
 								},
 							],
-							bases: codes.map((code) => {
+							basisLabels: codes.map((code) => {
 								const sale = salesByCode.get(code);
 								if (!sale) return null;
 								return sale.archivedListings && sale.ore === 0
 									? `${formatCount(sale.listings)} annonser`
 									: appendListingCount(formatNokFromOre(sale.ore), {
-											own: companyEvents.filter(
+											companyEvents: companyEvents.filter(
 												({ start }) => getSemesterCodeByTime(start) === code,
 											),
 											listings: sale.listings,
 										});
 							}),
 						}}
-						min={Math.min(60, Math.floor(Math.min(...shown) / 10) * 10)}
-						max={calculateCeiling(Math.max(140, ...shown), 10)}
+						min={Math.min(60, Math.floor(Math.min(...plottedValues) / 10) * 10)}
+						max={calculateCeiling(Math.max(140, ...plottedValues), 10)}
 						format={formatWholePercent}
 						season="all"
 						height={180}
@@ -572,7 +578,7 @@ export function CompaniesTab({
 		<Fragment key={entry.company.companyId}>
 			<tr
 				className="border-b hover:bg-muted/60 data-[open=true]:bg-muted/60"
-				data-open={expanded === entry.company.companyId}
+				data-open={expandedCompanyId === entry.company.companyId}
 			>
 				<td className="min-w-36 px-4 py-2">
 					<Button
@@ -580,8 +586,8 @@ export function CompaniesTab({
 						variant="link"
 						size="inline"
 						className="text-left font-medium"
-						aria-expanded={expanded === entry.company.companyId}
-						onClick={() => pick(entry.company.companyId)}
+						aria-expanded={expandedCompanyId === entry.company.companyId}
+						onClick={() => toggleCompany(entry.company.companyId)}
 					>
 						{entry.company.name}
 					</Button>
@@ -629,17 +635,17 @@ export function CompaniesTab({
 					{(entry.lastEvent === null ? null : getSemesterCodeByTime(entry.lastEvent)) ?? "Ingen"}
 				</td>
 			</tr>
-			{expanded === entry.company.companyId && renderCompanyDetail(entry, series)}
+			{expandedCompanyId === entry.company.companyId && renderCompanyDetail(entry, series)}
 		</Fragment>
 	);
 
-	const renderSortHeader = (key: SortKey, label: string, right = true) => (
+	const renderSortHeader = (key: SortKey, label: string, isRightAligned = true) => (
 		<SortHeader
 			label={label}
-			right={right}
-			active={sort === key}
-			ascending={ascending}
-			onSort={() => sortBy(key)}
+			isRightAligned={isRightAligned}
+			isActive={sort === key}
+			isAscending={isAscending}
+			onSort={() => updateSort(key)}
 		/>
 	);
 
@@ -651,11 +657,11 @@ export function CompaniesTab({
 				)}
 				hasPrices={events.some(({ isArchived, product }) => isArchived && product)}
 			/>
-			<OutboundTargets targets={targets} targetName={targetName} />
+			<OutboundTargets targets={targets} targetSemesterName={targetSemesterName} />
 			<TrendPanel
 				title="Bedrifter med arrangement per semester"
 				kind="bar"
-				stacked
+				isStacked
 				data={trend}
 				max={calculateCeiling(
 					Math.max(
@@ -685,7 +691,7 @@ export function CompaniesTab({
 					format={formatWholePercent}
 					selectedCode={selectedCode}
 					season={season}
-					half
+					isHalfWidth
 					legend={[
 						{ name: "Neste semester", color: PRIMARY_SERIES_COLOR, mark: "line" },
 						{ name: "Neste to semestre", color: INSIGHT_ACCENT_COLOR, mark: "line" },
@@ -699,7 +705,7 @@ export function CompaniesTab({
 					format={formatCount}
 					selectedCode={selectedCode}
 					season={season}
-					half
+					isHalfWidth
 				/>
 			</div>
 			<CompanyOffers plan={data.plan} columns={planColumns} />
@@ -707,7 +713,7 @@ export function CompaniesTab({
 				stats={stats}
 				averageDemand={averageDemand}
 				toHref={(companyId) => params.buildHref({ company: companyId })}
-				onPick={pick}
+				onPick={toggleCompany}
 			/>
 			<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 				<RevenueByCompany stats={stats} />
@@ -727,8 +733,8 @@ export function CompaniesTab({
 								value={statusFilter}
 								options={[
 									{ value: null, label: "Alle bedrifter" },
-									{ value: "uten", label: `Uten bekreftet ${targetName}` },
-									{ value: "bekreftet", label: `Bekreftet ${targetName}` },
+									{ value: "uten", label: `Uten bekreftet ${targetSemesterName}` },
+									{ value: "bekreftet", label: `Bekreftet ${targetSemesterName}` },
 								]}
 								onChange={(value) => params.update({ status: value })}
 							/>

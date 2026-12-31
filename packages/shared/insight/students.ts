@@ -59,13 +59,13 @@ export function collectFirstTimers(events: readonly RegistrantEvent[]) {
 	const seenUserIds = new Set<string>();
 	const firstTimers = new Map<string, Set<string>>();
 	for (const event of [...events].sort((a, b) => a.start - b.start)) {
-		const classified = event.start >= FIRST_CLASSIFIED_START;
+		const isClassified = event.start >= FIRST_CLASSIFIED_START;
 		const first = new Set<string>();
 		for (const userId of event.registrants) {
-			if (!seenUserIds.has(userId) && classified) first.add(userId);
+			if (!seenUserIds.has(userId) && isClassified) first.add(userId);
 			seenUserIds.add(userId);
 		}
-		if (classified) firstTimers.set(event.id, first);
+		if (isClassified) firstTimers.set(event.id, first);
 	}
 	return firstTimers;
 }

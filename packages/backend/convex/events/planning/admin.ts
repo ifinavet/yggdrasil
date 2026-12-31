@@ -1,5 +1,5 @@
 import { hasEventText } from "@workspace/shared/events/checklist";
-import { PLANNING_PATH } from "@workspace/shared/events/planning";
+import { formatAgeRestriction, PLANNING_PATH } from "@workspace/shared/events/planning";
 import { normalizeEmail } from "@workspace/shared/iam";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import {
@@ -25,7 +25,7 @@ import {
 	ensurePlanning,
 	findEventPlanning,
 	getCapacityLimit,
-	loadPreparation,
+	loadEventPlanning,
 	parseAnswers,
 	queryUnresolvedEmails,
 	requireEvent,
@@ -43,7 +43,7 @@ export const get = query({
 		await requireRole(ctx, internalRoles);
 		const event = await requireEvent(ctx, eventId);
 		const planning = await findEventPlanning(ctx, eventId);
-		const initial = await loadPreparation(ctx, event);
+		const initial = await loadEventPlanning(ctx, event);
 		const submission =
 			planning?.status === "invited" && planning.latestSubmissionId
 				? await ctx.db.get(planning.latestSubmissionId)
@@ -144,7 +144,7 @@ export const savePreparation = mutation({
 			name: fields.contactName.trim(),
 			email: normalizeEmail(fields.contactEmail),
 		};
-		const changedContact =
+		const isContactChanged =
 			planning.contactEmail !== contact.email ||
 			planning.companyId !== event.hostingCompany ||
 			planning.productId !== fields.productId;
@@ -158,7 +158,7 @@ export const savePreparation = mutation({
 			answers: parsed,
 			revision: revision + 1,
 			companyId: event.hostingCompany,
-			...(changedContact
+			...(isContactChanged
 				? {
 						generation: planning.generation + 1,
 						tokenHash: undefined,
@@ -279,7 +279,7 @@ export const approve = mutation({
 				location: draft.location,
 				foodItem: args.foodItem,
 				language: draft.language,
-				ageRestriction: draft.ageRestriction === "18" ? "18 år" : "Ingen aldersgrense",
+				ageRestriction: formatAgeRestriction(draft.ageRestriction),
 				hostingCompany: event.hostingCompany,
 				externalEvent: false,
 				published: true,

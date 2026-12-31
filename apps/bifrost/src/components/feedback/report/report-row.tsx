@@ -1,31 +1,10 @@
 "use client";
 
+import { SegmentBar } from "@workspace/ui/components/segment-bar";
+import type { ReportRowContent } from "@workspace/ui/lib/report-rows";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
-import type { ReportRowContent, Segment } from "./report-rows";
-
-function SegmentStrip({ segments }: Readonly<{ segments: readonly Segment[] }>) {
-	const answered = segments.filter(({ count }) => count > 0);
-	return (
-		<span
-			aria-hidden
-			className={cn(
-				"flex h-3.5 w-full gap-0.5 overflow-hidden rounded-[4px]",
-				answered.length === 0 && "bg-muted",
-			)}
-		>
-			{answered.map(({ id, label, count, shade }) => (
-				<span
-					key={id}
-					title={`${label}: ${count}`}
-					className="min-w-0.5 bg-primary-text"
-					style={{ flexGrow: count, flexBasis: 0, opacity: shade }}
-				/>
-			))}
-		</span>
-	);
-}
 
 export function ReportRow({
 	icon: Icon,
@@ -58,7 +37,7 @@ export function ReportRow({
 				<span className={cn("text-sm wrap-anywhere", !isOpen && "line-clamp-2")}>{name}</span>
 				<span className="min-w-0 max-sm:order-last max-sm:col-span-3 max-sm:col-start-2">
 					{preview === undefined ? (
-						<SegmentStrip segments={segments} />
+						<SegmentBar segments={segments} />
 					) : (
 						<span className="block truncate text-sm text-muted-foreground">{preview}</span>
 					)}

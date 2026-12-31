@@ -1,5 +1,6 @@
 "use client";
 
+import { downloadFile } from "@workspace/ui/lib/download-file";
 import { DEFAULT_EVENT_DURATION_MS, toCompactUtc } from "./calendar-links";
 
 function extractPlainText(html: string): string {
@@ -43,19 +44,6 @@ DTEND:${endTime}
 END:VEVENT
 END:VCALENDAR`;
 
-	const blob = new Blob([icsContent], {
-		type: "text/calendar;charset=utf-8",
-	});
-	const url = URL.createObjectURL(blob);
-
 	const safeTitle = title.replace(/[^a-z0-9]/gi, "_").toLowerCase();
-	const filename = `${safeTitle || "event"}.ics`;
-
-	const link = document.createElement("a");
-	link.href = url;
-	link.download = filename;
-	document.body.appendChild(link);
-	link.click();
-	link.remove();
-	URL.revokeObjectURL(url);
+	downloadFile(icsContent, `${safeTitle || "event"}.ics`, "text/calendar");
 }

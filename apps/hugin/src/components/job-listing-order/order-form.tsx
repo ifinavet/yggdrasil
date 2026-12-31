@@ -20,7 +20,7 @@ import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { CompanyOption } from "@/components/company-picker/company-picker";
 import { formatErrorText } from "@/components/input-cards/question-block";
-import type { CompanyOnFile } from "@/lib/company-changes";
+import type { RegisteredCompany } from "@/lib/company-changes";
 import { orderPageCopy, submitCopy } from "@/lib/job-listing-order/copy";
 import { clearDraft, saveDraft } from "@/lib/job-listing-order/draft";
 import {
@@ -51,8 +51,8 @@ export function OrderForm({
 	const submit = useAction(api.jobListingOrders.submit.submit);
 	const formElement = useRef<HTMLFormElement>(null);
 	const [submitError, setSubmitError] = useState<string>();
-	const attempt = useRef<SubmissionAttempt>(undefined);
-	const context = useRef<OrderContext>({ productId: product._id, companyOnFile: null });
+	const submissionAttempt = useRef<SubmissionAttempt>(undefined);
+	const context = useRef<OrderContext>({ productId: product._id, registeredCompany: null });
 
 	const form = useOrderForm({
 		settings,
@@ -60,8 +60,8 @@ export function OrderForm({
 		onSubmit: async (values) => {
 			setSubmitError(undefined);
 			const orderForm = toOrderForm(values, context.current);
-			attempt.current = buildSubmissionAttempt(orderForm, attempt.current);
-			const { submissionId } = attempt.current;
+			submissionAttempt.current = buildSubmissionAttempt(orderForm, submissionAttempt.current);
+			const { submissionId } = submissionAttempt.current;
 			try {
 				await submit({
 					form: orderForm,
@@ -85,8 +85,8 @@ export function OrderForm({
 			? { companyId: company.companyId as Id<"companies"> }
 			: "skip",
 	);
-	const companyOnFile: CompanyOnFile | null = card ?? null;
-	context.current = { productId: product._id, companyOnFile };
+	const registeredCompany: RegisteredCompany | null = card ?? null;
+	context.current = { productId: product._id, registeredCompany };
 
 	useEffect(() => {
 		saveDraft(values);

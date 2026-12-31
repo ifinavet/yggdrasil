@@ -58,8 +58,8 @@ export function ArchiveCard<Result>({
 }>) {
 	const [result, setResult] = useState<Result | null>(null);
 	const [isRemovalStarted, setRemovalStarted] = useState(false);
-	const { pending, error, run } = useAsyncAction();
-	const isBusy = pending || (isRemovalStarted && !isEmpty);
+	const { isPending, error, run } = useAsyncAction();
+	const isBusy = isPending || (isRemovalStarted && !isEmpty);
 
 	return (
 		<div className="grid max-w-2xl gap-4">
@@ -81,7 +81,7 @@ export function ArchiveCard<Result>({
 								);
 							}}
 						>
-							{pending ? "Henter …" : selectLabel}
+							{isPending ? "Henter …" : selectLabel}
 						</FileButton>
 						{!isEmpty && (
 							<ConfirmButton

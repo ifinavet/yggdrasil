@@ -15,7 +15,7 @@ import {
 	insertSemester,
 	insertUser,
 	listActivity,
-	present,
+	requireValue,
 	setup,
 	type TestBackend,
 	uploadLogo,
@@ -455,7 +455,7 @@ describe("submit", () => {
 		],
 		[
 			"brreg being down",
-			{ stubs: { brregDown: true } },
+			{ stubs: { isBrregDown: true } },
 			"Vi får ikke kontakt med Brønnøysundregistrene akkurat nå. Prøv igjen om litt.",
 		],
 		[
@@ -756,15 +756,15 @@ describe("company changes", () => {
 		const [planner, student] = await Promise.all(
 			["planner@example.test", "student@example.test"].map((email) => insertUser(t, email)),
 		);
-		await grantRole(t, present(planner)._id, "super-admin");
-		const plannerClient = asUser(t, present(planner));
+		await grantRole(t, requireValue(planner)._id, "super-admin");
+		const plannerClient = asUser(t, requireValue(planner));
 		const loadDetails = () =>
 			plannerClient.query(api.semesterPlanning.applications.queries.get, {
-				applicationId: present(application)._id,
+				applicationId: requireValue(application)._id,
 			});
-		const requestId = present((await loadDetails()).companyUpdate)._id;
+		const requestId = requireValue((await loadDetails()).companyUpdate)._id;
 
-		for (const caller of [t, asUser(t, present(student))]) {
+		for (const caller of [t, asUser(t, requireValue(student))]) {
 			await expect(caller.mutation(decideUpdate, { requestId, approve })).rejects.toThrow();
 		}
 

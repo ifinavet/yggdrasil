@@ -15,9 +15,9 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { DETAIL_COLUMNS } from "@/components/common/layout-classes";
 import { EventStepsById } from "@/components/events/steps/event-steps-panel";
-import { formatMoment } from "../format";
+import { formatTimestamp } from "../format";
 import { SemesterPlanBreadcrumb } from "../semester-plan-breadcrumb";
-import { AssignDateBox } from "./assign-date";
+import { AssignDatePanel } from "./assign-date";
 import { CompanyCard } from "./company-card";
 import { BillingCard, ContactCard } from "./contact-card";
 import { DatesCard } from "./dates-card";
@@ -40,7 +40,7 @@ export function ApplicationPage({
 	const details = usePreloadedQuery(preloadedDetails);
 	const { application } = details;
 
-	const semesterData = useQuery(api.semesterPlanning.semesters.queries.get, {
+	const semesterDetails = useQuery(api.semesterPlanning.semesters.queries.get, {
 		semesterId: application.semesterId,
 	});
 	const applications = useQuery(api.semesterPlanning.applications.queries.listForSemester, {
@@ -49,10 +49,10 @@ export function ApplicationPage({
 	const members = useQuery(api.users.organization.queries.getAll);
 
 	const context = useMemo<SemesterContext | undefined>(() => {
-		if (!semesterData || !applications || !members) return undefined;
+		if (!semesterDetails || !applications || !members) return undefined;
 		return {
-			semester: semesterData.semester,
-			dates: semesterData.dates,
+			semester: semesterDetails.semester,
+			dates: semesterDetails.dates,
 			companyByDate: new Map(
 				applications
 					.filter(
@@ -63,12 +63,12 @@ export function ApplicationPage({
 			),
 			memberNames: new Map(members.map((member) => [member.userId, member.fullName])),
 		};
-	}, [semesterData, applications, members, application._id]);
+	}, [semesterDetails, applications, members, application._id]);
 
 	const [isChangingDate, setIsChangingDate] = useState(false);
-	const hasPlannedEvent = application.status === "confirmed" && application.eventId !== undefined;
+	const hasEvent = application.status === "confirmed" && application.eventId !== undefined;
 	const canChangeDate =
-		context !== undefined && hasPlannedEvent && canAssignDate(application, context.semester);
+		context !== undefined && hasEvent && canAssignDate(application, context.semester);
 	const companyName = details.companyName ?? application.registry.name;
 	const semesterLink = `/semesterplan?semester=${application.semesterId}&tab=soknader`;
 
@@ -86,11 +86,11 @@ export function ApplicationPage({
 					</Heading>
 					<p className="mt-0.5 text-caption text-muted-foreground tabular-nums">
 						{context && `${formatSemesterName(context.semester.term, context.semester.year)} · `}
-						søkte {formatMoment(application._creationTime, "longDay")} via Hugin
+						søkte {formatTimestamp(application._creationTime, "longDay")} via Hugin
 					</p>
 				</div>
 				<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-					{context && hasPlannedEvent && (
+					{context && hasEvent && (
 						<>
 							{canChangeDate && (
 								<Button
@@ -109,7 +109,7 @@ export function ApplicationPage({
 			</div>
 
 			{canChangeDate && isChangingDate && (
-				<AssignDateBox
+				<AssignDatePanel
 					className="mb-4"
 					application={application}
 					companyName={companyName}
@@ -153,7 +153,7 @@ function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application } = details;
 	const router = useRouter();
 	const createEvent = useMutation(api.semesterPlanning.applications.mutations.createEvent);
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 
 	if (application.eventId) {
 		return (
@@ -168,7 +168,7 @@ function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 	if (application.status === "confirmed") {
 		return (
 			<Button
-				disabled={pending}
+				disabled={isPending}
 				onClick={() =>
 					void run(
 						() => createEvent({ applicationId: application._id }),

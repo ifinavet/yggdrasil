@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { buildTermsPath } from "@workspace/shared/semester/application";
 import { MAX_TERMS_FILE_BYTES } from "@workspace/shared/semester/limits";
 import { Button } from "@workspace/ui/components/button";
@@ -25,7 +25,7 @@ export function TermsFileField({
 		api.semesterPlanning.semesters.mutations.generateTermsUploadUrl,
 	);
 	const setTermsFile = useMutation(api.semesterPlanning.semesters.mutations.setTermsFile);
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 
 	const upload = (file: File) =>
 		run(
@@ -64,7 +64,7 @@ export function TermsFileField({
 				<FileButton
 					id="semester-terms"
 					accept="application/pdf"
-					disabled={locked || pending}
+					disabled={locked || isPending}
 					onSelect={(file) => void upload(file)}
 				>
 					{semester.termsFileId ? "Bytt PDF" : "Last opp PDF"}
@@ -74,7 +74,7 @@ export function TermsFileField({
 						type="button"
 						variant="ghost"
 						size="sm"
-						disabled={locked || pending}
+						disabled={locked || isPending}
 						onClick={() =>
 							void run(
 								() => setTermsFile({ semesterId: semester._id, fileId: null }),

@@ -20,10 +20,10 @@ export async function requireMutableApplication(
 	expectedRevision: number,
 ) {
 	const caller = await requireRole(ctx, adminRoles);
-	const app = await ctx.db.get(applicationId);
-	if (!app) throw new ConvexError("Fant ikke søknaden.");
-	const period = await requireMutablePeriod(ctx, app.periodId);
-	if (app.revision !== expectedRevision)
+	const application = await ctx.db.get(applicationId);
+	if (!application) throw new ConvexError("Fant ikke søknaden.");
+	const period = await requireMutablePeriod(ctx, application.periodId);
+	if (application.revision !== expectedRevision)
 		throw new ConvexError("Søknaden er endret. Last den inn på nytt.");
-	return { caller, app, period };
+	return { caller, application, period };
 }

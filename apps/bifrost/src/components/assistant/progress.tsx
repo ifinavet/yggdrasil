@@ -11,7 +11,7 @@ const getLatestCall = (draft?: AssistantAnswer) => draft?.toolCalls?.at(-1);
 
 export function ProgressOrb({ questionId }: Readonly<{ questionId: string }>) {
 	const current = useQuery(api.assistant.progress.current, { questionId });
-	return <Orb activity={getToolActivity(getLatestCall(current?.draft))} onDark />;
+	return <Orb activity={getToolActivity(getLatestCall(current?.draft))} isOnDark />;
 }
 
 export function AnswerProgress({ questionId }: Readonly<{ questionId: string }>) {

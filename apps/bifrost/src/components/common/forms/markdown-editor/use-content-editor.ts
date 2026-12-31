@@ -16,19 +16,19 @@ const PROSE_CLASS =
 
 export function buildContentExtensions({
 	placeholder,
-	markdown,
-}: Readonly<{ placeholder: string; markdown: boolean }>) {
+	isMarkdown,
+}: Readonly<{ placeholder: string; isMarkdown: boolean }>) {
 	return [
-		markdown ? StarterKit.configure({ link: false, underline: false }) : StarterKit,
+		isMarkdown ? StarterKit.configure({ link: false, underline: false }) : StarterKit,
 		Placeholder.configure({
 			emptyEditorClass: EMPTY_EDITOR_PLACEHOLDER_CLASS,
 			placeholder,
 		}),
-		...(markdown ? [Markdown] : [Underline]),
+		...(isMarkdown ? [Markdown] : [Underline]),
 		Link.configure({
 			openOnClick: false,
 			defaultProtocol: "https",
-			protocols: markdown ? ["https", "mailto"] : ["https", "mailto", "tel"],
+			protocols: isMarkdown ? ["https", "mailto"] : ["https", "mailto", "tel"],
 			autolink: true,
 		}),
 	];
@@ -38,23 +38,23 @@ export function useContentEditor({
 	placeholder,
 	initialContent,
 	onContentChange,
-	markdown = false,
+	isMarkdown = false,
 }: Readonly<{
 	placeholder: string;
 	initialContent: string;
 	onContentChange: (content: string) => void;
-	markdown?: boolean;
+	isMarkdown?: boolean;
 }>) {
 	const captureContent = useCallback(
 		({ editor }: { editor: Editor }) => {
-			onContentChange(markdown ? editor.getMarkdown() : editor.getHTML());
+			onContentChange(isMarkdown ? editor.getMarkdown() : editor.getHTML());
 		},
-		[onContentChange, markdown],
+		[onContentChange, isMarkdown],
 	);
 
 	const extensions = useMemo(
-		() => buildContentExtensions({ placeholder, markdown }),
-		[placeholder, markdown],
+		() => buildContentExtensions({ placeholder, isMarkdown }),
+		[placeholder, isMarkdown],
 	);
 
 	const editorProps = useMemo(() => ({ attributes: { class: PROSE_CLASS } }), []);
@@ -66,6 +66,6 @@ export function useContentEditor({
 		onCreate: captureContent,
 		immediatelyRender: false,
 		content: initialContent,
-		contentType: markdown ? "markdown" : "html",
+		contentType: isMarkdown ? "markdown" : "html",
 	});
 }

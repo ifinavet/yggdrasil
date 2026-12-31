@@ -236,11 +236,12 @@ function buildLocationStep(source: StepSource): EventStep & { at: number } {
 	};
 }
 
-function buildReminderStep({ event, reminder, now }: StepSource): EventStep & { at: number } {
+function buildReminderStep(source: StepSource): EventStep & { at: number } {
+	const { event, reminder, now } = source;
 	const dueAt = getEventPlanningTime(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore);
 	const step = { id: "reminder", at: dueAt } as const;
 	const { approvedAt, approvedBy, delivered, sendable } = reminder;
-	const isHeld = now >= event.eventStart;
+	const isHeld = isEventHeld(source);
 	if (approvedAt !== null) {
 		const approver = approvedBy ? ` av ${approvedBy}` : "";
 		const edit: StepAction = { id: "reminder", label: "Endre informasjonen" };
@@ -270,11 +271,11 @@ function buildReminderStep({ event, reminder, now }: StepSource): EventStep & { 
 }
 
 function buildPreparationsStep({ event }: StepSource): EventStep & { at: number } {
-	const completed = getCompletedSteps(event);
+	const completedTasks = getCompletedSteps(event);
 	const tasks: ChecklistStep[] = ["food", "practical", "supplies"];
 	return {
 		id: "preparations",
-		kind: tasks.every((task) => completed.has(task)) ? "done" : "advice",
+		kind: tasks.every((task) => completedTasks.has(task)) ? "done" : "advice",
 		title: "Siste avklaringer",
 		at: getPhaseDueDates(event).preparation,
 		tasks,

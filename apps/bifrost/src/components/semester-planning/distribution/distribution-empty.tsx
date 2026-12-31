@@ -1,7 +1,7 @@
 "use client";
 
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
@@ -19,13 +19,13 @@ function formatFormStatus(
 	if (semester.status === "draft") {
 		return "Skjemaet på Hugin er ikke åpnet ennå. Sett datoer og frist under Innstillinger.";
 	}
-	const closed = dates.filter((date) => date.closedLabel !== undefined).length;
+	const closedCount = dates.filter((date) => date.closedLabel !== undefined).length;
 	const details = [
 		...(semester.applicationDeadline
 			? [`Søknadsfrist ${formatDay(semester.applicationDeadline, "long")}`]
 			: []),
-		`${dates.length - closed} åpne datoer`,
-		`${closed} stengt`,
+		`${dates.length - closedCount} åpne datoer`,
+		`${closedCount} stengt`,
 	];
 	return `Skjemaet på Hugin er åpent. ${details.join(" · ")}.`;
 }

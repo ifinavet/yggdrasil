@@ -108,7 +108,9 @@ import type * as assistant_slack_tokenProvider from "../assistant/slack/tokenPro
 import type * as assistant_sources from "../assistant/sources.js";
 import type * as assistant_spreadsheets from "../assistant/spreadsheets.js";
 import type * as assistant_stopWords from "../assistant/stopWords.js";
+import type * as assistant_suggestionFacts from "../assistant/suggestionFacts.js";
 import type * as assistant_suggestionTopics from "../assistant/suggestionTopics.js";
+import type * as assistant_suggestionWriter from "../assistant/suggestionWriter.js";
 import type * as assistant_suggestions from "../assistant/suggestions.js";
 import type * as assistant_sync from "../assistant/sync.js";
 import type * as assistant_thread from "../assistant/thread.js";
@@ -232,6 +234,7 @@ import type * as feedback_manualSend_eligibility from "../feedback/manualSend/el
 import type * as feedback_manualSend_send from "../feedback/manualSend/send.js";
 import type * as feedback_reports_access from "../feedback/reports/access.js";
 import type * as feedback_reports_build from "../feedback/reports/build.js";
+import type * as feedback_reports_company from "../feedback/reports/company.js";
 import type * as feedback_reports_helpers from "../feedback/reports/helpers.js";
 import type * as feedback_reports_lifecycle from "../feedback/reports/lifecycle.js";
 import type * as feedback_reports_live from "../feedback/reports/live.js";
@@ -241,6 +244,7 @@ import type * as feedback_reports_mutations from "../feedback/reports/mutations.
 import type * as feedback_reports_names from "../feedback/reports/names.js";
 import type * as feedback_reports_public from "../feedback/reports/public.js";
 import type * as feedback_reports_queries from "../feedback/reports/queries.js";
+import type * as feedback_reports_segmentation from "../feedback/reports/segmentation.js";
 import type * as feedback_responses_access from "../feedback/responses/access.js";
 import type * as feedback_responses_actions from "../feedback/responses/actions.js";
 import type * as feedback_responses_mutations from "../feedback/responses/mutations.js";
@@ -469,7 +473,9 @@ declare const fullApi: ApiFromModules<{
   "assistant/sources": typeof assistant_sources;
   "assistant/spreadsheets": typeof assistant_spreadsheets;
   "assistant/stopWords": typeof assistant_stopWords;
+  "assistant/suggestionFacts": typeof assistant_suggestionFacts;
   "assistant/suggestionTopics": typeof assistant_suggestionTopics;
+  "assistant/suggestionWriter": typeof assistant_suggestionWriter;
   "assistant/suggestions": typeof assistant_suggestions;
   "assistant/sync": typeof assistant_sync;
   "assistant/thread": typeof assistant_thread;
@@ -593,6 +599,7 @@ declare const fullApi: ApiFromModules<{
   "feedback/manualSend/send": typeof feedback_manualSend_send;
   "feedback/reports/access": typeof feedback_reports_access;
   "feedback/reports/build": typeof feedback_reports_build;
+  "feedback/reports/company": typeof feedback_reports_company;
   "feedback/reports/helpers": typeof feedback_reports_helpers;
   "feedback/reports/lifecycle": typeof feedback_reports_lifecycle;
   "feedback/reports/live": typeof feedback_reports_live;
@@ -602,6 +609,7 @@ declare const fullApi: ApiFromModules<{
   "feedback/reports/names": typeof feedback_reports_names;
   "feedback/reports/public": typeof feedback_reports_public;
   "feedback/reports/queries": typeof feedback_reports_queries;
+  "feedback/reports/segmentation": typeof feedback_reports_segmentation;
   "feedback/responses/access": typeof feedback_responses_access;
   "feedback/responses/actions": typeof feedback_responses_actions;
   "feedback/responses/mutations": typeof feedback_responses_mutations;

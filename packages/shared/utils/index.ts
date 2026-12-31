@@ -1,4 +1,4 @@
-export { fromBase64, toBase64 } from "./base";
+export { fromBase64, toBase64 } from "./base64";
 export { convertEmptyToUndefined, TEXT_BLANK } from "./blank";
 export { capitalize } from "./capitalize";
 export { clamp } from "./clamp";
@@ -14,4 +14,3 @@ export { delay, retry } from "./retry";
 export { hasSearchWords, matchesSearch, splitSearchWords } from "./search";
 export { buildAsciiSlug } from "./slug";
 export { isHttpUrl } from "./urls";
-export { toVariableName } from "./variable-names";

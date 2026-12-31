@@ -46,7 +46,7 @@ export function DateCalendar({
 	dates,
 	value,
 	onChange,
-	invalid,
+	isInvalid,
 	labelledBy,
 	describedBy,
 	max,
@@ -55,13 +55,13 @@ export function DateCalendar({
 	dates: readonly string[];
 	value: readonly string[];
 	onChange: (dates: string[]) => void;
-	invalid: boolean;
+	isInvalid: boolean;
 	labelledBy: string;
 	describedBy?: string;
 	max?: number;
 	onBlur?: () => void;
 }>) {
-	const open = useMemo(() => new Set(dates), [dates]);
+	const openDates = useMemo(() => new Set(dates), [dates]);
 	const months = useMemo(() => calculateCalendarMonths(dates), [dates]);
 	const selectedDates = new Set(value);
 	const isLimitReached = max !== undefined && value.length >= max;
@@ -93,13 +93,13 @@ export function DateCalendar({
 			</div>
 
 			{months && (
-				<div data-invalid={invalid || undefined} className="group/dates mt-2">
+				<div data-invalid={isInvalid || undefined} className="group/dates mt-2">
 					<Calendar
 						mode="multiple"
 						selected={value.map((date) => parseISO(date))}
 						onSelect={(days) => {
-							const next = new Set((days ?? []).map(toIsoDay));
-							onChange(dates.filter((date) => next.has(date)));
+							const updatedDates = new Set((days ?? []).map(toIsoDay));
+							onChange(dates.filter((date) => updatedDates.has(date)));
 						}}
 						month={months.first}
 						numberOfMonths={months.count}
@@ -109,7 +109,7 @@ export function DateCalendar({
 						ISOWeek
 						disabled={(day) => {
 							const date = toIsoDay(day);
-							return !open.has(date) || (isLimitReached && !selectedDates.has(date));
+							return !openDates.has(date) || (isLimitReached && !selectedDates.has(date));
 						}}
 						modifiers={{ highlighted: { dayOfWeek: HIGHLIGHTED_WEEKDAYS } }}
 						formatters={{

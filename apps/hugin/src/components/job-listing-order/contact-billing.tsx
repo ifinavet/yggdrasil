@@ -42,7 +42,11 @@ export function BillingFieldset({ form }: Readonly<{ form: OrderFormApi }>) {
 			<form.Field name="billing.addressId">
 				{({ state, handleChange }) => (
 					<>
-						<BillingAddressPicker saved={saved} value={state.value} onChange={handleChange} />
+						<BillingAddressPicker
+							savedAddresses={saved}
+							value={state.value}
+							onChange={handleChange}
+						/>
 						{!state.value && (
 							<>
 								<form.Field name="billing.address">
@@ -52,7 +56,7 @@ export function BillingFieldset({ form }: Readonly<{ form: OrderFormApi }>) {
 												<AddressInput
 													label={billingCopy.address}
 													value={field.state.value}
-													invalid={invalid}
+													isInvalid={invalid}
 													onBlur={field.handleBlur}
 													onChange={field.handleChange}
 													onInputId={setInputId}

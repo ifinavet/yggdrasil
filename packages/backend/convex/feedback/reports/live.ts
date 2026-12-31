@@ -1,5 +1,5 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
-import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
+import { addAnswersToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { ConvexError, v } from "convex/values";
 import { resolveLogoUrl } from "../../companies/helper";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
@@ -7,7 +7,7 @@ import { query } from "../../functions";
 import { findLatestCampaign } from "../delivery/campaigns";
 import { canViewReport } from "./access";
 
-export const maxLiveResponses = 500;
+export const MAX_LIVE_RESPONSES = 500;
 
 export const getLiveReport = query({
 	args: { eventId: v.id("events") },
@@ -29,13 +29,13 @@ export const getLiveReport = query({
 				.query("formResponses")
 				.withIndex("by_campaignId", (index) => index.eq("campaignId", campaign._id))
 				.order("desc")
-				.take(maxLiveResponses),
+				.take(MAX_LIVE_RESPONSES),
 		]);
 		const fields = feedbackFieldsSchema.safeParse(storedFields);
 		if (!fields.success) throw new ConvexError("Skjemaversjonen er ugyldig.");
 		const questions = createReportQuestions(fields.data);
 		const answers = responses.flatMap((response) =>
-			addResponseToReport(questions, response.data).map((answer, index) => ({
+			addAnswersToReport(questions, response.data).map((answer, index) => ({
 				id: `${response._id}:${index}`,
 				...answer,
 				visible: true,

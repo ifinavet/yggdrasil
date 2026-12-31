@@ -45,7 +45,7 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 								options={VENUE_OPTIONS}
 								value={field.state.value}
 								onChange={field.handleChange}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								labelledBy={buildQuestionIds("venue").promptId}
 								describedBy={buildAnswerAria("venue", error)["aria-describedby"]}
 							/>
@@ -69,7 +69,7 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 										options={YES_NO}
 										value={formatYesNo(food.state.value)}
 										onChange={(next) => food.handleChange(next === "yes")}
-										invalid={Boolean(foodError)}
+										isInvalid={Boolean(foodError)}
 										labelledBy={buildQuestionIds("foodAndDrinks").promptId}
 										describedBy={buildAnswerAria("foodAndDrinks", error)["aria-describedby"]}
 									/>
@@ -83,7 +83,7 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 												options={FOOD_PURCHASER_OPTIONS}
 												value={purchaser.state.value}
 												onChange={purchaser.handleChange}
-												invalid={Boolean(purchaserError)}
+												isInvalid={Boolean(purchaserError)}
 												labelledBy={PURCHASER_PROMPT_ID}
 												describedBy={
 													buildAnswerAria("foodAndDrinks", purchaserError)["aria-describedby"]
@@ -114,10 +114,10 @@ export function PracticalQuestions({ form }: Readonly<{ form: ApplicationFormApi
 								options={ESCAPE_OPTIONS}
 								value={field.state.value}
 								onChange={field.handleChange}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								labelledBy={buildQuestionIds("wantsToUseEscape").promptId}
 								describedBy={
-									buildAnswerAria("wantsToUseEscape", error, { hint: true })["aria-describedby"]
+									buildAnswerAria("wantsToUseEscape", error, { hasHint: true })["aria-describedby"]
 								}
 							/>
 						</ApplicationQuestion>

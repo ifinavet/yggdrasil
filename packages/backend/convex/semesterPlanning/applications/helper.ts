@@ -202,6 +202,19 @@ export async function findCompanyProfile(
 		: await findCompanyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
 }
 
+export async function listCompanyNames(
+	ctx: QueryCtx,
+	application: Doc<"companyApplications">,
+): Promise<string[]> {
+	const profile = await findCompanyProfile(ctx, application);
+	return [application.registry.name, profile?.name, application.newCompany?.displayName].filter(
+		(name) => name !== undefined,
+	);
+}
+
+export const getSubmittedAt = ({ submittedAt, _creationTime }: Doc<"companyApplications">) =>
+	submittedAt ?? _creationTime;
+
 export async function isProfileMissing(ctx: QueryCtx, application: Doc<"companyApplications">) {
 	if (application.eventId || application.newCompany) return false;
 	return !(await findCompanyProfile(ctx, application));

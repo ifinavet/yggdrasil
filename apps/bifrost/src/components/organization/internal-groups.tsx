@@ -14,13 +14,13 @@ import type { Member } from "./internals/members";
 
 type Group = Doc<"internalGroups">;
 
-const TEXTS = {
-	add: "Legg til arbeidsgruppe",
-	loading: "Laster arbeidsgrupper…",
-	empty: "Ingen arbeidsgrupper er lagt til ennå.",
-	remove: "Slett arbeidsgruppe",
+const MESSAGES = {
+	addLabel: "Legg til arbeidsgruppe",
+	loadingMessage: "Laster arbeidsgrupper…",
+	emptyMessage: "Ingen arbeidsgrupper er lagt til ennå.",
+	removeLabel: "Slett arbeidsgruppe",
 	removeDescription: "En arbeidsgruppe som brukes av medlemmer eller søkere kan ikke slettes.",
-	removeError: "Kunne ikke slette arbeidsgruppen.",
+	removeErrorMessage: "Kunne ikke slette arbeidsgruppen.",
 };
 
 function countMembers(members: readonly Member[], { name }: Group) {
@@ -44,9 +44,9 @@ export function InternalGroups({
 		<EntrySection
 			title="Arbeidsgrupper"
 			description="Medlemmer og søkere velger blant disse."
-			texts={TEXTS}
+			messages={MESSAGES}
 			entries={groups}
-			adding={adding}
+			isAdding={adding}
 			onAddingChange={onAddingChange}
 			className="sm:grid-cols-2"
 			renderForm={(group, onClose) => <GroupForm group={group} onClose={onClose} />}

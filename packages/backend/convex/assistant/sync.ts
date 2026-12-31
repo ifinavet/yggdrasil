@@ -12,7 +12,7 @@ import {
 	DriveError,
 	downloadMarkdown,
 	listFiles,
-	quote,
+	quoteQueryValue,
 	SHARED_DRIVES,
 } from "../lib/googleDrive";
 import { readPdfText, readWordText } from "./fileText";
@@ -62,13 +62,13 @@ function isTooLarge({ name, mimeType, size }: DriveFile) {
 	return tooLarge;
 }
 
-const isWanted = (root: Root, file: DriveFile) => isInScope(root, file) && !isTooLarge(file);
+const isSyncable = (root: Root, file: DriveFile) => isInScope(root, file) && !isTooLarge(file);
 
 async function listFolder(call: DriveCall, root: Root, folderId: string, path: string) {
 	const children = await listFiles<DriveFile>(
 		call,
 		"lese mapper til assistenten",
-		[`${quote(folderId)} in parents`],
+		[`${quoteQueryValue(folderId)} in parents`],
 		FILE_FIELDS,
 	);
 	const files: LibraryFile[] = [];
@@ -76,7 +76,7 @@ async function listFolder(call: DriveCall, root: Root, folderId: string, path: s
 		if (child.mimeType === DRIVE_FOLDER) {
 			if (shouldOpenFolder(child))
 				files.push(...(await listFolder(call, root, child.id, `${path}/${child.name}`)));
-		} else if (isWanted(root, child)) files.push(toLibraryFile(root, child, path));
+		} else if (isSyncable(root, child)) files.push(toLibraryFile(root, child, path));
 	}
 	return files;
 }
@@ -87,7 +87,7 @@ async function getSingleFile(call: DriveCall, root: Root) {
 		`${GOOGLE_DRIVE_API_URL}/${root.id}`,
 		{ params: { ...SHARED_DRIVES, fields: FILE_FIELDS } },
 	);
-	return isWanted(root, file) ? [toLibraryFile(root, file, "")] : [];
+	return isSyncable(root, file) ? [toLibraryFile(root, file, "")] : [];
 }
 
 const isNotShared = (error: unknown) => error instanceof DriveError && error.status === 404;

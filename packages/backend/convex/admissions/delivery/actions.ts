@@ -9,7 +9,11 @@ import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { type ActionCtx, action, internalAction } from "../../functions";
 import { readGoogleConfig } from "../../iam/config";
-import { createCalendarClient, overlapsBusy, readExternalBusy } from "../../iam/googleCalendar";
+import {
+	createCalendarClient,
+	isOverlappingBusy,
+	readExternalBusy,
+} from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
 import { NAVET_SENDER } from "../../lib/emailAddress";
 import { EMAIL_DELIVERY_ERRORS } from "../../lib/emailDelivery";
@@ -58,40 +62,40 @@ async function ensurePeriodChannel(
 	);
 }
 
-async function requireCurrentPublish(ctx: ActionCtx, claimed: DeliveryContext) {
-	if (await checkOperation(ctx, claimed.job)) return;
-	await queueLatePublishCleanup(ctx, claimed);
-	throw new StaleAdmissionJob();
+async function requireCurrentPublish(ctx: ActionCtx, deliveryContext: DeliveryContext) {
+	if (await checkOperation(ctx, deliveryContext.job)) return;
+	await queueLatePublishCleanup(ctx, deliveryContext);
+	throw new StaleOperationError();
 }
 
-async function queueLatePublishCleanup(ctx: ActionCtx, claimed: DeliveryContext) {
-	if (!claimed.interview) return;
+async function queueLatePublishCleanup(ctx: ActionCtx, deliveryContext: DeliveryContext) {
+	if (!deliveryContext.interview) return;
 	await ctx.runMutation(internal.admissions.delivery.cancellation.queueStalePublishCleanup, {
-		periodId: claimed.period._id,
-		interviewId: claimed.interview._id,
-		publishedRevision: claimed.job.revision,
-		recipient: claimed.job.recipient ?? claimed.applicant?.email,
+		periodId: deliveryContext.period._id,
+		interviewId: deliveryContext.interview._id,
+		publishedRevision: deliveryContext.job.revision,
+		recipient: deliveryContext.job.recipient ?? deliveryContext.applicant?.email,
 	});
 }
 
 async function deliverEmail(
 	ctx: ActionCtx,
-	claimed: DeliveryContext,
+	deliveryContext: DeliveryContext,
 	kind: Doc<"admissionDeliveries">["kind"],
 	key: string,
 	variant: Parameters<typeof renderMessage>[0]["kind"],
 ) {
-	const { period, application, applicant, job } = claimed;
+	const { period, application, applicant, job } = deliveryContext;
 	if (!application || !applicant) throw new Error("Fant ikke søknaden eller søkeren.");
 	const mail = await renderMessage({
 		kind: variant,
 		application,
 		applicantName: applicant.name,
 		periodTitle: period.title,
-		interview: claimed.interview,
+		interview: deliveryContext.interview,
 	});
-	if (job.kind === "publish") await requireCurrentPublish(ctx, claimed);
-	else if (!(await checkOperation(ctx, job))) throw new StaleAdmissionJob();
+	if (job.kind === "publish") await requireCurrentPublish(ctx, deliveryContext);
+	else if (!(await checkOperation(ctx, job))) throw new StaleOperationError();
 	const emailId = await trackedEmail.sendEmail(ctx, {
 		from: NAVET_SENDER,
 		replyTo: [EVENT_CONTACT_EMAIL],
@@ -111,8 +115,8 @@ async function deliverEmail(
 
 type DeliveryContext = NonNullable<Awaited<ReturnType<typeof loadDeliveryContext>>>;
 
-function listInterviewContacts(claimed: DeliveryContext) {
-	const { period, interview, interviewers } = claimed;
+function listInterviewContacts(deliveryContext: DeliveryContext) {
+	const { period, interview, interviewers } = deliveryContext;
 	if (!interview) throw new Error("Fant ikke intervjuet.");
 	if (interview.interviewerIds.length < 2)
 		throw new Error("Et intervju må ha minst to intervjuere.");
@@ -128,41 +132,41 @@ function listInterviewContacts(claimed: DeliveryContext) {
 async function assertInterviewerAvailability(
 	config: ReturnType<typeof readGoogleConfig>,
 	person: ReturnType<typeof listInterviewContacts>[number],
-	claimed: DeliveryContext,
+	deliveryContext: DeliveryContext,
 ) {
-	const { interview, period } = claimed;
+	const { interview, period } = deliveryContext;
 	if (!interview) throw new Error("Fant ikke intervjuet.");
-	const endWithBuffer = interview.endAt + period.buffer * MINUTE_MS;
+	const bufferedEndAt = interview.endAt + period.buffer * MINUTE_MS;
 	const client = createCalendarClient(config, person.email);
 	const from = new Date(interview.startAt).toISOString();
-	const to = new Date(endWithBuffer).toISOString();
+	const to = new Date(bufferedEndAt).toISOString();
 	const ownedEvents = await buildOwnedEventMap([interview], period._id);
 	const busy = await readExternalBusy(client, person.calendars, from, to, ownedEvents);
-	if (busy.flat().some((interval) => overlapsBusy(interval, interview.startAt, endWithBuffer)))
+	if (busy.flat().some((interval) => isOverlappingBusy(interval, interview.startAt, bufferedEndAt)))
 		throw new Error(
 			"En intervjuer er opptatt i en valgt kalender. Endre tidspunktet før publisering.",
 		);
 }
 
-async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
-	const { period, application, interview, applicant, job } = claimed;
+async function publish(ctx: ActionCtx, deliveryContext: DeliveryContext) {
+	const { period, application, interview, applicant, job } = deliveryContext;
 	if (!application || !interview || !applicant || interview.status !== "scheduled")
 		throw new Error("Intervjuet finnes ikke lenger eller er avlyst.");
 	if (!job.rescheduled) requireInterviewNotice(interview.startAt);
-	const contacts = listInterviewContacts(claimed);
+	const contacts = listInterviewContacts(deliveryContext);
 	const config = readGoogleConfig();
 	await Promise.all(
-		contacts.map((person) => assertInterviewerAvailability(config, person, claimed)),
+		contacts.map((person) => assertInterviewerAvailability(config, person, deliveryContext)),
 	);
 
-	if (!(await checkOperation(ctx, job))) throw new StaleAdmissionJob();
+	if (!(await checkOperation(ctx, job))) throw new StaleOperationError();
 	const owner = contacts[0];
 	if (!owner) throw new Error("Fant ingen kalenderansvarlig for intervjuet.");
 	const isOwnerChanged =
 		interview.calendarEventId !== undefined &&
 		interview.calendarOwnerId !== undefined &&
 		interview.calendarOwnerId !== owner.userId;
-	if (isOwnerChanged) await cancelCalendarEvent(ctx, claimed);
+	if (isOwnerChanged) await cancelCalendarEvent(ctx, deliveryContext);
 	const eventId = await (isOwnerChanged
 		? buildNewOwnerEventId(interview)
 		: getInterviewEventId(interview));
@@ -194,61 +198,65 @@ async function publish(ctx: ActionCtx, claimed: DeliveryContext) {
 		eventId,
 		ownerId: owner.userId,
 	});
-	if (!reserved) throw new StaleAdmissionJob();
+	if (!reserved) throw new StaleOperationError();
 	try {
 		await createCalendarClient(config, owner.email).upsertEvent("primary", eventId, event);
 	} catch (error) {
-		if (!(await checkOperation(ctx, job))) await queueLatePublishCleanup(ctx, claimed);
+		if (!(await checkOperation(ctx, job))) await queueLatePublishCleanup(ctx, deliveryContext);
 		throw error;
 	}
-	await requireCurrentPublish(ctx, claimed);
+	await requireCurrentPublish(ctx, deliveryContext);
 
-	const invite = job.rescheduled ? "move" : "invite";
-	const notice = job.rescheduled ? "Intervju flyttet til" : "Intervju publisert";
+	const inviteKind = job.rescheduled ? "move" : "invite";
+	const noticeTitle = job.rescheduled ? "Intervju flyttet til" : "Intervju publisert";
 	const emailKey = `admission:interview:${interview._id}:${interview.revision}:invite`;
 	await deliverEmail(
 		ctx,
-		claimed,
+		deliveryContext,
 		"interview_invite",
 		emailKey,
-		job.roomChangedOnly ? "room" : invite,
+		job.roomChangedOnly ? "room" : inviteKind,
 	);
-	await requireCurrentPublish(ctx, claimed);
+	await requireCurrentPublish(ctx, deliveryContext);
 	const slack = createAdmissionsSlack();
-	const tags = (await Promise.all(contacts.map((person) => slack.lookupByEmail(person.email))))
+	const mentions = (await Promise.all(contacts.map((person) => slack.lookupByEmail(person.email))))
 		.filter((id): id is string => id !== null)
 		.map((id) => `<@${id}>`)
 		.join(", ");
 	await sendNotice(
 		ctx,
-		claimed,
-		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : notice} ${formatInterviewTime(interview.startAt)} i ${interview.room} (${buildRoomUrl(interview.room)}). Intervjuere: ${tags}`,
+		deliveryContext,
+		`${job.roomChangedOnly ? "Nytt intervjurom, samme tid" : noticeTitle} ${formatInterviewTime(interview.startAt)} i ${interview.room} (${buildRoomUrl(interview.room)}). Intervjuere: ${mentions}`,
 		`published:${interview._id}:${interview.revision}`,
 	);
 	return { eventId, ownerId: owner.userId };
 }
 
-async function sendDecision(ctx: ActionCtx, claimed: DeliveryContext) {
-	const { application, applicant } = claimed;
+async function sendDecision(ctx: ActionCtx, deliveryContext: DeliveryContext) {
+	const { application, applicant } = deliveryContext;
 	if (!application || !applicant) throw new Error("Fant ikke søknaden eller søkeren.");
 	if (application.decision !== "accepted" && application.decision !== "rejected")
 		throw new Error("Søknaden har ikke et endelig svar.");
-	const offer = application.decision === "accepted";
-	if (offer && application.offerDeadline !== undefined && application.offerDeadline <= Date.now())
+	const isAccepted = application.decision === "accepted";
+	if (
+		isAccepted &&
+		application.offerDeadline !== undefined &&
+		application.offerDeadline <= Date.now()
+	)
 		return;
-	const kind = offer ? "offer" : "rejection";
+	const kind = isAccepted ? "offer" : "rejection";
 	const key = `admission:decision:${application._id}:${application.decisionRevision}:${kind}`;
-	if (await holdChangedRecipient(ctx, claimed.job, key)) throw new StaleAdmissionJob();
-	await deliverEmail(ctx, claimed, kind, key, "decision");
+	if (await holdChangedRecipient(ctx, deliveryContext.job, key)) throw new StaleOperationError();
+	await deliverEmail(ctx, deliveryContext, kind, key, "decision");
 }
 
-async function remind(ctx: ActionCtx, claimed: DeliveryContext, days: 1 | 3) {
-	const { application, interview, applicant } = claimed;
+async function sendReminder(ctx: ActionCtx, deliveryContext: DeliveryContext, days: 1 | 3) {
+	const { application, interview, applicant } = deliveryContext;
 	if (!application || !interview || !applicant || interview.status !== "scheduled")
 		throw new Error("Intervjuet finnes ikke lenger eller er avlyst.");
 	const kind = days === 3 ? "reminder_3d" : "reminder_1d";
 	const key = `admission:interview:${interview._id}:${interview.revision}:reminder-${days}d`;
-	const email = deliverEmail(ctx, claimed, kind, key, "reminder");
+	const email = deliverEmail(ctx, deliveryContext, kind, key, "reminder");
 	if (days === 3) {
 		await email;
 		return;
@@ -257,7 +265,7 @@ async function remind(ctx: ActionCtx, claimed: DeliveryContext, days: 1 | 3) {
 		email,
 		sendNotice(
 			ctx,
-			claimed,
+			deliveryContext,
 			`Påminnelse: intervjuet er ${formatInterviewTime(interview.startAt)} i ${interview.room} (${buildRoomUrl(interview.room)}).`,
 			`reminder-1d:${interview._id}:${interview.revision}`,
 		),
@@ -265,13 +273,13 @@ async function remind(ctx: ActionCtx, claimed: DeliveryContext, days: 1 | 3) {
 	for (const result of results) if (result.status === "rejected") throw result.reason;
 }
 
-async function cancelCalendarEvent(ctx: ActionCtx, claimed: DeliveryContext) {
-	const { interview, interviewers, calendarOwner, job } = claimed;
+async function cancelCalendarEvent(ctx: ActionCtx, deliveryContext: DeliveryContext) {
+	const { interview, interviewers, calendarOwner, job } = deliveryContext;
 	if (!interview) return;
 	const owner =
 		calendarOwner ?? interviewers.find((person) => person.userId === interview.interviewerIds[0]);
 	if (!owner) throw new Error("Fant ikke kalenderansvarlig for avlysningen.");
-	if (!(await checkOperation(ctx, job))) throw new StaleAdmissionJob();
+	if (!(await checkOperation(ctx, job))) throw new StaleOperationError();
 	const config = readGoogleConfig();
 	const client = createCalendarClient(config, owner.email);
 	const eventId = await getInterviewEventId(interview);
@@ -282,94 +290,99 @@ async function cancelCalendarEvent(ctx: ActionCtx, claimed: DeliveryContext) {
 		event.extendedProperties?.shared?.navetAdmissionsInterviewId !== interview._id
 	)
 		throw new Error("Kalenderhendelsen mangler opptakets eierskapsmetadata; den ble ikke slettet.");
-	if (!(await checkOperation(ctx, job))) throw new StaleAdmissionJob();
+	if (!(await checkOperation(ctx, job))) throw new StaleOperationError();
 	await client.cancelEvent("primary", eventId, job.silent ? "none" : "all");
 }
 
-async function cancelInterview(ctx: ActionCtx, claimed: DeliveryContext) {
-	const { interview, applicant, application } = claimed;
+async function cancelInterview(ctx: ActionCtx, deliveryContext: DeliveryContext) {
+	const { interview, applicant, application } = deliveryContext;
 	if (!interview) return;
-	await cancelCalendarEvent(ctx, claimed);
+	await cancelCalendarEvent(ctx, deliveryContext);
 	await sendNotice(
 		ctx,
-		claimed,
-		`Et intervju i ${claimed.period.title} er avlyst. Kalenderinvitasjonen er oppdatert.`,
+		deliveryContext,
+		`Et intervju i ${deliveryContext.period.title} er avlyst. Kalenderinvitasjonen er oppdatert.`,
 		`cancelled:${interview._id}:${interview.revision}`,
 	);
-	if (!claimed.job.notifyApplicant || interview.startAt <= Date.now() || !applicant || !application)
+	if (
+		!deliveryContext.job.notifyApplicant ||
+		interview.startAt <= Date.now() ||
+		!applicant ||
+		!application
+	)
 		return;
 	const key = `admission:interview:${interview._id}:${interview.revision}:cancelled`;
-	if (await holdChangedRecipient(ctx, claimed.job, key)) return;
-	await deliverEmail(ctx, claimed, "cancelled", key, "cancel");
+	if (await holdChangedRecipient(ctx, deliveryContext.job, key)) return;
+	await deliverEmail(ctx, deliveryContext, "cancelled", key, "cancel");
 }
 
 async function sendNotice(
 	ctx: ActionCtx,
-	claimed: DeliveryContext,
+	deliveryContext: DeliveryContext,
 	message: string,
-	key = claimed.job.idempotencyKey,
+	key = deliveryContext.job.idempotencyKey,
 ) {
-	if (!(await checkOperation(ctx, claimed.job))) throw new StaleAdmissionJob();
+	if (!(await checkOperation(ctx, deliveryContext.job))) throw new StaleOperationError();
 	const slack = createAdmissionsSlack();
 	const channel = await ensurePeriodChannel(
 		ctx,
 		slack,
-		claimed.period,
-		claimed.selectedInterviewers,
+		deliveryContext.period,
+		deliveryContext.selectedInterviewers,
 	);
 	await postSlackNotice(
 		slack,
 		channel,
 		key,
-		claimed.interview?._creationTime ?? claimed.period._creationTime,
+		deliveryContext.interview?._creationTime ?? deliveryContext.period._creationTime,
 		message,
 	);
 }
 
-async function runJob(ctx: ActionCtx, claimed: DeliveryContext) {
-	switch (claimed.job.kind) {
+async function runJob(ctx: ActionCtx, deliveryContext: DeliveryContext) {
+	switch (deliveryContext.job.kind) {
 		case "publish":
-			return publish(ctx, claimed);
+			return publish(ctx, deliveryContext);
 		case "send_decision":
-			return sendDecision(ctx, claimed);
+			return sendDecision(ctx, deliveryContext);
 		case "remind_3d":
-			return remind(ctx, claimed, 3);
+			return sendReminder(ctx, deliveryContext, 3);
 		case "remind_1d":
-			return remind(ctx, claimed, 1);
+			return sendReminder(ctx, deliveryContext, 1);
 		case "cancel_interview":
-			return cancelInterview(ctx, claimed);
+			return cancelInterview(ctx, deliveryContext);
 		case "offer_declined":
 			await sendNotice(
 				ctx,
-				claimed,
-				`En søker takket nei til tilbudet fra ${claimed.period.title}. Kandidaten er tilgjengelig for ny vurdering.`,
+				deliveryContext,
+				`En søker takket nei til tilbudet fra ${deliveryContext.period.title}. Kandidaten er tilgjengelig for ny vurdering.`,
 			);
 			return;
 		case "archive_channel":
-			if (!(await checkOperation(ctx, claimed.job))) throw new StaleAdmissionJob();
-			await archiveAdmissionsChannel(createAdmissionsSlack(), claimed.period);
+			if (!(await checkOperation(ctx, deliveryContext.job))) throw new StaleOperationError();
+			await archiveAdmissionsChannel(createAdmissionsSlack(), deliveryContext.period);
 			return;
 		case "delivery_failure":
-			if (!claimed.delivery) throw new Error("Fant ikke den feilede e-postleveringen.");
+			if (!deliveryContext.delivery) throw new Error("Fant ikke den feilede e-postleveringen.");
 			await sendNotice(
 				ctx,
-				claimed,
-				`${EMAIL_DELIVERY_ERRORS[claimed.delivery.status] ?? "En e-post trenger oppfølging."} <${getBifrostOrigin()}${ADMISSIONS_PATH}|Følg opp i Bifrost>. Sjekk om søkeren har et kommende intervju eller en svarfrist.`,
+				deliveryContext,
+				`${EMAIL_DELIVERY_ERRORS[deliveryContext.delivery.status] ?? "En e-post trenger oppfølging."} <${getBifrostOrigin()}${ADMISSIONS_PATH}|Følg opp i Bifrost>. Sjekk om søkeren har et kommende intervju eller en svarfrist.`,
 			);
 			return;
 		case "sync_channel":
-			if (!(await checkOperation(ctx, claimed.job))) throw new StaleAdmissionJob();
+			if (!(await checkOperation(ctx, deliveryContext.job))) throw new StaleOperationError();
 			await ensurePeriodChannel(
 				ctx,
 				createAdmissionsSlack(),
-				claimed.period,
-				claimed.selectedInterviewers,
+				deliveryContext.period,
+				deliveryContext.selectedInterviewers,
 			);
 			return;
 	}
 }
 
-class StaleAdmissionJob extends Error {}
+class StaleOperationError extends Error {}
 
 const loadDeliveryContext = (ctx: ActionCtx, operation: Operation) =>
 	ctx.runQuery(internal.admissions.internal.deliveryContext, { operation });
@@ -377,17 +390,17 @@ const loadDeliveryContext = (ctx: ActionCtx, operation: Operation) =>
 export const execute = internalAction({
 	args: { operation: operationValidator },
 	handler: async (ctx, { operation }) => {
-		const claimed = await loadDeliveryContext(ctx, operation);
-		if (!claimed) return;
+		const deliveryContext = await loadDeliveryContext(ctx, operation);
+		if (!deliveryContext) return;
 		try {
-			const published = await runJob(ctx, claimed);
+			const published = await runJob(ctx, deliveryContext);
 			await ctx.runMutation(internal.admissions.internal.completeDelivery, {
 				operation,
 				calendarEventId: published?.eventId,
 				calendarOwnerId: published?.ownerId,
 			});
 		} catch (error) {
-			if (!(error instanceof StaleAdmissionJob)) throw error;
+			if (!(error instanceof StaleOperationError)) throw error;
 		}
 	},
 });

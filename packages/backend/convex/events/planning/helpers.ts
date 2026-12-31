@@ -28,7 +28,7 @@ import { loadHeldPosition } from "../../users/organization/heldPosition";
 import { findInternalByUser } from "../../users/organization/helper";
 import { getOrganizers } from "../queries";
 
-export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
+export const UNAVAILABLE_EVENT_MESSAGE = "Arrangementet er avsluttet eller utilgjengelig.";
 export function findEventPlanning(ctx: QueryCtx, eventId: Id<"events">) {
 	return ctx.db
 		.query("eventPlanning")
@@ -38,7 +38,7 @@ export function findEventPlanning(ctx: QueryCtx, eventId: Id<"events">) {
 export async function requireEvent(ctx: QueryCtx, id: Id<"events">, now?: number) {
 	const event = await ctx.db.get(id);
 	if (!event || event.externalEvent || (now !== undefined && event.eventStart <= now))
-		throw new ConvexError(eventArgsError);
+		throw new ConvexError(UNAVAILABLE_EVENT_MESSAGE);
 	return event;
 }
 export async function requireReadySubmission(
@@ -87,21 +87,26 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 			email: await findContactEmail(ctx, organizer.userId, organizer.email),
 		})),
 	);
-	const main = contacts.find((o) => o.role === "hovedansvarlig");
-	const internal = main ? await findInternalByUser(ctx, main.userId) : null;
+	const leadOrganizer = contacts.find((o) => o.role === "hovedansvarlig");
+	const internal = leadOrganizer ? await findInternalByUser(ctx, leadOrganizer.userId) : null;
 	const position = internal && (await loadHeldPosition(ctx, internal));
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
-	const isSenderVerified = main && verifiedDomain && getEmailDomain(main.email) === verifiedDomain;
+	const isSenderVerified =
+		leadOrganizer && verifiedDomain && getEmailDomain(leadOrganizer.email) === verifiedDomain;
 	return {
-		from: isSenderVerified ? formatEmailAddress(main.name, main.email) : NAVET_SENDER,
+		from: isSenderVerified
+			? formatEmailAddress(leadOrganizer.name, leadOrganizer.email)
+			: NAVET_SENDER,
 		cc: [...new Set(contacts.map((o) => o.email).filter(Boolean))],
-		replyTo: main?.email ? [main.email] : [],
-		signature: main
-			? `${main.name}\n${position?.name ?? "Kontaktperson"} - Navet\n${main.email}`
+		replyTo: leadOrganizer?.email ? [leadOrganizer.email] : [],
+		signature: leadOrganizer
+			? `${leadOrganizer.name}\n${position?.name ?? "Kontaktperson"} - Navet\n${leadOrganizer.email}`
 			: "",
-		complete: !!main && contacts.length >= 2 && contacts.every((o) => isValidContactEmail(o.email)),
-		mainName: main?.name ?? "",
-		mainEmail: main?.email ?? "",
+		complete:
+			!!leadOrganizer &&
+			contacts.length >= 2 &&
+			contacts.every((o) => isValidContactEmail(o.email)),
+		mainEmail: leadOrganizer?.email ?? "",
 		contacts: contacts.map(({ name, email, role }) => ({ name, email, role })),
 	};
 }
@@ -114,35 +119,35 @@ async function findHostApplication(ctx: QueryCtx, event: Doc<"events">) {
 	return applicant?._id === event.hostingCompany ? application : null;
 }
 export async function buildInitialPlanning(ctx: QueryCtx, event: Doc<"events">) {
-	const [order, sender, food, contacts] = await Promise.all([
+	const [application, sender, foodItem, contacts] = await Promise.all([
 		findHostApplication(ctx, event),
 		getSender(ctx, event._id),
 		event.foodItem ? ctx.db.get(event.foodItem) : null,
 		listContacts(ctx, event.hostingCompany),
 	]);
-	const contact = order?.contact ?? (contacts.length === 1 ? contacts[0] : undefined);
+	const contact = application?.contact ?? (contacts.length === 1 ? contacts[0] : undefined);
 	const assignedProduct =
 		event.product && !event.productGuessed ? await ctx.db.get(event.product.productId) : null;
-	const ownEvent = assignedProduct?.category === "event" ? assignedProduct : null;
-	const product = order ? await findProduct(ctx, order) : ownEvent;
+	const eventProduct = assignedProduct?.category === "event" ? assignedProduct : null;
+	const product = application ? await findProduct(ctx, application) : eventProduct;
 	const stripPlaceholder = (value: string) => (value === "Mer info kommer" ? "" : value);
 	let venue: PlanningAnswers["venue"] = "unsure";
-	if (order?.wantsToUseEscape === "yes") venue = "escape";
-	else if (order?.venue === "campus") venue = "campus";
-	else if (order?.venue === "own_premises") venue = "own";
+	if (application?.wantsToUseEscape === "yes") venue = "escape";
+	else if (application?.venue === "campus") venue = "campus";
+	else if (application?.venue === "own_premises") venue = "own";
 	let foodAndDrinks: PlanningAnswers["foodAndDrinks"] = "unsure";
-	if (order) foodAndDrinks = order.foodAndDrinks ? "yes" : "no";
+	if (application) foodAndDrinks = application.foodAndDrinks ? "yes" : "no";
 	const answers: Omit<PlanningAnswers, "requestedProductId"> = {
 		title: stripPlaceholder(event.title),
 		teaser: stripPlaceholder(event.teaser),
-		description: stripPlaceholder(event.description) || order?.description || "",
+		description: stripPlaceholder(event.description) || application?.description || "",
 		capacity: event.participationLimit,
 		startTime: "16:15",
 		venue,
 		location: stripPlaceholder(event.location),
-		food: food?.name ?? "",
+		food: foodItem?.name ?? "",
 		foodAndDrinks,
-		foodPurchasedBy: order?.foodPurchasedBy ?? "undecided",
+		foodPurchasedBy: application?.foodPurchasedBy ?? "undecided",
 		alcohol: "unsure",
 		ageRestriction: "unsure",
 		stand: "unsure",
@@ -158,7 +163,7 @@ export async function buildInitialPlanning(ctx: QueryCtx, event: Doc<"events">) 
 		productId: product?._id,
 	};
 }
-export async function loadPreparation(ctx: QueryCtx, event: Doc<"events">) {
+export async function loadEventPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const planning = await findEventPlanning(ctx, event._id);
 	return planning?.companyId === event.hostingCompany
 		? planning

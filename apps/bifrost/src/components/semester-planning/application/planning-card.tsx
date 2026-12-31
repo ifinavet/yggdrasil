@@ -26,7 +26,7 @@ const NOTE_FIELDS: { name: NoteField; label: string; rows: number }[] = [
 
 export function PlanningCard({ application }: Readonly<{ application: Application }>) {
 	const update = useMutation(api.semesterPlanning.applications.mutations.updatePlanningDetails);
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 	const save = (changes: Omit<Parameters<typeof update>[0], "applicationId">) =>
 		run(() => update({ applicationId: application._id, ...changes }));
 
@@ -55,7 +55,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						clearLabel="Ingen kontaktperson"
 						value={application.responsibleUserId}
 						exclude={buildTeammateIds(application.responsibleUserId)}
-						disabled={pending}
+						disabled={isPending}
 						onChange={(responsibleUserId) => void save({ responsibleUserId })}
 					/>
 					{Array.from({ length: Math.max(MAX_HELPERS, helpers.length) }, (_, slot) => (
@@ -66,7 +66,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 							clearLabel="Ingen medhjelper"
 							value={helpers[slot]}
 							exclude={buildTeammateIds(helpers[slot])}
-							disabled={pending || (slot > 0 && helpers.length < slot)}
+							disabled={isPending || (slot > 0 && helpers.length < slot)}
 							onChange={(userId) => {
 								const next = [...helpers];
 								if (userId) next[slot] = userId;
@@ -81,7 +81,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 						clearLabel="Ingen org-ansvarlig"
 						value={application.orgResponsibleUserId}
 						exclude={buildTeammateIds(application.orgResponsibleUserId)}
-						disabled={pending}
+						disabled={isPending}
 						onChange={(orgResponsibleUserId) => void save({ orgResponsibleUserId })}
 					/>
 					<Field>
@@ -90,7 +90,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 							id="planning-food"
 							value={application.foodItem}
 							onChange={(foodItem) => void save({ foodItem })}
-							allowCreate
+							canCreate
 						/>
 					</Field>
 					{NOTE_FIELDS.map(({ name, label, rows }) => (

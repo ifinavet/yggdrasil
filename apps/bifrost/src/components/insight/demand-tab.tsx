@@ -158,7 +158,7 @@ function buildFillTimeBreakdown(
 }
 
 export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[] }>) {
-	const { now, semesters, scope, season, running, params } = useInsight();
+	const { now, semesters, scope, season, isRunning, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
 	const product = params.get("foodProduct");
 	const fillGrouping =
@@ -167,7 +167,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 
 	const points = calculateSemesterValues(events, semesters, getDemand);
 	const lastYear = calculateLastYearValue(events, now, getDemand);
-	const columns = buildTrendColumns(semesters, running);
+	const columns = buildTrendColumns(semesters, isRunning);
 	const demand = points.map((point) => point.value.demand);
 	const fill = points.map((point) => point.value.fill);
 	const percents = convertToPercentValues([...demand, ...fill]);
@@ -175,7 +175,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 		floor: 0,
 		ceiling: Math.max(300, ...percents.map((value) => value ?? 0)),
 	});
-	const bases = points.map(({ value }) =>
+	const basisLabels = points.map(({ value }) =>
 		value.events === 0 ? null : `${value.events} arrangementer`,
 	);
 
@@ -296,10 +296,10 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					body: <CapacityRows rows={capacityRows} />,
 					table: (
 						<InsightTable
-							head={[
+							headings={[
 								{ label: capacityGrouping === "uke" ? "Uke" : "Produkt" },
-								{ label: "Ledige plasser", right: true },
-								{ label: "Venteliste", right: true },
+								{ label: "Ledige plasser", isRightAligned: true },
+								{ label: "Venteliste", isRightAligned: true },
 							]}
 							rows={capacityRows.map((row) => [
 								row.label,
@@ -347,7 +347,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							values: convertToPercentValues(fill),
 						},
 					],
-					bases,
+					basisLabels,
 					lastYear:
 						lastYear?.value.demand === null || lastYear === null
 							? null
@@ -385,7 +385,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 							values: capacity.map(({ value }) => value.queue),
 						},
 					],
-					bases,
+					basisLabels,
 				}}
 				max={capacityMax}
 				format={formatCount}
@@ -410,7 +410,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 								values: fillTimes.map(({ value }) => value.median),
 							},
 						],
-						bases: fillTimes.map(({ value }) =>
+						basisLabels: fillTimes.map(({ value }) =>
 							value.events === 0
 								? null
 								: `${value.filled} av ${value.events} arrangementer ble fulle`,
@@ -425,13 +425,13 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					tickFormat={(hours) => `${formatCount(hours / 24)} d`}
 					selectedCode={getScopeCode(scope)}
 					season={season}
-					half
+					isHalfWidth
 					lastYearLabel="Samme dato i fjor"
 				/>
 				<TrendPanel
 					title="Hva svarer de som får tilbud om plass fra ventelisten?"
 					kind="bar"
-					stacked
+					isStacked
 					data={{
 						columns,
 						series: [
@@ -454,7 +454,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 								values: listOfferValues((value) => value.declined),
 							},
 						],
-						bases: offers.map(({ value }) =>
+						basisLabels: offers.map(({ value }) =>
 							value.events === 0 ? null : `${value.events} arrangementer`,
 						),
 						lastYear: lastYearOffers?.value.events
@@ -465,7 +465,7 @@ export function DemandTab({ events }: Readonly<{ events: readonly InsightEvent[]
 					format={formatCount}
 					selectedCode={getScopeCode(scope)}
 					season={season}
-					half
+					isHalfWidth
 					lastYearLabel="Samme dato i fjor"
 				/>
 			</div>

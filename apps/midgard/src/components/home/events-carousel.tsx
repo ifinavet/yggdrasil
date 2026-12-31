@@ -11,8 +11,8 @@ import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
 import Link from "next/link";
-import EventCard from "../events/events-card";
 import NoMoreEventsEventCard from "../events/no-more-events-event-card";
+import EventCard from "../events/upcoming-event-card";
 
 export default async function EventsCarousel({ className }: Readonly<{ className?: string }>) {
 	"use cache";
@@ -22,14 +22,14 @@ export default async function EventsCarousel({ className }: Readonly<{ className
 		expire: 60 * 60 * 48,
 	});
 
-	const latestEvents = await fetchQuery(api.events.queries.getUpcoming, { n: 3 });
+	const upcomingEvents = await fetchQuery(api.events.queries.getUpcoming, { n: 3 });
 
 	return (
 		<div className={cn(className, "grid justify-center gap-4")}>
 			<Carousel className="mx-6 w-full max-w-64 sm:max-w-80 md:max-w-96">
 				<CarouselContent>
-					{latestEvents.length > 0 ? (
-						latestEvents.map((event) => (
+					{upcomingEvents.length > 0 ? (
+						upcomingEvents.map((event) => (
 							<CarouselItem key={event._id}>
 								<div className="p-1">
 									<EventCard event={event} />

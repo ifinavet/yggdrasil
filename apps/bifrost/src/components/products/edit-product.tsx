@@ -16,7 +16,7 @@ import { ProductStatusBadge } from "@workspace/ui/components/products/product-ba
 import { Switch } from "@workspace/ui/components/switch";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo } from "react";
-import { notifyProductMutation } from "./notify-product-mutation";
+import { runProductMutation } from "./notify-product-mutation";
 import ProductForm from "./product-form";
 import { formatSalesNote, toProductFormValues, toProductInput } from "./product-form-values";
 import { ChangesPanel, SalesPanel } from "./product-panels";
@@ -34,7 +34,7 @@ function createPriceNote(product: Doc<"products">, semesterSalesCount: number) {
 }
 
 export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
-	const data = useQuery(api.products.queries.getWithChanges, { id });
+	const productWithChanges = useQuery(api.products.queries.getWithChanges, { id });
 	const sales = useQuery(api.products.stats.sales);
 	const update = useMutation(api.products.mutations.update);
 	const setActive = useMutation(api.products.mutations.setActive);
@@ -45,12 +45,13 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 		[sales, id],
 	);
 
-	if (data === undefined) return <ProductSkeleton />;
-	if (data === null) return <p className="text-muted-foreground">Fant ikke produktet.</p>;
-	const { product, changes } = data;
+	if (productWithChanges === undefined) return <ProductSkeleton />;
+	if (productWithChanges === null)
+		return <p className="text-muted-foreground">Fant ikke produktet.</p>;
+	const { product, changes } = productWithChanges;
 
 	const toggleActive = () =>
-		notifyProductMutation(
+		runProductMutation(
 			setActive({ id, active: !product.active }),
 			product.active ? "Produktet er arkivert." : "Produktet er gjenopprettet.",
 			"Kunne ikke endre status.",
@@ -104,7 +105,7 @@ export function EditProduct({ id }: Readonly<{ id: Id<"products"> }>) {
 					</>
 				}
 				onSubmit={(values) =>
-					notifyProductMutation(
+					runProductMutation(
 						update({ id, ...toProductInput(values) }),
 						"Produktet er lagret.",
 						"Kunne ikke lagre produktet.",

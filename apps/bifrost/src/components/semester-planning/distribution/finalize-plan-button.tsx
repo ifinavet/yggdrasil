@@ -44,7 +44,7 @@ function WaitingApplicationsButton({
 			title={pluralize(applications.length, "søknad er ikke avklart", "søknader er ikke avklart")}
 			description="Planen ferdigstilles når alle søknadene under har fått dato og svart på tilbudet."
 		>
-			<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
+			<Box as="ul" tone="plain" isDivided className="max-h-60 overflow-y-auto text-sm">
 				{applications.map((application) => (
 					<li key={application._id} className="flex items-center justify-between gap-3 px-3 py-2">
 						<Link
@@ -77,7 +77,7 @@ export function FinalizePlanButton({
 	waiting: readonly Doc<"companyApplications">[];
 	eventlessApplications: readonly Doc<"companyApplications">[];
 }>) {
-	const finalized = semester.planFinalizedAt !== undefined;
+	const isFinalized = semester.planFinalizedAt !== undefined;
 	const finalizePlan = useMutation(api.semesterPlanning.semesters.mutations.finalizePlan);
 	const { error, run } = useAsyncAction();
 	const [result, setResult] = useState<FinalizeResult | null>(null);
@@ -90,7 +90,7 @@ export function FinalizePlanButton({
 	return (
 		<>
 			{hasWaitingApplications && <WaitingApplicationsButton applications={waiting} />}
-			{(count > 0 || (!finalized && !hasWaitingApplications)) && (
+			{(count > 0 || (!isFinalized && !hasWaitingApplications)) && (
 				<ConfirmButton
 					trigger={
 						<Button>
@@ -131,17 +131,17 @@ export function FinalizePlanButton({
 	);
 }
 
-function formatCreatedSummary(created: number): string {
-	if (created === 0) return "Ingen nye arrangementer trengtes.";
-	return `${formatUnpublishedCount(created)} er laget.`;
+function formatCreatedSummary(createdCount: number): string {
+	if (createdCount === 0) return "Ingen nye arrangementer trengtes.";
+	return `${formatUnpublishedCount(createdCount)} er laget.`;
 }
 
 function FinalizeResultDialog({
 	result,
 	onClose,
 }: Readonly<{ result: FinalizeResult | null; onClose: () => void }>) {
-	const created = result?.created ?? 0;
-	const missing = result?.missingProfile ?? [];
+	const createdCount = result?.created ?? 0;
+	const missingProfile = result?.missingProfile ?? [];
 
 	return (
 		<Dialog open={result !== null} onOpenChange={(next) => !next && onClose()}>
@@ -151,7 +151,7 @@ function FinalizeResultDialog({
 						{result && result.waiting > 0 ? "Planen er fortsatt åpen" : "Planen er ferdigstilt"}
 					</DialogTitle>
 					<DialogDescription>
-						{formatCreatedSummary(created)} Du finner dem under{" "}
+						{formatCreatedSummary(createdCount)} Du finner dem under{" "}
 						<Link href="/events" className="underline underline-offset-3">
 							Arrangementer
 						</Link>
@@ -159,15 +159,15 @@ function FinalizeResultDialog({
 					</DialogDescription>
 				</DialogHeader>
 
-				{missing.length > 0 && (
+				{missingProfile.length > 0 && (
 					<Note tone="warn">
 						<p className="font-medium">
-							{missing.length === 1
+							{missingProfile.length === 1
 								? "Denne bedriften har ingen profil i Bifrost, så arrangementet er ikke laget:"
 								: "Disse bedriftene har ingen profil i Bifrost, så arrangementene er ikke laget:"}
 						</p>
 						<ul className="mt-1.5 list-disc pl-5">
-							{missing.map((name) => (
+							{missingProfile.map((name) => (
 								<li key={name}>{name}</li>
 							))}
 						</ul>
@@ -176,7 +176,7 @@ function FinalizeResultDialog({
 				)}
 
 				<DialogFooter>
-					{missing.length > 0 && (
+					{missingProfile.length > 0 && (
 						<Button asChild variant="outline">
 							<Link href="/companies/create-company">
 								<Plus aria-hidden /> Opprett bedrift

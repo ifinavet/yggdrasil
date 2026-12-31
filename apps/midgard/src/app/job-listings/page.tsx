@@ -17,13 +17,13 @@ export const metadata: Metadata = {
 };
 
 export default async function JobListingsPage() {
-	const header = (await headers()).get("x-searchParams");
-	let xSearchParams: URLSearchParams | undefined;
-	if (header) xSearchParams = new URLSearchParams(header);
+	const searchParamsHeader = (await headers()).get("x-searchParams");
+	let searchParams: URLSearchParams | undefined;
+	if (searchParamsHeader) searchParams = new URLSearchParams(searchParamsHeader);
 
-	const listingType = xSearchParams?.get("listingType") || undefined;
-	const company = (xSearchParams?.get("company") as Id<"companies">) || undefined;
-	const sorting = xSearchParams?.get("sort") || undefined;
+	const listingType = searchParams?.get("listingType") || undefined;
+	const company = (searchParams?.get("company") as Id<"companies">) || undefined;
+	const sorting = searchParams?.get("sort") || undefined;
 
 	const jobListings = await fetchQuery(api.jobListings.queries.getAllPublishedAndActive, {
 		listingType,

@@ -19,10 +19,10 @@ import { getDayOfMonth } from "../format";
 import { StatusIcon } from "../status-badge";
 import type { PlanEventRow, PlanRow } from "./plan-days";
 
-export function DateTile({ date, muted = false }: Readonly<{ date: string; muted?: boolean }>) {
+export function DateTile({ date, isMuted = false }: Readonly<{ date: string; isMuted?: boolean }>) {
 	const day = getDayOfMonth(date);
 	const weekday = formatDay(date, "weekdayMin");
-	if (muted) {
+	if (isMuted) {
 		return (
 			<span className="inline-flex w-12 items-baseline justify-center gap-1 rounded-md bg-muted/60 py-0.5 leading-none text-muted-foreground">
 				<span className="text-xs tracking-wide uppercase">{weekday}</span>
@@ -77,11 +77,11 @@ function buildRowHref(row: PlanRow, linkApplication: boolean) {
 export function CompanyName({
 	row,
 	linkApplication,
-	stretched = false,
+	isStretched = false,
 }: Readonly<{
 	row: PlanRow;
 	linkApplication: boolean;
-	stretched?: boolean;
+	isStretched?: boolean;
 }>) {
 	const href = buildRowHref(row, linkApplication);
 	return (
@@ -91,7 +91,7 @@ export function CompanyName({
 					href={href}
 					className={cn(
 						"text-base font-semibold hover:underline",
-						stretched && "after:absolute after:inset-0",
+						isStretched && "after:absolute after:inset-0",
 					)}
 				>
 					{row.companyName}
@@ -128,15 +128,15 @@ export function EventTitle({ event }: Readonly<{ event: PlanEventRow }>) {
 	);
 }
 
-export function EventKind({ extraDay }: Readonly<{ extraDay: boolean }>) {
+export function EventKind({ isExtraDay }: Readonly<{ isExtraDay: boolean }>) {
 	return (
 		<span
 			className="inline-flex items-center gap-2 text-caption whitespace-nowrap"
-			title={extraDay ? "Ikke en tirsdag eller torsdag" : undefined}
+			title={isExtraDay ? "Ikke en tirsdag eller torsdag" : undefined}
 		>
 			<CalendarDays className="size-4 text-muted-foreground" aria-hidden />
 			Arrangement
-			{extraDay && <span className="text-muted-foreground">· ikke tirsdag/torsdag</span>}
+			{isExtraDay && <span className="text-muted-foreground">· ikke tirsdag/torsdag</span>}
 		</span>
 	);
 }

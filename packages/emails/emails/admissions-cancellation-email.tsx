@@ -5,9 +5,9 @@ import { EmailLayout } from "../components/email-layout.js";
 export default function AdmissionsCancellationEmail({
 	firstName,
 	periodTitle,
-	when,
+	interviewTime,
 	room,
-}: Readonly<{ firstName: string; periodTitle: string; when: string; room?: string }>) {
+}: Readonly<{ firstName: string; periodTitle: string; interviewTime: string; room?: string }>) {
 	const location = room ? ` i ${room}` : "";
 	return (
 		<EmailLayout
@@ -15,7 +15,7 @@ export default function AdmissionsCancellationEmail({
 			contactEmail={EVENT_CONTACT_EMAIL}
 		>
 			<Text>{`Hei ${firstName},`}</Text>
-			<Text>{`Intervjuet ditt for ${periodTitle}, planlagt ${when}${location}, er avlyst.`}</Text>
+			<Text>{`Intervjuet ditt for ${periodTitle}, planlagt ${interviewTime}${location}, er avlyst.`}</Text>
 			<Text>Vi beklager endringen. Vi tar kontakt hvis vi kan tilby et nytt tidspunkt.</Text>
 		</EmailLayout>
 	);

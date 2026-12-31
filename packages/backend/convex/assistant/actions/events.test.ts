@@ -10,7 +10,7 @@ import {
 	insertRegistration,
 	insertSemester,
 	insertUser,
-	present,
+	requireValue,
 	runLive,
 	setup,
 	uploadLogo,
@@ -250,7 +250,9 @@ describe("an invitation after the host company was replaced", () => {
 			product: newEvent.product,
 		});
 		await t.run(async (ctx) => {
-			const { _id, _creationTime, ...company } = present(await ctx.db.query("companies").first());
+			const { _id, _creationTime, ...company } = requireValue(
+				await ctx.db.query("companies").first(),
+			);
 			const hostingCompany = await ctx.db.insert("companies", {
 				...company,
 				name: "Ny bedrift",
@@ -287,7 +289,7 @@ describe("an invitation that starts from an application", () => {
 		const { t, intern, eventId, newEvent } = await setupEvent();
 		await insertOrganizer(t, eventId, (await insertUser(t, "ola@ifinavet.no"))._id, "medhjelper");
 		const semesterId = await insertSemester(t);
-		const { hostingCompany } = present(await t.run((ctx) => ctx.db.get(eventId)));
+		const { hostingCompany } = requireValue(await t.run((ctx) => ctx.db.get(eventId)));
 		await insertApplication(t, semesterId, {
 			eventId,
 			...(isHost ? { companyId: hostingCompany } : {}),
@@ -315,11 +317,11 @@ describe("answers from the company", () => {
 		});
 		const readToken = async (kind: "invitation" | "confirmation") => {
 			const emails = await t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
-			const url = present(emails.find((email) => email.kind === kind)?.url);
-			return present(new URLSearchParams(new URL(url).hash.slice(1)).get("token"));
+			const url = requireValue(emails.find((email) => email.kind === kind)?.url);
+			return requireValue(new URLSearchParams(new URL(url).hash.slice(1)).get("token"));
 		};
 		const token = await readToken("invitation");
-		const form = present(await t.mutation(api.events.planning.public.get, { token }));
+		const form = requireValue(await t.mutation(api.events.planning.public.get, { token }));
 		await t.mutation(api.events.planning.public.submit, {
 			token,
 			submissionId: crypto.randomUUID(),

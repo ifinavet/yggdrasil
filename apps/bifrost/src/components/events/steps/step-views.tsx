@@ -113,7 +113,7 @@ export function StepTimeline({ steps, controls }: StepsProps) {
 	const openSteps = steps.filter((step) => !isPastStep(step));
 	const urgentSteps = openSteps.filter(({ kind }) => kind === "missing");
 	const nextSteps = urgentSteps.length > 0 ? urgentSteps : openSteps.slice(0, 1);
-	const otherSteps = steps.filter((step) => !nextSteps.includes(step));
+	const collapsedSteps = steps.filter((step) => !nextSteps.includes(step));
 	return (
 		<>
 			<div className="grid gap-2 max-xl:hidden">
@@ -130,7 +130,7 @@ export function StepTimeline({ steps, controls }: StepsProps) {
 				<StepLines steps={nextSteps} controls={controls} />
 				<Fold variant="inline" title="Alle steg">
 					<div className="-ml-5.5">
-						<StepLines steps={otherSteps} controls={controls} />
+						<StepLines steps={collapsedSteps} controls={controls} />
 					</div>
 				</Fold>
 			</div>

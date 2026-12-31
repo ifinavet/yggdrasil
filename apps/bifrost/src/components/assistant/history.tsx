@@ -20,22 +20,22 @@ export function History() {
 		setView,
 	} = useAssistant();
 	const conversations = useQuery(api.assistant.conversations.list, {});
-	const remove = useMutation(api.assistant.conversations.remove);
-	const removeAll = useMutation(api.assistant.conversations.removeAll);
+	const removeConversation = useMutation(api.assistant.conversations.remove);
+	const removeAllConversations = useMutation(api.assistant.conversations.removeAll);
 
-	async function show(id: ConversationId) {
+	async function showConversation(id: ConversationId) {
 		await open(id);
 		setView("conversation");
 	}
 
-	async function erase(conversationId: ConversationId) {
-		const deletion = remove({ conversationId });
-		await (conversationId === openId ? replaceConversation(deletion) : deletion);
+	async function handleRemove(conversationId: ConversationId) {
+		const removal = removeConversation({ conversationId });
+		await (conversationId === openId ? replaceConversation(removal) : removal);
 	}
 
-	async function eraseAll() {
+	async function handleRemoveAll() {
 		await stop();
-		await replaceConversation(removeAll({}));
+		await replaceConversation(removeAllConversations({}));
 	}
 
 	if (!conversations)
@@ -60,7 +60,7 @@ export function History() {
 						<Button
 							variant="ghost"
 							className="h-auto min-w-0 flex-1 flex-col items-start gap-0.5 px-2 py-2"
-							onClick={() => showActionError(show(_id))}
+							onClick={() => showActionError(showConversation(_id))}
 						>
 							<span className="max-w-full truncate">{title}</span>
 							<span className="text-xs font-normal text-muted-foreground">
@@ -76,8 +76,8 @@ export function History() {
 							title="Slette samtalen?"
 							description="Den blir borte for godt."
 							confirmLabel="Slett"
-							destructive
-							onConfirm={() => showActionError(erase(_id))}
+							isDestructive
+							onConfirm={() => showActionError(handleRemove(_id))}
 						/>
 					</li>
 				))}
@@ -91,8 +91,8 @@ export function History() {
 				title="Slette alle samtalene dine?"
 				description="De blir borte for godt."
 				confirmLabel="Slett alle"
-				destructive
-				onConfirm={() => showActionError(eraseAll())}
+				isDestructive
+				onConfirm={() => showActionError(handleRemoveAll())}
 			/>
 		</>
 	);

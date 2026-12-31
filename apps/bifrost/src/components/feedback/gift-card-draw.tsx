@@ -39,8 +39,8 @@ type Draw = FunctionReturnType<typeof api.feedback.draw.overview>;
 
 export function GiftCardDraw() {
 	const [semester, setSemester] = useState(() => buildSemesterKey(getLatestSemester(Date.now())));
-	const selected = parseSemesterKey(semester);
-	const draw = useQuery(api.feedback.draw.overview, selected);
+	const selectedSemester = parseSemesterKey(semester);
+	const draw = useQuery(api.feedback.draw.overview, selectedSemester);
 
 	return (
 		<section className="flex max-w-2xl flex-col gap-6">
@@ -56,7 +56,7 @@ export function GiftCardDraw() {
 				/>
 			</div>
 			{draw ? (
-				<SemesterDraw key={semester} semester={selected} draw={draw} />
+				<SemesterDraw key={semester} semester={selectedSemester} draw={draw} />
 			) : (
 				<CandidateTable candidates={undefined} />
 			)}

@@ -6,8 +6,14 @@ import { z } from "zod";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../functions";
 import { getPlanRights } from "../../semesterPlanning/access";
+import {
+	getSubmittedAt,
+	listApplicationsInSemester,
+	listCompanyNames,
+} from "../../semesterPlanning/applications/helper";
 import { findSemester } from "../../semesterPlanning/semesters/helper";
 import { filterByName, requireMatch } from "./define";
+import { formatDateTime } from "./targets";
 
 const MAX_LISTED_COMPANIES = 30;
 
@@ -44,20 +50,48 @@ export async function requireNamedSemester(ctx: QueryCtx, { year, term }: Semest
 type ApplicationCandidate = Readonly<{
 	application: Doc<"companyApplications">;
 	semester: Doc<"semesters">;
+	companyNames: readonly string[];
 }>;
+
+export const listApplicationCandidates = async (
+	ctx: QueryCtx,
+	semester: Doc<"semesters">,
+): Promise<ApplicationCandidate[]> =>
+	await Promise.all(
+		(await listApplicationsInSemester(ctx, semester._id)).map(async (application) => ({
+			application,
+			semester,
+			companyNames: await listCompanyNames(ctx, application),
+		})),
+	);
+
+export function formatApplicationName(
+	application: Doc<"companyApplications">,
+	semesterApplications: readonly Doc<"companyApplications">[],
+) {
+	const { name } = application.registry;
+	const isRepeated = semesterApplications.some(
+		({ _id, registry }) => _id !== application._id && registry.name === name,
+	);
+	return isRepeated ? `${name}, søkte ${formatDateTime(getSubmittedAt(application))}` : name;
+}
 
 export function requireApplicationMatch(
 	candidates: readonly ApplicationCandidate[],
-	company: string,
+	nameOrId: string,
 ): ApplicationCandidate {
+	const matchById = candidates.find(({ application }) => application._id === nameOrId);
+	if (matchById) return matchById;
 	const names = [...new Set(candidates.map(({ application }) => application.registry.name))];
 	return requireMatch(
-		filterByName(candidates, ({ application }) => [application.registry.name], company),
+		filterByName(candidates, ({ companyNames }) => companyNames, nameOrId),
 		({ application, semester }) =>
 			[
 				application.registry.name,
 				formatSemesterName(semester.term, semester.year),
 				STATUS_LABELS[application.status],
+				`søkte ${formatDateTime(getSubmittedAt(application))}`,
+				`applicationId ${application._id}`,
 			].join(", "),
 		`Fant ikke søknaden. Disse har søkt: ${names.slice(0, MAX_LISTED_COMPANIES).join(", ") || "ingen"}.`,
 	);

@@ -34,7 +34,7 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { CompanyUpdateReview } from "./company-update-review";
 import { OrderItemEditor } from "./order-item-editor";
-import { approveBlocker, formatBilling, type ReviewOrder as Order } from "./order-review";
+import { findApprovalBlocker, formatBilling, type ReviewOrder as Order } from "./order-review";
 
 type OrderItem = Order["items"][number];
 
@@ -134,7 +134,7 @@ function OrderReview({
 							settings={settings}
 							companyName={companyName}
 							logoUrl={order.company?.logoUrl ?? null}
-							editable={order.status === "confirmed"}
+							isEditable={order.status === "confirmed"}
 						/>
 					</li>
 				))}
@@ -159,25 +159,25 @@ function OrderItemReview({
 	settings,
 	companyName,
 	logoUrl,
-	editable,
+	isEditable,
 }: Readonly<{
 	item: OrderItem;
 	settings: JobListingOrderSettings;
 	companyName: string;
 	logoUrl: string | null;
-	editable: boolean;
+	isEditable: boolean;
 }>) {
-	const [editing, setEditing] = useState(false);
+	const [isEditing, setIsEditing] = useState(false);
 	const { _id, position, ...listing } = item;
 
-	if (editing) {
+	if (isEditing) {
 		return (
 			<Box tone="plain" className="p-4">
 				<OrderItemEditor
 					itemId={_id}
 					listing={listing}
 					settings={settings}
-					onDone={() => setEditing(false)}
+					onDone={() => setIsEditing(false)}
 				/>
 			</Box>
 		);
@@ -202,8 +202,8 @@ function OrderItemReview({
 							<span className="text-sm text-muted-foreground">{companyName}</span>
 						</div>
 					</div>
-					{editable && (
-						<Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+					{isEditable && (
+						<Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
 							Rediger
 						</Button>
 					)}
@@ -231,13 +231,13 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 	const router = useRouter();
 	const approve = useMutation(api.jobListingOrders.admin.approve);
 	const reject = useMutation(api.jobListingOrders.admin.reject);
-	const [rejecting, setRejecting] = useState(false);
+	const [isRejecting, setIsRejecting] = useState(false);
 	const [reason, setReason] = useState("");
-	const [submitting, setSubmitting] = useState(false);
-	const blocker = approveBlocker(order.update);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const blocker = findApprovalBlocker(order.update);
 
-	async function run(action: () => Promise<unknown>, success: string, fallback: string) {
-		setSubmitting(true);
+	async function runOrderAction(action: () => Promise<unknown>, success: string, fallback: string) {
+		setIsSubmitting(true);
 		try {
 			await action();
 			toast.success(success);
@@ -246,11 +246,11 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, fallback));
 		} finally {
-			setSubmitting(false);
+			setIsSubmitting(false);
 		}
 	}
 
-	if (rejecting) {
+	if (isRejecting) {
 		return (
 			<div className="flex flex-col gap-3">
 				<Label htmlFor="rejection-reason">Begrunnelse</Label>
@@ -262,14 +262,14 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 					onChange={(event) => setReason(event.target.value)}
 				/>
 				<DialogFooter>
-					<Button variant="outline" disabled={submitting} onClick={() => setRejecting(false)}>
+					<Button variant="outline" disabled={isSubmitting} onClick={() => setIsRejecting(false)}>
 						Avbryt
 					</Button>
 					<Button
 						variant="destructive"
-						disabled={submitting || !reason.trim()}
+						disabled={isSubmitting || !reason.trim()}
 						onClick={() =>
-							void run(
+							void runOrderAction(
 								() => reject({ orderId: order._id, reason }),
 								"Bestillingen er avvist",
 								"Kunne ikke avvise bestillingen.",
@@ -286,13 +286,13 @@ function OrderDecision({ order, onClose }: Readonly<{ order: Order; onClose: () 
 	return (
 		<DialogFooter className="items-center">
 			{blocker && <p className="mr-auto text-sm text-muted-foreground">{blocker}</p>}
-			<Button variant="outline" disabled={submitting} onClick={() => setRejecting(true)}>
+			<Button variant="outline" disabled={isSubmitting} onClick={() => setIsRejecting(true)}>
 				Avvis
 			</Button>
 			<Button
-				disabled={submitting || blocker !== undefined}
+				disabled={isSubmitting || blocker !== undefined}
 				onClick={() =>
-					void run(
+					void runOrderAction(
 						() => approve({ orderId: order._id }),
 						"Annonsene er publisert",
 						"Kunne ikke publisere annonsene.",

@@ -23,13 +23,15 @@ export function PlanToolbar({
 	onFilterChange: (filter: PlanFilter) => void;
 	hasStatuses: boolean;
 }>) {
-	const responsibles = new Map<string, string>();
+	const responsibleNames = new Map<string, string>();
 	for (const row of rows) {
 		if (row.responsibleUserId && row.responsibleName) {
-			responsibles.set(row.responsibleUserId, row.responsibleName);
+			responsibleNames.set(row.responsibleUserId, row.responsibleName);
 		}
 	}
-	const sortedResponsibles = [...responsibles].sort(([, a], [, b]) => a.localeCompare(b, "nb"));
+	const sortedResponsibleNames = [...responsibleNames].sort(([, a], [, b]) =>
+		a.localeCompare(b, "nb"),
+	);
 
 	return (
 		<div className="flex flex-wrap items-center gap-3 sm:me-auto">
@@ -48,11 +50,11 @@ export function PlanToolbar({
 			<OptionSelect
 				value={filter.responsible}
 				onChange={(responsible) => onFilterChange({ ...filter, responsible })}
-				options={["all", "none", ...sortedResponsibles.map(([userId]) => userId)]}
+				options={["all", "none", ...sortedResponsibleNames.map(([userId]) => userId)]}
 				optionLabel={(id) => {
 					if (id === "all") return "Alle kontaktpersoner";
 					if (id === "none") return "Uten kontaktperson";
-					return sortedResponsibles.find(([userId]) => userId === id)?.[1];
+					return sortedResponsibleNames.find(([userId]) => userId === id)?.[1];
 				}}
 				aria-label="Filtrer på kontaktperson fra Navet"
 				className="w-fit min-w-40"

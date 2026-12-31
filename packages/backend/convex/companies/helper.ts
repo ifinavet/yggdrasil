@@ -44,6 +44,13 @@ export async function findCompanyByOrgNumber(
 		.first();
 }
 
+export async function findMainSponsor(ctx: QueryCtx): Promise<Doc<"companies"> | null> {
+	return await ctx.db
+		.query("companies")
+		.filter((q) => q.eq(q.field("mainSponsor"), true))
+		.first();
+}
+
 export async function findCompanyLogoUrl(
 	ctx: QueryCtx,
 	companyId: Id<"companies">,

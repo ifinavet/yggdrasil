@@ -49,7 +49,7 @@ describe("buildMeetingDates", () => {
 });
 
 describe("suggestDates", () => {
-	const free = { today: "2027-01-08", taken: [], collision: getHolidayName };
+	const free = { today: "2027-01-08", meetingDates: [], findCollision: getHolidayName };
 
 	it("offers a week before, a week after and the next day in date order", () => {
 		expect(suggestDates("2027-02-09", free)).toEqual(["2027-02-02", "2027-02-10", "2027-02-16"]);
@@ -57,7 +57,7 @@ describe("suggestDates", () => {
 
 	it("skips Easter, weekends and days close to other meetings", () => {
 		const bookedDates = ["2027-03-09", "2027-04-06"];
-		expect(suggestDates("2027-03-23", { ...free, taken: bookedDates })).toEqual([
+		expect(suggestDates("2027-03-23", { ...free, meetingDates: bookedDates })).toEqual([
 			"2027-03-16",
 			"2027-03-30",
 			"2027-03-31",
@@ -70,7 +70,7 @@ describe("suggestDates", () => {
 	});
 
 	it("returns nothing when every day is closed", () => {
-		expect(suggestDates("2027-02-09", { ...free, collision: () => "eksamen" })).toEqual([]);
+		expect(suggestDates("2027-02-09", { ...free, findCollision: () => "eksamen" })).toEqual([]);
 	});
 });
 

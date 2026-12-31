@@ -17,9 +17,10 @@ import { AssistantLauncher } from "./launcher";
 import { PENDING_KEY } from "./pending-question";
 import { SIZE_KEY } from "./size";
 
-const { ask, readFile, open, mutate, data } = vi.hoisted(() => ({
+const { ask, readFile, refresh, open, mutate, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
 	readFile: vi.fn(),
+	refresh: vi.fn(),
 	open: vi.fn(),
 	mutate: vi.fn(),
 	data: {
@@ -31,9 +32,19 @@ const { ask, readFile, open, mutate, data } = vi.hoisted(() => ({
 		isAdmin: false,
 		isAuthenticated: true,
 		userId: "user-1",
-		suggestions: { status: "pending" } as object,
+		suggestions: [] as string[] | Error,
+		isReady: true,
 	},
 }));
+const convex = {
+	query: async (reference: never, args: object) => {
+		const name = getFunctionName(reference);
+		if (name === "assistant/suggestions:isReady") return data.isReady;
+		if (name !== "assistant/suggestions:list") return await open(reference, args);
+		if (data.suggestions instanceof Error) throw data.suggestions;
+		return data.suggestions;
+	},
+};
 vi.mock("@workspace/auth/convex", () => ({
 	useConvexAuth: () => ({ isAuthenticated: data.isAuthenticated }),
 }));
@@ -41,11 +52,12 @@ vi.mock("@workspace/auth/client", () => ({ useAuth: () => ({ userId: data.userId
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
 vi.mock("convex/react", () => ({
 	useAction: (reference: never) =>
-		getFunctionName(reference) === "assistant/fileReader:add" ? readFile : ask,
-	useConvex: () => ({ query: open }),
+		({ "assistant/fileReader:add": readFile, "assistant/suggestions:refresh": refresh })[
+			getFunctionName(reference) as string
+		] ?? ask,
+	useConvex: () => convex,
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
-	useQuery_experimental: () => data.suggestions,
 	useQuery: (reference: never) => {
 		const [module, name] = getFunctionName(reference).split(":");
 		if (name === "listByConversation") {
@@ -139,12 +151,14 @@ beforeEach(() => {
 	data.isAdmin = false;
 	data.isAuthenticated = true;
 	data.userId = "user-1";
-	data.suggestions = { status: "success", data: [question, "Hva gjenstår før «Bedpres»?"] };
+	data.suggestions = [question, "Hva gjenstår før «Bedpres»?"];
+	data.isReady = true;
 	data.path = "/events";
 	localStorage.clear();
 	sessionStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
 	readFile.mockReset();
+	refresh.mockReset().mockResolvedValue(null);
 	open.mockReset();
 	mutate.mockReset().mockResolvedValue(null);
 	page = document.body.appendChild(document.createElement("div"));
@@ -161,15 +175,14 @@ afterEach(() => {
 
 describe("assistant", () => {
 	it.each([
-		["pending", { status: "pending" }, 3, 0],
-		["success", { status: "success", data: [question] }, 0, 1],
-		["empty", { status: "success", data: [] }, 0, 0],
-		["error", { status: "error", error: new Error("Unauthorized") }, 0, 0],
-	])("suggestions: %s", async (_name, suggestions, placeholders, buttons) => {
+		["success", [question], 1],
+		["empty", [], 0],
+		["error", new Error("Unauthorized"), 0],
+	])("suggestions: %s", async (_name, suggestions, buttons) => {
 		data.suggestions = suggestions;
 		await render();
 		expect(container.textContent).toContain("Hva lurer du på?");
-		expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(placeholders);
+		expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(0);
 		expect(
 			[...document.querySelectorAll("button")].filter(
 				({ textContent }) => textContent === question,
@@ -178,6 +191,59 @@ describe("assistant", () => {
 		await write("Hva er FIF?");
 		await press({});
 		expect(ask).toHaveBeenCalledTimes(1);
+	});
+
+	it("suggestions: first write", async () => {
+		data.isReady = false;
+		let finish = () => {};
+		refresh.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finish = resolve;
+			}),
+		);
+		await render();
+		expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(3);
+		expect(() => findButton(question)).toThrow();
+		await act(async () => finish());
+		expect(findButton(question)).toBeTruthy();
+		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+
+	it("suggestions: background write", async () => {
+		let finish = () => {};
+		refresh.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finish = resolve;
+			}),
+		);
+		await render();
+		expect(findButton(question)).toBeTruthy();
+		data.suggestions = ["Hva er nytt?"];
+		await act(async () => finish());
+		expect(findButton(question)).toBeTruthy();
+		await click("Lukk");
+		await click(ASSISTANT_TITLE);
+		expect(findButton("Hva er nytt?")).toBeTruthy();
+	});
+
+	it("suggestions: failed write", async () => {
+		data.isReady = false;
+		refresh.mockRejectedValue(new Error("offline"));
+		await render();
+		expect(findButton(question)).toBeTruthy();
+	});
+
+	it("suggestions: signed out", async () => {
+		data.isAuthenticated = false;
+		await render();
+		expect(refresh).not.toHaveBeenCalled();
+	});
+
+	it("suggestions: new conversation", async () => {
+		await render();
+		await click(question);
+		await click("Ny samtale");
+		expect(refresh).toHaveBeenCalledTimes(2);
 	});
 
 	it("asks a suggestion and shows the answer with its source", async () => {

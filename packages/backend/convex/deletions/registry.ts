@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
-import { findCompanyByOrgNumber } from "../companies/helper";
+import { findCompanyByOrgNumber, findMainSponsor } from "../companies/helper";
 import { ATTENDANCE_POINTS } from "../events/registrations/attendancePoints";
 import { registrationRules } from "../events/registrations/undo";
 import type { MutationCtx } from "../functions";
@@ -21,10 +21,7 @@ import type { DeletionKind } from "./tables";
 async function requireOneMainSponsor(ctx: MutationCtx, deletion: Deletion) {
 	const [company] = await loadDeletedRows(ctx, deletion, "companies");
 	if (!company?.mainSponsor) return;
-	const mainSponsor = await ctx.db
-		.query("companies")
-		.filter((q) => q.eq(q.field("mainSponsor"), true))
-		.first();
+	const mainSponsor = await findMainSponsor(ctx);
 	if (mainSponsor) {
 		throw new ConvexError(
 			`${mainSponsor.name} er blitt hovedsponsor i mellomtiden, så ${company.name} kan ikke gjenopprettes.`,
@@ -79,30 +76,30 @@ async function requireDeservedPoint(ctx: MutationCtx, deletion: Deletion) {
 
 export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	billingAddress: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: createCompanyGuard("billingAddresses", "fakturaadressen"),
 	},
 	boardPosition: boardPositionRules,
 	company: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireOneMainSponsor,
 		requireRestorableLate: requireFreeOrgNumber,
 	},
 	companyApplication: companyApplicationRules,
 	companyContact: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: createCompanyGuard("companyContacts", "kontaktpersonen"),
 	},
 	draftEvent: draftEventRules,
 	internalGroup: internalGroupRules,
 	internalMember: internalMemberRules,
 	jobListing: {
-		requireRightToUndo: (ctx) => requireRole(ctx, internalRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, internalRoles),
 		requireRestorable: requireListingCompany,
 	},
 	planEvent: planEventRules,
 	point: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireDeservedPoint,
 		restoredFields: { removedAt: undefined, removedBy: undefined, removalReason: undefined },
 	},

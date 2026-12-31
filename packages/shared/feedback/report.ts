@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fromBase64, toVariableName } from "../utils";
+import { fromBase64 } from "../utils";
 import { sum } from "../utils/list";
 
 export const reportAccessDeniedMessage = "Du må være intern for å se rapporten.";
@@ -28,6 +28,15 @@ export interface ReportTextAnswer {
 	fieldKey: string;
 	text: string;
 	visible: boolean;
+	filterValues?: FilterValues;
+}
+export const ANSWER_FILTER_IDS = ["rating", "yesNo"] as const;
+export type AnswerFilterId = (typeof ANSWER_FILTER_IDS)[number];
+export type FilterValues = Partial<Record<AnswerFilterId, string>>;
+export interface AnswerFilter {
+	id: AnswerFilterId;
+	questionKey: string;
+	options: { value: string; label: string }[];
 }
 export type RegistrantStatistics = Record<string, Record<string, Record<string, number>>>;
 
@@ -48,19 +57,6 @@ export function countRegistrants(registrants: RegistrantStatistics) {
 	return { degrees, programs };
 }
 
-export function calculateRegistrantTotals(registrants: RegistrantStatistics) {
-	const { degrees, programs } = countRegistrants(registrants);
-	const degreeTotals = degrees.map(({ degree: name, count }) => {
-		const degree = name.toLowerCase();
-		return { degree, num: count, fill: `var(--color-${degree})` };
-	});
-	const programTotals = programs.map(({ program: name, count }) => {
-		const program = toVariableName(name);
-		return { program, num: count, fill: `var(--color-${program})` };
-	});
-	return { degreeTotals, programTotals };
-}
-
 export interface FeedbackReport {
 	registrants?: RegistrantStatistics;
 	eventTitle: string;
@@ -69,6 +65,11 @@ export interface FeedbackReport {
 	companyLogoUrl: string | null;
 	totalResponses: number;
 	questions: ReportQuestion[];
+}
+export interface CompanyReportData {
+	report: FeedbackReport;
+	answers: ReportTextAnswer[];
+	filters: AnswerFilter[];
 }
 
 function buildReportBuckets(field: FeedbackField): ReportBucket[] {
@@ -108,11 +109,11 @@ function addChoiceAnswers(question: ReportQuestion, answer: FeedbackAnswers[stri
 	return textAnswers;
 }
 
-export function addResponseToReport(questions: ReportQuestion[], data: FeedbackAnswers) {
+export function addAnswersToReport(questions: ReportQuestion[], answers: FeedbackAnswers) {
 	const textAnswers: { fieldKey: string; text: string }[] = [];
 	for (const question of questions) {
 		const answer: FeedbackAnswers[string] | undefined = Object.getOwnPropertyDescriptor(
-			data,
+			answers,
 			question.key,
 		)?.value;
 		if (answer === undefined || answer === "" || (Array.isArray(answer) && answer.length === 0))
@@ -145,17 +146,5 @@ export function calculateHighlightTotals(questions: readonly ReportQuestion[]) {
 			employment?.buckets.find((bucket) => bucket.value === feedbackYesNoSchema.enum.ja)?.count ??
 			0,
 		employmentAnswers: employment?.answered ?? 0,
-	};
-}
-
-export type HighlightTotals = ReturnType<typeof calculateHighlightTotals>;
-
-export function buildReportHighlights(report: FeedbackReport) {
-	const { ratingSum, ratings, workInterest, employmentAnswers } = calculateHighlightTotals(
-		report.questions,
-	);
-	return {
-		rating: ratings ? ratingSum / ratings : null,
-		employment: employmentAnswers ? workInterest / employmentAnswers : null,
 	};
 }

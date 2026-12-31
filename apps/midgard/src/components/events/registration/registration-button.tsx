@@ -51,14 +51,14 @@ function RegistrationAction({
 	event,
 }: RegistrationProps) {
 	const path = usePathname();
-	const postHog = usePostHog();
+	const posthog = usePostHog();
 
 	const { isAuthenticated } = useConvexAuth();
-	const currentUsersPoints = useQuery(
+	const userPoints = useQuery(
 		api.points.queries.getCurrentStudentsPoints,
 		isAuthenticated ? undefined : "skip",
 	);
-	const numberOfPoints = sumPoints(currentUsersPoints ?? []);
+	const totalPoints = sumPoints(userPoints ?? []);
 
 	const { ownRegistration } = registrationSummary;
 
@@ -68,7 +68,7 @@ function RegistrationAction({
 				<Link
 					href={appendRedirect("/sign-in", path)}
 					onClick={() =>
-						postHog.capture("midgard-student_register_clicked", {
+						posthog.capture("midgard-student_register_clicked", {
 							eventId: event._id,
 							logged_in: false,
 						})
@@ -80,7 +80,7 @@ function RegistrationAction({
 		);
 	}
 
-	if (numberOfPoints >= POINT_LIMIT && !ownRegistration) {
+	if (totalPoints >= POINT_LIMIT && !ownRegistration) {
 		return (
 			<Button asChild className={actionClass.caution}>
 				<Link href="/profile#prikker">For mange prikker til å kunne melde deg på.</Link>

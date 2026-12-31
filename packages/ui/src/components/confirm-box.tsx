@@ -23,11 +23,11 @@ export function ConfirmBox({
 	...form
 }: ConfirmFormProps & ConfirmText & Readonly<{ className?: string; onClose: () => void }>) {
 	const { confirm, close } = useConfirmation(onConfirm, onClose);
-	const box = useInlineRegion<HTMLElement>(close);
+	const region = useInlineRegion<HTMLElement>(close);
 	const id = useId();
 
 	return (
-		<Box as="section" ref={box} {...getConfirmLabels(id, description)} className={cn("p-4", className)}>
+		<Box as="section" ref={region} {...getConfirmLabels(id, description)} className={cn("p-4", className)}>
 			<ConfirmForm {...form} onConfirm={confirm} onClose={close}>
 				<ConfirmHeading id={id} title={title} description={description} />
 				{children}

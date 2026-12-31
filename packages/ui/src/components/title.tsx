@@ -12,20 +12,20 @@ const HEADING_SIZES = {
 export function Heading({
 	as: Tag = "h2",
 	size = "2xl",
-	underline,
+	hasUnderline,
 	className,
 	...props
 }: ComponentProps<"h2"> & {
 	as?: "h1" | "h2" | "h3" | "h4";
 	size?: keyof typeof HEADING_SIZES;
-	underline?: boolean;
+	hasUnderline?: boolean;
 }) {
 	return (
 		<Tag
 			className={cn(
 				"scroll-m-20 text-balance font-semibold tracking-tight",
 				HEADING_SIZES[size],
-				underline && "border-b pb-2",
+				hasUnderline && "border-b pb-2",
 				className,
 			)}
 			{...props}
@@ -34,7 +34,7 @@ export function Heading({
 }
 
 export function Title({
-	underline = true,
+	hasUnderline = true,
 	className,
 	...props
 }: Readonly<Omit<ComponentProps<typeof Heading>, "as" | "size">>) {
@@ -42,10 +42,10 @@ export function Title({
 		<Heading
 			as="h1"
 			size="4xl"
-			underline={underline}
+			hasUnderline={hasUnderline}
 			className={cn(
 				"mb-4 text-center font-extrabold text-primary md:text-5xl",
-				underline && "border-primary border-b-2 dark:border-primary-foreground",
+				hasUnderline && "border-primary border-b-2 dark:border-primary-foreground",
 				className,
 			)}
 			{...props}

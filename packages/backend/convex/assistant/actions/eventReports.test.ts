@@ -3,7 +3,7 @@ import { createReportQuestions } from "@workspace/shared/feedback/report";
 import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupMember } from "../../../test/assistant";
-import { insertEvent, present, runLive, setup } from "../../../test/fixtures";
+import { insertEvent, requireValue, runLive, setup } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 
@@ -49,7 +49,7 @@ async function setupReport(overrides: Partial<Doc<"feedbackReports">> = {}) {
 			...overrides,
 		});
 	});
-	const getReport = async () => present(await runLive(t, (ctx) => ctx.db.get(reportId)));
+	const getReport = async () => requireValue(await runLive(t, (ctx) => ctx.db.get(reportId)));
 	return { t, intern, reportId, getReport };
 }
 

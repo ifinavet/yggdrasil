@@ -45,32 +45,32 @@ export async function isStalePlanningNotice(
 	if (!key.startsWith("planning:")) return false;
 	const planning = await findEventPlanning(ctx, eventId);
 	if (!planning) return true;
-	const parts = key.split(":");
-	if (parts[1] === "ready") return planning.status !== "preparing";
-	if (parts[1] === "review") {
+	const keyParts = key.split(":");
+	if (keyParts[1] === "ready") return planning.status !== "preparing";
+	if (keyParts[1] === "review") {
 		const submission = planning.latestSubmissionId
 			? await ctx.db.get(planning.latestSubmissionId)
 			: null;
 		return (
 			planning.status !== "invited" ||
-			submission?._id !== parts[2] ||
+			submission?._id !== keyParts[2] ||
 			submission?.status !== "ready"
 		);
 	}
-	if (parts[1] === "publish-error") return !planning.error;
-	if (parts[1] === "email-error") {
-		const id = ctx.db.normalizeId("eventPlanningEmails", parts[2] ?? "");
+	if (keyParts[1] === "publish-error") return !planning.error;
+	if (keyParts[1] === "email-error") {
+		const id = ctx.db.normalizeId("eventPlanningEmails", keyParts[2] ?? "");
 		const email = id ? await ctx.db.get(id) : null;
 		return (
 			!email ||
 			email.resolvedAt !== undefined ||
 			!email.error ||
-			(parts[3] !== undefined && parts[3] !== "send" && parts[3] !== email.status)
+			(keyParts[3] !== undefined && keyParts[3] !== "send" && keyParts[3] !== email.status)
 		);
 	}
 	return false;
 }
-export async function getPlanningFollowupTime(
+export async function getPlanningFollowUpTime(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 ): Promise<number | null> {

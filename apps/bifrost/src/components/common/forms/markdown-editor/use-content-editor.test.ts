@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildContentExtensions } from "./use-content-editor";
 
 const manager = new MarkdownManager({
-	extensions: flattenExtensions(buildContentExtensions({ placeholder: "", markdown: true })),
+	extensions: flattenExtensions(buildContentExtensions({ placeholder: "", isMarkdown: true })),
 });
 
 const reserializeMarkdown = (markdown: string) => manager.serialize(manager.parse(markdown));
@@ -19,7 +19,7 @@ describe("markdown content editor", () => {
 
 	it("leaves underline out so the output stays plain markdown", () => {
 		const names = flattenExtensions(
-			buildContentExtensions({ placeholder: "", markdown: true }),
+			buildContentExtensions({ placeholder: "", isMarkdown: true }),
 		).map(({ name }) => name);
 		expect(names).toContain("markdown");
 		expect(names).not.toContain("underline");

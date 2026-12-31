@@ -1,3 +1,4 @@
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import type { ReportQuestion, ReportTextAnswer } from "@workspace/shared/feedback/report";
 import { toBase64 } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
@@ -16,7 +17,7 @@ const buildQuestion = (
 ): ReportQuestion => ({
 	key,
 	type,
-	label: "Hele spørsmålet?",
+	label: defaultFeedbackFields.find((field) => field.key === key)?.label ?? "Hele spørsmålet?",
 	required: true,
 	answered,
 	buckets: Object.entries(counts).map(([label, count]) => ({ value: label, label, count })),
@@ -38,9 +39,32 @@ const buildRating = (key: string, answered = 4): ReportQuestion => ({
 	})),
 });
 
+const REWRITTEN = { label: "Omskrevet spørsmål?" };
+
 describe("buildQuestionRow", () => {
 	it.each([
 		["known rating", buildRating("satisfaction"), "Arrangementet", "3,8", undefined],
+		[
+			"rewritten rating",
+			{ ...buildRating("satisfaction"), ...REWRITTEN },
+			REWRITTEN.label,
+			"3,8",
+			undefined,
+		],
+		[
+			"rewritten job interest",
+			{ ...buildQuestion("want_to_work", "yesNo", { Ja: 3, Nei: 1 }, 4), ...REWRITTEN },
+			REWRITTEN.label,
+			"3",
+			"av 4",
+		],
+		[
+			"rewritten channel",
+			{ ...buildQuestion("word_of_mouth", "options", { Venner: 2 }, 2), ...REWRITTEN },
+			REWRITTEN.label,
+			"2",
+			"av 2",
+		],
 		["custom rating", buildRating("mentor"), "Hele spørsmålet?", "3,8", undefined],
 		["unanswered rating", buildRating("impression", 0), "Bedriften", "0", "svar"],
 		[
@@ -74,7 +98,7 @@ describe("buildQuestionRow", () => {
 		[
 			"unanswered channel",
 			buildQuestion("word_of_mouth", "options", { Venner: 0 }, 0),
-			"Hele spørsmålet?",
+			"Hvordan fikk du vite om arrangementet?",
 			"0",
 			"av 0",
 		],

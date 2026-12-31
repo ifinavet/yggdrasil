@@ -41,7 +41,7 @@ const toEntry = (path: string, text: string): Entry => ({
 	text,
 });
 
-const pickBest = <Item extends { score: number }>(items: readonly Item[], limit: number) =>
+const selectTopScored = <Item extends { score: number }>(items: readonly Item[], limit: number) =>
 	items
 		.filter(({ score }) => score > 0)
 		.sort((a, b) => b.score - a.score)
@@ -52,7 +52,7 @@ function getMatchingLines(text: string, scoreText: (text: string) => number) {
 		.split("\n")
 		.map((line, index) => ({ line: line.trim(), number: index + 1, score: scoreText(line) }))
 		.filter(({ line }) => !line.startsWith("import "));
-	return pickBest(lines, MAX_LINES_PER_FILE)
+	return selectTopScored(lines, MAX_LINES_PER_FILE)
 		.sort((a, b) => a.number - b.number)
 		.map(({ line, number }) => `${number}: ${line.slice(0, MAX_LINE_LENGTH)}`);
 }
@@ -73,7 +73,7 @@ function searchFiles(files: readonly CodeFile[], queries: readonly string[]) {
 		...file,
 		score: scoreText(file.text) + PATH_WEIGHT * scoreText(file.path),
 	}));
-	return pickBest(scored, MAX_FILES).map(({ path, text }) =>
+	return selectTopScored(scored, MAX_FILES).map(({ path, text }) =>
 		toEntry(path, getMatchingLines(text, scoreText).join("\n")),
 	);
 }

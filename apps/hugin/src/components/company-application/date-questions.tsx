@@ -31,7 +31,7 @@ export function DateQuestions({
 									dates={dates}
 									value={field.state.value}
 									onChange={field.handleChange}
-									invalid={Boolean(error)}
+									isInvalid={Boolean(error)}
 									labelledBy={buildQuestionIds("availableDates").promptId}
 									describedBy={buildAnswerAria("availableDates", error)["aria-describedby"]}
 								/>
@@ -55,7 +55,7 @@ export function DateQuestions({
 								id="datePreferences"
 								value={field.state.value}
 								onValueChange={field.handleChange}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								maxLength={TEXT_LIMITS.datePreferences}
 								rows={2}
 								className="min-h-[72px]"

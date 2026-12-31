@@ -14,7 +14,7 @@ import { z } from "zod";
 
 const schema = z.object({
 	companyId: z.custom<Id<"companies">>(
-		(val) => typeof val === "string",
+		(value) => typeof value === "string",
 		"Vennligst velg en bedrift, til å være hovedsamarbeidspartner",
 	),
 });

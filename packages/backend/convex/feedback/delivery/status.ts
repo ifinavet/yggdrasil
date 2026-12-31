@@ -5,7 +5,7 @@ import { internalRoles, requireRole } from "../../auth/accessRights";
 import { type QueryCtx, query } from "../../functions";
 import { findLatestCampaign, isAttendedRegistration } from "./campaigns";
 
-const maxInvites = 2000;
+const MAX_INVITES = 2000;
 const deliveryRounds = [0, ...REMINDER_DAYS] as const;
 
 function countBy<T>(items: readonly T[], predicate: (item: T) => boolean) {
@@ -58,11 +58,11 @@ export const getEventFeedbackDelivery = query({
 			ctx.db
 				.query("feedbackInvites")
 				.withIndex("by_campaignId", (index) => index.eq("campaignId", campaign._id))
-				.take(maxInvites),
+				.take(MAX_INVITES),
 			ctx.db
 				.query("feedbackDeliveries")
 				.withIndex("by_campaignId", (index) => index.eq("campaignId", campaign._id))
-				.take(maxInvites * deliveryRounds.length),
+				.take(MAX_INVITES * deliveryRounds.length),
 			countAttendingOrganizers(ctx, eventId),
 		]);
 		const rounds = deliveryRounds.map((round) => summarizeRound(campaign, deliveries, round));

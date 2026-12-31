@@ -63,9 +63,11 @@ export const submit = action({
 			throw new ConvexError("Organisasjonsnummeret er ugyldig.");
 		}
 
-		const perCompany = await rateLimiter.limit(ctx, "submitApplication", { key: parsed.orgNumber });
-		const overall = await rateLimiter.limit(ctx, "submitApplicationGlobal");
-		if (!perCompany.ok || !overall.ok) {
+		const companyLimit = await rateLimiter.limit(ctx, "submitApplication", {
+			key: parsed.orgNumber,
+		});
+		const globalLimit = await rateLimiter.limit(ctx, "submitApplicationGlobal");
+		if (!companyLimit.ok || !globalLimit.ok) {
 			throw new ConvexError(
 				"Det har kommet mange søknader på kort tid. Vent litt, og prøv igjen om en stund.",
 			);

@@ -9,7 +9,12 @@ import {
 	OSLO_TIME_ZONE,
 } from "../time";
 import { sum } from "../utils/list";
-import { LEAD_LABELS, REMINDER_LABELS, type ReminderFacts, SEAT_ACQUISITION_LABELS } from "./seats";
+import {
+	LEAD_LABELS,
+	REMINDER_LABELS,
+	type ReminderCounts,
+	SEAT_ACQUISITION_LABELS,
+} from "./seats";
 import {
 	calculateSemesterWeek,
 	getInsightSemester,
@@ -38,7 +43,7 @@ export type InsightEvent = {
 	food: string | null;
 	lead: number[];
 	gotSeat: number[];
-	reminder: ReminderFacts | null;
+	reminder: ReminderCounts | null;
 	late: number;
 	noShows: number;
 	lateUnregistrations: number;
@@ -203,10 +208,10 @@ export function calculateSemesterValues<T>(
 	semesters: readonly CalendarSemester[],
 	compute: (events: InsightEvent[]) => T,
 ): SemesterPoint<T>[] {
-	const open = semesters.at(-1);
+	const openSemester = semesters.at(-1);
 	return semesters.map((semester) => ({
 		semester,
-		open: open !== undefined && isSameSemester(semester, open),
+		open: openSemester !== undefined && isSameSemester(semester, openSemester),
 		value: compute(events.filter((event) => isSemesterEvent(event, semester))),
 	}));
 }
@@ -467,30 +472,30 @@ export function listOffers(events: readonly InsightEvent[]) {
 	};
 }
 
-export function getComeback(
+export function calculateReturnRates(
 	events: readonly InsightEvent[],
 	semester: CalendarSemester,
-	open: CalendarSemester,
+	openSemester: CalendarSemester,
 ) {
-	const following = getNextSemester(semester);
-	if (getSemesterOrder(following) >= getSemesterOrder(open)) return null;
+	const nextSemester = getNextSemester(semester);
+	if (getSemesterOrder(nextSemester) >= getSemesterOrder(openSemester)) return null;
 	const collectCompanies = (target: CalendarSemester) =>
 		new Set(
 			events.filter((event) => isSemesterEvent(event, target)).map((event) => event.companyId),
 		);
 	const semesterCompanies = collectCompanies(semester);
-	const next = collectCompanies(following);
-	if (semesterCompanies.size === 0 || next.size === 0) return null;
-	const laterSemester = getNextSemester(following);
+	const nextCompanies = collectCompanies(nextSemester);
+	if (semesterCompanies.size === 0 || nextCompanies.size === 0) return null;
+	const laterSemester = getNextSemester(nextSemester);
 	const laterCompanies = collectCompanies(laterSemester);
 	const isYearMeasured =
-		getSemesterOrder(laterSemester) < getSemesterOrder(open) && laterCompanies.size > 0;
+		getSemesterOrder(laterSemester) < getSemesterOrder(openSemester) && laterCompanies.size > 0;
 	return {
 		companies: semesterCompanies.size,
-		returned: [...semesterCompanies].filter((companyId) => next.has(companyId)).length,
+		returned: [...semesterCompanies].filter((companyId) => nextCompanies.has(companyId)).length,
 		returnedWithinYear: isYearMeasured
 			? [...semesterCompanies].filter(
-					(companyId) => next.has(companyId) || laterCompanies.has(companyId),
+					(companyId) => nextCompanies.has(companyId) || laterCompanies.has(companyId),
 				).length
 			: null,
 	};

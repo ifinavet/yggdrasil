@@ -19,15 +19,15 @@ export async function findUsersByEmail(ctx: QueryCtx, emails: readonly string[])
 }
 
 export async function findAccountByEmail(ctx: QueryCtx, email: string) {
-	const normalized = normalizeEmail(email);
+	const normalizedEmail = normalizeEmail(email);
 	return (
 		(await ctx.db
 			.query("memberAccounts")
-			.withIndex("by_workspaceEmail", (q) => q.eq("workspaceEmail", normalized))
+			.withIndex("by_workspaceEmail", (q) => q.eq("workspaceEmail", normalizedEmail))
 			.first()) ??
 		(await ctx.db
 			.query("memberAccounts")
-			.withIndex("by_uioEmail", (q) => q.eq("uioEmail", normalized))
+			.withIndex("by_uioEmail", (q) => q.eq("uioEmail", normalizedEmail))
 			.first())
 	);
 }

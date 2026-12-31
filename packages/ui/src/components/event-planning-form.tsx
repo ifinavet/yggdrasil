@@ -42,8 +42,8 @@ export function EventPlanningForm<ProductId extends string>({
 	products,
 	onSubmit,
 	submitLabel = "Send inn opplysninger",
-	before,
-	after,
+	header,
+	footer,
 }: Readonly<{
 	initial: PlanningAnswers;
 	searchAddresses: AddressSearch;
@@ -54,11 +54,11 @@ export function EventPlanningForm<ProductId extends string>({
 		answers: PlanningAnswers & { requestedProductId?: ProductId },
 	) => Promise<unknown>;
 	submitLabel?: string;
-	before?: ReactNode;
-	after?: ReactNode;
+	header?: ReactNode;
+	footer?: ReactNode;
 }>) {
 	const prefix = useId();
-	const agreed = products.find((product) => product._id === productId);
+	const requestedProduct = products.find((product) => product._id === productId);
 	const [locationInputId, setLocationInputId] = useState<string>();
 	const [error, setError] = useState("");
 	const defaultValues: PlanningAnswers = {
@@ -88,17 +88,17 @@ export function EventPlanningForm<ProductId extends string>({
 		},
 	});
 	function renderTextField(name: keyof typeof PLANNING_FIELDS) {
-		const copy = PLANNING_FIELDS[name];
+		const fieldText = PLANNING_FIELDS[name];
 		return (
 			<form.Field key={name} name={name}>
 				{(field) => {
 					const props = {
 						field,
 						id: `${prefix}-${name}`,
-						label: copy.label,
-						description: copy.hint || undefined,
+						label: fieldText.label,
+						description: fieldText.hint || undefined,
 						fieldClassName: PLAIN_LABEL,
-						maxLength: copy.max,
+						maxLength: fieldText.max,
 					};
 					if (name === "title") return <TextField {...props} />;
 					if (name !== "description") {
@@ -146,15 +146,15 @@ export function EventPlanningForm<ProductId extends string>({
 				void form.handleSubmit();
 			}}
 		>
-			{before}
+			{header}
 			<form.Field name="requestedProductId">
 				{(field) => (
 					<SelectField
 						field={field}
 						id={`${prefix}-event-type`}
 						label={
-							agreed
-								? `Dere har søkt om ${agreed.name.toLowerCase()}, stemmer det eller ønsker dere noe annet?`
+							requestedProduct
+								? `Dere har søkt om ${requestedProduct.name.toLowerCase()}, stemmer det eller ønsker dere noe annet?`
 								: "Hvilken type arrangement ønsker dere?"
 						}
 						description={
@@ -197,7 +197,7 @@ export function EventPlanningForm<ProductId extends string>({
 									onInputId={setLocationInputId}
 									label="Adresse"
 									value={field.state.value}
-									invalid={control["aria-invalid"]}
+									isInvalid={control["aria-invalid"]}
 									onChange={field.handleChange}
 									onBlur={field.handleBlur}
 									searchAddresses={searchAddresses}
@@ -293,7 +293,7 @@ export function EventPlanningForm<ProductId extends string>({
 			</form.Field>
 			{renderTextField("notes")}
 
-			{after}
+			{footer}
 			<div className="space-y-3">
 				{error && (
 					<p role="alert" className="text-destructive">
@@ -301,9 +301,9 @@ export function EventPlanningForm<ProductId extends string>({
 					</p>
 				)}
 				<form.Subscribe selector={(state) => [state.isSubmitting, state.isValid] as const}>
-					{([pending, valid]) => (
+					{([isSubmitting, isValid]) => (
 						<>
-							{!valid && (
+							{!isValid && (
 								<FieldError>
 									Kontroller de markerte feltene før du fortsetter.
 								</FieldError>
@@ -311,10 +311,10 @@ export function EventPlanningForm<ProductId extends string>({
 							<Button
 								type="submit"
 								size="lg"
-								disabled={pending}
+								disabled={isSubmitting}
 								className="h-12 w-full sm:w-auto"
 							>
-								{pending ? "Lagrer …" : submitLabel}
+								{isSubmitting ? "Lagrer …" : submitLabel}
 							</Button>
 						</>
 					)}

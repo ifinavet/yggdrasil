@@ -11,10 +11,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventReport } from "./event-report";
 
-const { mutate, capture, toastError, data } = vi.hoisted(() => ({
+const { mutate, capture, toastError, downloadFile, data } = vi.hoisted(() => ({
 	mutate: vi.fn(),
 	capture: vi.fn(),
 	toastError: vi.fn(),
+	downloadFile: vi.fn(),
 	data: { results: {} as Record<string, unknown> },
 }));
 const findResult = (reference: never, args: unknown) =>
@@ -33,12 +34,14 @@ vi.mock("convex/react", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock("posthog-js/react", () => ({ usePostHog: () => ({ capture }) }));
+vi.mock("@workspace/ui/lib/download-file", () => ({ downloadFile }));
 vi.mock("next/image", () => ({ default: () => null }));
 
 const REPORT = "feedback/reports/queries:getEventReport";
 const LIVE = "feedback/reports/live:getLiveReport";
 const DELIVERY = "feedback/delivery/status:getEventFeedbackDelivery";
 const ANSWERS = "feedback/reports/queries:getReportAnswers";
+const COMPANY_REPORT = "feedback/reports/queries:getCompanyReport";
 const EVENT = "events/queries:getEvent";
 
 const QUESTIONS: ReportQuestion[] = [
@@ -292,11 +295,17 @@ describe("EventReport", () => {
 	])("shows the company report $name", async ({ report, control }) => {
 		data.results[REPORT] = buildReport({ ...report, questions: [...QUESTIONS, CHANNEL_QUESTION] });
 		data.results[ANSWERS] = [...ANSWER_LIST, CHANNEL_ANSWER];
+		data.results[COMPANY_REPORT] = {
+			report: PREPARED,
+			answers: ANSWER_LIST.filter(({ visible }) => visible),
+			filters: [],
+		};
 		await render();
 		expect(findRow("Via venner")).toBeDefined();
 		await click(control);
+		await click("Hva sa de?");
 		const preview = document.querySelector("[role=dialog]")?.textContent;
-		expect(preview).toContain("Hvordan syntes du arrangementet var?");
+		expect(preview).toContain("Hva syntes du?");
 		expect(preview).toContain("Langt");
 		expect(preview).not.toContain("Kjedelig");
 		expect(preview).not.toContain(CHANNEL_QUESTION.label);
@@ -434,6 +443,19 @@ describe("EventReport", () => {
 		expect(capture).toHaveBeenCalledWith(
 			"bifrost-event_report_tool_opened",
 			expect.objectContaining({ tool: "delivery" }),
+		);
+	});
+
+	it("downloads the study counts", async () => {
+		await render();
+		await openMenu();
+		await click("Studiedata som CSV");
+		await vi.waitFor(() =>
+			expect(downloadFile).toHaveBeenCalledExactlyOnceWith(
+				"\uFEFFGrad;Linje;År;Antall\r\nBachelor;Informatikk;1;4",
+				"grades.csv",
+				"text/csv",
+			),
 		);
 	});
 

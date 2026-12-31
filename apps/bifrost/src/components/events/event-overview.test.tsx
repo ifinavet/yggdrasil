@@ -63,7 +63,7 @@ const PREVIOUS = {
 	eventStart: convertOsloDateTime("2026-02-12", "17:00"),
 	rating: 4.3,
 	responses: 21,
-	hasWrittenAnswers: true,
+	hasTextAnswers: true,
 	registered: 35,
 	attended: 30,
 	workInterest: 12,
@@ -328,7 +328,7 @@ describe("EventOverview", () => {
 	});
 
 	it("hides the question without enough answers", async () => {
-		change("events/summary:get", { previous: { ...PREVIOUS, hasWrittenAnswers: false } });
+		change("events/summary:get", { previous: { ...PREVIOUS, hasTextAnswers: false } });
 		await render();
 		expect(container.textContent).not.toContain("Hva sa studentene?");
 	});
@@ -339,7 +339,7 @@ describe("EventOverview", () => {
 			registered: 37,
 			attended: 34,
 			missingAttendance: 0,
-			report: { status: "approved", rating: 4.6, responses: 26, hasWrittenAnswers: true },
+			report: { status: "approved", rating: 4.6, responses: 26, hasTextAnswers: true },
 		});
 		data.results["feedback/delivery/status:getEventFeedbackDelivery"] = {
 			status: "closed",

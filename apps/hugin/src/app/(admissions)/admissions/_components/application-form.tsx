@@ -10,7 +10,7 @@ import {
 	hasValidHours,
 } from "@workspace/shared/admissions";
 import type { DEGREE_TYPES } from "@workspace/shared/constants";
-import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
+import { getMidgardUrl } from "@workspace/shared/constants/app-urls";
 import {
 	DATE_PATTERNS,
 	formatDay,
@@ -60,10 +60,10 @@ export function ApplicationForm({
 	const [studyProgram, setStudyProgram] = useState(profile.studyProgram);
 	const [degree, setDegree] = useState<(typeof DEGREE_TYPES)[number]>(profile.degree);
 	const [year, setYear] = useState(profile.year);
-	const [isProfileConfirmed, setProfileConfirmed] = useState(false);
-	const [isEditingProfile, setEditingProfile] = useState(false);
-	const [consent, setConsent] = useState(false);
-	const { pending: busy, error, run } = useAsyncAction();
+	const [isProfileConfirmed, setIsProfileConfirmed] = useState(false);
+	const [isEditingProfile, setIsEditingProfile] = useState(false);
+	const [hasConsent, setHasConsent] = useState(false);
+	const { isPending: isBusy, error, run } = useAsyncAction();
 	const [message, setMessage] = useState("");
 	const [hasNoSuitableTimes, setHasNoSuitableTimes] = useState(
 		initialApplication?.availability.length === 0,
@@ -81,20 +81,20 @@ export function ApplicationForm({
 	const dates = listInterviewDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
 	const canSaveTimes =
 		hasNoSuitableTimes || (availability.length > 0 && hasValidHours(availability, period));
-	function perform(action: () => Promise<void>, fallback: string) {
+	function runWithMessage(action: () => Promise<void>, fallback: string) {
 		setMessage("");
 		return run(action, undefined, fallback);
 	}
 
 	async function persistApplication(value: ApplicationValues, send = false) {
-		if (!isProfileConfirmed || isEditingProfile || !canSaveTimes || (send && !consent)) return;
-		await perform(
+		if (!isProfileConfirmed || isEditingProfile || !canSaveTimes || (send && !hasConsent)) return;
+		await runWithMessage(
 			async () => {
 				const saved = await saveApplication({
 					periodId: period._id,
 					expectedRevision: revision,
 					submit: send,
-					consent,
+					consent: hasConsent,
 					consentVersion: ADMISSION_CONSENT.version,
 					...value,
 					group: value.group as Id<"internalGroups"> | typeof ADMISSION_UNSURE_GROUP,
@@ -108,10 +108,10 @@ export function ApplicationForm({
 	}
 
 	async function saveStudentProfile() {
-		await perform(async () => {
+		await runWithMessage(async () => {
 			await updateProfile({ studyProgram, degree, year });
-			setProfileConfirmed(true);
-			setEditingProfile(false);
+			setIsProfileConfirmed(true);
+			setIsEditingProfile(false);
 			setMessage("Studentprofilen er oppdatert.");
 		}, "Studentprofilen kunne ikke oppdateres. Prøv igjen.");
 	}
@@ -158,7 +158,7 @@ export function ApplicationForm({
 							<ActionButton
 								hint="Lagre studieopplysningene i profilen og bruk dem i søknaden."
 								type="button"
-								disabled={busy || !studyProgram}
+								disabled={isBusy || !studyProgram}
 								className="self-start"
 								onClick={() => void saveStudentProfile()}
 							>
@@ -179,7 +179,7 @@ export function ApplicationForm({
 										hint="Bekreft at studieopplysningene stemmer."
 										type="button"
 										size="sm"
-										onClick={() => setProfileConfirmed(true)}
+										onClick={() => setIsProfileConfirmed(true)}
 									>
 										Ja
 									</ActionButton>
@@ -191,8 +191,8 @@ export function ApplicationForm({
 								variant="outline"
 								size="sm"
 								onClick={() => {
-									setEditingProfile(true);
-									setProfileConfirmed(false);
+									setIsEditingProfile(true);
+									setIsProfileConfirmed(false);
 								}}
 							>
 								{isProfileConfirmed ? "Endre" : "Nei, endre"}
@@ -313,8 +313,8 @@ export function ApplicationForm({
 					>
 						<Checkbox
 							id="admission-consent"
-							checked={consent}
-							onCheckedChange={(checked) => setConsent(checked === true)}
+							checked={hasConsent}
+							onCheckedChange={(checked) => setHasConsent(checked === true)}
 						/>
 						<span>{ADMISSION_CONSENT.label}</span>
 					</label>
@@ -324,25 +324,25 @@ export function ApplicationForm({
 						const hasValidAnswers = applicationSchema.safeParse(values).success;
 						const canSave =
 							hasValidAnswers && canSaveTimes && isProfileConfirmed && !isEditingProfile;
-						const canSubmit = canSave && consent;
+						const canSubmit = canSave && hasConsent;
 						return (
 							<div className="flex flex-wrap items-center gap-3">
 								<ActionButton
 									hint="Lagre for å fortsette senere. Søknaden sendes ikke inn."
 									type="button"
 									variant="outline"
-									disabled={busy || !canSave}
+									disabled={isBusy || !canSave}
 									onClick={() => void persistApplication(values)}
 								>
-									{busy ? <Spinner aria-hidden /> : null}Lagre utkast
+									{isBusy ? <Spinner aria-hidden /> : null}Lagre utkast
 								</ActionButton>
 								<ActionButton
 									hint="Send søknaden til styret i Navet."
 									type="submit"
 									size="lg"
-									disabled={busy || !canSubmit}
+									disabled={isBusy || !canSubmit}
 								>
-									{busy ? <Spinner aria-hidden /> : null}Send søknad
+									{isBusy ? <Spinner aria-hidden /> : null}Send søknad
 								</ActionButton>
 							</div>
 						);

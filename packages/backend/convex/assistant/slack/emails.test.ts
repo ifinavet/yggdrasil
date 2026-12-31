@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupSlack } from "../../../test/assistantSlack";
-import { insertMember, present } from "../../../test/fixtures";
+import { insertMember, requireValue } from "../../../test/fixtures";
 import {
 	CONTACT_ADDRESS,
 	captureEmails,
@@ -51,7 +51,7 @@ afterEach(() => {
 describe("Slack email card", () => {
 	it("shows the whole email and sends it unchanged after a click", async () => {
 		const slack = await setupEmailCard();
-		const card = structuredClone(present(slack.card));
+		const card = structuredClone(requireValue(slack.card));
 		expect(slack.sent).toEqual([]);
 		expect(await listAll(slack.t, "emails")).toEqual([]);
 		expect(listTexts(card)).toEqual([
@@ -82,7 +82,7 @@ describe("Slack email card", () => {
 
 	it("sends nothing when the sender changed after the card was posted", async () => {
 		const slack = await setupEmailCard();
-		const card = structuredClone(present(slack.card));
+		const card = structuredClone(requireValue(slack.card));
 		await slack.t.run(async (ctx) => {
 			const [draft] = await ctx.db.query("emailDrafts").collect();
 			if (draft) await ctx.db.patch(draft._id, { from: "Web", version: 2 });
@@ -105,7 +105,7 @@ describe("Slack email card", () => {
 		const slack = await setupEmailCard();
 		await insertMember(slack.t, "super-admin", "ola@ifinavet.no");
 		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
-		await slack.click("confirm", present(slack.card), "U2");
+		await slack.click("confirm", requireValue(slack.card), "U2");
 		expect(slack.sent).toEqual([]);
 	});
 
@@ -130,7 +130,7 @@ describe("Slack email card", () => {
 		["escaped text", "Hei &amp; hopp"],
 	])("cannot send text that Slack does not show exactly: %s", async (_name, text) => {
 		const slack = await setupEmailCard({ text });
-		const card = present(slack.card);
+		const card = requireValue(slack.card);
 		expect(listTexts(card)).toEqual([]);
 		expect(JSON.stringify(card.blocks)).toContain("Slack kan ikke vise hele e-posten");
 		expect(JSON.stringify(card.blocks)).toContain("/assistant|Åpne Spør Odin");

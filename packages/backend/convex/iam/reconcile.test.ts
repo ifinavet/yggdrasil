@@ -8,7 +8,12 @@ import {
 	type TestBackend,
 	type TestUser,
 } from "../../test/fixtures";
-import { ADMIN_EMAIL, configureGoogle, configureSlack, fakeDirectories } from "../../test/iamFakes";
+import {
+	ADMIN_EMAIL,
+	configureGoogle,
+	configureSlack,
+	stubFakeDirectories,
+} from "../../test/iamFakes";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { matchSlack } from "./actions";
@@ -84,7 +89,7 @@ describe("matchSlack", () => {
 describe("nightly reconciliation", () => {
 	let t: TestBackend;
 	let admin: TestUser;
-	let directories: ReturnType<typeof fakeDirectories>;
+	let directories: ReturnType<typeof stubFakeDirectories>;
 
 	beforeEach(async () => {
 		({ t } = await setup());
@@ -93,7 +98,7 @@ describe("nightly reconciliation", () => {
 		await insertInternal(t, admin._id, "Leder");
 		await configureGoogle();
 		configureSlack();
-		directories = fakeDirectories();
+		directories = stubFakeDirectories();
 		directories.google.set(ADMIN_EMAIL, { name: "Admin", suspended: false });
 		directories.google.set("leder@ifinavet.no", { name: "Leder", suspended: false });
 		directories.google.set("snik@ifinavet.no", { name: "Snik", suspended: false });
@@ -125,7 +130,7 @@ describe("nightly reconciliation", () => {
 		expect(
 			(await asUser(t, admin).query(api.iam.queries.overview, {})).googleConnectionError,
 		).toContain("invalid_client: Client rejected");
-		fakeDirectories();
+		stubFakeDirectories();
 		await t.action(internal.iam.actions.reconcile, {});
 		expect(
 			(await asUser(t, admin).query(api.iam.queries.overview, {})).googleConnectionError,

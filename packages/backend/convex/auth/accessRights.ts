@@ -24,12 +24,12 @@ export async function getAssignedAccessRole(
 	ctx: QueryCtx | MutationCtx,
 	userId: Id<"users">,
 ): Promise<AccessRole | null> {
-	const assignedRights = await ctx.db
+	const assignedRight = await ctx.db
 		.query("accessRights")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))
 		.first();
 
-	return assignedRights?.role ?? null;
+	return assignedRight?.role ?? null;
 }
 
 export async function getAccessRole(
@@ -59,8 +59,8 @@ export async function hasUserRole(
 	userId: Id<"users">,
 	allowedRoles: readonly AccessRole[],
 ): Promise<boolean> {
-	const assignedRole = await getAccessRole(ctx, userId);
-	return assignedRole !== null && allowedRoles.includes(assignedRole);
+	const userRole = await getAccessRole(ctx, userId);
+	return userRole !== null && allowedRoles.includes(userRole);
 }
 
 export const isSuperAdmin = (ctx: QueryCtx, userId: Id<"users">) =>
@@ -81,13 +81,13 @@ export async function hasCurrentUserRole(
 
 function describeAllowedRoles(allowedRoles: readonly AccessRole[]): string {
 	const labels = allowedRoles.map((role) => ACCESS_RIGHT_LABELS[role]);
-	const lastRole = labels.at(-1);
-	if (!lastRole) return "";
+	const lastLabel = labels.at(-1);
+	if (!lastLabel) return "";
 
-	const earlierRoles = labels.slice(0, -1);
-	if (earlierRoles.length === 0) return lastRole;
+	const leadingLabels = labels.slice(0, -1);
+	if (leadingLabels.length === 0) return lastLabel;
 
-	return `${earlierRoles.join(", ")} eller ${lastRole}`;
+	return `${leadingLabels.join(", ")} eller ${lastLabel}`;
 }
 
 export async function requireRole(
@@ -154,17 +154,17 @@ export async function assignAccessRole(
 ): Promise<void> {
 	await requireRemainingSuperAdmin(ctx, userId, role);
 
-	const usersRights = await ctx.db
+	const userRight = await ctx.db
 		.query("accessRights")
 		.withIndex("by_userId", (q) => q.eq("userId", userId))
 		.first();
 
-	if (usersRights) {
-		await ctx.db.patch(usersRights._id, { role });
+	if (userRight) {
+		await ctx.db.patch(userRight._id, { role });
 	} else {
 		await ctx.db.insert("accessRights", { userId, role });
 	}
-	await recordChange(ctx, userId, { role: usersRights?.role }, { role }, changedBy);
+	await recordChange(ctx, userId, { role: userRight?.role }, { role }, changedBy);
 }
 
 export async function findRevocableAccessRight(

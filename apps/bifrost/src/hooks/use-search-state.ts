@@ -10,12 +10,12 @@ export function useSearchState() {
 	const pathname = usePathname();
 	const buildHref = useCallback(
 		(changes: SearchChanges) => {
-			const next = new URLSearchParams(search.toString());
+			const params = new URLSearchParams(search.toString());
 			for (const [key, value] of Object.entries(changes)) {
-				if (value === null || value === "") next.delete(key);
-				else next.set(key, value);
+				if (value === null || value === "") params.delete(key);
+				else params.set(key, value);
 			}
-			const query = next.toString();
+			const query = params.toString();
 			return query ? `${pathname}?${query}` : pathname;
 		},
 		[search, pathname],

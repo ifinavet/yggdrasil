@@ -34,7 +34,7 @@ export const scheduleContext = internalQuery({
 			throw new ConvexError("For mange søknader til å lage en plan.");
 		const allInterviews = await listApplicationInterviews(
 			ctx,
-			applications.map((app) => app._id),
+			applications.map((application) => application._id),
 		);
 		const candidates = applications.filter(isAwaitingInterview).map((application) => ({
 			applicationId: application._id,
@@ -111,17 +111,21 @@ export async function commitSchedule(
 	const scheduled = await listScheduledInterviews(ctx, period._id, MAX_APPLICATIONS + 1);
 	if (scheduled.length > MAX_APPLICATIONS)
 		throw new ConvexError("For mange intervjuer i opptaket.");
-	const booked = new Set(scheduled.map((row) => row.applicationId));
-	const missing = assignments.map((row) => row.applicationId).filter((id) => !booked.has(id));
-	const previous = scheduled.concat(await listApplicationInterviews(ctx, missing));
+	const bookedIds = new Set(scheduled.map((row) => row.applicationId));
+	const unbookedIds = assignments
+		.map((row) => row.applicationId)
+		.filter((id) => !bookedIds.has(id));
+	const previous = scheduled.concat(await listApplicationInterviews(ctx, unbookedIds));
 	const publishing = await listActivePublishInterviewIds(ctx, period._id);
-	const eligibility = await Promise.all(
+	const interviewerActivity = await Promise.all(
 		period.interviewers.map(async ({ userId }) => ({
 			userId,
 			active: await hasUserRole(ctx, userId, internalRoles),
 		})),
 	);
-	const active = new Set(eligibility.filter((item) => item.active).map((item) => item.userId));
+	const active = new Set(
+		interviewerActivity.filter((item) => item.active).map((item) => item.userId),
+	);
 	const changes = assignments.flatMap((assignment) => {
 		const previousInterview = previous.find(
 			(interview) => interview.applicationId === assignment.applicationId,
@@ -168,12 +172,12 @@ export async function commitSchedule(
 			},
 		];
 	});
-	const fixed = previous.filter(
+	const pinned = previous.filter(
 		(interview) =>
 			interview.status === "scheduled" &&
 			!changes.some((item) => item.applicationId === interview.applicationId),
 	);
-	assertNoScheduleConflicts([...fixed, ...changes], period.buffer, fixed.length);
+	assertNoScheduleConflicts([...pinned, ...changes], period.buffer, pinned.length);
 	const republished = new Set<Id<"admissionApplications">>();
 	await Promise.all(
 		changes.map(async (fields) => {
@@ -209,7 +213,7 @@ export async function commitSchedule(
 		...(updatedBy && { updatedBy }),
 	});
 	return {
-		count: fixed.length + changes.length,
+		count: pinned.length + changes.length,
 		changes,
 	};
 }

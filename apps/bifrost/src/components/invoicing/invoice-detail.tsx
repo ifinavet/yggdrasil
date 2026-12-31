@@ -26,7 +26,7 @@ type InvoiceDetails = NonNullable<FunctionReturnType<typeof api.invoicing.admin.
 type ReadyPreview = Extract<InvoiceDetails["preview"], { kind: "ready" }>;
 type InvoiceField = { label: string; value: string; copyValue?: string };
 
-function copy(text: string) {
+function copyFieldValue(text: string) {
 	copyText(text, "Kopiert", "Kunne ikke kopiere. Merk og kopier teksten manuelt.");
 }
 
@@ -44,7 +44,7 @@ function CopyField({ label, value, copyValue = value }: Readonly<InvoiceField>) 
 				className="text-muted-foreground"
 				aria-label={`Kopier ${label.toLowerCase()}`}
 				title={`Kopier ${label.toLowerCase()}`}
-				onClick={() => copy(copyValue)}
+				onClick={() => copyFieldValue(copyValue)}
 			>
 				<Copy aria-hidden />
 			</Button>
@@ -156,8 +156,8 @@ function InvoiceHeader({
 }
 
 export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
-	const data = useQuery(api.invoicing.admin.get, { invoiceId: id });
-	if (data === undefined)
+	const invoiceDetails = useQuery(api.invoicing.admin.get, { invoiceId: id });
+	if (invoiceDetails === undefined)
 		return (
 			<>
 				<InvoiceHeader title="Faktura" description={<Skeleton className="h-4 w-48" />} />
@@ -166,8 +166,8 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 				</LoadingRegion>
 			</>
 		);
-	if (data === null) return <InvoiceHeader title="Fant ikke fakturaen" />;
-	const { invoice, preview, companyId } = data;
+	if (invoiceDetails === null) return <InvoiceHeader title="Fant ikke fakturaen" />;
+	const { invoice, preview, companyId } = invoiceDetails;
 	const fields = preview.kind === "ready" ? listInvoiceFields(preview) : [];
 	const isDelivered = invoice.serviceAt <= Date.now();
 	const companyName = invoice.companyName || "Ukjent bedrift";
@@ -204,7 +204,7 @@ export function InvoiceDetail({ id }: Readonly<{ id: Id<"invoices"> }>) {
 						<Button
 							variant="outline"
 							onClick={() =>
-								copy(
+								copyFieldValue(
 									fields
 										.map(({ label, value, copyValue }) => `${label}: ${copyValue ?? value}`)
 										.join("\n"),

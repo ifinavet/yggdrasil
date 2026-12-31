@@ -3,11 +3,12 @@
 import type { ReportTextAnswer } from "@workspace/shared/feedback/report";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
+import type { AnswerGroup } from "@workspace/ui/lib/report-rows";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-import type { AnswerGroup } from "./report-rows";
 
+export const QUOTE_BOX = "rounded-lg bg-muted/60 px-4 py-3 text-foreground max-sm:py-3";
 const COLLAPSED_ANSWERS = 4;
 const MAX_COLLAPSED = COLLAPSED_ANSWERS + 1;
 
@@ -39,21 +40,27 @@ function AnswerToggle({
 	);
 }
 
-function AnswerSection({
-	group: { label, answers },
+export function AnswerQuotes({
+	answers,
 	controls,
-}: Readonly<{ group: AnswerGroup; controls?: AnswerControls }>) {
-	const [isExpanded, setExpanded] = useState(answers.length <= MAX_COLLAPSED);
-	const shown = isExpanded ? answers : answers.slice(0, COLLAPSED_ANSWERS);
+	quoteClassName,
+}: Readonly<{
+	answers: readonly ReportTextAnswer[];
+	controls?: AnswerControls;
+	quoteClassName?: string;
+}>) {
+	const [hasExpanded, setExpanded] = useState(false);
+	const isExpanded = hasExpanded || answers.length <= MAX_COLLAPSED;
+	const shownAnswers = isExpanded ? answers : answers.slice(0, COLLAPSED_ANSWERS);
 	return (
-		<section className="grid justify-items-start gap-1">
-			<h3 className="text-sm font-semibold">{label}</h3>
+		<>
 			<ul className="w-full">
-				{shown.map((answer) => (
+				{shownAnswers.map((answer) => (
 					<li key={answer.id} className="flex items-start gap-3 text-sm">
 						<blockquote
 							className={cn(
 								"min-w-0 flex-1 py-1.5 leading-relaxed wrap-anywhere whitespace-pre-wrap max-sm:py-2.5",
+								quoteClassName,
 								!answer.visible && "text-muted-foreground line-through",
 							)}
 						>
@@ -68,14 +75,14 @@ function AnswerSection({
 					type="button"
 					variant="ghost"
 					size="sm"
-					className="-ml-3 text-muted-foreground"
+					className="-ml-3 text-muted-foreground max-sm:min-h-11"
 					onClick={() => setExpanded(true)}
 				>
 					<ChevronDown aria-hidden />
-					{answers.length - shown.length} til
+					{answers.length - shownAnswers.length} til
 				</Button>
 			)}
-		</section>
+		</>
 	);
 }
 
@@ -83,4 +90,9 @@ export const AnswerList = ({
 	groups,
 	controls,
 }: Readonly<{ groups: readonly AnswerGroup[]; controls?: AnswerControls }>) =>
-	groups.map((group) => <AnswerSection key={group.key} group={group} controls={controls} />);
+	groups.map(({ key, label, answers }) => (
+		<section key={key} className="grid justify-items-start gap-1">
+			<h3 className="text-sm font-semibold">{label}</h3>
+			<AnswerQuotes answers={answers} controls={controls} />
+		</section>
+	));

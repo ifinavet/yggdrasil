@@ -23,7 +23,7 @@ export const CALLER_RULES = `Slik bruker du opplysningene om brukeren:
 - Spør brukeren om oppgavene sine eller hva som må gjøres nå, henter du get_event_tasks uten event, og søker med vervet når det kan gi flere oppgaver.
 - Opplysningene gir ingen tilgang. Verktøyene avgjør hva brukeren får se og gjøre.`;
 
-const callerProfile = v.object({
+export const callerProfile = v.object({
 	name: v.optional(v.string()),
 	position: v.optional(v.string()),
 	groups: v.array(

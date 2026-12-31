@@ -15,6 +15,7 @@ import { isAdmin } from "../../auth/accessRights";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { listBillingAddresses } from "../../companies/billingAddresses";
 import { listContacts } from "../../companies/contacts";
+import { findMainSponsor } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { findAttachedImage, releaseImage } from "../files";
 import {
@@ -177,10 +178,7 @@ export const setMainSponsor: Action = defineAction({
 	isAllowed: isAdmin,
 	plan: async (ctx, input) => {
 		const company = await findCompany(ctx, input.company);
-		const mainSponsor = await ctx.db
-			.query("companies")
-			.filter((q) => q.eq(q.field("mainSponsor"), true))
-			.first();
+		const mainSponsor = await findMainSponsor(ctx);
 		return {
 			title: "Bytt hovedsponsor og si fra i Slack",
 			changes: company.mainSponsor

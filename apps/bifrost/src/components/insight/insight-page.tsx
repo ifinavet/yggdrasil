@@ -28,13 +28,13 @@ import { DemandTab } from "./demand-tab";
 import { EngagementBreadcrumb } from "./engagement-breadcrumb";
 import { InsightContext, useInsight } from "./insight-context";
 import { InsightSkeleton } from "./insight-skeleton";
-import { LiveStrip } from "./live-strip";
 import { RevenueTab } from "./revenue-tab";
 import { StudentsTab } from "./students-tab";
 import { TipProvider } from "./tooltip";
+import { UpcomingEventsPanel } from "./upcoming-events-panel";
 import { INSIGHT_TABS, parseTab, useInsightParams } from "./use-insight-params";
 
-const ALL = "all";
+const ALL_SCOPE = "all";
 
 function EventsView({ tab }: Readonly<{ tab: "oppmote" | "ettersporsel" | "bedrifter" }>) {
 	const { now } = useInsight();
@@ -76,21 +76,25 @@ export function InsightPage() {
 
 	const semesters = useMemo(() => listInsightSemesters(now), [now]);
 	const open = getLatestSemester(now);
-	const running = isSemesterRunning(now);
-	const requested = params.get("semester");
+	const isRunning = isSemesterRunning(now);
+	const semesterParam = params.get("semester");
 	const scope = useMemo((): SemesterScope => {
-		const parsed = parseSemesterCode(requested);
-		return semesters.find((semester) => parsed && isSameSemester(semester, parsed)) ?? ALL;
-	}, [requested, semesters]);
+		const requestedSemester = parseSemesterCode(semesterParam);
+		return (
+			semesters.find(
+				(semester) => requestedSemester && isSameSemester(semester, requestedSemester),
+			) ?? ALL_SCOPE
+		);
+	}, [semesterParam, semesters]);
 	const season = parseSeason(params.get("season"));
 	const tab = parseTab(params.get("tab"));
-	const isLiveVisible = scope === ALL || (running && isSameSemester(scope, open));
+	const isLiveVisible = scope === ALL_SCOPE || (isRunning && isSameSemester(scope, open));
 	const liveParam = params.get("live");
 	const isLiveExpanded = liveParam === null ? tab === "oppmote" : liveParam === "1";
 
 	const context = useMemo(
-		() => ({ now, minute, semesters, open, running, scope, season, params }),
-		[now, minute, semesters, open, running, scope, season, params],
+		() => ({ now, minute, semesters, open, isRunning, scope, season, params }),
+		[now, minute, semesters, open, isRunning, scope, season, params],
 	);
 
 	return (
@@ -102,18 +106,18 @@ export function InsightPage() {
 					</div>
 					<div className="ml-auto max-md:w-full">
 						<OptionSelect
-							value={scope === ALL ? ALL : formatSemesterCode(scope)}
-							onChange={(value) => params.update({ semester: value === ALL ? null : value })}
+							value={scope === ALL_SCOPE ? ALL_SCOPE : formatSemesterCode(scope)}
+							onChange={(value) => params.update({ semester: value === ALL_SCOPE ? null : value })}
 							options={[
 								...[...semesters].reverse().map((semester) => formatSemesterCode(semester)),
-								ALL,
+								ALL_SCOPE,
 							]}
 							optionLabel={(code) => {
 								const semester = semesters.find(
 									(candidate) => formatSemesterCode(candidate) === code,
 								);
 								if (!semester) return "Alle semestre";
-								return `${formatInsightSemester(semester)}${running && isSameSemester(semester, open) ? " (pågår)" : ""}`;
+								return `${formatInsightSemester(semester)}${isRunning && isSameSemester(semester, open) ? " (pågår)" : ""}`;
 							}}
 							size="sm"
 							aria-label="Semester"
@@ -145,7 +149,9 @@ export function InsightPage() {
 					))}
 				</nav>
 				<div className="grid gap-4 max-md:gap-3">
-					{isLiveVisible && <LiveStrip expanded={isLiveExpanded} collapsible={tab === "oppmote"} />}
+					{isLiveVisible && (
+						<UpcomingEventsPanel isExpanded={isLiveExpanded} isCollapsible={tab === "oppmote"} />
+					)}
 					<TabContent tab={tab} />
 				</div>
 			</TipProvider>

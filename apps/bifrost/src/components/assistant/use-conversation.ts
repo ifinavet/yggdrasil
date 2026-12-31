@@ -19,7 +19,7 @@ import {
 export type ConversationId = Id<"assistantConversations">;
 export type FileId = Id<"assistantFiles">;
 export type TurnId = Id<"assistantTurns">;
-type Request = Omit<PendingQuestion, "lastTurnId">;
+type AskRequest = Omit<PendingQuestion, "lastTurnId">;
 
 type Turn = {
 	questionId: string;
@@ -51,52 +51,52 @@ export function useConversation() {
 	const ask = useAction(api.assistant.chat.ask);
 	const stopAnswer = useMutation(api.assistant.progress.stop);
 	const [{ id, turns }, setConversation] = useState(EMPTY);
-	const latestAction = useRef(0);
+	const latestOperation = useRef(0);
 	const currentUserId = useRef(userId);
 	useEffect(() => {
 		currentUserId.current = userId;
 	}, [userId]);
 	const latest = turns.at(-1);
-	const pending = latest !== undefined && !latest.answer && !latest.error && !latest.stopped;
+	const isPending = latest !== undefined && !latest.answer && !latest.error && !latest.stopped;
 
-	async function askAsUser({ files, ...request }: Request) {
+	async function askAsUser({ files, ...request }: AskRequest) {
 		if (currentUserId.current !== userId) throw new ConvexError(OTHER_USER);
 		return await ask({ ...request, fileIds: listFileIds(files) });
 	}
 
-	async function requestAnswer(request: Request, answered: Turn[]) {
+	async function requestAnswer(request: AskRequest, answeredTurns: Turn[]) {
 		const { conversationId, ...turn } = request;
-		const finish = (result: Partial<Turn>, savedId = conversationId) => {
+		const finishTurn = (result: Partial<Turn>, savedId = conversationId) => {
 			if (readPendingQuestion(userId)?.questionId === turn.questionId) clearPendingQuestion();
 			setConversation((current) => {
 				const lastTurn = current.turns.at(-1);
 				if (lastTurn?.questionId !== turn.questionId) return current;
-				return { id: savedId, turns: [...answered, { ...lastTurn, ...result }] };
+				return { id: savedId, turns: [...answeredTurns, { ...lastTurn, ...result }] };
 			});
 		};
-		latestAction.current++;
-		savePendingQuestion(userId, { ...request, lastTurnId: answered.at(-1)?.turnId });
-		setConversation({ id: conversationId, turns: [...answered, turn] });
+		latestOperation.current++;
+		savePendingQuestion(userId, { ...request, lastTurnId: answeredTurns.at(-1)?.turnId });
+		setConversation({ id: conversationId, turns: [...answeredTurns, turn] });
 		try {
 			const { conversationId: savedId, ...result } = await retry(() => askAsUser(request), {
 				maxTries: MAX_ASK_TRIES,
 			});
-			finish(result, savedId);
+			finishTurn(result, savedId);
 		} catch (error) {
-			finish({
+			finishTurn({
 				error: getConvexErrorMessage(error, CONNECTION_ERROR),
 				isLost: isConnectionError(error),
 			});
 		}
 	}
 
-	function send(question: string, files?: AttachedFile[]) {
-		const isSame =
+	function sendQuestion(question: string, files?: AttachedFile[]) {
+		const isSameQuestion =
 			latest?.question === question &&
 			String(listFileIds(latest.files)) === String(listFileIds(files));
-		const lostId = isSame && latest.isLost && latest.questionId;
+		const lostQuestionId = isSameQuestion && latest.isLost && latest.questionId;
 		return requestAnswer(
-			{ conversationId: id, questionId: lostId || crypto.randomUUID(), question, files },
+			{ conversationId: id, questionId: lostQuestionId || crypto.randomUUID(), question, files },
 			turns.filter(({ answer }) => answer),
 		);
 	}
@@ -107,36 +107,36 @@ export function useConversation() {
 
 	async function loadTurns(conversationId?: ConversationId): Promise<Turn[]> {
 		if (!conversationId) return [];
-		const saved = await convex.query(api.assistant.conversations.turns, { conversationId });
-		return saved.map((turn) => ({ ...turn, questionId: crypto.randomUUID() }));
+		const savedTurns = await convex.query(api.assistant.conversations.turns, { conversationId });
+		return savedTurns.map((turn) => ({ ...turn, questionId: crypto.randomUUID() }));
 	}
 
-	const resume = useEffectEvent(async () => {
+	const resumeQuestion = useEffectEvent(async () => {
 		const pendingQuestion = readPendingQuestion(userId);
 		if (!pendingQuestion || turns.length > 0) return;
 		const { lastTurnId, ...request } = pendingQuestion;
 		const { conversationId, question } = request;
-		const action = ++latestAction.current;
-		const answered = await retry(() => loadTurns(conversationId), {
+		const action = ++latestOperation.current;
+		const answeredTurns = await retry(() => loadTurns(conversationId), {
 			maxTries: MAX_LOAD_TRIES,
 		}).catch((error: unknown) => (isConnectionError(error) ? null : []));
-		if (action !== latestAction.current) return;
-		if (!answered) {
+		if (action !== latestOperation.current) return;
+		if (!answeredTurns) {
 			toast.error(LOAD_ERROR);
 			return;
 		}
-		const lastTurn = answered.at(-1);
+		const lastTurn = answeredTurns.at(-1);
 		if (lastTurn?.question !== question || lastTurn.turnId === lastTurnId)
-			return await requestAnswer(request, answered);
+			return await requestAnswer(request, answeredTurns);
 		clearPendingQuestion();
-		setConversation({ id: conversationId, turns: answered });
+		setConversation({ id: conversationId, turns: answeredTurns });
 	});
 	useEffect(() => {
-		if (isAuthenticated) void resume();
+		if (isAuthenticated) void resumeQuestion();
 	}, [isAuthenticated]);
 
 	async function stop() {
-		if (!latest || !pending) return;
+		if (!latest || !isPending) return;
 		const { questionId } = latest;
 		const setStopped = (stopped: boolean) =>
 			setConversation((current) => ({
@@ -154,35 +154,35 @@ export function useConversation() {
 		}
 	}
 
-	async function open(conversationId: ConversationId) {
-		const action = ++latestAction.current;
+	async function openConversation(conversationId: ConversationId) {
+		const action = ++latestOperation.current;
 		if (conversationId === id) return;
-		const saved = await loadTurns(conversationId);
-		if (action !== latestAction.current) return;
+		const savedTurns = await loadTurns(conversationId);
+		if (action !== latestOperation.current) return;
 		clearPendingQuestion();
-		setConversation({ id: conversationId, turns: saved });
+		setConversation({ id: conversationId, turns: savedTurns });
 	}
 
 	function startConversation() {
-		latestAction.current++;
+		latestOperation.current++;
 		clearPendingQuestion();
 		setConversation(EMPTY);
 	}
 
-	async function replaceConversation(deletion: Promise<unknown>) {
-		const action = latestAction.current;
-		await deletion;
-		if (action === latestAction.current) startConversation();
+	async function replaceConversation(removal: Promise<unknown>) {
+		const action = latestOperation.current;
+		await removal;
+		if (action === latestOperation.current) startConversation();
 	}
 
 	return {
 		id,
 		turns,
-		pending,
-		send,
+		pending: isPending,
+		send: sendQuestion,
 		askNewQuestion,
 		stop,
-		open,
+		open: openConversation,
 		startConversation,
 		replaceConversation,
 	};

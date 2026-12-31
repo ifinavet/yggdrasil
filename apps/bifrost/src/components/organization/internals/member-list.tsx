@@ -15,13 +15,13 @@ import { groupMembers, type Member, PENDING_TEXT } from "./members";
 function MemberRow({
 	member,
 	viewer,
-	guided,
+	isGuided,
 	open,
 	onOpenChange,
 }: Readonly<{
 	member: Member;
 	viewer: Viewer;
-	guided: boolean;
+	isGuided: boolean;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }>) {
@@ -104,7 +104,7 @@ function MemberRow({
 	);
 	return (
 		<li>
-			{guided ? <GuideHint step="remove">{summary}</GuideHint> : summary}
+			{isGuided ? <GuideHint step="remove">{summary}</GuideHint> : summary}
 			<div id={detailsId} hidden={!open}>
 				{open && <MemberDetails member={member} viewer={viewer} />}
 			</div>
@@ -124,7 +124,7 @@ export function MemberList({
 	onOpenChange: (id: string | undefined) => void;
 }>) {
 	const sections = groupMembers(members);
-	const guided = viewer.isAdmin
+	const isGuided = viewer.isAdmin
 		? sections
 				.flatMap((section) => section.members)
 				.find((member) => !member.pending && !isBoardMember(member))
@@ -138,13 +138,13 @@ export function MemberList({
 					{section.members.length}
 				</span>
 			</h3>
-			<Box as="ul" divided className="overflow-clip">
+			<Box as="ul" isDivided className="overflow-clip">
 				{section.members.map((member) => (
 					<MemberRow
 						key={member._id}
 						member={member}
 						viewer={viewer}
-						guided={member._id === guided?._id}
+						isGuided={member._id === isGuided?._id}
 						open={member._id === openId}
 						onOpenChange={(open) => onOpenChange(open ? member._id : undefined)}
 					/>

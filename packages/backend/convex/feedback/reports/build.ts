@@ -1,5 +1,5 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
-import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
+import { addAnswersToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { calculateFeedbackRetention } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -113,7 +113,7 @@ export const buildReportBatch = internalMutation({
 			.paginate({ cursor, numItems: 25, maximumBytesRead: 1024 * 1024 });
 		let totalResponses = report.totalResponses;
 		for (const response of responses.page) {
-			const textAnswers = addResponseToReport(report.questions, response.data);
+			const textAnswers = addAnswersToReport(report.questions, response.data);
 			for (const answer of textAnswers)
 				await ctx.db.insert("feedbackReportAnswers", {
 					reportId,
@@ -147,7 +147,7 @@ export const prepareClosedReport = internalMutation({
 	},
 });
 
-const anonymizedRows = v.union(
+const anonymizedTables = v.union(
 	v.literal("feedbackReportAnswers"),
 	v.literal("formResponses"),
 	v.literal("feedbackInvites"),
@@ -235,7 +235,7 @@ async function closeReport(
 export const expireReport = internalMutation({
 	args: {
 		reportId: v.id("feedbackReports"),
-		rows: v.optional(anonymizedRows),
+		rows: v.optional(anonymizedTables),
 		cursor: v.optional(v.union(v.string(), v.null())),
 	},
 	handler: async (ctx, { reportId, rows, cursor = null }) => {

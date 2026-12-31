@@ -93,7 +93,7 @@ async function setupApplications() {
 
 describe("applications in the semester plan", () => {
 	it("gives a planner every application, with the offer and what the company answered", async () => {
-		const { leader } = await setupApplications();
+		const { leader, application } = await setupApplications();
 		const [found, ...others] = await findPlan(leader);
 		expect(others).toEqual([]);
 		expect(found).toMatchObject({ path: "/semesterplan", isRestricted: true });
@@ -106,6 +106,7 @@ describe("applications in the semester plan", () => {
 		expect(data.applicationNotice).toBeUndefined();
 		expect(data.applications).toEqual([
 			{
+				applicationId: application._id,
 				company: "FJORDKODE AS",
 				status: "Ny dato ønsket",
 				date: PLAN_DATE,
@@ -179,6 +180,7 @@ describe("applications in the semester plan", () => {
 					label: "Søknadsstatus endret",
 					detail: "Tilbud opprettet → Ny dato ønsket",
 					comment: COMMENT,
+					actor: "bedriften",
 				},
 			],
 		});
@@ -197,6 +199,27 @@ describe("applications in the semester plan", () => {
 		});
 		for (const secret of [PHONE, BILLING_EMAIL, NOTES, LINK_TOKEN])
 			expect(formatData(data)).not.toContain(secret);
+	});
+
+	it("says who wrote each comment, and leaves out those from Navet in a channel", async () => {
+		const { leader, application } = await setupApplications();
+		const comment = "De svarte aldri på telefonen.";
+		await leader.caller.mutation(api.semesterPlanning.applications.mutations.reject, {
+			applicationId: application._id,
+			comment,
+		});
+		const readHistory = async (isChannel: boolean) =>
+			readData((await findPlan(leader, "fjordkode", isChannel))[0]).history;
+		expect(await readHistory(false)).toMatchObject([
+			{ actor: "bedriften", comment: COMMENT },
+			{ actor: "Navet", comment },
+		]);
+		const channelHistory = await readHistory(true);
+		expect(channelHistory).toMatchObject([
+			{ actor: "bedriften", comment: COMMENT },
+			{ actor: "Navet", detail: "Ny dato ønsket → Avslått av Navet" },
+		]);
+		expect(channelHistory[1]).not.toHaveProperty("comment");
 	});
 
 	it("gives an internal no content and no rejected application when they ask for a company", async () => {

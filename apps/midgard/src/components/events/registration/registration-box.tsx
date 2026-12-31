@@ -28,7 +28,7 @@ export function RegistrationBox({
 		onSubmit: () => Promise<unknown>;
 	}>) {
 	const [isOpen, setIsOpen] = useState(false);
-	const { pending, run } = useAsyncAction(() => toast.error(failureMessage));
+	const { isPending, run } = useAsyncAction(() => toast.error(failureMessage));
 
 	const toggle = () => {
 		if (!isOpen) onOpen?.();
@@ -41,7 +41,7 @@ export function RegistrationBox({
 				type="button"
 				className={buttonClassName}
 				aria-expanded={isOpen}
-				disabled={disabled || pending}
+				disabled={disabled || isPending}
 				onClick={toggle}
 			>
 				{buttonLabel}

@@ -68,10 +68,10 @@ export default async function Registrations({ className }: Readonly<{ className?
 		{ token },
 	);
 
-	const previousEvents = registrations.filter(
+	const pastRegistrations = registrations.filter(
 		(registration) => registration.eventStart < Date.now(),
 	);
-	const upcomingEvents = registrations.filter(
+	const upcomingRegistrations = registrations.filter(
 		(registration) => registration.eventStart >= Date.now(),
 	);
 
@@ -83,7 +83,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 			</TabsList>
 			<TabsContent value="upcoming">
 				<div className="grid gap-4">
-					{upcomingEvents.map((registration) => (
+					{upcomingRegistrations.map((registration) => (
 						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent>
 								<p className="font-semibold tracking-normal text-balance">
@@ -100,7 +100,7 @@ export default async function Registrations({ className }: Readonly<{ className?
 			</TabsContent>
 			<TabsContent value="previous">
 				<div className="grid grid-cols-1 gap-4">
-					{previousEvents.map((registration) => (
+					{pastRegistrations.map((registration) => (
 						<RegistrationCard key={registration._id} registration={registration}>
 							<CardContent className="grid gap-2">
 								<p className="font-semibold tracking-normal text-balance">

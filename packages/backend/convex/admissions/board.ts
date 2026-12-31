@@ -46,21 +46,21 @@ function requireRevision(period: Doc<"admissionPeriods">, revision: number) {
 }
 
 type Period = Doc<"admissionPeriods">;
-function checkApplicationDates(period: Period, next: Period) {
+function checkApplicationDates(period: Period, updatedPeriod: Period) {
 	if (
-		period.applicationStartAt !== next.applicationStartAt ||
-		period.applicationEndAt !== next.applicationEndAt
+		period.applicationStartAt !== updatedPeriod.applicationStartAt ||
+		period.applicationEndAt !== updatedPeriod.applicationEndAt
 	) {
 		const now = Date.now();
-		validatePeriodWindow(next, now);
-		if (period.applicationEndAt <= now || next.applicationEndAt <= now)
+		validatePeriodWindow(updatedPeriod, now);
+		if (period.applicationEndAt <= now || updatedPeriod.applicationEndAt <= now)
 			throw new ConvexError("Søknadsfristen må endres før den utløper og ligge frem i tid.");
-		if (period.applicationStartAt !== next.applicationStartAt) {
-			if (period.applicationStartAt <= now || next.applicationStartAt < now)
+		if (period.applicationStartAt !== updatedPeriod.applicationStartAt) {
+			if (period.applicationStartAt <= now || updatedPeriod.applicationStartAt < now)
 				throw new ConvexError("Åpningstiden kan bare endres før opptaket åpner.");
 			if (
 				buildAdmissionsChannelNames(period.applicationStartAt, period._id).name !==
-				buildAdmissionsChannelNames(next.applicationStartAt, period._id).name
+				buildAdmissionsChannelNames(updatedPeriod.applicationStartAt, period._id).name
 			)
 				throw new ConvexError("Velg en åpningsdato i samme semester som opptaket.");
 		}
@@ -68,28 +68,30 @@ function checkApplicationDates(period: Period, next: Period) {
 }
 function checkUpcomingInterviews(
 	period: Period,
-	next: Period,
+	updatedPeriod: Period,
 	upcoming: Doc<"admissionInterviews">[],
 ) {
 	if (
 		upcoming.length &&
-		(next.duration !== period.duration ||
-			next.breakEvery !== period.breakEvery ||
-			next.breakMinutes !== period.breakMinutes ||
-			next.dayStart !== period.dayStart ||
-			next.dayEnd !== period.dayEnd ||
-			next.lunch !== period.lunch)
+		(updatedPeriod.duration !== period.duration ||
+			updatedPeriod.breakEvery !== period.breakEvery ||
+			updatedPeriod.breakMinutes !== period.breakMinutes ||
+			updatedPeriod.dayStart !== period.dayStart ||
+			updatedPeriod.dayEnd !== period.dayEnd ||
+			updatedPeriod.lunch !== period.lunch)
 	)
 		throw new ConvexError(
 			"Endringen påvirker planlagte intervjuer. Fjern utkastene eller flytt intervjuene først.",
 		);
-	if (next.buffer !== period.buffer) {
-		for (const row of upcoming) validateInterviewHours(row.startAt, next);
-		assertNoScheduleConflicts(upcoming, next.buffer);
+	if (updatedPeriod.buffer !== period.buffer) {
+		for (const row of upcoming) validateInterviewHours(row.startAt, updatedPeriod);
+		assertNoScheduleConflicts(upcoming, updatedPeriod.buffer);
 	}
 
 	const rooms = new Set(
-		[next.room, ...(next.additionalRooms ?? [])].map((room) => buildRoomKey(room)),
+		[updatedPeriod.room, ...(updatedPeriod.additionalRooms ?? [])].map((room) =>
+			buildRoomKey(room),
+		),
 	);
 	if (
 		upcoming.some(
@@ -108,9 +110,9 @@ export const discardDrafts = mutation({
 	handler: async (ctx, { periodId, expectedRevision }) => {
 		const period = await requireMutablePeriod(ctx, periodId);
 		requireRevision(period, expectedRevision);
-		const approved = await listActivePublishInterviewIds(ctx, periodId, true);
+		const approvedIds = await listActivePublishInterviewIds(ctx, periodId, true);
 		const interviews = await listScheduledInterviews(ctx, periodId);
-		const drafts = interviews.filter((row) => isPrivateDraft(row, approved.has(row._id)));
+		const drafts = interviews.filter((row) => isPrivateDraft(row, approvedIds.has(row._id)));
 		if (!drafts.length) throw new ConvexError("Ingen upubliserte utkast å fjerne.");
 		await Promise.all(
 			drafts.map((row) =>
@@ -131,9 +133,9 @@ export const updateSettings = mutation({
 	handler: async (ctx, args) => {
 		const period = await requireMutablePeriod(ctx, args.periodId);
 		requireRevision(period, args.expectedRevision);
-		const next = { ...period, ...args.settings };
-		validateSettings(next);
-		checkApplicationDates(period, next);
+		const updatedPeriod = { ...period, ...args.settings };
+		validateSettings(updatedPeriod);
+		checkApplicationDates(period, updatedPeriod);
 		const upcoming = (await listScheduledInterviews(ctx, period._id)).filter(
 			(row) => row.endAt > Date.now(),
 		);
@@ -160,7 +162,7 @@ export const updateSettings = mutation({
 		}
 		const changes = {
 			...args.settings,
-			room: next.room.trim(),
+			room: updatedPeriod.room.trim(),
 			...(args.semester && (await buildSemesterFields(ctx, args.semester))),
 			...(interviewers && { interviewers }),
 		};
@@ -177,7 +179,7 @@ export const updateSettings = mutation({
 		)
 			return;
 
-		checkUpcomingInterviews(period, next, upcoming);
+		checkUpcomingInterviews(period, updatedPeriod, upcoming);
 		const revision = period.revision + 1;
 		await ctx.db.patch(period._id, {
 			...changes,
@@ -213,10 +215,14 @@ async function verifyRecipients(
 	await Promise.all(
 		published.map(async ({ applicationId }) => {
 			const recipient = reviewed.get(applicationId);
-			const app = await ctx.db.get(applicationId);
-			if (!recipient || app?.status !== "submitted" || app.revision !== recipient.revision)
+			const application = await ctx.db.get(applicationId);
+			if (
+				!recipient ||
+				application?.status !== "submitted" ||
+				application.revision !== recipient.revision
+			)
 				throw new ConvexError(changedRecipientsMessage);
-			const user = await ctx.db.get(app.userId);
+			const user = await ctx.db.get(application.userId);
 			if (!user?.email || user.deleted || user.email !== recipient.email)
 				throw new ConvexError(changedRecipientsMessage);
 		}),
@@ -237,29 +243,29 @@ export const assignRooms = mutation({
 		requireRevision(period, args.expectedRevision);
 		const room = args.room.trim();
 		validateRoom(room);
-		const selected = new Set(args.applicationIds);
-		if (!selected.size || selected.size > MAX_APPLICATIONS)
+		const selectedIds = new Set(args.applicationIds);
+		if (!selectedIds.size || selectedIds.size > MAX_APPLICATIONS)
 			throw new ConvexError("Velg intervjuer først.");
 		const interviews = await listScheduledInterviews(ctx, period._id, MAX_APPLICATIONS + 1);
 		if (
 			interviews.length > MAX_APPLICATIONS ||
-			[...selected].some((id) => !interviews.some((row) => row.applicationId === id))
+			[...selectedIds].some((id) => !interviews.some((row) => row.applicationId === id))
 		)
 			throw new ConvexError("Et valgt intervju finnes ikke i dette opptaket.");
-		const proposed = interviews.map((row) =>
-			selected.has(row.applicationId) ? { ...row, room } : row,
+		const proposedInterviews = interviews.map((row) =>
+			selectedIds.has(row.applicationId) ? { ...row, room } : row,
 		);
-		assertNoScheduleConflicts(proposed, period.buffer, 0, true);
+		assertNoScheduleConflicts(proposedInterviews, period.buffer, 0, true);
 		const changed = interviews.filter(
-			(row) => selected.has(row.applicationId) && row.room !== room,
+			(row) => selectedIds.has(row.applicationId) && row.room !== room,
 		);
 		for (const row of changed) requireReconciledInterview(row);
 		const reviewed = await verifyRecipients(ctx, changed, args.recipients ?? []);
 		if (!changed.length) return;
-		const publishing = await listActivePublishInterviewIds(ctx, period._id);
-		if (changed.some((row) => publishing.has(row._id)))
+		const publishingIds = await listActivePublishInterviewIds(ctx, period._id);
+		if (changed.some((row) => publishingIds.has(row._id)))
 			throw new ConvexError("Vent til intervjuet er publisert før du bytter rom.");
-		const hasDraft = interviews.some((row) => isPrivateDraft(row, publishing.has(row._id)));
+		const hasDraft = interviews.some((row) => isPrivateDraft(row, publishingIds.has(row._id)));
 		await Promise.all(
 			changed.map(async (row) => {
 				const revision = row.revision + 1;
@@ -319,26 +325,28 @@ export const changeRound = mutation({
 		);
 		if (
 			expected.size !== applications.length ||
-			applications.some((app) => expected.get(app._id) !== app.decisionRevision)
+			applications.some(
+				(application) => expected.get(application._id) !== application.decisionRevision,
+			)
 		)
 			throw new ConvexError("Kandidatlisten er endret. Kontroller utvalget på nytt.");
-		const previous = period.roundHistory.at(-1);
-		if (args.direction === "previous" && !previous)
+		const previousRound = period.roundHistory.at(-1);
+		if (args.direction === "previous" && !previousRound)
 			throw new ConvexError("Du er allerede i første runde.");
 		if (args.direction === "next") {
 			if (period.roundHistory.length >= MAX_ROUNDS)
 				throw new ConvexError("Maksimalt antall runder er nådd.");
-			if (!applications.some((app) => app.decision === "shortlist"))
+			if (!applications.some((application) => application.decision === "shortlist"))
 				throw new ConvexError("Flytt kandidater til Videre først.");
 		}
 		await Promise.all(
-			applications.map(async (app) => {
-				const decision = calculateRoundDecision(app, args.direction, previous);
-				if (decision !== app.decision)
-					await ctx.db.patch(app._id, {
+			applications.map(async (application) => {
+				const decision = calculateRoundDecision(application, args.direction, previousRound);
+				if (decision !== application.decision)
+					await ctx.db.patch(application._id, {
 						decision,
-						revision: app.revision + 1,
-						decisionRevision: app.decisionRevision + 1,
+						revision: application.revision + 1,
+						decisionRevision: application.decisionRevision + 1,
 					});
 			}),
 		);
@@ -350,9 +358,9 @@ export const changeRound = mutation({
 					: [
 							...period.roundHistory,
 							{
-								decisions: applications.map((app) => ({
-									applicationId: app._id,
-									decision: app.decision,
+								decisions: applications.map((application) => ({
+									applicationId: application._id,
+									decision: application.decision,
 								})),
 							},
 						],
@@ -361,17 +369,21 @@ export const changeRound = mutation({
 });
 
 function calculateRoundDecision(
-	app: Doc<"admissionApplications">,
+	application: Doc<"admissionApplications">,
 	direction: "next" | "previous",
-	previous: Doc<"admissionPeriods">["roundHistory"][number] | undefined,
+	previousRound: Doc<"admissionPeriods">["roundHistory"][number] | undefined,
 ): Doc<"admissionApplications">["decision"] {
-	if (hasReply(app) || app.decision === "accepted") return app.decision;
+	if (hasReply(application) || application.decision === "accepted") return application.decision;
 	if (direction === "previous") {
-		const saved = previous?.decisions.find((row) => row.applicationId === app._id);
-		return !saved || saved.decision === "accepted" ? app.decision : saved.decision;
+		const savedDecision = previousRound?.decisions.find(
+			(row) => row.applicationId === application._id,
+		);
+		return !savedDecision || savedDecision.decision === "accepted"
+			? application.decision
+			: savedDecision.decision;
 	}
-	if (app.decision === "shortlist") return "pending";
-	return app.decision === "pending" ? "rejected" : app.decision;
+	if (application.decision === "shortlist") return "pending";
+	return application.decision === "pending" ? "rejected" : application.decision;
 }
 
 export const setHidden = mutation({

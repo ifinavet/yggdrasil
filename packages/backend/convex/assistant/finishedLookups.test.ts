@@ -21,8 +21,8 @@ const buildRound = (toolCallId: string): ModelMessage[] => [
 describe("finished lookups", () => {
 	it("late result from an earlier try", () => {
 		const lookups = new FinishedLookups();
-		lookups.addResult(buildCall("late"), "Svar late");
-		lookups.addResult(buildCall("new"), "Svar new");
+		lookups.addResult(buildCall("late"), { text: "Svar late" });
+		lookups.addResult(buildCall("new"), { text: "Svar new" });
 		lookups.finishRound(buildRound("new"));
 		expect(lookups.collect()).toEqual([...buildRound("new"), ...buildRound("late")]);
 		expect(lookups.collect()).toHaveLength(4);

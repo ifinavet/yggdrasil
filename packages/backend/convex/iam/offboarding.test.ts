@@ -12,8 +12,8 @@ import {
 import {
 	configureGoogle,
 	configureSlack,
-	fakeDirectories,
 	spyOnWelcomeEmails,
+	stubFakeDirectories,
 } from "../../test/iamFakes";
 import { findMemberAccount, insertInternalMember } from "../../test/iamMembers";
 import { api, internal } from "../_generated/api";
@@ -21,7 +21,7 @@ import type { Id } from "../_generated/dataModel";
 
 let t: TestBackend;
 let admin: TestUser;
-let directories: ReturnType<typeof fakeDirectories>;
+let directories: ReturnType<typeof stubFakeDirectories>;
 
 beforeEach(async () => {
 	vi.useFakeTimers();
@@ -30,7 +30,7 @@ beforeEach(async () => {
 	await grantRole(t, admin._id, "admin");
 	await configureGoogle();
 	configureSlack();
-	directories = fakeDirectories();
+	directories = stubFakeDirectories();
 	spyOnWelcomeEmails();
 });
 

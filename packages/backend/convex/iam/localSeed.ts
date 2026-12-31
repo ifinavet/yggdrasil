@@ -9,8 +9,8 @@ import { findUserByExternalId } from "../auth/currentUser";
 import { purge, withDeleted } from "../deletions/database";
 import { internalMutation, type MutationCtx } from "../functions";
 import { requireLocalDeployment } from "../products/localSeed";
-import { choosePosition } from "../users/organization/heldPosition";
-import { chooseGroup } from "../users/organization/membership";
+import { requirePositionByName } from "../users/organization/heldPosition";
+import { requireGroupByName } from "../users/organization/membership";
 import { findStudentByUser } from "../users/students/helper";
 import { runJob, STALLED_MESSAGE } from "./jobs";
 
@@ -62,7 +62,7 @@ async function insertAccount(
 		workspaceEmail: buildWorkspaceEmail(person),
 		uioEmail: person.uio,
 		...(!fields.userId && { firstName: person.firstName, lastName: person.lastName }),
-		...(await chooseGroup(ctx, group)),
+		...(await requireGroupByName(ctx, group)),
 		updatedAt,
 		...fields,
 	});
@@ -73,13 +73,13 @@ async function insertInternal(
 	person: Person,
 	group: string,
 	role: AccessRole,
-	internal: Partial<Doc<"internals">> = {},
+	internalFields: Partial<Doc<"internals">> = {},
 ) {
 	const userId = await insertUser(ctx, person, buildWorkspaceEmail(person));
 	await ctx.db.insert("internals", {
 		userId,
-		...(await chooseGroup(ctx, group)),
-		...internal,
+		...(await requireGroupByName(ctx, group)),
+		...internalFields,
 	});
 	await ctx.db.insert("accessRights", { userId, role });
 	return userId;
@@ -109,7 +109,7 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 		const userId = await insertInternal(ctx, person, group, position ? "admin" : "internal", {
 			contact: seedContact(index),
 			...(position && {
-				...(await choosePosition(ctx, position)),
+				...(await requirePositionByName(ctx, position)),
 				termStartsOn: index % 4 === 3 ? undefined : "2026-01-15",
 				termEndsOn: index % 4 === 3 ? undefined : getBoardTermEnd(Date.now()),
 			}),
@@ -134,7 +134,7 @@ async function insertMembers(ctx: MutationCtx, updatedAt: number) {
 	if (developer) {
 		await ctx.db.insert("internals", {
 			userId: developer._id,
-			...(await chooseGroup(ctx, "Webgruppen")),
+			...(await requireGroupByName(ctx, "Webgruppen")),
 		});
 	}
 }
@@ -205,7 +205,7 @@ export const seed = internalMutation({
 				position ? "admin" : "internal",
 				position
 					? {
-							...(await choosePosition(ctx, position)),
+							...(await requirePositionByName(ctx, position)),
 							termStartsOn: "2026-01-15",
 							termEndsOn: getBoardTermEnd(now),
 						}

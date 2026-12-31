@@ -50,12 +50,12 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 		return <DistributionEmpty semester={details.semester} dates={details.dates} />;
 	}
 
-	const closed = details.semester.status === "closed";
+	const isClosed = details.semester.status === "closed";
 
 	return (
 		<div className="grid min-w-0 gap-4">
 			<SemesterActions>
-				{!closed && <SendOffersButton applications={summary.readyForOffer} />}
+				{!isClosed && <SendOffersButton applications={summary.readyForOffer} />}
 				<FinalizePlanButton
 					semester={details.semester}
 					waiting={summary.waiting}
@@ -72,7 +72,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 
 			<section aria-label="Fordeling av datoer" className="min-w-0">
 				<Panel className="pt-4 pb-1">
-					{!closed && (
+					{!isClosed && (
 						<p className="flex items-center gap-2 px-4 pb-3.5 text-caption text-muted-foreground">
 							<Hand className="size-3.5 shrink-0" aria-hidden />
 							Klikk en dato for å velge den for bedriften. Med mus kan du også dra den valgte datoen
@@ -85,7 +85,7 @@ export function DistributionTab({ semester }: Readonly<{ semester: Doc<"semester
 							dates={details.dates}
 							holders={summary.holders}
 							requestedDates={requestedDates}
-							isSemesterClosed={closed}
+							isSemesterClosed={isClosed}
 						/>
 					) : (
 						<p className="border-t px-4 py-10 text-center text-sm text-muted-foreground">

@@ -6,9 +6,9 @@ import { useEffect } from "react";
 
 type ArglessQuery = FunctionReference<"query", "public", Record<string, never>>;
 
-export const LINGER_MS = 5 * 60 * 1000;
+export const RETAIN_MS = 5 * 60 * 1000;
 
-export function useLingeringQueries(queries: readonly ArglessQuery[]) {
+export function useRetainedQueries(queries: readonly ArglessQuery[]) {
 	const convex = useConvex();
 
 	useEffect(() => {
@@ -16,7 +16,7 @@ export function useLingeringQueries(queries: readonly ArglessQuery[]) {
 		return () => {
 			setTimeout(() => {
 				for (const release of releases) release();
-			}, LINGER_MS);
+			}, RETAIN_MS);
 		};
 	}, [convex, queries]);
 }

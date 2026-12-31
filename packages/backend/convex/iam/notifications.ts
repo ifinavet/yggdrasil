@@ -68,39 +68,41 @@ function parseOpeningNotice(clientMsgId: string) {
 	return { eventId: eventId as Id<"events">, registrationOpens: Number(registrationOpens) };
 }
 
-async function isObsoleteDelivery(ctx: MutationCtx, item: Doc<"slackSystemDeliveries">) {
-	const admission = /^admissions:(deadline|retention|incomplete):(.+)$/.exec(item.clientMsgId);
-	if (admission) {
-		const id = ctx.db.normalizeId("admissionPeriods", admission[2] ?? "");
+async function isObsoleteDelivery(ctx: MutationCtx, delivery: Doc<"slackSystemDeliveries">) {
+	const admissionMatch = /^admissions:(deadline|retention|incomplete):(.+)$/.exec(
+		delivery.clientMsgId,
+	);
+	if (admissionMatch) {
+		const id = ctx.db.normalizeId("admissionPeriods", admissionMatch[2] ?? "");
 		const period = id && (await ctx.db.get(id));
 		if (!period) return true;
-		if (admission[1] !== "incomplete")
-			return findDueBoardReminder(period, Date.now()) !== admission[1];
+		if (admissionMatch[1] !== "incomplete")
+			return findDueBoardReminder(period, Date.now()) !== admissionMatch[1];
 		return period.closeSummary?.ready === period.closeSummary?.accepted;
 	}
-	if (item.clientMsgId.startsWith("planning:")) {
-		const [, rawId, ...key] = item.clientMsgId.split(":");
+	if (delivery.clientMsgId.startsWith("planning:")) {
+		const [, rawId, ...key] = delivery.clientMsgId.split(":");
 		const id = ctx.db.normalizeId("events", rawId ?? "");
 		return !id || (await isStalePlanningNotice(ctx, id, `planning:${key.join(":")}`));
 	}
-	const boardMeeting = /^board-meeting:([^:]+):(\d+)$/.exec(item.clientMsgId);
-	if (boardMeeting) {
-		const meetingId = ctx.db.normalizeId("boardMeetings", boardMeeting[1] ?? "");
-		return isObsoleteNotice(ctx, meetingId, Number(boardMeeting[2]));
+	const boardMeetingMatch = /^board-meeting:([^:]+):(\d+)$/.exec(delivery.clientMsgId);
+	if (boardMeetingMatch) {
+		const meetingId = ctx.db.normalizeId("boardMeetings", boardMeetingMatch[1] ?? "");
+		return isObsoleteNotice(ctx, meetingId, Number(boardMeetingMatch[2]));
 	}
-	const opening = parseOpeningNotice(item.clientMsgId);
-	if (opening) {
-		const event = await ctx.db.get(opening.eventId);
+	const openingNotice = parseOpeningNotice(delivery.clientMsgId);
+	if (openingNotice) {
+		const event = await ctx.db.get(openingNotice.eventId);
 		return (
 			!event?.published ||
 			event.externalEvent ||
 			event.eventStart <= Date.now() ||
-			event.registrationOpens !== opening.registrationOpens
+			event.registrationOpens !== openingNotice.registrationOpens
 		);
 	}
-	const reportAlert = /^(?:feedback-report|report-unsent)-(.+)$/.exec(item.clientMsgId);
-	if (reportAlert) {
-		const report = await ctx.db.get(reportAlert[1] as Id<"feedbackReports">);
+	const reportMatch = /^(?:feedback-report|report-unsent)-(.+)$/.exec(delivery.clientMsgId);
+	if (reportMatch) {
+		const report = await ctx.db.get(reportMatch[1] as Id<"feedbackReports">);
 		return report?.status !== "draft" || report.totalResponses === 0;
 	}
 	return false;
@@ -109,38 +111,40 @@ async function isObsoleteDelivery(ctx: MutationCtx, item: Doc<"slackSystemDelive
 export const claim = internalMutation({
 	args: { id: v.id("slackSystemDeliveries"), token: v.string() },
 	handler: async (ctx, { id, token }) => {
-		const item = await ctx.db.get(id);
+		const delivery = await ctx.db.get(id);
 		if (
-			item?.status !== "pending" ||
-			item.nextAttemptAt > Date.now() ||
-			(item.leaseUntil ?? 0) > Date.now()
+			delivery?.status !== "pending" ||
+			delivery.nextAttemptAt > Date.now() ||
+			(delivery.leaseUntil ?? 0) > Date.now()
 		)
 			return null;
-		if (await isObsoleteDelivery(ctx, item)) {
+		if (await isObsoleteDelivery(ctx, delivery)) {
 			await ctx.db.patch(id, { status: "cancelled" });
 			return null;
 		}
 		await ctx.db.patch(id, {
 			leaseToken: token,
 			leaseUntil: Date.now() + 5 * MINUTE_MS,
-			attempts: item.attempts + 1,
+			attempts: delivery.attempts + 1,
 		});
-		return item;
+		return delivery;
 	},
 });
 
 export const complete = internalMutation({
 	args: { id: v.id("slackSystemDeliveries"), token: v.string(), error: v.optional(v.string()) },
 	handler: async (ctx, { id, token, error }) => {
-		const item = await ctx.db.get(id);
-		if (!item || item.leaseToken !== token) throw new Error("Slack delivery lease expired");
+		const delivery = await ctx.db.get(id);
+		if (!delivery || delivery.leaseToken !== token) throw new Error("Slack delivery lease expired");
 		if (error === undefined) {
-			const opening = parseOpeningNotice(item.clientMsgId);
-			if (opening) {
+			const openingNotice = parseOpeningNotice(delivery.clientMsgId);
+			if (openingNotice) {
 				const notice = await ctx.db
 					.query("eventRegistrationOpenNotices")
 					.withIndex("by_eventId_and_registrationOpens", (q) =>
-						q.eq("eventId", opening.eventId).eq("registrationOpens", opening.registrationOpens),
+						q
+							.eq("eventId", openingNotice.eventId)
+							.eq("registrationOpens", openingNotice.registrationOpens),
 					)
 					.first();
 				if (notice) await ctx.db.patch(notice._id, { sentAt: Date.now() });
@@ -152,13 +156,13 @@ export const complete = internalMutation({
 			...(error !== undefined
 				? {
 						lastError: error,
-						nextAttemptAt: Date.now() + calculateSlackRetryDelayMs(item.attempts),
+						nextAttemptAt: Date.now() + calculateSlackRetryDelayMs(delivery.attempts),
 					}
 				: {
 						status: "sent" as const,
 						sentAt: Date.now(),
 						lastError: undefined,
-						...(isDirectMessage(item) && { text: "" }),
+						...(isDirectMessage(delivery) && { text: "" }),
 					}),
 		});
 	},
@@ -177,18 +181,22 @@ export const pending = internalQuery({
 
 const isDirectMessage = ({ channel }: MessageArgs) => /^[UW]/.test(channel);
 
-async function deliver(ctx: ActionCtx, id: Id<"slackSystemDeliveries">) {
+async function deliverSystemMessage(ctx: ActionCtx, id: Id<"slackSystemDeliveries">) {
 	const config = readSlackConfig();
 	if (!config) return;
 	const token = crypto.randomUUID();
-	const item = await ctx.runMutation(internal.iam.notifications.claim, { id, token });
-	if (!item) return;
+	const delivery = await ctx.runMutation(internal.iam.notifications.claim, { id, token });
+	if (!delivery) return;
 	try {
 		const slack = createSlackClient(config);
-		const recover =
-			!isDirectMessage(item) && (item.attempts > 0 || item.since < item._creationTime);
-		if (!recover || !(await slack.hasMessage(item.channel, item.clientMsgId, item.since)))
-			await slack.postMessage(item.channel, item.text, item.clientMsgId, true);
+		const isRecovery =
+			!isDirectMessage(delivery) &&
+			(delivery.attempts > 0 || delivery.since < delivery._creationTime);
+		if (
+			!isRecovery ||
+			!(await slack.hasMessage(delivery.channel, delivery.clientMsgId, delivery.since))
+		)
+			await slack.postMessage(delivery.channel, delivery.text, delivery.clientMsgId, true);
 		await ctx.runMutation(internal.iam.notifications.complete, { id, token });
 	} catch (error) {
 		await ctx.runMutation(internal.iam.notifications.complete, {
@@ -208,7 +216,7 @@ export const sendMessage = internalAction({
 			internal.iam.notifications.enqueue,
 			args,
 		);
-		if (id) await deliver(ctx, id);
+		if (id) await deliverSystemMessage(ctx, id);
 		return null;
 	},
 });
@@ -216,16 +224,16 @@ export const sendMessage = internalAction({
 export const retryPending = internalAction({
 	args: {},
 	handler: async (ctx): Promise<void> => {
-		const items: Doc<"slackSystemDeliveries">[] = await ctx.runQuery(
+		const deliveries: Doc<"slackSystemDeliveries">[] = await ctx.runQuery(
 			internal.iam.notifications.pending,
 			{ now: Date.now() },
 		);
-		await items.reduce(async (previous, item) => {
+		await deliveries.reduce(async (previous, delivery) => {
 			await previous;
 			try {
-				await deliver(ctx, item._id);
+				await deliverSystemMessage(ctx, delivery._id);
 			} catch (error) {
-				console.error(`Slack message ${item._id} remains pending`, error);
+				console.error(`Slack message ${delivery._id} remains pending`, error);
 			}
 		}, Promise.resolve());
 	},

@@ -31,7 +31,7 @@ function createEventDay(team: object): PlanDay {
 		companyName: "Solvik AS",
 		...team,
 	};
-	return { kind: "event", date: DATE, event: event as unknown as PlanEventRow, extraDay: false };
+	return { kind: "event", date: DATE, event: event as unknown as PlanEventRow, isExtraDay: false };
 }
 
 const renderNames = (day: PlanDay) =>

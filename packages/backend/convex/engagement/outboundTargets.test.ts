@@ -26,7 +26,7 @@ function buildCompanyStats(
 			sales: [],
 			feedback: [],
 		},
-		own: [],
+		companyEvents: [],
 		events: 2,
 		demand: 0.5,
 		attendance: 0.9,

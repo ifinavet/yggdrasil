@@ -41,13 +41,13 @@ export const sources = action({
 		const config = readGoogleConfig();
 		const calendarClient = createCalendarClient(config, access.email);
 		const calendars = await calendarClient.listCalendars();
-		const defaults = calendars.filter((calendar) =>
+		const defaultCalendars = calendars.filter((calendar) =>
 			/navet|timeplan|timetable/i.test(calendar.summary ?? ""),
 		);
-		const selectedDefaultIds = new Set(defaults.map((calendar) => calendar.id));
+		const selectedDefaultIds = new Set(defaultCalendars.map((calendar) => calendar.id));
 		return await Promise.all(
 			calendars.map(async (calendar) => {
-				let readable = true;
+				let isReadable = true;
 				try {
 					await calendarClient.queryBusyTimes(
 						[calendar.id],
@@ -60,7 +60,7 @@ export const sources = action({
 						new Date(access.period.interviewEndAt).toISOString(),
 					);
 				} catch {
-					readable = false;
+					isReadable = false;
 				}
 				return {
 					id: calendar.id,
@@ -68,7 +68,7 @@ export const sources = action({
 					selected: selectedIds.length
 						? selectedIds.includes(calendar.id)
 						: selectedDefaultIds.has(calendar.id),
-					readable,
+					readable: isReadable,
 				};
 			}),
 		);
@@ -95,7 +95,7 @@ type ScheduleContext = FunctionReturnType<
 >;
 type ExistingInterview = ScheduleContext["existingInterviews"][number];
 
-async function loadSchedulingInputs(context: ScheduleContext, reserved: ExistingInterview[]) {
+async function loadSchedulingInputs(context: ScheduleContext, pinned: ExistingInterview[]) {
 	const { period } = context;
 	const config = readGoogleConfig();
 	if (!config)
@@ -104,7 +104,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 		throw new ConvexError(
 			"Velg kalendere for minst to intervjuere under Kalendere før du finner tider.",
 		);
-	const team: SchedulingInterviewer[] = await Promise.all(
+	const schedulingInterviewers: SchedulingInterviewer[] = await Promise.all(
 		context.interviewers.map(async (person) => {
 			const calendarIds = person.selectedCalendarIds;
 			if (!calendarIds.length) return { id: person.userId, busy: null };
@@ -115,14 +115,14 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 				),
 				period._id,
 			);
-			const external = await readExternalBusy(
+			const externalBusy = await readExternalBusy(
 				client,
 				calendarIds,
 				new Date(period.interviewStartAt).toISOString(),
 				new Date(period.interviewEndAt).toISOString(),
 				ownedEvents,
 			);
-			const published = reserved
+			const published = pinned
 				.filter((interview) => interview.interviewerIds.includes(person.userId))
 				.map(({ startAt, endAt }) => ({
 					start: startAt,
@@ -130,17 +130,18 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 				}));
 			return {
 				id: person.userId,
-				busy: buildBusyWindows([...external.flat(), ...published], period.timezone),
+				busy: buildBusyWindows([...externalBusy.flat(), ...published], period.timezone),
 			};
 		}),
 	);
 	const days = makeSchedulingDays(period.interviewStartAt, period.interviewEndAt, period.timezone);
-	const times = new Map<string, number>();
-	const rooms = reserved.map((interview) => ({ ...interview, key: buildRoomKey(interview.room) }));
+	const startAtByKey = new Map<string, number>();
+	const rooms = pinned.map((interview) => ({ ...interview, key: buildRoomKey(interview.room) }));
 	const slots = makeSchedulingSlots(period, days).flatMap((slot) => {
-		const time = `${slot.day}/${slot.start}`;
-		const startAt = times.get(time) ?? convertOsloDateTime(slot.day, formatClockTime(slot.start));
-		times.set(time, startAt);
+		const slotKey = `${slot.day}/${slot.start}`;
+		const startAt =
+			startAtByKey.get(slotKey) ?? convertOsloDateTime(slot.day, formatClockTime(slot.start));
+		startAtByKey.set(slotKey, startAt);
 		if (
 			startAt < Math.max(period.interviewStartAt, Date.now() + MIN_INTERVIEW_NOTICE_MS) ||
 			startAt + period.duration * MINUTE_MS > period.interviewEndAt
@@ -158,7 +159,7 @@ async function loadSchedulingInputs(context: ScheduleContext, reserved: Existing
 			return [];
 		return [{ ...slot, startAt }];
 	});
-	return { team, slots };
+	return { team: schedulingInterviewers, slots };
 }
 
 export const generateSchedule = action({
@@ -179,7 +180,7 @@ export const generateSchedule = action({
 					!period.additionalRooms?.includes(interview.room)),
 		);
 		const pinnedIds = new Set(pinned.map((interview) => interview.applicationId));
-		const { team, slots } = await loadSchedulingInputs(context, pinned);
+		const { team: schedulingInterviewers, slots } = await loadSchedulingInputs(context, pinned);
 		const eligibleCandidates = context.candidates.filter(
 			(candidate) =>
 				!pinnedIds.has(candidate.applicationId) &&
@@ -189,10 +190,10 @@ export const generateSchedule = action({
 			id: candidate.applicationId,
 			availability: candidate.availability,
 		}));
-		const assignments = matchInterviews(candidates, slots, team);
-		const matched = new Set(assignments.map((row) => row.candidateId));
+		const assignments = matchInterviews(candidates, slots, schedulingInterviewers);
+		const matchedIds = new Set(assignments.map((row) => row.candidateId));
 		const unmatchedDrafts = eligibleCandidates.filter(
-			(candidate) => candidate.existingInterview && !matched.has(candidate.applicationId),
+			(candidate) => candidate.existingInterview && !matchedIds.has(candidate.applicationId),
 		);
 		if (unmatchedDrafts.length)
 			throw new ConvexError(
@@ -235,11 +236,14 @@ export const suggestTimes = action({
 		const unrelatedInterviews = context.existingInterviews.filter(
 			(interview) => interview.applicationId !== applicationId,
 		);
-		const { team, slots } = await loadSchedulingInputs(context, unrelatedInterviews);
+		const { team: schedulingInterviewers, slots } = await loadSchedulingInputs(
+			context,
+			unrelatedInterviews,
+		);
 		return suggestSlots(
 			{ id: applicationId, availability: candidate.availability },
 			slots,
-			team,
+			schedulingInterviewers,
 			[],
 		).map(({ slot, interviewers, withinAvailability }) => ({
 			startAt: slot.startAt,

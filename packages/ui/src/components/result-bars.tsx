@@ -2,7 +2,7 @@ import { BarTrack } from "@workspace/ui/components/bar-track";
 
 const BAR_HEIGHT = 6;
 
-export type Result = {
+export type ResultBar = {
 	id?: string;
 	label: string;
 	value: string;
@@ -13,7 +13,7 @@ export type Result = {
 export function ResultBars({
 	results,
 	color,
-}: Readonly<{ results: readonly Result[]; color?: string }>) {
+}: Readonly<{ results: readonly ResultBar[]; color?: string }>) {
 	return (
 		<dl className="grid content-start gap-4">
 			{results.map(({ id, label, value, share, previousShare }) => (

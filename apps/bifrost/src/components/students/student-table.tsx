@@ -12,7 +12,7 @@ export function StudentTable<T extends { id: string; name: string }>({
 }: Readonly<{ columns: ColumnDef<DataTableFeatures, T>[]; data: T[] | undefined }>) {
 	const router = useRouter();
 
-	const numbered = useMemo<ColumnDef<DataTableFeatures, T>[]>(
+	const columnsWithNumber = useMemo<ColumnDef<DataTableFeatures, T>[]>(
 		() => [
 			rowNumberColumn,
 			{ id: "name", accessorFn: (student) => student.name, header: "Navn" },
@@ -28,5 +28,5 @@ export function StudentTable<T extends { id: string; name: string }>({
 		[router],
 	);
 
-	return <DataTable columns={numbered} data={data} onRowClick={openStudent} />;
+	return <DataTable columns={columnsWithNumber} data={data} onRowClick={openStudent} />;
 }

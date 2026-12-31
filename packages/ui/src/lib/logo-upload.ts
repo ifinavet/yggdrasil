@@ -1,15 +1,14 @@
 import { LOGO_MESSAGES } from "@workspace/shared/logo";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { logoCodecs } from "./logo-codecs";
-import { compressLogo, type LogoCodecs, LogoCompressionError } from "./logo-compression";
+import { compressLogo, LogoCompressionError } from "./logo-compression";
 import { uploadFile } from "./upload-file";
 
 export async function uploadLogo(
 	file: Blob,
 	generateUploadUrl: () => Promise<string>,
-	codecs: LogoCodecs = logoCodecs,
 ): Promise<string> {
-	return uploadFile(await compressLogo(file, codecs), generateUploadUrl);
+	return uploadFile(await compressLogo(file, logoCodecs), generateUploadUrl);
 }
 
 export function formatLogoUploadError(

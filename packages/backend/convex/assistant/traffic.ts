@@ -54,9 +54,9 @@ const writeQueries = (days: number) => {
 };
 
 const count = z.number().int();
-const perHost = z.tuple([z.string(), z.string(), count]);
-const perSource = z.tuple([z.string(), z.string().nullable(), count]);
-const perName = z.tuple([z.string().nullable(), count]);
+const hostRow = z.tuple([z.string(), z.string(), count]);
+const sourceRow = z.tuple([z.string(), z.string().nullable(), count]);
+const nameRow = z.tuple([z.string().nullable(), count]);
 
 async function runQuery<Row>(key: string, query: string, row: z.ZodType<Row>) {
 	const response = await fetch(`https://eu.posthog.com/api/projects/${PROJECT_ID}/query/`, {
@@ -74,15 +74,15 @@ export async function loadTraffic(days: number): Promise<Entry | null> {
 	if (!key) return null;
 	const sql = writeQueries(days);
 	const [periods, months] = await Promise.all([
-		runQuery(key, sql.periods, perHost),
-		runQuery(key, sql.months, perHost),
+		runQuery(key, sql.periods, hostRow),
+		runQuery(key, sql.months, hostRow),
 	]);
 	const [pages, channels] = await Promise.all([
-		runQuery(key, sql.pages, perName),
-		runQuery(key, sql.channels, perName),
+		runQuery(key, sql.pages, nameRow),
+		runQuery(key, sql.channels, nameRow),
 	]);
-	const countVisits = (rows: typeof periods, hosts: readonly string[], when: string) => {
-		const matching = rows.filter(([name, time]) => hosts.includes(name) && time === when);
+	const countVisits = (rows: typeof periods, hosts: readonly string[], month: string) => {
+		const matching = rows.filter(([name, time]) => hosts.includes(name) && time === month);
 		return formatCount(sum(matching, ([, , number]) => number));
 	};
 	const describeMonth = (month: string) =>
@@ -143,7 +143,7 @@ export async function loadEventVisits(
 			${selectVisits(since, toSqlList(MIDGARD_HOSTS))}
 			AND properties.$pathname IN ${toSqlList([...idsByPath.keys()])}
 			GROUP BY path, source ORDER BY visits DESC LIMIT ${MAX_EVENT_ROWS}`,
-		perSource,
+		sourceRow,
 	);
 	return rows.flatMap(([path, source, visits]) => {
 		const eventId = idsByPath.get(path);

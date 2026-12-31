@@ -32,12 +32,12 @@ const newFormName = "Nytt skjema";
 const draftVersion = "draft";
 
 function renderFormStatus(form: FeedbackFormSummary) {
-	const published = form.publishedVersion && !form.hasDraft;
-	if (!form.isDefault) return <>{published ? "Publisert" : "Upublisert"}</>;
+	const isPublished = form.publishedVersion && !form.hasDraft;
+	if (!form.isDefault) return <>{isPublished ? "Publisert" : "Upublisert"}</>;
 	return (
 		<>
 			<span className="font-medium text-primary">Standard</span>,{" "}
-			{published ? "publisert" : "upublisert"}
+			{isPublished ? "publisert" : "upublisert"}
 		</>
 	);
 }
@@ -59,8 +59,8 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 	);
 	const [selectedFormId, setSelectedFormId] = useState<Id<"feedbackForms">>();
 	const [createdFormId, setCreatedFormId] = useState<Id<"feedbackForms">>();
-	const [creating, setCreating] = useState(false);
-	const [showsEditor, setShowsEditor] = useState(false);
+	const [isCreating, setIsCreating] = useState(false);
+	const [isEditorShown, setIsEditorShown] = useState(false);
 	const backButton = useRef<HTMLButtonElement>(null);
 	const openRow = useRef<HTMLButtonElement>(null);
 	const saveDraft = useMutation(api.feedback.forms.mutations.saveDraft);
@@ -74,18 +74,18 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 	function openEditor(formId: Id<"feedbackForms">) {
 		flushSync(() => {
 			setSelectedFormId(formId);
-			setShowsEditor(true);
+			setIsEditorShown(true);
 		});
 		backButton.current?.focus();
 	}
 
 	function closeEditor() {
-		flushSync(() => setShowsEditor(false));
+		flushSync(() => setIsEditorShown(false));
 		openRow.current?.focus();
 	}
 
 	async function createForm() {
-		setCreating(true);
+		setIsCreating(true);
 		try {
 			const formId = await saveDraft({ name: newFormName, fields: defaultFeedbackFields });
 			setCreatedFormId(formId);
@@ -93,7 +93,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Kunne ikke opprette skjemaet."));
 		} finally {
-			setCreating(false);
+			setIsCreating(false);
 		}
 	}
 
@@ -103,7 +103,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 				<div
 					className={cn(
 						"flex min-w-0 flex-1 flex-col gap-8 px-4 py-6 @4xl:flex @4xl:px-10 @4xl:py-10",
-						tab === "feedback" && showsEditor && "hidden",
+						tab === "feedback" && isEditorShown && "hidden",
 					)}
 				>
 					{intro}
@@ -117,7 +117,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 								<TabsTrigger value="draw">Trekning</TabsTrigger>
 							</TabsList>
 							{tab === "feedback" && (
-								<Button className="mb-2" disabled={creating} onClick={() => void createForm()}>
+								<Button className="mb-2" disabled={isCreating} onClick={() => void createForm()}>
 									<PlusIcon />
 									Nytt skjema
 								</Button>
@@ -140,7 +140,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 					<aside
 						className={cn(
 							"min-w-0 flex-1 flex-col bg-background @4xl:sticky @4xl:top-0 @4xl:flex @4xl:h-[calc(100svh-4.5rem)] @4xl:flex-none @4xl:basis-[min(620px,46vw)] @4xl:overflow-hidden @4xl:border-l",
-							showsEditor ? "flex" : "hidden",
+							isEditorShown ? "flex" : "hidden",
 						)}
 					>
 						<Button
@@ -156,7 +156,7 @@ export function FeedbackForms({ intro }: Readonly<{ intro: ReactNode }>) {
 							<FormPanel
 								key={openForm._id}
 								form={openForm}
-								focusName={openForm._id === createdFormId}
+								isNameAutoFocused={openForm._id === createdFormId}
 							/>
 						)}
 					</aside>
@@ -253,8 +253,8 @@ function FeedbackFormList({
 
 function FormPanel({
 	form,
-	focusName,
-}: Readonly<{ form: FeedbackFormSummary; focusName: boolean }>) {
+	isNameAutoFocused,
+}: Readonly<{ form: FeedbackFormSummary; isNameAutoFocused: boolean }>) {
 	const [versionId, setVersionId] = useState<string>(draftVersion);
 	const draft = useQuery(api.feedback.forms.queries.getDraft, { formId: form._id });
 	const versions = useQuery(api.feedback.forms.queries.getVersions, { formId: form._id });
@@ -292,7 +292,7 @@ function FormPanel({
 			formId={form._id}
 			initialValues={{ name: draft.name, fields }}
 			hasDraft={form.hasDraft}
-			focusName={focusName}
+			isNameAutoFocused={isNameAutoFocused}
 			renderHeader={(nameInput) => (
 				<FormPanelHeader
 					nameInput={nameInput}
@@ -347,7 +347,7 @@ function FormPanelHeader({
 	);
 }
 
-function setDefaultBlocker(form: FeedbackFormSummary): string | undefined {
+function findDefaultBlocker(form: FeedbackFormSummary): string | undefined {
 	if (form.isHidden) return "Vis skjemaet før det settes som standard.";
 	if (!form.publishedVersion) return "Publiser skjemaet før det settes som standard.";
 	return undefined;
@@ -355,17 +355,17 @@ function setDefaultBlocker(form: FeedbackFormSummary): string | undefined {
 
 function SetDefaultButton({ form }: Readonly<{ form: FeedbackFormSummary }>) {
 	const setDefault = useMutation(api.feedback.forms.mutations.setDefault);
-	const [saving, setSaving] = useState(false);
-	const blocker = setDefaultBlocker(form);
+	const [isSaving, setIsSaving] = useState(false);
+	const blocker = findDefaultBlocker(form);
 	const saveDefault = async () => {
-		setSaving(true);
+		setIsSaving(true);
 		try {
 			await setDefault({ formId: form._id });
 			toast.success("Standardskjema oppdatert");
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Kunne ikke endre standardskjema."));
 		} finally {
-			setSaving(false);
+			setIsSaving(false);
 		}
 	};
 
@@ -373,7 +373,7 @@ function SetDefaultButton({ form }: Readonly<{ form: FeedbackFormSummary }>) {
 		<Button
 			variant="outline"
 			className="shrink-0"
-			disabled={saving || blocker !== undefined}
+			disabled={isSaving || blocker !== undefined}
 			title={blocker}
 			onClick={() => void saveDefault()}
 		>
@@ -404,7 +404,7 @@ function VersionView({
 						key={question.key}
 						question={question}
 						index={index}
-						readOnly
+						isReadOnly
 						isOpen={openKey === question.key}
 						onToggle={() => setOpenKey(openKey === question.key ? undefined : question.key)}
 					/>

@@ -8,7 +8,6 @@ import {
 	STATUS_LABELS,
 	VENUE_LABELS,
 } from "@workspace/shared/semester/labels";
-import { matchesSearch } from "@workspace/shared/utils";
 import { v } from "convex/values";
 import { pick } from "convex-helpers";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -20,17 +19,20 @@ import {
 	buildTeamFields,
 	findApplicationFoodItem,
 	findCompanyComment,
-	findCompanyProfile,
+	getSubmittedAt,
 	listApplicationsInSemester,
+	listCompanyNames,
 	loadApplicationHistory,
 	loadNavetTeam,
 } from "../semesterPlanning/applications/helper";
 import { findLatestOffer } from "../semesterPlanning/offers/helper";
 import { isUnsettledApplicationStatus } from "../semesterPlanning/rules";
+import { filterByName } from "./actions/define";
 import { canPlanSemesters } from "./actions/semesterTargets";
 
 const MAX_FULL_APPLICATIONS = 5;
 const MAX_ACTIVITIES = 30;
+const ACTOR_LABELS = { company: "bedriften", internal: "Navet", system: "systemet" };
 
 type Application = Doc<"companyApplications">;
 
@@ -68,7 +70,8 @@ async function describeForPlanner(ctx: QueryCtx, application: Application) {
 		maxStudents: undefined,
 		students: formatStudentRange(minStudents, maxStudents),
 		contact: pick(contact, ["name", "email"]),
-		submittedAt: application.submittedAt ?? application._creationTime,
+		applicationId: application._id,
+		submittedAt: getSubmittedAt(application),
 		availableDates: isUnsettledApplicationStatus(status) ? availableDates : undefined,
 		datePreferences: application.datePreferences,
 		offer: await describeOffer(ctx, application),
@@ -80,7 +83,11 @@ async function describeForPlanner(ctx: QueryCtx, application: Application) {
 	};
 }
 
-async function describeInFull(ctx: QueryCtx, application: Application, isChannel: boolean) {
+async function describeFullApplication(
+	ctx: QueryCtx,
+	application: Application,
+	isChannel: boolean,
+) {
 	const { registry, eventId, billing, foodAndDrinks } = application;
 	const foodItemId = await findApplicationFoodItem(ctx, application);
 	const event = eventId ? await ctx.db.get(eventId) : null;
@@ -109,7 +116,8 @@ async function describeInFull(ctx: QueryCtx, application: Application, isChannel
 			at: entry._creationTime,
 			label: activityLabels[entry.type],
 			detail: formatActivityDetail(entry),
-			comment: entry.comment,
+			actor: ACTOR_LABELS[entry.actor],
+			comment: isChannel && entry.actor !== "company" ? undefined : entry.comment,
 		})),
 		...(!isChannel && {
 			contact: application.contact,
@@ -117,15 +125,6 @@ async function describeInFull(ctx: QueryCtx, application: Application, isChannel
 			internalNotes: application.internalNotes,
 		}),
 	};
-}
-
-async function matchesCompany(ctx: QueryCtx, application: Application, company: string) {
-	const profile = await findCompanyProfile(ctx, application);
-	const names = [application.registry.name, profile?.name, application.newCompany?.displayName];
-	return matchesSearch(
-		names.filter((name) => name !== undefined),
-		company,
-	);
 }
 
 async function listVisibleApplications(ctx: QueryCtx, semesterId: Id<"semesters">) {
@@ -158,18 +157,21 @@ export const search = internalQuery({
 	args: { semesterId: v.id("semesters"), company: v.string(), isChannel: v.boolean() },
 	handler: async (ctx, { semesterId, company, isChannel }) => {
 		const { canPlan, applications } = await listVisibleApplications(ctx, semesterId);
-		const isMatch = await Promise.all(
-			applications.map((application) => matchesCompany(ctx, application, company)),
+		const candidates = await Promise.all(
+			applications.map(async (application) => ({
+				application,
+				companyNames: await listCompanyNames(ctx, application),
+			})),
 		);
-		const matches = applications.filter((_, index) => isMatch[index]);
+		const matches = filterByName(candidates, ({ companyNames }) => companyNames, company);
 		return {
 			canPlan,
 			total: matches.length,
 			applications: await Promise.all(
-				matches.slice(0, MAX_FULL_APPLICATIONS).map(async (application) => ({
+				matches.slice(0, MAX_FULL_APPLICATIONS).map(async ({ application }) => ({
 					applicationId: application._id,
 					details: canPlan
-						? await describeInFull(ctx, application, isChannel)
+						? await describeFullApplication(ctx, application, isChannel)
 						: await describePlanRow(ctx, application),
 				})),
 			),

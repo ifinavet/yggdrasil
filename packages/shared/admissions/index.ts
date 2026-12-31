@@ -26,38 +26,39 @@ type DecisionState = {
 	decisionQueuedAt?: number;
 };
 
-export function isDecisionLocked(candidate: DecisionState) {
+export function isDecisionLocked(application: DecisionState) {
 	return (
-		candidate.decisionQueuedAt !== undefined ||
-		(candidate.decisionSentAt !== undefined && candidate.offerStatus !== "expired") ||
-		["pending", "accepted", "declined"].includes(candidate.offerStatus)
+		application.decisionQueuedAt !== undefined ||
+		(application.decisionSentAt !== undefined && application.offerStatus !== "expired") ||
+		["pending", "accepted", "declined"].includes(application.offerStatus)
 	);
 }
 
-export function closeCounts(
+export function countCloseBlockers(
 	applications: readonly (DecisionState & { decision: string })[],
 	interviews: readonly { startAt: number }[],
 	now: number,
 ) {
 	return {
 		undecided: applications.filter(
-			(app) => app.decision === "pending" || app.decision === "shortlist",
+			(application) => application.decision === "pending" || application.decision === "shortlist",
 		).length,
-		pendingOffers: applications.filter((app) => app.offerStatus === "pending").length,
+		pendingOffers: applications.filter((application) => application.offerStatus === "pending")
+			.length,
 		futureInterviews: interviews.filter((interview) => interview.startAt > now).length,
 		unsentDecisions: applications.filter(
-			(app) =>
-				(app.decision === "accepted" || app.decision === "rejected") &&
-				app.decisionSentAt === undefined,
+			(application) =>
+				(application.decision === "accepted" || application.decision === "rejected") &&
+				application.decisionSentAt === undefined,
 		).length,
 	};
 }
 
 export function isPrivateDraft(
 	interview: { publishedAt?: number; calendarEventId?: string },
-	approved: boolean,
+	isApproved: boolean,
 ) {
-	return interview.publishedAt === undefined && !interview.calendarEventId && !approved;
+	return interview.publishedAt === undefined && !interview.calendarEventId && !isApproved;
 }
 
 export function calculateOfferDeadline(now: number, retentionAt: number) {
@@ -66,9 +67,9 @@ export function calculateOfferDeadline(now: number, retentionAt: number) {
 
 export * from "./interview";
 
-export function isOfferUnanswered(app: { decisionSentAt?: number; offerStatus: string }) {
+export function isOfferUnanswered(application: { decisionSentAt?: number; offerStatus: string }) {
 	return (
-		app.decisionSentAt !== undefined &&
-		(app.offerStatus === "pending" || app.offerStatus === "expired")
+		application.decisionSentAt !== undefined &&
+		(application.offerStatus === "pending" || application.offerStatus === "expired")
 	);
 }

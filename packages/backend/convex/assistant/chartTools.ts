@@ -110,11 +110,11 @@ function parseFigures(text: string, pattern: RegExp) {
 
 function collectFigures(messages: readonly ModelMessage[]) {
 	const text = messages.map(readText).join("\n");
-	const rest = text.replaceAll(GROUPED_FIGURE, "|");
+	const ungroupedText = text.replaceAll(GROUPED_FIGURE, "|");
 	return new Set([
 		...parseFigures(text, GROUPED_FIGURE),
-		...parseFigures(rest, DECIMAL_FIGURE),
-		...parseFigures(rest, WHOLE_FIGURE),
+		...parseFigures(ungroupedText, DECIMAL_FIGURE),
+		...parseFigures(ungroupedText, WHOLE_FIGURE),
 	]);
 }
 

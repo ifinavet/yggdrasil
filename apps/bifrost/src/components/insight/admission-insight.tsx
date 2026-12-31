@@ -59,7 +59,7 @@ export function AdmissionTrend({
 						values: totals.map((entry) => entry?.accepted ?? null),
 					},
 				],
-				bases: totals.map((entry) =>
+				basisLabels: totals.map((entry) =>
 					entry?.accepted === null
 						? "Hvor mange som takket ja, er skjult så ingen kan kjennes igjen"
 						: null,
@@ -80,15 +80,17 @@ export function buildApplicantBreakdowns(
 	admissions: Admissions,
 	scope: SemesterScope,
 ): Breakdown[] {
-	const shown =
+	const visibleEntries =
 		scope === "all"
 			? admissions
 			: admissions.filter((entry) => entry.code === formatSemesterCode(scope));
 	return APPLICANT_BREAKDOWNS.flatMap(({ field, title, label }) => {
-		const rows = mergeCounts(shown.map((entry) => entry[field])).map(({ label: name, count }) => ({
-			label: field === "programs" ? formatShortProgramName(name) : name,
-			count,
-		}));
+		const rows = mergeCounts(visibleEntries.map((entry) => entry[field])).map(
+			({ label: name, count }) => ({
+				label: field === "programs" ? formatShortProgramName(name) : name,
+				count,
+			}),
+		);
 		if (rows.length === 0) return [];
 		const total = rows.reduce((sum, { count }) => sum + count, 0);
 		return [
@@ -111,7 +113,11 @@ export function buildApplicantBreakdowns(
 				),
 				table: (
 					<InsightTable
-						head={[{ label }, { label: "Andel", right: true }, { label: "Søkere", right: true }]}
+						headings={[
+							{ label },
+							{ label: "Andel", isRightAligned: true },
+							{ label: "Søkere", isRightAligned: true },
+						]}
 						rows={rows.map((row) => [row.label, formatShare(row.count / total), row.count])}
 					/>
 				),
