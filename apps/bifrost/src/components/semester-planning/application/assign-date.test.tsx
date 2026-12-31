@@ -49,14 +49,24 @@ const pressEscape = () =>
 			new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
 		);
 	});
+const holdAssignment = () => {
+	let resolveAssignment = (_result: { outsideAvailable: boolean }) => {};
+	mutate.mockReturnValue(
+		new Promise((resolve) => {
+			resolveAssignment = resolve;
+		}),
+	);
+	return () => act(async () => resolveAssignment({ outsideAvailable: false }));
+};
 const isPickerOpen = () => container.textContent?.includes("Velg dato for Solvik AS");
-const renderCard = (companyByDate = new Map<string, string>()) => {
+const renderCard = (companyByDate = new Map<string, string>(), assignedDate?: string) => {
 	const details = {
 		application: {
 			_id: "application",
 			_creationTime: 0,
 			status: "applied",
 			availableDates: ["2027-02-09"],
+			assignedDate,
 			contact: {},
 		},
 		offers: [],
@@ -95,6 +105,30 @@ describe("AssignDateBox", () => {
 		});
 		expect(isPickerOpen()).toBe(false);
 		expect(document.activeElement).toBe(findButton("Velg dato"));
+	});
+
+	it("opener gone after pick: focuses the next action", async () => {
+		const finishAssignment = holdAssignment();
+		await renderCard();
+		await click("Velg dato");
+		await click(NEW_DATE);
+		await click("Velg tir 16. feb");
+		await renderCard(undefined, "2027-02-16");
+		expect(findButton("Velg dato")).toBeUndefined();
+		await finishAssignment();
+		expect(isPickerOpen()).toBe(false);
+		expect(document.activeElement).toBe(findButton("Lag tilbud"));
+	});
+
+	it("other answer while pending: stays open when the date is saved", async () => {
+		const finishAssignment = holdAssignment();
+		await renderCard();
+		await click("Velg dato");
+		await click(NEW_DATE);
+		await click("Velg tir 16. feb");
+		await click("Avslå");
+		await finishAssignment();
+		expect(container.textContent).toContain("Avslå søknaden fra Solvik AS?");
 	});
 
 	it("server error: keeps the picked date", async () => {

@@ -64,7 +64,8 @@ export function StatusCard({
 	const isSemesterClosed = context.semester.status === "closed";
 	const assigned = application.assignedDate;
 
-	const closeAnswer = () => setSelection(undefined);
+	const closeAnswer = () =>
+		setSelection((current) => (current === selection ? undefined : current));
 
 	const act = (
 		label: string,
