@@ -248,3 +248,15 @@ export async function loadApplicationHistory(
 		.collect();
 	return { offers, activity };
 }
+
+export async function findCompanyComment(
+	ctx: QueryCtx,
+	applicationId: Id<"companyApplications">,
+): Promise<string | null> {
+	for await (const { actor, comment } of ctx.db
+		.query("companyApplicationActivity")
+		.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+		.order("desc"))
+		if (actor === "company" && comment) return comment;
+	return null;
+}

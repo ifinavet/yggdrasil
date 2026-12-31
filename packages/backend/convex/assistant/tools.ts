@@ -22,12 +22,15 @@ const area = z.enum(AREA_KEYS).optional().describe(areaHelp);
 
 const getDriveId = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1];
 
-const toEntry = ({ title, path, data }: Found): Entry => ({
+type FoundEntry = Entry & Pick<Found, "isRestricted">;
+
+const toEntry = ({ title, path, data, isRestricted }: Found): FoundEntry => ({
 	key: `${path} ${title}`,
 	title,
 	url: new URL(path, getBifrostOrigin()).href,
 	detail: "Bifrost, oppdatert nå",
 	text: formatData(data),
+	isRestricted,
 });
 
 export function createTools(ctx: ActionCtx, sources: SourceList, isChannel: boolean) {
@@ -37,17 +40,19 @@ export function createTools(ctx: ActionCtx, sources: SourceList, isChannel: bool
 	const createTool = <Input>(
 		description: string,
 		inputSchema: z.ZodType<Input>,
-		find: (input: Input) => Promise<Entry | Entry[] | string | null>,
+		find: (input: Input) => Promise<FoundEntry | FoundEntry[] | string | null>,
 	) =>
 		defineTool(description, inputSchema, async (input) => {
 			try {
 				const result = await find(input);
 				if (typeof result === "string") return { text: result, outcome: "failed" };
-				const toolEntries = [result ?? []].flat().map((entry) => sources.show(entry));
+				const foundEntries = [result ?? []].flat();
+				const toolEntries = foundEntries.map((entry) => sources.show(entry));
 				if (toolEntries.length === 0) return { text: "Fant ingenting.", outcome: "empty" };
 				return {
 					text: toolEntries.map(({ text }) => text).join("\n\n"),
 					links: toolEntries.map(({ link }) => link),
+					isRestricted: foundEntries.some(({ isRestricted }) => isRestricted),
 				};
 			} catch (error) {
 				console.error("A lookup for the assistant failed", error);

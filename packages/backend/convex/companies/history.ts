@@ -18,7 +18,7 @@ const changeFieldLabels = {
 	description: "beskrivelse",
 	logo: "logo",
 } as const;
-const activityLabels: Record<Doc<"companyApplicationActivity">["type"], string> = {
+export const activityLabels: Record<Doc<"companyApplicationActivity">["type"], string> = {
 	submitted: "Søknad sendt",
 	status_changed: "Søknadsstatus endret",
 	date_assigned: "Dato tildelt",
@@ -58,7 +58,7 @@ function formatApplicationName(semester: Doc<"semesters"> | null) {
 	return `Søknad, ${term} ${semester.year}`;
 }
 
-function formatActivityDetail(activity: Doc<"companyApplicationActivity">) {
+export function formatActivityDetail(activity: Doc<"companyApplicationActivity">) {
 	if (activity.type !== "status_changed" || !activity.toStatus) return activity.date;
 	const previous = activity.fromStatus ? `${STATUS_LABELS[activity.fromStatus]} → ` : "";
 	return `${previous}${STATUS_LABELS[activity.toStatus]}`;

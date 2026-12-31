@@ -28,6 +28,7 @@ import type * as admissions_queries from "../admissions/queries.js";
 import type * as admissions_rules from "../admissions/rules.js";
 import type * as admissions_semester from "../admissions/semester.js";
 import type * as assistant_actionTools from "../assistant/actionTools.js";
+import type * as assistant_actions_applicationBatches from "../assistant/actions/applicationBatches.js";
 import type * as assistant_actions_applications from "../assistant/actions/applications.js";
 import type * as assistant_actions_attendance from "../assistant/actions/attendance.js";
 import type * as assistant_actions_boardMeetings from "../assistant/actions/boardMeetings.js";
@@ -48,6 +49,7 @@ import type * as assistant_actions_semesterTargets from "../assistant/actions/se
 import type * as assistant_actions_semesters from "../assistant/actions/semesters.js";
 import type * as assistant_actions_targets from "../assistant/actions/targets.js";
 import type * as assistant_anonymity from "../assistant/anonymity.js";
+import type * as assistant_applicationSearch from "../assistant/applicationSearch.js";
 import type * as assistant_caller from "../assistant/caller.js";
 import type * as assistant_chartTools from "../assistant/chartTools.js";
 import type * as assistant_chat from "../assistant/chat.js";
@@ -69,6 +71,7 @@ import type * as assistant_lookups_events from "../assistant/lookups/events.js";
 import type * as assistant_lookups_index from "../assistant/lookups/index.js";
 import type * as assistant_lookups_insight from "../assistant/lookups/insight.js";
 import type * as assistant_lookups_navet from "../assistant/lookups/navet.js";
+import type * as assistant_lookups_semesterPlan from "../assistant/lookups/semesterPlan.js";
 import type * as assistant_model from "../assistant/model.js";
 import type * as assistant_modelChoice from "../assistant/modelChoice.js";
 import type * as assistant_progress from "../assistant/progress.js";
@@ -373,6 +376,7 @@ declare const fullApi: ApiFromModules<{
   "admissions/rules": typeof admissions_rules;
   "admissions/semester": typeof admissions_semester;
   "assistant/actionTools": typeof assistant_actionTools;
+  "assistant/actions/applicationBatches": typeof assistant_actions_applicationBatches;
   "assistant/actions/applications": typeof assistant_actions_applications;
   "assistant/actions/attendance": typeof assistant_actions_attendance;
   "assistant/actions/boardMeetings": typeof assistant_actions_boardMeetings;
@@ -393,6 +397,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/actions/semesters": typeof assistant_actions_semesters;
   "assistant/actions/targets": typeof assistant_actions_targets;
   "assistant/anonymity": typeof assistant_anonymity;
+  "assistant/applicationSearch": typeof assistant_applicationSearch;
   "assistant/caller": typeof assistant_caller;
   "assistant/chartTools": typeof assistant_chartTools;
   "assistant/chat": typeof assistant_chat;
@@ -414,6 +419,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/lookups/index": typeof assistant_lookups_index;
   "assistant/lookups/insight": typeof assistant_lookups_insight;
   "assistant/lookups/navet": typeof assistant_lookups_navet;
+  "assistant/lookups/semesterPlan": typeof assistant_lookups_semesterPlan;
   "assistant/model": typeof assistant_model;
   "assistant/modelChoice": typeof assistant_modelChoice;
   "assistant/progress": typeof assistant_progress;

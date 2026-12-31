@@ -14,7 +14,12 @@ export const ARCHIVE_NOTE = `${ARCHIVE_ORIGIN} De har vurderinger og oppmøte de
 export const LISTING_ARCHIVE_NOTE =
 	"archivedListings er stillingsannonser fra før høsten 2025, hentet fra Navets arkiv. Prisen på dem er ukjent, og de er ikke med i salget.";
 
-export type Found = Readonly<{ title: string; path: string; data: unknown }>;
+export type Found = Readonly<{
+	title: string;
+	path: string;
+	data: unknown;
+	isRestricted?: boolean;
+}>;
 
 type Definition<Input> = Readonly<{
 	description: string;

@@ -2,10 +2,11 @@ import { boardMeetings } from "./boardMeetings";
 import type { Lookup } from "./define";
 import { emails } from "./emails";
 import { eventFigures } from "./eventFigures";
-import { eventFeedback, events, eventTasks, semesterPlan } from "./events";
+import { eventFeedback, events, eventTasks } from "./events";
 import { eventTraffic } from "./eventTraffic";
 import { companies, statistics, studyPrograms } from "./insight";
 import { jobListings, members, organization, products } from "./navet";
+import { semesterPlan } from "./semesterPlan";
 
 export const LOOKUPS: Readonly<Record<string, Lookup>> = {
 	get_organization: organization,

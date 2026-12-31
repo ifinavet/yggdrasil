@@ -9,6 +9,7 @@ export type ToolOutput = Readonly<{
 	text: string;
 	links?: ToolCall["links"];
 	outcome?: ToolCall["outcome"];
+	isRestricted?: boolean;
 }>;
 
 export const defineTool = <Input>(

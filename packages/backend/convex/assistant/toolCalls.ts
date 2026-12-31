@@ -55,11 +55,12 @@ function findDetail(input: unknown, sources: SourceList): string | undefined {
 	return formatDetail([input[key]].flat().join(", "));
 }
 
-function summarizeOutput({ links = [], outcome }: ToolOutput): Partial<ToolCall> {
+function summarizeOutput({ links = [], outcome, isRestricted }: ToolOutput): Partial<ToolCall> {
 	return {
 		...(links.length > 0 && { links: links.slice(0, MAX_LINKS) }),
 		...(links.length > MAX_LINKS && { hiddenLinks: links.length - MAX_LINKS }),
 		...(outcome && { outcome }),
+		...(isRestricted && { isRestricted }),
 	};
 }
 

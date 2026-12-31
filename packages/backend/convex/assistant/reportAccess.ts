@@ -34,7 +34,9 @@ function hasBoardContent({ answer, hasThread }: Doc<"assistantTurns">) {
 	const { toolCalls, sources } = answer;
 	if (hasThread) return true;
 	if (!toolCalls) return sources.length > 0;
-	return toolCalls.some(({ name }) => TOOL_READERS.get(name) !== "internals");
+	return toolCalls.some(
+		({ name, isRestricted }) => isRestricted || TOOL_READERS.get(name) !== "internals",
+	);
 }
 
 export function listReportableTurns(turns: readonly Doc<"assistantTurns">[]) {

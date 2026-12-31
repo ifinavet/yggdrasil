@@ -8,7 +8,6 @@ import {
 	type ApplicationStatus,
 	DECLINE_REASON_LABELS,
 	DECLINE_REASONS,
-	formatSemesterName,
 	REJECTION_REASON_LABELS,
 	REJECTION_REASONS,
 	STATUS_LABELS,
@@ -36,16 +35,17 @@ import {
 	buildTextInput,
 	dateInput,
 	defineAction,
-	filterByName,
 	getChange,
 	listValues,
-	requireMatch,
 } from "./define";
 import {
+	buildApplicationPath,
 	canPlanSemesters,
 	formatLongDay,
 	formatSemester,
+	LOST_OFFER_NOTICE,
 	PLAN_PATH,
+	requireApplicationMatch,
 	semesterTarget,
 } from "./semesterTargets";
 import {
@@ -57,7 +57,6 @@ import {
 } from "./targets";
 
 const MAX_SEMESTERS = 20;
-const MAX_LISTED_COMPANIES = 30;
 const { applications, offers } = api.semesterPlanning;
 
 const applicationTarget = {
@@ -73,8 +72,6 @@ const commentInput = buildTextInput(MAX_OFFER_COMMENT_LENGTH);
 const { minStudents, maxStudents, description } = applicationEditSchema.shape;
 
 type ApplicationTarget = z.output<z.ZodObject<typeof applicationTarget>>;
-
-const getApplicationPath = ({ _id }: Doc<"companyApplications">) => `${PLAN_PATH}/soknad/${_id}`;
 
 async function listCandidates(
 	ctx: QueryCtx,
@@ -100,17 +97,7 @@ async function listCandidates(
 
 async function findApplication(ctx: QueryCtx, { company, ...filters }: ApplicationTarget) {
 	const candidates = await listCandidates(ctx, filters);
-	const names = [...new Set(candidates.map(({ application }) => application.registry.name))];
-	const { application, semester } = requireMatch(
-		filterByName(candidates, ({ application }) => [application.registry.name], company),
-		({ application, semester }) =>
-			[
-				application.registry.name,
-				formatSemesterName(semester.term, semester.year),
-				STATUS_LABELS[application.status],
-			].join(", "),
-		`Fant ikke søknaden. Disse har søkt: ${names.slice(0, MAX_LISTED_COMPANIES).join(", ") || "ingen"}.`,
-	);
+	const { application, semester } = requireApplicationMatch(candidates, company);
 	return { application, name: `${application.registry.name} (${formatSemester(semester)})` };
 }
 
@@ -122,10 +109,7 @@ const getStatusChange = ({ status }: Doc<"companyApplications">, newStatus: Appl
 async function describeOffer(ctx: QueryCtx, { _id }: Doc<"companyApplications">) {
 	const offer = await findLatestOffer(ctx, _id);
 	return listValues({
-		Tilbud:
-			offer?.status === "pending"
-				? "Lenken bedriften har fått, slutter å virke for godt"
-				: undefined,
+		Tilbud: offer?.status === "pending" ? LOST_OFFER_NOTICE : undefined,
 	});
 }
 
@@ -177,7 +161,7 @@ export const assignDate: Action = defineAction({
 										...(await describeOffer(ctx, application)),
 									]),
 						],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			saveWithUndo: async () => {
 				const { deletion } = await ctx.runMutation(applications.mutations.assignDate, {
 					applicationId: application._id,
@@ -204,7 +188,7 @@ export const clearDate: Action = defineAction({
 						...(await describeLosses(ctx, application)),
 					]
 				: [],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			saveWithUndo: async () => {
 				const { deletion } = await ctx.runMutation(applications.mutations.assignDate, {
 					applicationId: application._id,
@@ -232,7 +216,7 @@ export const createOffer: Action = defineAction({
 							Dato: formatLongDay(application.assignedDate),
 							Etterpå: "Kopier lenken på søknaden og send den til bedriften selv",
 						}),
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			save: () => ctx.runMutation(offers.mutations.sendOffer, { applicationId: application._id }),
 		};
 	},
@@ -252,7 +236,7 @@ export const confirm: Action = defineAction({
 			title: `Registrer at ${name} har takket ja`,
 			changes:
 				statusChange.length > 0 ? [...statusChange, { label: "Kommentar", to: comment }] : [],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			save: () =>
 				ctx.runMutation(offers.mutations.confirmManually, {
 					applicationId: application._id,
@@ -282,7 +266,7 @@ export const decline: Action = defineAction({
 							...listValues({ Grunn: reason && DECLINE_REASON_LABELS[reason], Kommentar: comment }),
 						]
 					: [],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			save: () =>
 				ctx.runMutation(offers.mutations.declineManually, {
 					applicationId: application._id,
@@ -316,7 +300,7 @@ export const reject: Action = defineAction({
 							...(await describeLosses(ctx, application)),
 						]
 					: [],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			saveWithUndo: async () =>
 				buildDeletionUndo(
 					await ctx.runMutation(applications.mutations.reject, {
@@ -347,7 +331,7 @@ export const archive: Action = defineAction({
 							...(await describeLosses(ctx, application)),
 						]
 					: [],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			saveWithUndo: async () =>
 				buildDeletionUndo(
 					await ctx.runMutation(applications.mutations.withdraw, {
@@ -371,7 +355,7 @@ export const reopen: Action = defineAction({
 				...getStatusChange(application, "applied"),
 				...(application.assignedDate ? describeDateLoss(application.assignedDate) : []),
 			],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			save: () =>
 				ctx.runMutation(applications.mutations.reopen, { applicationId: application._id }),
 		};
@@ -419,7 +403,7 @@ export const createEvent: Action = defineAction({
 						"Ny bedrift opprettes": company ? undefined : application.registry.name,
 						Faktura: "Planlegges, med mindre bedriften er hovedsponsor",
 					}),
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			save: () =>
 				ctx.runMutation(applications.mutations.createEvent, { applicationId: application._id }),
 		};
@@ -463,7 +447,7 @@ export const updatePlanning: Action = defineAction({
 				...getChange("Rom", application.room, room),
 				...getChange("Interne notater", application.internalNotes, internalNotes),
 			],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			save: () =>
 				ctx.runMutation(applications.mutations.updatePlanningDetails, {
 					applicationId: application._id,
@@ -519,7 +503,7 @@ export const update: Action = defineAction({
 				...getChange("Beskrivelse", application.description, description),
 				...contactChanges,
 			],
-			path: getApplicationPath(application),
+			path: buildApplicationPath(application._id),
 			save: () =>
 				ctx.runMutation(applications.mutations.updateDetails, {
 					applicationId: application._id,

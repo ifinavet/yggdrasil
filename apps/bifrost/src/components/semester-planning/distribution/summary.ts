@@ -1,11 +1,7 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { isActiveStatus } from "@workspace/shared/semester/labels";
+import { isActiveStatus, isReadyForOffer } from "@workspace/shared/semester/labels";
 
 type Application = Doc<"companyApplications">;
-
-function isReadyForOffer(application: Application): boolean {
-	return application.assignedDate !== undefined && application.status === "applied";
-}
 
 export function summarizeDistribution(applications: readonly Application[]) {
 	const active = applications.filter((application) => isActiveStatus(application.status));

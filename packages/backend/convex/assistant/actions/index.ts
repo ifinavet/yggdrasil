@@ -1,5 +1,6 @@
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../functions";
+import * as applicationBatches from "./applicationBatches";
 import * as applications from "./applications";
 import * as attendance from "./attendance";
 import * as boardMeetings from "./boardMeetings";
@@ -35,7 +36,7 @@ const ACTION_AREAS: Readonly<Record<string, Area>> = {
 	},
 	applications: {
 		label: "bedriftenes søknader om arrangement, med datoer, tilbud og svar",
-		actions: applications,
+		actions: { ...applications, ...applicationBatches },
 	},
 	boardMeetings: { label: "styremøter og straffepils", actions: boardMeetings },
 	resources: { label: "artikler i Ressurser", actions: resources },

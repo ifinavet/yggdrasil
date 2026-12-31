@@ -4,19 +4,16 @@ import {
 	hasUnregistrationLog,
 	type InsightEvent,
 } from "@workspace/shared/insight";
-import { type CalendarSemester, getHourStart, TERM_BY_SEMESTER } from "@workspace/shared/time";
+import { getHourStart } from "@workspace/shared/time";
 import { matchesSearch } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
 import { z } from "zod";
 import { api, internal } from "../../_generated/api";
-import type { ActionCtx } from "../../functions";
 import { eventSearchInput } from "../eventSearch";
 import { ARCHIVE_ORIGIN, defineLookup, type Lookup, semesterInput } from "./define";
 
 const MAX_MATCHED_EVENTS = 10;
 const MAX_WRITTEN_ANSWERS = 30;
-
-const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 
 function getAttendanceResult(event: InsightEvent) {
 	if (!event.turnoutKnown) return "ikke ført";
@@ -116,37 +113,6 @@ export const eventFeedback: Lookup = defineLookup({
 				};
 			}),
 		);
-	},
-});
-
-async function getPlan(ctx: ActionCtx, { semester: season, year }: CalendarSemester) {
-	const semesters = await ctx.runQuery(api.semesterPlanning.semesters.queries.list, {});
-	const semesterRow = semesters.find(
-		(row) => row.year === year && row.term === TERM_BY_SEMESTER[season],
-	);
-	if (!semesterRow) return null;
-	const semesterId = semesterRow._id;
-	const [plan, planned] = await Promise.all([
-		ctx.runQuery(api.semesterPlanning.semesters.queries.get, { semesterId }),
-		ctx.runQuery(api.semesterPlanning.planEvents.queries.listForSemester, { semesterId }),
-	]);
-	return {
-		applicationPeriod: PERIODS[plan.semester.status],
-		...pick(plan.semester, ["applicationDeadline", "planFinalizedAt"]),
-		dates: plan.dates.map((row) => pick(row, ["date", "closedLabel"])),
-		events: planned.map((row) => pick(row, ["date", "title", "companyName", "published"])),
-	};
-}
-
-export const semesterPlan: Lookup = defineLookup({
-	description:
-		"Hent semesterplanen for ett semester: søknadsfristen for bedrifter, datoer for arrangementer, og arrangementene i planen. En dato med closedLabel er stengt, de andre er åpne for bedrifter.",
-	input: semesterInput,
-	find: async (ctx, wanted) => {
-		const data = await getPlan(ctx, wanted);
-		return data
-			? { title: `Semesterplan ${formatInsightSemester(wanted)}`, path: "/semesterplan", data }
-			: [];
 	},
 });
 
