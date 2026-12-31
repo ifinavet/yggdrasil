@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
@@ -44,7 +45,7 @@ export function Registrations({
 				})
 				.catch((error) => {
 					toast.error("Det oppsto en feil ved sletting av registreringen", {
-						description: `${error.name}: ${error.message}`,
+						description: getConvexErrorMessage(error),
 					});
 
 					postHog.captureException("bifrost-registration_delete_error", {
@@ -77,7 +78,7 @@ export function Registrations({
 				})
 				.catch((error) => {
 					toast.error("Det oppsto en feil ved oppdatering av registreringen", {
-						description: `${error.name}: ${error.message}`,
+						description: getConvexErrorMessage(error),
 					});
 
 					postHog.captureException("bifrost-registration_update_error", {

@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import {
 	DropdownMenu,
@@ -37,7 +38,7 @@ export default function SelectedEvents() {
 			})
 			.catch((error) => {
 				toast.error(`Noe gikk galt med ${action}!`, {
-					description: error.message,
+					description: getConvexErrorMessage(error),
 				});
 
 				posthog.captureException(error, { site: "bifrost" });

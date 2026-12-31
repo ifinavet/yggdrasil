@@ -5,11 +5,10 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import CompanyForm from "@/components/companies/companies-form/company-form";
 import { CompanyFormSkeleton } from "@/components/companies/companies-form/company-form-skeleton";
-import { notifyCompanyMutation } from "@/components/companies/companies-form/company-mutation-feedback";
 import type { CompanyFormValues } from "@/constants/schemas/companies-form-schema";
+import { notifySave, showSaveError } from "@/lib/save-feedback";
 import { CompanyBilling } from "./company-billing";
 import { CompanyContacts } from "./company-contacts";
 import { CompanyHistory } from "./company-history";
@@ -25,7 +24,7 @@ export default function EditCompanyForm({
 
 	const updateCompany = useMutation(api.companies.mutations.update);
 	const handleSubmit = (values: CompanyFormValues) =>
-		notifyCompanyMutation(
+		notifySave(
 			updateCompany({
 				id: company_id,
 				orgNumber: Number.parseInt(values.orgNumber, 10),
@@ -33,9 +32,11 @@ export default function EditCompanyForm({
 				description: values.description,
 				logo: values.image as Id<"companyLogos">,
 			}),
-			"Bedriften ble oppdatert!",
-			"Bedrift oppdatert",
-			router,
+			{
+				title: "Bedriften ble oppdatert!",
+				description: "Bedrift oppdatert",
+				onSuccess: () => router.push("/companies"),
+			},
 		);
 
 	const deleteCompany = useMutation(api.companies.mutations.remove);
@@ -48,10 +49,7 @@ export default function EditCompanyForm({
 	const handleDelete = () =>
 		undoableDelete(`${company.name} er slettet`, () => deleteCompany({ id: company_id }))
 			.then(() => router.push("/companies"))
-			.catch((error) => {
-				console.error("Noe gikk galt!", error);
-				toast.error("Noe gikk galt!", { description: error.message });
-			});
+			.catch(showSaveError);
 
 	const defaultValues: CompanyFormValues = {
 		name: company.name,

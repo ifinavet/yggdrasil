@@ -2,13 +2,12 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { EVENT_TEXT_PLACEHOLDER } from "@workspace/shared/events/checklist";
-import { formatOsloToday } from "@workspace/shared/time";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import EventForm from "@/components/events/event-form/event-form";
 import { toEventMutationArgs } from "@/components/events/event-form/to-event-mutation-args";
 import type { EventFormValues } from "@/constants/schemas/event-form-schema";
+import { notifySave } from "@/lib/save-feedback";
 
 export default function CreateEventForm() {
 	const defaultValues: EventFormValues = {
@@ -35,20 +34,11 @@ export default function CreateEventForm() {
 	const router = useRouter();
 	const createEventMutation = useMutation(api.events.mutations.create);
 	const handleSubmit = (values: EventFormValues, published: boolean) =>
-		createEventMutation(toEventMutationArgs(values, published))
-			.then(() => {
-				toast.success("Arrangementet ble opprettet!", {
-					description: `Arrangement opprettet, ${formatOsloToday()}`,
-				});
-				router.push("/events");
-			})
-			.catch((error) => {
-				console.error(error);
-				console.error("Noe gikk galt!");
-				toast.error("Noe gikk galt!", {
-					description: error.message,
-				});
-			});
+		notifySave(createEventMutation(toEventMutationArgs(values, published)), {
+			title: "Arrangementet ble opprettet!",
+			description: "Arrangement opprettet",
+			onSuccess: () => router.push("/events"),
+		});
 
 	const onDefaultSubmit = (values: EventFormValues) => handleSubmit(values, true);
 
