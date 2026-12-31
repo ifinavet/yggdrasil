@@ -4,16 +4,8 @@ import { api } from "@workspace/backend/convex/api";
 import { formatClosedLabel } from "@workspace/shared/semester/labels";
 import { formatDay, toIsoDay } from "@workspace/shared/time";
 import { capitalize } from "@workspace/shared/utils";
-import { Button } from "@workspace/ui/components/button";
 import { Calendar } from "@workspace/ui/components/calendar";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@workspace/ui/components/dialog";
+import { ConfirmBox } from "@workspace/ui/components/confirm-box";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
@@ -22,7 +14,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from "react
 import type { DayButtonProps } from "react-day-picker";
 import { toast } from "sonner";
 import { formatShortDay } from "../format";
-import { buildCalendarProps, CALENDAR_CELL } from "../semester-calendar";
+import { buildCalendarProps, CALENDAR_CELL, MONTH_GRID } from "../semester-calendar";
 import { type Application, moveConsequence, type SemesterContext, useRunMutation } from "./model";
 
 const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
@@ -31,7 +23,7 @@ const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
 	"confirmed",
 ]);
 
-export function hasReplaceableOffer(application: Application): boolean {
+function hasReplaceableOffer(application: Application): boolean {
 	return OFFER_STATUSES.has(application.status);
 }
 
@@ -85,30 +77,23 @@ type DateOption = {
 	blocked?: { reason: "stengt" | "tatt"; detail: string };
 };
 
-export function AssignDateDialog({
-	open,
-	onOpenChange,
+export function AssignDateBox({
 	application,
 	companyName,
 	context,
 	requestedDates,
-	initialDate,
+	className,
+	onClose,
 }: Readonly<{
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
 	application: Application;
 	companyName: string;
 	context: SemesterContext;
 	requestedDates: string[];
-	initialDate?: string;
+	className?: string;
+	onClose: () => void;
 }>) {
-	const { assign, pending } = useAssignDate(application, companyName);
-	const [picked, setPicked] = useState<string | undefined>(initialDate);
-	const [previousInitialDate, setPreviousInitialDate] = useState(initialDate);
-	if (initialDate !== previousInitialDate) {
-		setPreviousInitialDate(initialDate);
-		setPicked(initialDate);
-	}
+	const { assign } = useAssignDate(application, companyName);
+	const [picked, setPicked] = useState<string>();
 
 	const checked = new Set(application.availableDates);
 	const requested = new Set(requestedDates);
@@ -121,43 +106,27 @@ export function AssignDateDialog({
 			blocked: getBlockedReason(day.closedLabel, context.companyByDate.get(day.date)),
 		}));
 	const pickedOption = options.find((option) => option.date === picked);
-
-	const close = (next: boolean) => {
-		if (!next) setPicked(initialDate);
-		onOpenChange(next);
-	};
-
-	const submit = async () => {
-		if (picked && (await assign(picked))) close(false);
-	};
+	const canPick = pickedOption !== undefined && !pickedOption.blocked;
 
 	return (
-		<Dialog open={open} onOpenChange={close}>
-			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-				<DialogHeader>
-					<DialogTitle>Velg dato for {companyName}</DialogTitle>
-					<DialogDescription>{assignDescription(application)}</DialogDescription>
-				</DialogHeader>
+		<ConfirmBox
+			title={`Velg dato for ${companyName}`}
+			description={assignDescription(application)}
+			confirmLabel={picked ? `Velg ${formatShortDay(picked)}` : "Velg dato"}
+			disabled={!canPick}
+			className={className}
+			onClose={onClose}
+			onConfirm={() => canPick && assign(pickedOption.date)}
+		>
+			<DateCalendar options={options} picked={picked} onPick={setPicked} />
 
-				<DateCalendar options={options} picked={picked} onPick={setPicked} />
-
-				{pickedOption && !pickedOption.checked && !pickedOption.requested && (
-					<p role="alert" className="text-sm font-medium text-attention">
-						{companyName} har ikke krysset av {formatShortDay(pickedOption.date)}. Du kan velge den
-						likevel.
-					</p>
-				)}
-
-				<DialogFooter>
-					<Button type="button" variant="outline" onClick={() => close(false)}>
-						Avbryt
-					</Button>
-					<Button type="button" disabled={!picked || pending} onClick={() => void submit()}>
-						{assignLabel(pending, picked)}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+			{pickedOption && !pickedOption.checked && !pickedOption.requested && (
+				<p role="alert" className="text-sm font-medium text-attention">
+					{companyName} har ikke krysset av {formatShortDay(pickedOption.date)}. Du kan velge den
+					likevel.
+				</p>
+			)}
+		</ConfirmBox>
 	);
 }
 
@@ -167,11 +136,6 @@ function assignDescription(application: Application): string {
 		return `Tilbudet på ${formatShortDay(application.assignedDate)} slutter å gjelde, og søknaden går tilbake til «Søkt» til du sender nytt tilbud.`;
 	}
 	return "Velg en dato. Tilbudet lages først når du trykker «Lag tilbud».";
-}
-
-function assignLabel(pending: boolean, picked: string | undefined): string {
-	if (pending) return "Velger …";
-	return picked ? `Velg ${formatShortDay(picked)}` : "Velg dato";
 }
 
 function getBlockedReason(
@@ -206,6 +170,9 @@ function formatDayState(option: DateOption): string {
 	return "ledig";
 }
 
+const TOUCH_AREA =
+	"relative max-sm:before:absolute max-sm:before:inset-y-0 max-sm:before:left-1/2 max-sm:before:w-11 max-sm:before:-translate-x-1/2";
+
 const DateCalendarContext = createContext<{
 	byDate: ReadonlyMap<string, DateOption>;
 	picked: string | undefined;
@@ -238,11 +205,7 @@ function DateCalendar({
 	return (
 		<DateCalendarContext.Provider value={context}>
 			<Calendar
-				{...buildCalendarProps(
-					first,
-					last,
-					"grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3",
-				)}
+				{...buildCalendarProps(first, last, MONTH_GRID)}
 				mode="single"
 				selected={picked ? parseISO(picked) : undefined}
 				onSelect={(day) => day && onPick(toIsoDay(day))}
@@ -287,6 +250,7 @@ function DateCalendarDay({
 			}
 			className={cn(
 				CALENDAR_CELL,
+				TOUCH_AREA,
 				"transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
 				getDayClasses(option, isPicked),
 			)}

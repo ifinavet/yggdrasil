@@ -17,7 +17,7 @@ import { DETAIL_COLUMNS } from "@/components/common/layout-classes";
 import { EventChecklistById } from "@/components/events/event-checklist-panel";
 import { formatMoment } from "../format";
 import { SemesterPlanBreadcrumb } from "../semester-plan-breadcrumb";
-import { AssignDateDialog } from "./assign-date-dialog";
+import { AssignDateBox } from "./assign-date";
 import { CompanyCard } from "./company-card";
 import { BillingCard, ContactCard } from "./contact-card";
 import { DatesCard } from "./dates-card";
@@ -65,6 +65,10 @@ export function ApplicationPage({
 		};
 	}, [semesterData, applications, members, application._id]);
 
+	const [isChangingDate, setIsChangingDate] = useState(false);
+	const hasPlannedEvent = application.status === "confirmed" && application.eventId !== undefined;
+	const canChangeDate =
+		context !== undefined && hasPlannedEvent && canAssignDate(application, context.semester);
 	const companyName = details.companyName ?? application.registry.name;
 	const semesterLink = `/semesterplan?semester=${application.semesterId}&tab=soknader`;
 
@@ -85,16 +89,35 @@ export function ApplicationPage({
 						søkte {formatMoment(application._creationTime, "longDay")} via Hugin
 					</p>
 				</div>
-				<div className="ml-auto flex items-center gap-2">
-					{context && application.status === "confirmed" && application.eventId && (
+				<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+					{context && hasPlannedEvent && (
 						<>
-							<ChangeDateButton details={details} context={context} companyName={companyName} />
+							{canChangeDate && (
+								<Button
+									variant="outline"
+									aria-expanded={isChangingDate}
+									onClick={() => setIsChangingDate(!isChangingDate)}
+								>
+									<CalendarDays /> Endre dato
+								</Button>
+							)}
 							<WithdrawButton details={details} companyName={companyName} />
 						</>
 					)}
 					<EventButton details={details} />
 				</div>
 			</div>
+
+			{canChangeDate && isChangingDate && (
+				<AssignDateBox
+					className="mb-4"
+					application={application}
+					companyName={companyName}
+					context={context}
+					requestedDates={[]}
+					onClose={() => setIsChangingDate(false)}
+				/>
+			)}
 
 			{context ? (
 				<div className={DETAIL_COLUMNS}>
@@ -122,31 +145,6 @@ export function ApplicationPage({
 			) : (
 				<ApplicationSkeleton />
 			)}
-		</>
-	);
-}
-
-function ChangeDateButton({
-	details,
-	context,
-	companyName,
-}: Readonly<{ details: ApplicationDetails; context: SemesterContext; companyName: string }>) {
-	const [open, setOpen] = useState(false);
-	if (!canAssignDate(details.application, context.semester)) return null;
-
-	return (
-		<>
-			<Button variant="outline" onClick={() => setOpen(true)}>
-				<CalendarDays /> Endre dato
-			</Button>
-			<AssignDateDialog
-				open={open}
-				onOpenChange={setOpen}
-				application={details.application}
-				companyName={companyName}
-				context={context}
-				requestedDates={[]}
-			/>
 		</>
 	);
 }

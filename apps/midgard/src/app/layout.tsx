@@ -13,7 +13,7 @@ import { Consent } from "@/components/common/consent";
 import Header from "@/components/common/header";
 import { JsonLd } from "@/components/common/json-ld";
 import PendingOfferBanner from "@/components/common/pending-offer-banner";
-import StudentProfileModal from "@/components/common/student-profile-modal";
+import StudentProfilePrompt from "@/components/common/student-profile-prompt";
 import { organizationJsonLd } from "@/lib/structured-data";
 
 const deploymentUrl = process.env.VERCEL_URL
@@ -49,7 +49,7 @@ export default function RootLayout({
 									<Header />
 									<main className="mb-12 flex-1">
 										<PendingOfferBanner />
-										<StudentProfileModal />
+										<StudentProfilePrompt />
 										{children}
 									</main>
 									<Footer />

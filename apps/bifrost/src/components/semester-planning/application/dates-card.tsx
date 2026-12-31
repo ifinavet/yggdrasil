@@ -5,10 +5,9 @@ import { Button } from "@workspace/ui/components/button";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, MessageCircle } from "lucide-react";
-import { useState } from "react";
 import { formatShortDayTitle } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";
-import { AssignDateDialog, hasReplaceableOffer, useAssignDate } from "./assign-date-dialog";
+import { useAssignDate } from "./assign-date";
 import {
 	type ApplicationDetails,
 	canAssignDate,
@@ -28,7 +27,6 @@ export function DatesCard({
 }: Readonly<{ details: ApplicationDetails; context: SemesterContext; companyName: string }>) {
 	const { application, offers } = details;
 	const { assign, pending } = useAssignDate(application, companyName);
-	const [confirmDate, setConfirmDate] = useState<string>();
 
 	const requested = new Set(getRequestedDates(application, findLatestOffer(offers)));
 	const closedLabels = new Map(
@@ -44,11 +42,6 @@ export function DatesCard({
 	);
 	const live = isActiveStatus(application.status);
 	const clickable = canAssignDate(application, context.semester);
-
-	const pick = (date: string) => {
-		if (hasReplaceableOffer(application)) setConfirmDate(date);
-		else void assign(date);
-	};
 
 	return (
 		<Panel
@@ -108,7 +101,7 @@ export function DatesCard({
 								size="inline"
 								type="button"
 								disabled={pending}
-								onClick={() => pick(date)}
+								onClick={() => void assign(date)}
 								className={cn(style, "hover:border-foreground/40 hover:bg-muted")}
 							>
 								{label}
@@ -126,20 +119,6 @@ export function DatesCard({
 						<MessageCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
 						<span className="break-words">{application.datePreferences}</span>
 					</p>
-				)}
-
-				{clickable && (
-					<AssignDateDialog
-						open={confirmDate !== undefined}
-						onOpenChange={(open) => {
-							if (!open) setConfirmDate(undefined);
-						}}
-						application={application}
-						companyName={companyName}
-						context={context}
-						requestedDates={[...requested]}
-						initialDate={confirmDate}
-					/>
 				)}
 			</PanelBody>
 		</Panel>

@@ -8,6 +8,7 @@ import { useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
+import { useEffect, useRef } from "react";
 import { actionClass } from "@/components/common/action-class";
 import { appendRedirect } from "@/utils/auth-redirect";
 import type { PublishedEvent } from "@/utils/published-event";
@@ -15,19 +16,40 @@ import EditRegistration from "./edit-registration";
 import RegisterForm from "./register-form";
 import type { EventRegistrationSummary } from "./registration-summary";
 
-export default function RegistrationButton({
-	registrationSummary,
-	availableSpots,
-	canUnregister,
-	isEditingClosed,
-	event,
-}: Readonly<{
+type RegistrationProps = Readonly<{
 	registrationSummary: EventRegistrationSummary;
 	availableSpots: number;
 	canUnregister: boolean;
 	isEditingClosed: boolean;
 	event: PublishedEvent;
-}>) {
+}>;
+
+export default function RegistrationButton(props: RegistrationProps) {
+	const registrationId = props.registrationSummary.ownRegistration?._id;
+	const container = useRef<HTMLDivElement>(null);
+	const previousId = useRef(registrationId);
+
+	useEffect(() => {
+		if (previousId.current === registrationId) return;
+		previousId.current = registrationId;
+		if (document.activeElement !== document.body) return;
+		container.current?.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
+	}, [registrationId]);
+
+	return (
+		<div ref={container} className="flex w-full flex-col items-center gap-4">
+			<RegistrationAction {...props} />
+		</div>
+	);
+}
+
+function RegistrationAction({
+	registrationSummary,
+	availableSpots,
+	canUnregister,
+	isEditingClosed,
+	event,
+}: RegistrationProps) {
 	const path = usePathname();
 	const postHog = usePostHog();
 

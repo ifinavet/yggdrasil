@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { formatMoment, formatShortDay, formatShortDayTitle } from "../format";
 import { buildOfferEmail, buildOfferUrl, OfferLink } from "../offer-link";
 import { StatusIcon } from "../status-badge";
-import { AssignDateDialog, useAssignDate } from "./assign-date-dialog";
+import { AssignDateBox, useAssignDate } from "./assign-date";
 import { getActorName } from "./history-card";
 import {
 	type ApplicationDetails,
@@ -39,7 +39,7 @@ import {
 import { ReasonSelect } from "./reason-select";
 import { StatusSteps } from "./status-steps";
 
-type Answer = "reject" | "confirm" | "decline";
+type Answer = "assign" | "reject" | "confirm" | "decline";
 
 export function StatusCard({
 	details,
@@ -51,7 +51,6 @@ export function StatusCard({
 
 	const [selection, setSelection] = useState<{ answer: Answer; status: typeof status }>();
 	const answer = selection?.status === status ? selection.answer : undefined;
-	const [isAssigning, setIsAssigning] = useState(false);
 
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
 	const reopen = useMutation(api.semesterPlanning.applications.mutations.reopen);
@@ -66,7 +65,6 @@ export function StatusCard({
 	const assigned = application.assignedDate;
 
 	const closeAnswer = () => setSelection(undefined);
-	const openDatePicker = () => setIsAssigning(true);
 
 	const act = (
 		label: string,
@@ -85,11 +83,15 @@ export function StatusCard({
 			{label}
 		</Button>
 	);
-	const renderAnswerButton = (label: string, target: Answer) => (
+	const renderAnswerButton = (
+		label: string,
+		target: Answer,
+		variant: "default" | "outline" = "outline",
+	) => (
 		<Button
 			key={label}
 			size="sm"
-			variant="outline"
+			variant={variant}
 			disabled={pending || assigning}
 			aria-expanded={answer === target}
 			onClick={() => setSelection(answer === target ? undefined : { answer: target, status })}
@@ -130,19 +132,23 @@ export function StatusCard({
 						!isSemesterClosed && act("Fjern dato", () => void assign(null), "outline"),
 						withdrawButton,
 					]
-				: [canAssign && act("Velg dato", openDatePicker, "default"), rejectButton, withdrawButton];
+				: [
+						canAssign && renderAnswerButton("Velg dato", "assign", "default"),
+						rejectButton,
+						withdrawButton,
+					];
 			break;
 		case "offer_sent":
 			actions = [
 				renderAnswerButton("Marker som bekreftet", "confirm"),
-				canAssign && act("Endre dato", openDatePicker, "outline"),
+				canAssign && renderAnswerButton("Endre dato", "assign"),
 				declineButton,
 				withdrawButton,
 			];
 			break;
 		case "new_date_requested":
 			actions = [
-				canAssign && act("Velg ny dato", openDatePicker, "default"),
+				canAssign && renderAnswerButton("Velg ny dato", "assign", "default"),
 				declineButton,
 				rejectButton,
 				renderAnswerButton("Marker som bekreftet", "confirm"),
@@ -150,7 +156,7 @@ export function StatusCard({
 			];
 			break;
 		case "confirmed":
-			actions = [canAssign && act("Flytt dato", openDatePicker, "outline"), withdrawButton];
+			actions = [canAssign && renderAnswerButton("Flytt dato", "assign"), withdrawButton];
 			break;
 		default:
 			actions = [
@@ -188,14 +194,13 @@ export function StatusCard({
 						" Semesteret er stengt, så datoer og tilbud kan ikke endres."}
 				</Note>
 
-				{canAssign && (
-					<AssignDateDialog
-						open={isAssigning}
-						onOpenChange={setIsAssigning}
+				{canAssign && answer === "assign" && (
+					<AssignDateBox
 						application={application}
 						companyName={companyName}
 						context={context}
 						requestedDates={requestedDates}
+						onClose={closeAnswer}
 					/>
 				)}
 				{answer === "reject" && (
