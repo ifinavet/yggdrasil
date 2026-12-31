@@ -2,7 +2,7 @@ import { formatInsightSemester } from "@workspace/shared/insight";
 import { sum } from "@workspace/shared/utils";
 import { pick } from "convex-helpers";
 import { api } from "../../_generated/api";
-import { MIN_GROUP_FOR_ANONYMITY } from "../anonymity";
+import { MIN_GROUP_FOR_ANONYMITY } from "../../lib/anonymity";
 import { type EventVisits, loadEventVisits } from "../traffic";
 import { defineLookup, type Lookup, semesterInput } from "./define";
 

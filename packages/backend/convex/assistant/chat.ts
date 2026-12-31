@@ -15,6 +15,7 @@ import { ConvexError, type ObjectType, v } from "convex/values";
 import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../functions";
+import { removePrivateNumbers } from "../lib/redaction";
 import { ACTION_RULES, createActionTools } from "./actionTools";
 import { CALLER_RULES } from "./caller";
 import { CHART_RULES, createChartTools, formatChart } from "./chartTools";
@@ -28,7 +29,6 @@ import { getErrorCode, isTemporaryError, SHARED_CACHE_CONTROL, toModelError } fr
 import { ModelChoice } from "./modelChoice";
 import { STOPPED } from "./progress";
 import { type Chart, type progressFields, savedAnswerFields } from "./schema";
-import { removePrivateNumbers } from "./scope";
 import { type AssistantAnswer, prepareDraft, removeCitations, SourceList } from "./sources";
 import { describeThread, threadMessage } from "./thread";
 import { ToolCallLog } from "./toolCalls";

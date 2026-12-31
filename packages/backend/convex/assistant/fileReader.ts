@@ -4,10 +4,10 @@ import { FILE_TYPES, getFileProblem, getFileType, isImage } from "@workspace/sha
 import { ConvexError, type ObjectType, v } from "convex/values";
 import { internal } from "../_generated/api";
 import { type ActionCtx, action } from "../functions";
+import { removeSecrets } from "../lib/redaction";
 import { VECTOR_IMAGE } from "./files";
 import { readPdfText, readWordText } from "./fileText";
 import { attachedFile } from "./schema";
-import { removeSecrets } from "./scope";
 import { readAllSpreadsheetText, readCsvText } from "./spreadsheets";
 
 const MAX_TEXT_LENGTH = 60_000;

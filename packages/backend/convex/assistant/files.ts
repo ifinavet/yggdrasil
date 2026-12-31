@@ -14,8 +14,8 @@ import {
 	mutation,
 	type QueryCtx,
 } from "../functions";
+import { removeSecrets } from "../lib/redaction";
 import { attachedFile, fileContentFields } from "./schema";
-import { removeSecrets } from "./scope";
 
 const MAX_UPLOAD_AGE_MS = 15 * MINUTE_MS;
 const MAX_ERASED_FILES = 100;

@@ -4,7 +4,7 @@ import { requireReportAccess } from "../feedback/reports/access";
 import { shuffleAnswers } from "../feedback/reports/helpers";
 import { createEventAnonymizer } from "../feedback/reports/names";
 import { internalQuery } from "../functions";
-import { MIN_GROUP_FOR_ANONYMITY } from "./anonymity";
+import { MIN_GROUP_FOR_ANONYMITY } from "../lib/anonymity";
 
 const MAX_STORED_ANSWERS = 1000;
 const MAX_ANSWER_LENGTH = 300;

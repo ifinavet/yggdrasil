@@ -1,7 +1,7 @@
 import type { AnswerFilter, FilterValues, ReportQuestion } from "@workspace/shared/feedback/report";
 import { rollup } from "d3-array";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { MIN_GROUP_FOR_ANONYMITY } from "../../assistant/anonymity";
+import { MIN_GROUP_FOR_ANONYMITY } from "../../lib/anonymity";
 
 type TextAnswer = Pick<Doc<"feedbackReportAnswers">, "_id" | "responseId" | "fieldKey" | "visible">;
 type ResponseData = Doc<"formResponses">["data"];

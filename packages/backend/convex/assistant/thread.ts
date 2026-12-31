@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { removeSecrets } from "./scope";
+import { removeSecrets } from "../lib/redaction";
 
 const MAX_PARENT_LENGTH = 3000;
 const MAX_REPLIES_LENGTH = 12_000;

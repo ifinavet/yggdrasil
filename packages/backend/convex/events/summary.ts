@@ -2,12 +2,12 @@ import { calculateHighlightTotals } from "@workspace/shared/feedback/report";
 import { sum } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import { MIN_GROUP_FOR_ANONYMITY } from "../assistant/anonymity";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { findPreviousReport } from "../companies/history";
 import { isFullyRecorded, loadEventStats } from "../engagement/stats";
 import { findEventReport } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
+import { MIN_GROUP_FOR_ANONYMITY } from "../lib/anonymity";
 
 const SHOW_UP_EVENTS = 20;
 const MIN_SHOW_UP_EVENTS = 3;

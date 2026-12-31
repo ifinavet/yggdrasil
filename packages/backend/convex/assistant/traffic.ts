@@ -4,7 +4,7 @@ import { addOsloDays, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { sum } from "@workspace/shared/utils";
 import { z } from "zod";
 import type { Id } from "../_generated/dataModel";
-import { MIN_GROUP_FOR_ANONYMITY } from "./anonymity";
+import { MIN_GROUP_FOR_ANONYMITY } from "../lib/anonymity";
 import type { Entry } from "./library";
 
 const PROJECT_ID = 82325;

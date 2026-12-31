@@ -2,10 +2,10 @@ import { ASSISTANT_NAME } from "@workspace/shared/constants";
 import { formatDay } from "@workspace/shared/time";
 import { generateText, NoObjectGeneratedError, Output } from "ai";
 import { z } from "zod";
+import { removePrivateNumbers } from "../lib/redaction";
 import { splitWords } from "./library";
 import { formatData } from "./lookups/define";
 import { getQuickModel } from "./model";
-import { removePrivateNumbers } from "./scope";
 import type { SuggestionFacts } from "./suggestionFacts";
 import { logUsage, toModelCall } from "./usage";
 

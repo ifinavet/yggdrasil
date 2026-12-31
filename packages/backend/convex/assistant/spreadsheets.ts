@@ -3,12 +3,12 @@
 import { parseCsv } from "@workspace/shared/files/csv";
 import { formatDay } from "@workspace/shared/time";
 import readSpreadsheet, { type CellValue } from "read-excel-file/universal-single-thread";
+import { removePasswordCells } from "../lib/redaction";
 import {
 	ALLOWED_COLUMNS,
 	isExcludedName,
 	isReadInFull,
 	KEY_COLUMNS,
-	removePasswordCells,
 	UNNAMED_RESPONSIBLE_COLUMN,
 } from "./scope";
 

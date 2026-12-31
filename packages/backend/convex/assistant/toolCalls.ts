@@ -1,9 +1,9 @@
 import { formatDay } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
 import { z } from "zod";
+import { removePrivateNumbers } from "../lib/redaction";
 import type { ToolOutput } from "./defineTool";
 import type { toolCall } from "./schema";
-import { removePrivateNumbers } from "./scope";
 import type { SourceList } from "./sources";
 
 const MAX_DETAIL_LENGTH = 80;
