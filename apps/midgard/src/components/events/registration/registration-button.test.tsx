@@ -167,7 +167,7 @@ describe("RegisterForm", () => {
 		});
 		expect(toast.success).toHaveBeenCalledOnce();
 		expect(findInput()).toBeNull();
-		expect(container.querySelector("[role=status]")).toBeNull();
+		expect(container.querySelector("output")).toBeNull();
 		expect(capture).toHaveBeenLastCalledWith("midgard-student_register", {
 			eventId: "event",
 			status: "registered",
@@ -250,7 +250,7 @@ describe("RegisterForm", () => {
 		expect(findInput()).toBeNull();
 		expect(mutate).not.toHaveBeenCalled();
 		expect(document.activeElement).toBe(findButton(OPEN));
-		expect(container.querySelector("[role=status]")?.textContent).toContain(
+		expect(container.querySelector("output")?.textContent).toContain(
 			"Du er ikke påmeldt ennå",
 		);
 		await click(OPEN);
@@ -261,7 +261,7 @@ describe("RegisterForm", () => {
 		await renderRegistration();
 		await click(OPEN);
 		await click("Avbryt");
-		expect(container.querySelector("[role=status]")).toBeNull();
+		expect(container.querySelector("output")).toBeNull();
 	});
 
 	it("registered: moves focus to the edit button", async () => {
@@ -287,7 +287,7 @@ describe("EditRegistration", () => {
 		expect(mutate).toHaveBeenCalledExactlyOnceWith({ id: "registration", note: "Nøtter og melk" });
 		expect(findInput()).toBeNull();
 		expect(document.activeElement).toBe(findButton(EDIT));
-		expect(container.querySelector("[role=status]")).toBeNull();
+		expect(container.querySelector("output")).toBeNull();
 	});
 
 	it("Escape: keeps the unsaved change and says so", async () => {
@@ -296,7 +296,7 @@ describe("EditRegistration", () => {
 		await typeNote("Nøtter og melk");
 		await pressEscape();
 		expect(mutate).not.toHaveBeenCalled();
-		expect(container.querySelector("[role=status]")?.textContent).toContain("ikke lagret");
+		expect(container.querySelector("output")?.textContent).toContain("ikke lagret");
 		await click(EDIT);
 		expect(findInput()?.value).toBe("Nøtter og melk");
 	});

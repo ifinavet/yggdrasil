@@ -55,11 +55,7 @@ export function RegistrationBox({
 					onConfirm={() => run(onSubmit)}
 				/>
 			)}
-			{!isOpen && draftNote && (
-				<p role="status" className="text-center text-sm">
-					{draftNote}
-				</p>
-			)}
+			{!isOpen && draftNote && <output className="text-center text-sm">{draftNote}</output>}
 		</>
 	);
 }
