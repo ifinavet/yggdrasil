@@ -27,6 +27,7 @@ import {
 	summarizeCompanyOffers,
 } from "@workspace/shared/insight";
 import { listDatedListingSales, type Sale } from "@workspace/shared/products";
+import { isActiveStatus } from "@workspace/shared/semester/labels";
 import {
 	type CalendarSemester,
 	convertOsloDateTime,
@@ -1146,8 +1147,10 @@ async function buildBudget(ctx: QueryCtx, target: CalendarSemester, now: number)
 	const publishedOre = published.reduce((total, event) => total + event.priceOre, 0);
 	const empty = {
 		target,
+		applicationDeadline: undefined,
 		applications: 0,
 		waiting: 0,
+		undecidedCompanies: 0,
 		bookedOre: publishedOre,
 		confirmedEvents: published.length,
 		confirmedListings: 0,
@@ -1159,6 +1162,7 @@ async function buildBudget(ctx: QueryCtx, target: CalendarSemester, now: number)
 	};
 	const semester = await findPlanSemester(ctx, target);
 	if (!semester) return empty;
+	const { applicationDeadline } = semester;
 	const { start, end } = getEventSemesterRange(target.semester, target.year);
 	const [applications, dates, publishedOrders] = await Promise.all([
 		listApplications(ctx, semester._id),
@@ -1179,6 +1183,9 @@ async function buildBudget(ctx: QueryCtx, target: CalendarSemester, now: number)
 		applications.filter((application) => statuses.includes(application.status)).length;
 	const waiting = count("applied");
 	const confirmed = applications.filter((application) => application.status === "confirmed");
+	const openApplications = applications.filter(
+		({ status }) => isActiveStatus(status) && status !== "confirmed",
+	);
 	const bookedDates = new Set(confirmed.flatMap((application) => application.assignedDate ?? []));
 	const unpublished = await Promise.all(
 		confirmed.map(async (application) => {
@@ -1242,8 +1249,10 @@ async function buildBudget(ctx: QueryCtx, target: CalendarSemester, now: number)
 	const range = calculateOfferValueRange(offers);
 	return {
 		target,
+		applicationDeadline,
 		applications: count("applied", "offer_sent", "new_date_requested", "confirmed"),
 		waiting,
+		undecidedCompanies: new Set(openApplications.map(({ orgNumber }) => orgNumber)).size,
 		bookedOre,
 		confirmedEvents: prices.length,
 		confirmedListings: orders.reduce((total, order) => total + order.quantity, 0),

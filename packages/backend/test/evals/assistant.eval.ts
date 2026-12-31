@@ -1,15 +1,17 @@
 import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { convertOsloDateTime, DAY_MS, getOsloDay } from "@workspace/shared/time";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { refreshEventStats } from "../../convex/engagement/stats";
 import { insertArticle, insertDocument, setupIntern } from "../assistant";
 import {
+	insertApplication,
 	insertEvent,
 	insertFoodItem,
 	insertInternal,
 	insertRegistration,
+	insertSemester,
 	insertUser,
 	type TestBackend,
 	type TestUser,
@@ -66,10 +68,10 @@ async function insertHeldEvents(t: TestBackend, companyId: Id<"companies">) {
 async function setupAssistant(
 	documents: { title: string; text: string }[] = [],
 	hasHeldEvents = false,
-	arrangeCaller?: (t: TestBackend, user: TestUser) => Promise<void>,
+	arrangeCaller?: (t: TestBackend, user: TestUser, companyId: Id<"companies">) => Promise<void>,
 ) {
 	const { t, companyId, user, intern } = await setupIntern();
-	await arrangeCaller?.(t, user);
+	await arrangeCaller?.(t, user, companyId);
 	if (hasHeldEvents) await insertHeldEvents(t, companyId);
 	const eventId = await insertEvent(t, companyId, {
 		title: EVENT,
@@ -202,6 +204,69 @@ describe("opportunities", () => {
 		expect(text).toMatch(/tirsdag/i);
 		expect(text).not.toMatch(/mandag|onsdag|fredag/i);
 		expect(text).toMatch(/mønster|årsak|(?:fire|4|åtte|8) (?:tirsdag|torsdag|arrangement)/i);
+	});
+});
+
+const HELD_EVENTS = [
+	{ year: 2023, spring: 31, autumn: 17 },
+	{ year: 2024, spring: 22, autumn: 19 },
+	{ year: 2025, spring: 17, autumn: 17 },
+	{ year: 2026, spring: 18, autumn: 15 },
+];
+const CONFIRMED_DATES = ["2027-02-02", "2027-02-09", "2027-02-18", "2027-03-09", "2027-03-16"];
+const UNDECIDED_COMPANIES = [
+	{ orgNumber: "914785200", status: "applied" },
+	{ orgNumber: "914785200", status: "offer_sent" },
+	{ orgNumber: "991952802", status: "offer_sent" },
+	{ orgNumber: "996633918", status: "offer_sent" },
+] as const;
+
+async function insertWeakSpring(t: TestBackend, _user: TestUser, companyId: Id<"companies">) {
+	for (const { year, spring, autumn } of HELD_EVENTS)
+		for (const [firstDay, count] of [
+			[`${year}-02-01`, spring],
+			[`${year}-09-01`, autumn],
+		] as const)
+			for (let index = 0; index < count; index++) {
+				const eventId = await insertEvent(t, companyId, {
+					eventStart: convertOsloDateTime(firstDay, "16:15") + index * 2 * DAY_MS,
+				});
+				await t.run((ctx) => refreshEventStats(ctx, eventId));
+			}
+	const semesterId = await insertSemester(t, { applicationDeadline: "2026-12-01" });
+	for (const [index, assignedDate] of CONFIRMED_DATES.entries())
+		await insertApplication(t, semesterId, {
+			orgNumber: `98000000${index}`,
+			status: "confirmed",
+			assignedDate,
+		});
+	for (const application of UNDECIDED_COMPANIES)
+		await insertApplication(t, semesterId, application);
+}
+
+describe("forecasts", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it.each([
+		{
+			question: "Hvor mange arrangementer får vi våren 2027? Slutt med linjen «Sum: lavest–høyest»",
+			total: { min: 5, max: 9 },
+		},
+		{
+			question:
+				"Hvor mange arrangementer får vi i hele 2027, basert på tidligere tall? Slutt med linjen «Sum: lavest–høyest»",
+			total: { min: 18, max: 26 },
+		},
+	])("$question", async ({ question, total }) => {
+		vi.setSystemTime("2026-12-31T15:00:00Z");
+		const ask = await setupAssistant([], false, insertWeakSpring);
+		const { text, toolNames } = await ask(question);
+		expect(toolNames).toContain("get_statistics");
+		const [, low, high] = /Sum:\D*(\d+)\D+(\d+)/.exec(text) ?? [];
+		expect(Number(low)).toBeGreaterThanOrEqual(total.min);
+		expect(Number(high)).toBeLessThanOrEqual(total.max);
 	});
 });
 

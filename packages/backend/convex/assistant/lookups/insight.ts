@@ -43,16 +43,26 @@ import {
 	noInput,
 } from "./define";
 
+export const FORECAST_RULES = `Slik lager du en prognose:
+- Hent get_statistics, og get_semester_plan for hvert plannedSemester. Regn ut vår og høst hver for seg, og legg dem sammen til slutt.
+- Er applicationDeadline for et plannedSemester passert, er prognosen lowEvents til highEvents. Legg ikke til noe fra tidligere år. Et upublisert arrangement i semesterplanen som ikke kom fra en søknad, kommer i tillegg. Tar Navet fortsatt imot søknader, kan du nevne at enkelte kan komme sent.
+- Et semester der fristen mangler eller ikke er passert, og semestre lenger fram, anslår du fra de to siste semestrene av samme slag, vår for vår og høst for høst. Bruk ikke et snitt over flere år når tallene har falt.
+- Er det planlagte semesteret svakere enn de forrige, går spennet for senere semestre av samme slag fra det nivået til det svakeste av de to siste. Regn ikke med at nivået tar seg opp igjen uten at søknadene viser det.
+- Bedrifter uten søknad teller aldri med. outreachReasons er forslag til hvem Navet kan kontakte, og viser ikke at bedriften er interessert.
+- Sammenlign hvert semester du har anslått med de to siste av samme slag før du svarer. Er anslaget høyere enn begge, er det for høyt.
+- Gi et spenn, og skriv hva som er bekreftet, hva som venter på svar, og hva som er anslag. Si at tall mer enn ett år fram er grove. Dette går foran regelen om å svare uten forbehold.`;
+
 const MAX_COMPANIES = 80;
 const MAX_MATCHES = 3;
 const MAX_HISTORY = 40;
 const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|order|report)-/;
 
 const insight = api.engagement.insight;
+type Revenue = FunctionReturnType<typeof insight.revenue>;
 type Figures = {
 	events: FunctionReturnType<typeof insight.events>;
 	students: FunctionReturnType<typeof insight.students>;
-	revenue: FunctionReturnType<typeof insight.revenue>;
+	revenue: Revenue;
 };
 
 function summarizeRatings(ratings: readonly number[]) {
@@ -113,8 +123,26 @@ function getSemesterFigures(semester: CalendarSemester, { events, students, reve
 	};
 }
 
+function getPlannedFigures(budget: Revenue["budget"], eventsHeld = 0) {
+	const { target, confirmedEvents, undecidedCompanies } = budget;
+	const lowEvents = eventsHeld + confirmedEvents;
+	return {
+		plannedSemester: formatInsightSemester(target),
+		lowEvents,
+		highEvents: lowEvents + undecidedCompanies,
+		...pick(budget, [
+			"applicationDeadline",
+			"confirmedEvents",
+			"undecidedCompanies",
+			"bookedOre",
+			"offerLowOre",
+			"offerHighOre",
+		]),
+	};
+}
+
 export const statistics: Lookup = defineLookup({
-	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held). ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE}`,
+	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er planlagt framover. plannedSemester er semesteret som pågår, og det neste. confirmedEvents er bekreftede arrangementer som ikke er holdt, og bookedOre er verdien av dem. For det neste semesteret er confirmedListings solgte stillingsannonser, og confirmedOre har dem med. Arrangementer uten produkt og utkast uten søknad er ikke med der. undecidedCompanies er bedrifter med en søknad eller et tilbud som ikke er avgjort, og offerLowOre til offerHighOre er verdien av tilbudene som venter på svar. lowEvents er det som er holdt i semesteret pluss confirmedEvents, og highEvents har undecidedCompanies i tillegg. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held). ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE}`,
 	input: noInput,
 	find: async (ctx) => {
 		const now = getHourStart(Date.now());
@@ -131,16 +159,19 @@ export const statistics: Lookup = defineLookup({
 				finished: !(isSemesterRunning(now) && isSameSemester(semester, latest)),
 				...getSemesterFigures(semester, { events, students, revenue }),
 			}));
-		const { target, ...confirmed } = pick(revenue.budget, [
-			"target",
-			"confirmedEvents",
-			"confirmedListings",
-			"confirmedOre",
-		]);
 		return {
 			title: "Innsikt i Bifrost",
 			path: INSIGHT_PATH,
-			data: [{ nextSemester: formatInsightSemester(target), ...confirmed }, ...semesters],
+			data: [
+				...(isSemesterRunning(now)
+					? [getPlannedFigures(revenue.openBudget, semesters[0]?.eventsHeld)]
+					: []),
+				{
+					...getPlannedFigures(revenue.budget),
+					...pick(revenue.budget, ["confirmedListings", "confirmedOre"]),
+				},
+				...semesters,
+			],
 		};
 	},
 });
