@@ -4,7 +4,7 @@ import { countAccepted, countApplicants, MIN_APPLICANT_GROUP } from "@workspace/
 import type { Doc } from "../_generated/dataModel";
 import { getCohortLabel } from "../engagement/audience";
 import type { MutationCtx } from "../functions";
-import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
+import { listGroups } from "../users/organization/groups";
 
 const UNKNOWN = "Ukjent";
 
@@ -21,10 +21,7 @@ export async function saveAdmissionCounts(
 ) {
 	const applications = submitted.filter((app) => hasStatisticsConsent(app.consentVersion));
 	if (applications.length < MIN_APPLICANT_GROUP) return;
-	const groups = await ctx.db
-		.query("internalGroups")
-		.withIndex("by_name")
-		.take(MAX_INTERNAL_GROUPS);
+	const groups = await listGroups(ctx);
 	const groupNames = new Map<string, string>(groups.map((group) => [group._id, group.name]));
 	await ctx.db.insert("admissionCounts", {
 		applicationEndAt: period.applicationEndAt,

@@ -14,7 +14,11 @@ import { mutation, query } from "../../functions";
 import { findAccountByEmail, findUsersByEmail } from "../../iam/accounts";
 import { parseOrThrow } from "../../lib/validators";
 
-export const MAX_INTERNAL_GROUPS = 100;
+const MAX_INTERNAL_GROUPS = 100;
+
+export async function listGroups(ctx: QueryCtx) {
+	return await ctx.db.query("internalGroups").withIndex("by_name").take(MAX_INTERNAL_GROUPS);
+}
 
 export async function listUserGroups(
 	ctx: QueryCtx,
@@ -22,10 +26,7 @@ export async function listUserGroups(
 	member: Pick<Doc<"internals">, "groupId"> | null,
 ) {
 	const linkedUserId = await findLinkedUserId(ctx, userId);
-	const groups = await ctx.db
-		.query("internalGroups")
-		.withIndex("by_name")
-		.take(MAX_INTERNAL_GROUPS);
+	const groups = await listGroups(ctx);
 	return groups
 		.map((group) => ({
 			...group,
@@ -91,15 +92,12 @@ export const list = query({
 	args: {},
 	handler: async (ctx) => {
 		await requireRole(ctx, adminRoles);
-		return await ctx.db.query("internalGroups").withIndex("by_name").take(MAX_INTERNAL_GROUPS);
+		return await listGroups(ctx);
 	},
 });
 
 async function requireGroupCapacity(ctx: QueryCtx) {
-	const groups = await ctx.db
-		.query("internalGroups")
-		.withIndex("by_name")
-		.take(MAX_INTERNAL_GROUPS);
+	const groups = await listGroups(ctx);
 	if (groups.length >= MAX_INTERNAL_GROUPS)
 		throw new ConvexError("Maksimalt antall arbeidsgrupper er nådd.");
 }

@@ -6,8 +6,7 @@ import { MIN_GROUP_FOR_ANONYMITY } from "../assistant/anonymity";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { findPreviousReport } from "../companies/history";
 import { isFullyRecorded, loadEventNumbers } from "../engagement/stats";
-import { findLatestCampaign } from "../feedback/delivery/campaigns";
-import { findCampaignReport } from "../feedback/reports/helpers";
+import { findEventReport } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
 
 const RATE_EVENTS = 20;
@@ -47,8 +46,7 @@ function summarizeReport(report: Doc<"feedbackReports">) {
 }
 
 async function loadReport(ctx: QueryCtx, eventId: Id<"events">) {
-	const campaign = await findLatestCampaign(ctx, eventId);
-	const report = campaign && (await findCampaignReport(ctx, campaign._id));
+	const report = await findEventReport(ctx, eventId);
 	return report ? summarizeReport(report) : null;
 }
 

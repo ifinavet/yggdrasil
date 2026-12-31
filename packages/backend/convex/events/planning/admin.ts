@@ -1,5 +1,5 @@
 import { hasEventText } from "@workspace/shared/events/checklist";
-import { PLANNING_PATH } from "@workspace/shared/events/planning";
+import { formatAgeRestriction, PLANNING_PATH } from "@workspace/shared/events/planning";
 import { normalizeEmail } from "@workspace/shared/iam";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import {
@@ -279,7 +279,7 @@ export const approve = mutation({
 				location: draft.location,
 				foodItem: args.foodItem,
 				language: draft.language,
-				ageRestriction: draft.ageRestriction === "18" ? "18 år" : "Ingen aldersgrense",
+				ageRestriction: formatAgeRestriction(draft.ageRestriction),
 				hostingCompany: event.hostingCompany,
 				externalEvent: false,
 				published: true,

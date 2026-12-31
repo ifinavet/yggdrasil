@@ -9,6 +9,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { isAdmin } from "../../auth/accessRights";
 import { listBillingAddresses } from "../../companies/billingAddresses";
 import { listContacts } from "../../companies/contacts";
+import { findMainSponsor } from "../../companies/helper";
 import type { QueryCtx } from "../../functions";
 import {
 	type Action,
@@ -113,10 +114,7 @@ export const setMainSponsor: Action = defineAction({
 	isAllowed: isAdmin,
 	plan: async (ctx, input) => {
 		const company = await findCompany(ctx, input.company);
-		const mainSponsor = await ctx.db
-			.query("companies")
-			.filter((q) => q.eq(q.field("mainSponsor"), true))
-			.first();
+		const mainSponsor = await findMainSponsor(ctx);
 		return {
 			title: "Bytt hovedsponsor og si fra i Slack",
 			changes: company.mainSponsor
