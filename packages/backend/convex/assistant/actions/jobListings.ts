@@ -1,7 +1,13 @@
 import { companyContactSchema } from "@workspace/shared/companies/contact";
 import { MAX_LISTING_TEASER_LENGTH } from "@workspace/shared/job-listing-orders";
 import { renderMarkdown } from "@workspace/shared/markdown";
-import { addOsloDays, convertOsloDateTime, formatDay, getOsloDay } from "@workspace/shared/time";
+import {
+	addOsloDays,
+	convertListingDeadline,
+	convertOsloDateTime,
+	formatDay,
+	getOsloDay,
+} from "@workspace/shared/time";
 import { buildNameKey } from "@workspace/shared/utils";
 import { ConvexError } from "convex/values";
 import { pick } from "convex-helpers";
@@ -12,8 +18,10 @@ import { listContacts } from "../../companies/contacts";
 import type { QueryCtx } from "../../functions";
 import { loadOrderSettings } from "../../jobListingOrders/settings";
 import { findListingContacts } from "../../jobListings/contacts";
+import { parseOrThrow } from "../../lib/validators";
 import {
 	type Action,
+	allowInternals,
 	buildDeletionUndo,
 	buildTextInput,
 	dateInput,
@@ -25,11 +33,8 @@ import {
 } from "./define";
 import { companyInput, findCompany, getMarkdownChange, getPublishState } from "./targets";
 
-const DEADLINE_CLOCK = "23:59";
 const MAX_LISTINGS = 500;
 const { mutations } = api.jobListings;
-
-const isAllowed = () => true;
 
 const listingTarget = {
 	listing: buildTextInput(200).describe("Ord fra tittelen, eller bedriftens navn."),
@@ -90,7 +95,7 @@ async function requireJobType(ctx: QueryCtx, name: string) {
 
 function convertDeadline(date: string) {
 	if (date < getOsloDay(Date.now())) throw new ConvexError("Søknadsfristen har passert.");
-	return convertOsloDateTime(date, DEADLINE_CLOCK);
+	return convertListingDeadline(date);
 }
 
 const filterNamesakes = (contacts: readonly Doc<"companyContacts">[], name: string) =>
@@ -134,13 +139,15 @@ async function resolveContact(
 			"Kontaktpersonen er ikke registrert på bedriften. Spør om e-post eller telefon.",
 		);
 	}
-	const { data, error } = companyContactSchema.safeParse({
-		name: contactName,
-		email: contactEmail || (contact?.email ?? ""),
-		phone: contactPhone || (contact?.phone ?? ""),
-	});
-	if (!data) throw new ConvexError(error.issues[0]?.message ?? "Ugyldig kontaktperson.");
-	return data;
+	return parseOrThrow(
+		companyContactSchema,
+		{
+			name: contactName,
+			email: contactEmail || (contact?.email ?? ""),
+			phone: contactPhone || (contact?.phone ?? ""),
+		},
+		"Ugyldig kontaktperson.",
+	);
 }
 
 function requireSoleContact(contacts: readonly Contact[]) {
@@ -167,7 +174,7 @@ export const create: Action = defineAction({
 		...contactFields,
 		isPublished: z.boolean().default(false),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { isPublished, title, teaser, description, applicationUrl, ...input }) => {
 		const company = await findCompany(ctx, input.company);
 		const type = await requireJobType(ctx, input.type);
@@ -217,7 +224,7 @@ export const update: Action = defineAction({
 		...contactFields,
 		contactName: contactFields.contactName.optional(),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { contactName, ...input }) => {
 		const listing = await findListing(ctx, input);
 		const { title = listing.title, teaser = listing.teaser } = input;
@@ -277,7 +284,7 @@ export const update: Action = defineAction({
 export const setPublished: Action = defineAction({
 	description: "Publiser eller avpubliser en stillingsannonse.",
 	input: z.object({ ...listingTarget, isPublished: z.boolean() }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { isPublished, ...target }) => {
 		const listing = await findListing(ctx, target);
 		return {
@@ -293,7 +300,7 @@ export const remove: Action = defineAction({
 	destructiveLabel: "Slett",
 	description: "Slett en stillingsannonse.",
 	input: z.object(listingTarget),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, target) => {
 		const listing = await findListing(ctx, target);
 		const company = await ctx.db.get(listing.company);

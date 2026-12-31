@@ -11,15 +11,15 @@ import { refreshEventStats } from "../../engagement/stats";
 import type { MutationCtx } from "../../functions";
 import { givePoints } from "../../points/mutations";
 import { findStudentByUser } from "../../users/students/helper";
-import { isEventOrganizerOrAdmin } from "../helper";
+import { canManageRegistration } from "./access";
 import { isLateSelfUnregistration } from "./attendancePoints";
 import { fillOpenSeats } from "./mutations";
 import { countTakenSeats, findRegistration } from "./seats";
 
 async function requireOwnerOrOrganizer(ctx: MutationCtx, deletion: Deletion) {
 	const user = await getCurrentUserOrThrow(ctx);
-	const { eventId, userId } = await requireDeletedRow(ctx, deletion, "registrations");
-	if (userId !== user._id && !(await isEventOrganizerOrAdmin(ctx, eventId, user._id))) {
+	const registration = await requireDeletedRow(ctx, deletion, "registrations");
+	if (!(await canManageRegistration(ctx, registration, user._id))) {
 		throw new ConvexError("Unauthorized: Du har ikke tilgang til å angre denne avmeldingen.");
 	}
 }

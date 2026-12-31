@@ -291,3 +291,11 @@ export async function buildCompanyView(
 		logoUrl: company ? await findCompanyLogoUrl(ctx, company._id) : null,
 	};
 }
+
+export const queryUnresolvedEmails = (ctx: QueryCtx, planningId: Id<"eventPlanning">) =>
+	ctx.db
+		.query("eventPlanningEmails")
+		.withIndex("by_planningId", (q) => q.eq("planningId", planningId))
+		.filter((q) =>
+			q.and(q.neq(q.field("error"), undefined), q.eq(q.field("resolvedAt"), undefined)),
+		);

@@ -7,6 +7,7 @@ import {
 	buildOptionalTextSchema,
 	buildOrgNumberSchema,
 	buildTextSchema,
+	phoneSchema,
 } from "../validation";
 import type { JobListingOrderSettings } from "./settings";
 
@@ -34,11 +35,7 @@ function buildRichTextSchema(message: string) {
 export const orderContactSchema = z.object({
 	name: buildTextSchema(100, "Skriv navnet til kontaktpersonen."),
 	email: buildEmailSchema("Skriv en gyldig e-postadresse."),
-	phone: z
-		.string()
-		.trim()
-		.regex(/^(\+?[\d ]{8,20})?$/, "Skriv et gyldig telefonnummer.")
-		.optional(),
+	phone: phoneSchema.optional(),
 });
 
 export const orderBillingSchema = z

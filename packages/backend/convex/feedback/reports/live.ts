@@ -1,6 +1,7 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { ConvexError, v } from "convex/values";
+import { resolveLogoUrl } from "../../companies/helper";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
 import { query } from "../../functions";
 import { findLatestCampaign } from "../delivery/campaigns";
@@ -32,7 +33,6 @@ export const getLiveReport = query({
 		]);
 		const fields = feedbackFieldsSchema.safeParse(storedFields);
 		if (!fields.success) throw new ConvexError("Skjemaversjonen er ugyldig.");
-		const logo = company ? await ctx.db.get(company.logo) : null;
 		const questions = createReportQuestions(fields.data);
 		const answers = responses.flatMap((response) =>
 			addResponseToReport(questions, response.data).map((answer, index) => ({
@@ -47,7 +47,7 @@ export const getLiveReport = query({
 				eventTitle: event.title,
 				eventStart: event.eventStart,
 				companyName: company?.name ?? "",
-				companyLogoUrl: logo?.image ? await ctx.storage.getUrl(logo.image) : null,
+				companyLogoUrl: company ? await resolveLogoUrl(ctx, company) : null,
 				totalResponses: responses.length,
 				questions,
 				registrants: await getRegistrantStatistics(ctx, event._id),

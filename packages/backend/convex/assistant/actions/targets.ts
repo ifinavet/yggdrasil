@@ -71,6 +71,8 @@ export async function findProduct(ctx: QueryCtx, name: string) {
 	);
 }
 
+export const MISSING_FOOD_ERROR = "Arrangementet mangler mat. Spør brukeren hva som skal serveres.";
+
 export const eventTarget = {
 	event: eventSearchInput,
 	eventDate: dateInput

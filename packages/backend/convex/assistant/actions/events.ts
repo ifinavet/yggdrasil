@@ -23,6 +23,7 @@ import { listEventOrganizers } from "../../semesterPlanning/applications/helper"
 import { findApplicationForEvent } from "../../semesterPlanning/planEvents/helper";
 import {
 	type Action,
+	allowInternals,
 	buildTextInput,
 	dateInput,
 	defineAction,
@@ -45,6 +46,7 @@ import {
 	getMarkdownChange,
 	getPublishState,
 	hasPendingInvoice,
+	MISSING_FOOD_ERROR,
 	updateDateTime,
 } from "./targets";
 
@@ -55,7 +57,6 @@ const stepDescription = steps.map(({ id, label }) => `${id} = ${label}`).join(";
 const roleDescription = ORGANIZER_ROLES.map((role) => `${role} = ${ORGANIZER_ROLE_LABELS[role]}`);
 
 const { reminders } = api.events;
-const isAllowed = () => true;
 const formatSeats = (count: number) => pluralize(count, "plass", "plasser");
 
 const TEXT_KEYS = ["title", "teaser", "location", "language", "ageRestriction"] as const;
@@ -86,8 +87,7 @@ const listOrganizers = async (ctx: MutationCtx, event: Doc<"events">): Promise<O
 async function saveEvent(ctx: MutationCtx, event: Doc<"events">, changes: EventChanges) {
 	const fields = { ...getEditableEventFields(event), ...changes };
 	const { foodItem } = fields;
-	if (!foodItem)
-		throw new ConvexError("Arrangementet mangler mat. Spør brukeren hva som skal serveres.");
+	if (!foodItem) throw new ConvexError(MISSING_FOOD_ERROR);
 	return await ctx.runMutation(api.events.mutations.update, {
 		id: event._id,
 		productId: event.product?.productId,
@@ -131,7 +131,7 @@ export const create: Action = defineAction({
 			.describe("Bare når påmeldingen skjer på en annen nettside."),
 		isPublished: z.boolean().default(false),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { isPublished, seats, externalUrl, ...input }) => {
 		const { title, teaser, description, location, language, ageRestriction } = input;
 		const eventStart = convertOsloDateTime(input.date, input.time);
@@ -194,7 +194,7 @@ export const update: Action = defineAction({
 		time: timeInput.optional().describe("Nytt klokkeslett som TT:MM."),
 		...z.object(eventFields).partial().shape,
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { date, time, seats, description, product, food, ...input }) => {
 		const event = await findEvent(ctx, input, Date.now());
 		const eventStart = updateDateTime(event.eventStart, date, time);
@@ -266,7 +266,7 @@ export const update: Action = defineAction({
 export const setPublished: Action = defineAction({
 	description: "Publiser eller avpubliser et arrangement som ikke har startet.",
 	input: z.object({ ...eventTarget, isPublished: z.boolean() }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { isPublished, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
 		if (isPublished)
@@ -295,7 +295,7 @@ export const setOrganizer: Action = defineAction({
 		person: buildTextInput(100).describe("Navnet på den interne."),
 		role: z.enum(ORGANIZER_ROLES),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { person, role, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
 		const { userId, name } = await findInternal(ctx, person);
@@ -323,7 +323,7 @@ export const setOrganizer: Action = defineAction({
 export const addFood: Action = defineAction({
 	description: "Legg til et nytt matvalg som kan brukes på arrangementer.",
 	input: z.object({ name: eventFields.food }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { name }) => {
 		const existingFood = await ctx.db
 			.query("foodItems")
@@ -345,7 +345,7 @@ export const setChecklistStep: Action = defineAction({
 		step: z.enum(steps.map(({ id }) => id)),
 		isDone: z.boolean().default(true),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { step, isDone, ...target }) => {
 		const event = await findRecentEvent(ctx, target);
 		const isChecked = event.completedChecklistSteps?.includes(step) ?? false;
@@ -368,7 +368,7 @@ export const setFeedback: Action = defineAction({
 	description:
 		"Slå på eller av tilbakemeldingsskjemaet for et arrangement. Når det er på, sender Bifrost skjemaet til de som møtte opp.",
 	input: z.object({ ...eventTarget, isEnabled: z.boolean().default(true) }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { isEnabled, ...target }) => {
 		const event = await findRecentEvent(ctx, target);
 		if (event.externalEvent)
@@ -396,7 +396,7 @@ export const closeFeedback: Action = defineAction({
 	description:
 		"Steng tilbakemeldingsskjemaet for et arrangement og lag rapporten nå. Etterpå kan ingen svare.",
 	input: z.object(eventTarget),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, target) => {
 		const event = await findRecentEvent(ctx, target);
 		return {
@@ -415,7 +415,7 @@ const reminderText = buildTextInput(REMINDER_INFO_MAX_LENGTH).describe(
 export const saveReminder: Action = defineAction({
 	description: "Skriv eller endre teksten i påminnelsen til de påmeldte, uten å sende den.",
 	input: z.object({ ...eventTarget, text: reminderText }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { text, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
 		return {
@@ -432,7 +432,7 @@ export const sendReminder: Action = defineAction({
 	description:
 		"Send påminnelsen på e-post til alle som er påmeldt et arrangement. Uten tekst brukes den som er lagret.",
 	input: z.object({ ...eventTarget, text: reminderText.optional() }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { text: newText, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
 		const text = newText ?? (await loadReminderInfo(ctx, event._id));

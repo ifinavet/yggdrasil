@@ -60,6 +60,18 @@ export async function resolveLogoUrl(
 	return logo ? ctx.storage.getUrl(logo.image) : null;
 }
 
+export async function requireImageUrl(ctx: QueryCtx, logo: Doc<"companyLogos">): Promise<string> {
+	const imageUrl = await ctx.storage.getUrl(logo.image);
+	if (!imageUrl) throw new Error(`Image URL for logo with ID ${logo.image} not found`);
+	return imageUrl;
+}
+
+export async function requireLogoUrl(ctx: QueryCtx, company: Doc<"companies">): Promise<string> {
+	const logo = await ctx.db.get(company.logo);
+	if (!logo) throw new Error(`Company logo with ID ${company.logo} not found`);
+	return await requireImageUrl(ctx, logo);
+}
+
 export type PublicCompany = ReturnType<typeof pickPublicFields>;
 
 export function pickPublicFields(company: Doc<"companies">) {

@@ -61,6 +61,13 @@ export const enqueue = internalMutation({
 		enqueueSystemMessage(ctx, args, false),
 });
 
+function parseOpeningNotice(clientMsgId: string) {
+	const [, eventId, registrationOpens] =
+		/^registration-open-([^-]+)-(\d+)$/.exec(clientMsgId) ?? [];
+	if (!eventId) return null;
+	return { eventId: eventId as Id<"events">, registrationOpens: Number(registrationOpens) };
+}
+
 async function isObsoleteDelivery(ctx: MutationCtx, item: Doc<"slackSystemDeliveries">) {
 	const admission = /^admissions:(deadline|retention|incomplete):(.+)$/.exec(item.clientMsgId);
 	if (admission) {
@@ -81,14 +88,14 @@ async function isObsoleteDelivery(ctx: MutationCtx, item: Doc<"slackSystemDelive
 		const meetingId = ctx.db.normalizeId("boardMeetings", boardMeeting[1] ?? "");
 		return isObsoleteNotice(ctx, meetingId, Number(boardMeeting[2]));
 	}
-	const opening = /^registration-open-([^-]+)-(\d+)$/.exec(item.clientMsgId);
+	const opening = parseOpeningNotice(item.clientMsgId);
 	if (opening) {
-		const event = await ctx.db.get(opening[1] as Id<"events">);
+		const event = await ctx.db.get(opening.eventId);
 		return (
 			!event?.published ||
 			event.externalEvent ||
 			event.eventStart <= Date.now() ||
-			event.registrationOpens !== Number(opening[2])
+			event.registrationOpens !== opening.registrationOpens
 		);
 	}
 	const reportAlert = /^(?:feedback-report|report-unsent)-(.+)$/.exec(item.clientMsgId);
@@ -128,12 +135,12 @@ export const complete = internalMutation({
 		const item = await ctx.db.get(id);
 		if (!item || item.leaseToken !== token) throw new Error("Slack delivery lease expired");
 		if (error === undefined) {
-			const opening = /^registration-open-([^-]+)-(\d+)$/.exec(item.clientMsgId);
+			const opening = parseOpeningNotice(item.clientMsgId);
 			if (opening) {
 				const notice = await ctx.db
 					.query("eventRegistrationOpenNotices")
 					.withIndex("by_eventId_and_registrationOpens", (q) =>
-						q.eq("eventId", opening[1] as Id<"events">).eq("registrationOpens", Number(opening[2])),
+						q.eq("eventId", opening.eventId).eq("registrationOpens", opening.registrationOpens),
 					)
 					.first();
 				if (notice) await ctx.db.patch(notice._id, { sentAt: Date.now() });

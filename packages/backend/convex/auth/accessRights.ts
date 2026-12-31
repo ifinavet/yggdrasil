@@ -63,6 +63,8 @@ export async function hasUserRole(
 }
 
 export const isAdmin = (ctx: QueryCtx, userId: Id<"users">) => hasUserRole(ctx, userId, adminRoles);
+export const isEditor = (ctx: QueryCtx, userId: Id<"users">) =>
+	hasUserRole(ctx, userId, editorRoles);
 
 export async function hasCurrentUserRole(
 	ctx: QueryCtx | MutationCtx,

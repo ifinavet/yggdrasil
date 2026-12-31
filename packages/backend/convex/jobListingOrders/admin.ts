@@ -3,7 +3,7 @@ import {
 	buildOrderListingSchema,
 	REJECTION_MAX_LENGTH,
 } from "@workspace/shared/job-listing-orders";
-import { convertOsloDateTime, getOsloDay } from "@workspace/shared/time";
+import { convertListingDeadline, getOsloDay } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -23,7 +23,6 @@ import { orderContact, orderItemFields, orderStatus } from "./schema";
 import { loadOrderSettings } from "./settings";
 
 const PENDING_LIMIT = 50;
-const DEADLINE_CLOCK = "23:59";
 
 export async function findPendingUpdate(ctx: QueryCtx, orderId: Id<"jobListingOrders">) {
 	const requests = await ctx.db
@@ -250,7 +249,7 @@ export const approve = mutation({
 				orderTotalOre: order.priceOre,
 				contactIds: contactId ? [contactId] : [],
 				company: companyId,
-				deadline: convertOsloDateTime(item.deadline, DEADLINE_CLOCK),
+				deadline: convertListingDeadline(item.deadline),
 			});
 			await ctx.db.patch(item._id, { jobListingId: listingId });
 		}

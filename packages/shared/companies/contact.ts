@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { buildEmailSchema, buildTextSchema } from "../validation";
+import { buildEmailSchema, buildTextSchema, phoneSchema } from "../validation";
 
 export const companyContactSchema = z
 	.object({
@@ -9,10 +9,7 @@ export const companyContactSchema = z
 			.trim()
 			.toLowerCase()
 			.pipe(z.literal("").or(buildEmailSchema("Skriv en gyldig e-postadresse."))),
-		phone: z
-			.string()
-			.trim()
-			.regex(/^(\+?[\d ]{8,20})?$/, "Skriv et gyldig telefonnummer."),
+		phone: phoneSchema,
 	})
 	.refine((contact) => contact.email || contact.phone, {
 		path: ["email"],

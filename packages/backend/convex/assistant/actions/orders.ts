@@ -16,6 +16,7 @@ import { findPendingUpdate } from "../../jobListingOrders/admin";
 import { findOrderCompanyName, listOrderItems } from "../../jobListingOrders/orders";
 import {
 	type Action,
+	allowInternals,
 	buildTextInput,
 	dateInput,
 	defineAction,
@@ -30,8 +31,6 @@ import { formatHtml, getMarkdownChange } from "./targets";
 const MAX_ORDERS = 50;
 const ORDERS_PATH = "/job-listings";
 const { admin } = api.jobListingOrders;
-
-const isAllowed = () => true;
 
 const orderInput = buildTextInput(200).describe(
 	"Bedriftens navn eller referansen på bestillingen.",
@@ -92,7 +91,7 @@ export const approve: Action = defineAction({
 	description:
 		"Godkjenn en bestilling fra en bedrift. Annonsene publiseres, bedriften får e-post, og fakturaen legges i listen over fakturaer som skal sendes.",
 	input: z.object({ order: orderInput }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, input) => {
 		const { row, name } = await findOrder(ctx, input.order);
 		return {
@@ -119,7 +118,7 @@ export const reject: Action = defineAction({
 		order: orderInput,
 		reason: buildTextInput(REJECTION_MAX_LENGTH).describe("Begrunnelsen bedriften får lese."),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, input) => {
 		const { row, name } = await findOrder(ctx, input.order);
 		return {
@@ -151,7 +150,7 @@ export const updateListing: Action = defineAction({
 		deadline: dateInput.optional(),
 		type: buildTextInput(40).optional(),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { order, listing, description, ...edits }) => {
 		const { row, name } = await findOrder(ctx, order);
 		const items = await listOrderItems(ctx, row._id);
@@ -191,7 +190,7 @@ export const decideCompanyUpdate: Action = defineAction({
 	description:
 		"Godkjenn eller avvis endringen i navn, beskrivelse eller logo som en bedrift ba om i bestillingen.",
 	input: z.object({ order: orderInput, isApproved: z.boolean() }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, input) => {
 		const { row, name } = await findOrder(ctx, input.order);
 		const request = await findPendingUpdate(ctx, row._id);

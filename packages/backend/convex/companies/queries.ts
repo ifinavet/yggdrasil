@@ -1,7 +1,13 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internalQuery, query } from "../functions";
-import { attachLogoUrl, findCompanyByOrgNumber, pickPublicFields } from "./helper";
+import {
+	attachLogoUrl,
+	findCompanyByOrgNumber,
+	pickPublicFields,
+	requireImageUrl,
+	requireLogoUrl,
+} from "./helper";
 
 export const getAllPaged = query({
 	args: { paginationOpts: paginationOptsValidator },
@@ -67,17 +73,7 @@ export const getMainSponsor = query({
 
 		if (!mainSponsor) return null;
 
-		const companyImage = await ctx.db.get(mainSponsor.logo);
-		if (!companyImage) {
-			throw new Error(`Company logo with ID ${mainSponsor.logo} not found`);
-		}
-
-		const imageUrl = await ctx.storage.getUrl(companyImage.image);
-		if (!imageUrl) {
-			throw new Error(`Image URL for logo with ID ${companyImage.image} not found`);
-		}
-
-		return { ...pickPublicFields(mainSponsor), imageUrl };
+		return { ...pickPublicFields(mainSponsor), imageUrl: await requireLogoUrl(ctx, mainSponsor) };
 	},
 });
 
@@ -91,17 +87,7 @@ export const getById = query({
 			throw new Error(`Company with ID ${id} not found`);
 		}
 
-		const companyImage = await ctx.db.get(company.logo);
-		if (!companyImage) {
-			throw new Error(`Company logo with ID ${company.logo} not found`);
-		}
-
-		const imageUrl = await ctx.storage.getUrl(companyImage.image);
-		if (!imageUrl) {
-			throw new Error(`Image URL for logo with ID ${companyImage.image} not found`);
-		}
-
-		return { ...pickPublicFields(company), imageUrl };
+		return { ...pickPublicFields(company), imageUrl: await requireLogoUrl(ctx, company) };
 	},
 });
 
@@ -124,17 +110,7 @@ export const getCompanyLogosPaged = query({
 		const logos = await ctx.db.query("companyLogos").paginate(paginationOpts);
 
 		const logosWithImages = await Promise.all(
-			logos.page.map(async (logo) => {
-				const imageUrl = await ctx.storage.getUrl(logo.image);
-				if (!imageUrl) {
-					throw new Error(`Image URL for logo with ID ${logo.image} not found`);
-				}
-
-				return {
-					...logo,
-					imageUrl,
-				};
-			}),
+			logos.page.map(async (logo) => ({ ...logo, imageUrl: await requireImageUrl(ctx, logo) })),
 		);
 
 		return {
@@ -158,11 +134,6 @@ export const getCompanyLogoById = query({
 			throw new Error(`Company logo with ID ${id} not found`);
 		}
 
-		const imageUrl = await ctx.storage.getUrl(logo.image);
-		if (!imageUrl) {
-			throw new Error(`Image URL for logo with ID ${logo.image} not found`);
-		}
-
-		return { ...logo, imageUrl };
+		return { ...logo, imageUrl: await requireImageUrl(ctx, logo) };
 	},
 });
