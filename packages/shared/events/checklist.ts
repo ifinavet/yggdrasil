@@ -1,4 +1,10 @@
-import { DAY_MS, getFeedbackOpening, getFeedbackRoundTime } from "../time";
+import {
+	DAY_MS,
+	EVENT_PLANNING,
+	getEventPlanningTime,
+	getFeedbackOpening,
+	getFeedbackRoundTime,
+} from "../time";
 import { formatList } from "../utils/list";
 
 /** Array order controls the checklist; IDs keep completion stable when steps move. */
@@ -103,7 +109,7 @@ export function getPhaseDueDates(event: {
 	registrationOpens: number;
 }): Record<ChecklistPhase, number> {
 	return {
-		planning: getFeedbackRoundTime(event.eventStart, -28),
+		planning: getEventPlanningTime(event.eventStart, EVENT_PLANNING.planningDaysBefore),
 		registration: event.registrationOpens,
 		preparation: event.eventStart - 2 * DAY_MS,
 		event: event.eventStart,

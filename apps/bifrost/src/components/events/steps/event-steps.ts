@@ -90,7 +90,6 @@ export type StepSource = {
 };
 
 const URGENT_MS = 7 * DAY_MS;
-const LOCATION_DAYS = 7;
 
 const formatDay = (at: number) => formatOsloDate(at, DATE_PATTERNS.shortDate);
 const formatTime = (at: number) => formatOsloDate(at, DATE_PATTERNS.time);
@@ -222,7 +221,7 @@ function buildRegistrationStep(source: StepSource): EventStep & { at: number } {
 
 function buildLocationStep(source: StepSource): EventStep & { at: number } {
 	const { event, now } = source;
-	const at = getEventPlanningTime(event.eventStart, LOCATION_DAYS);
+	const at = getPhaseDueDates(event).planning;
 	const step = { id: "location", at, tasks: ["room"] } satisfies Partial<EventStep>;
 	const isHeld = isEventHeld(source);
 	if (hasEventText(event.location))

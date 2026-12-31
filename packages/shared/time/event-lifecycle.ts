@@ -2,7 +2,7 @@ import { addOsloDays, convertOsloDateTime } from "./semester";
 
 export const EVENT_PLANNING = {
 	channelDaysBefore: 35,
-	companyContactDaysBefore: 28,
+	planningDaysBefore: 28,
 	archiveDaysAfter: 7,
 	practicalDaysBefore: 2,
 	expensesDaysAfter: 1,
