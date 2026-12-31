@@ -54,6 +54,7 @@ const PURGES: Record<string, string> = {
 
 const DELETED_ROW_WRITES: Record<string, string> = {
 	"events/archive/organizers.ts": "the imported organizers, which an admin removes as a whole",
+	"events/archive/prices.ts": "the imported prices, which an admin removes as a whole",
 };
 
 const OWN_DELETED_AT = ["admissionPeriods", "deletions"];

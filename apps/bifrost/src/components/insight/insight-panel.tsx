@@ -100,6 +100,7 @@ export function InsightPanel({
 	controls,
 	alwaysShowControls: areControlsPinned = false,
 	legend,
+	caption,
 	children,
 	table,
 }: Readonly<{
@@ -107,6 +108,7 @@ export function InsightPanel({
 	controls?: ReactNode;
 	alwaysShowControls?: boolean;
 	legend?: readonly Legend[];
+	caption?: string;
 	children: ReactNode;
 	table?: ReactNode;
 }>) {
@@ -149,6 +151,9 @@ export function InsightPanel({
 					{legend && <LegendRow items={legend} />}
 					{children}
 				</>
+			)}
+			{caption && (
+				<p className="px-4 pb-3 text-caption text-muted-foreground max-md:px-3">{caption}</p>
 			)}
 		</Box>
 	);

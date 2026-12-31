@@ -34,6 +34,7 @@
 		"./insight": "./insight/index.ts",
 		"./events/archive": "./events/archive.ts",
 		"./events/archived-organizers": "./events/archived-organizers.ts",
+		"./events/archived-prices": "./events/archived-prices.ts",
 		"./events/food": "./events/food.ts",
 		"./feature-flags": "./feature-flags.ts",
 		"./products": "./products/index.ts",

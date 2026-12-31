@@ -10,7 +10,7 @@ const TIME = `${DATE_PATTERNS.numericDate} ${DATE_PATTERNS.time}`;
 export const INSIGHT_PATH = "/insight";
 export const INSIGHT_START_LABEL = formatInsightSemester(FIRST_INSIGHT_SEMESTER).toLowerCase();
 export const ARCHIVE_ORIGIN = "Arrangementene før høsten 2025 er hentet fra Navets arkiv.";
-export const ARCHIVE_NOTE = `${ARCHIVE_ORIGIN} De har vurderinger og oppmøte der Navet noterte det, men ikke plasser, venteliste eller produkt. attendedPerEvent er hvor mange som kom i snitt på arrangementene der Navet talte (events).`;
+export const ARCHIVE_NOTE = `${ARCHIVE_ORIGIN} De har vurderinger og oppmøte der Navet noterte det, men ikke plasser eller venteliste. Salget fra dem er for det meste anslag fra Navets gamle prislister. Salg per produkt har dem med, men påmeldte, plasser og oppmøte delt på produkt har dem ikke med. attendedPerEvent er hvor mange som kom i snitt på arrangementene der Navet talte (events).`;
 
 export type Found = Readonly<{ title: string; path: string; data: unknown }>;
 

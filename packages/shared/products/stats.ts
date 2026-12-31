@@ -16,6 +16,7 @@ export type Sale = SemesterRef & {
 	guessed: boolean;
 	soldAt: number;
 	listingType?: string;
+	isArchived?: boolean;
 };
 
 export const STATS_WINDOW_SIZE = 10;
