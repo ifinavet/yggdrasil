@@ -54,10 +54,10 @@ export default function DegreeTables({ data, onExport }: Readonly<DegreeTablesPr
 									<TableRow>
 										<TableCell colSpan={3}>{fromBase64(program)}</TableCell>
 									</TableRow>
-									{Object.entries(semesters).map(([aar, count]) => (
-										<TableRow key={aar}>
+									{Object.entries(semesters).map(([year, count]) => (
+										<TableRow key={year}>
 											<TableCell></TableCell>
-											<TableCell>{aar}</TableCell>
+											<TableCell>{year}</TableCell>
 											<TableCell>{count}</TableCell>
 										</TableRow>
 									))}

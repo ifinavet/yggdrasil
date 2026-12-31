@@ -35,8 +35,8 @@ export function buildOfferEmail({
 	};
 }
 
-function copy(text: string, what: string) {
-	copyText(text, `${what} er kopiert.`, "Kunne ikke kopiere. Marker teksten og kopier den selv.");
+function copy(text: string, label: string) {
+	copyText(text, `${label} er kopiert.`, "Kunne ikke kopiere. Marker teksten og kopier den selv.");
 }
 
 export function OfferLink({

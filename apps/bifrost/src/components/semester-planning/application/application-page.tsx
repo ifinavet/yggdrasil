@@ -16,7 +16,7 @@ import { useMemo, useState } from "react";
 import { DETAIL_COLUMNS } from "@/components/common/layout-classes";
 import { EventChecklistById } from "@/components/events/event-checklist-panel";
 import { formatMoment } from "../format";
-import { SemesterplanBreadcrumb } from "../semesterplan-breadcrumb";
+import { SemesterPlanBreadcrumb } from "../semester-plan-breadcrumb";
 import { AssignDateDialog } from "./assign-date-dialog";
 import { CompanyCard } from "./company-card";
 import { BillingCard, ContactCard } from "./contact-card";
@@ -70,7 +70,7 @@ export function ApplicationPage({
 
 	return (
 		<>
-			<SemesterplanBreadcrumb
+			<SemesterPlanBreadcrumb
 				trail={[{ label: "Søknader", href: semesterLink }, { label: companyName }]}
 			/>
 

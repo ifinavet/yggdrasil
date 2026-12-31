@@ -9,8 +9,8 @@ import type {
 import type { DataModel, Id, TableNames } from "../_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
 import {
+	GUARDED_TABLES,
 	type GuardedTable,
-	NEVER_HARD_DELETED,
 	SOFT_DELETED_TABLES,
 	type SoftDeletedTable,
 } from "./tables";
@@ -115,7 +115,7 @@ export function guardDatabaseWriter(db: DatabaseWriter): GuardedDatabaseWriter {
 		},
 		async delete(...args: [string] | [string, string]) {
 			const id = args.length === 2 ? args[1] : args[0];
-			const table = findTable(db, id, NEVER_HARD_DELETED);
+			const table = findTable(db, id, GUARDED_TABLES);
 			if (table !== undefined) {
 				throw new Error(
 					`Rows in ${table} must be deleted with softDelete() from deletions/softDelete.ts, or with purge() from deletions/database.ts for privacy and housekeeping.`,

@@ -20,7 +20,7 @@ import dynamic from "next/dynamic";
 import { usePostHog } from "posthog-js/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import RegisterAttendanceByQr from "./register-by-qr-code";
+import AttendanceButtons from "./attendance-buttons";
 
 const QRScanner = dynamic(() => import("@/components/events/registration-scanner/qr-scanner"), {
 	ssr: false,
@@ -91,9 +91,7 @@ export default function QRScannerDialog() {
 					{registrant ? `${registrant?.firstName} ${registrant?.lastName}` : "venter..."}
 				</p>
 				{registrationId ? (
-					<RegisterAttendanceByQr
-						onRegisterAction={(newStatus) => void handleRegister(newStatus)}
-					/>
+					<AttendanceButtons onRegisterAction={(newStatus) => void handleRegister(newStatus)} />
 				) : null}
 			</DialogContent>
 		</Dialog>

@@ -2,7 +2,7 @@
 
 import { Button } from "@workspace/ui/components/button";
 
-export default function RegisterAttendanceByQr({
+export default function AttendanceButtons({
 	onRegisterAction,
 }: Readonly<{
 	onRegisterAction: (newStatus: "confirmed" | "late") => void;

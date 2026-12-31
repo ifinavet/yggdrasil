@@ -6,7 +6,7 @@ import { Button } from "@workspace/ui/components/button";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { CopyIcon } from "lucide-react";
 
-function WithMarkedBlanks({ text }: Readonly<{ text: string }>) {
+function MarkedText({ text }: Readonly<{ text: string }>) {
 	const parts = text.split(TEXT_BLANK).map((part, index) => ({ id: index, part }));
 	return parts.map(({ id, part }) =>
 		TEXT_BLANK.test(part) ? (
@@ -29,7 +29,7 @@ export function MailDraft({ text }: Readonly<{ text: string }>) {
 				<div className="min-w-0">
 					<p className="text-xs text-muted-foreground">Emne</p>
 					<p className="font-medium">
-						<WithMarkedBlanks text={subject} />
+						<MarkedText text={subject} />
 					</p>
 				</div>
 				<div className="flex flex-wrap gap-2">
@@ -43,7 +43,7 @@ export function MailDraft({ text }: Readonly<{ text: string }>) {
 				</div>
 			</header>
 			<p className="px-4 py-4 leading-relaxed whitespace-pre-wrap">
-				<WithMarkedBlanks text={body} />
+				<MarkedText text={body} />
 			</p>
 		</Box>
 	);

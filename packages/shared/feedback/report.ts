@@ -128,7 +128,7 @@ export function calculateHighlightTotals(questions: readonly ReportQuestion[]) {
 				0,
 			) ?? 0,
 		ratings: satisfaction?.answered ?? 0,
-		wantToWork:
+		workInterest:
 			employment?.buckets.find((bucket) => bucket.value === feedbackYesNoSchema.enum.ja)?.count ??
 			0,
 		employmentAnswers: employment?.answered ?? 0,
@@ -138,11 +138,11 @@ export function calculateHighlightTotals(questions: readonly ReportQuestion[]) {
 export type HighlightTotals = ReturnType<typeof calculateHighlightTotals>;
 
 export function buildReportHighlights(report: FeedbackReport) {
-	const { ratingSum, ratings, wantToWork, employmentAnswers } = calculateHighlightTotals(
+	const { ratingSum, ratings, workInterest, employmentAnswers } = calculateHighlightTotals(
 		report.questions,
 	);
 	return {
 		rating: ratings ? ratingSum / ratings : null,
-		employment: employmentAnswers ? wantToWork / employmentAnswers : null,
+		employment: employmentAnswers ? workInterest / employmentAnswers : null,
 	};
 }

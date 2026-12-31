@@ -14,7 +14,7 @@ import { ConvexError } from "convex/values";
 import { ExternalLink, FileText, X } from "lucide-react";
 import { toast } from "sonner";
 
-const TOO_LARGE = `Velg en PDF på høyst ${MAX_TERMS_FILE_BYTES / 1024 / 1024} MB.`;
+const FILE_SIZE_MESSAGE = `Velg en PDF på høyst ${MAX_TERMS_FILE_BYTES / 1024 / 1024} MB.`;
 
 export function TermsFileField({
 	semester,
@@ -30,7 +30,7 @@ export function TermsFileField({
 		run(
 			async () => {
 				if (file.type !== "application/pdf" || file.size > MAX_TERMS_FILE_BYTES) {
-					throw new ConvexError(TOO_LARGE);
+					throw new ConvexError(FILE_SIZE_MESSAGE);
 				}
 				const response = await fetch(await generateUploadUrl(), {
 					method: "POST",

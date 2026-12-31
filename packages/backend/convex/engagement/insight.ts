@@ -868,7 +868,7 @@ export const companies = query({
 					? null
 					: getFirstPurchase(purchases.get(companyId) ?? [], {
 							unfinished,
-							knownSince: firstStarts.get(companyId),
+							firstStart: firstStarts.get(companyId),
 						}),
 				feedback: [...(feedback.get(companyId)?.values() ?? [])],
 			};

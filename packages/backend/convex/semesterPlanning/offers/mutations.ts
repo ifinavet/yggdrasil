@@ -16,8 +16,7 @@ import {
 	requireAnswerableOffer,
 } from "./helper";
 
-const NEW_DATE_ALREADY_REQUESTED_MESSAGE =
-	"Dere har allerede bedt om en annen dato. Vi sender et nytt tilbud.";
+const PENDING_DATE_MESSAGE = "Dere har allerede bedt om en annen dato. Vi sender et nytt tilbud.";
 
 function trimCompanyComment(comment: string | undefined) {
 	const trimmed = comment?.trim();
@@ -74,8 +73,7 @@ export const accept = mutation({
 			await findOfferByToken(ctx, token),
 		);
 		if (offer.status === "accepted") return null;
-		if (offer.status === "new_date_requested")
-			throw new ConvexError(NEW_DATE_ALREADY_REQUESTED_MESSAGE);
+		if (offer.status === "new_date_requested") throw new ConvexError(PENDING_DATE_MESSAGE);
 
 		const semester = await requireSemester(ctx, application.semesterId);
 		await ctx.db.patch(offer._id, {
@@ -104,8 +102,7 @@ export const requestNewDate = mutation({
 			await findOfferByToken(ctx, token),
 		);
 		if (offer.status === "accepted") throw new ConvexError("Dere har allerede godtatt tilbudet.");
-		if (offer.status === "new_date_requested")
-			throw new ConvexError(NEW_DATE_ALREADY_REQUESTED_MESSAGE);
+		if (offer.status === "new_date_requested") throw new ConvexError(PENDING_DATE_MESSAGE);
 
 		const uniqueDates = [...new Set(dates)];
 		if (uniqueDates.length < 1 || uniqueDates.length > MAX_REQUESTED_DATES) {

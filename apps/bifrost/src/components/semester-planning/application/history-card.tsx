@@ -22,7 +22,11 @@ function formatDaySuffix(date: string | undefined, prefix = ""): string {
 	return date ? ` ${prefix}${formatShortDay(date)}` : "";
 }
 
-function describe(entry: Activity, offers: ApplicationDetails["offers"], who: string): string {
+function describe(
+	entry: Activity,
+	offers: ApplicationDetails["offers"],
+	actorName: string,
+): string {
 	const offerDate = offers.find((offer) => offer._id === entry.offerId)?.date;
 	const quoted = entry.comment ? `: «${entry.comment}»` : "";
 
@@ -30,40 +34,40 @@ function describe(entry: Activity, offers: ApplicationDetails["offers"], who: st
 		case "submitted":
 			return "Søknad mottatt fra Hugin";
 		case "date_assigned":
-			return `${who} valgte ${entry.date ? formatShortDay(entry.date) : "en dato"}`;
+			return `${actorName} valgte ${entry.date ? formatShortDay(entry.date) : "en dato"}`;
 		case "date_cleared":
-			return `${who} fjernet datoen${formatDaySuffix(entry.date)}`;
+			return `${actorName} fjernet datoen${formatDaySuffix(entry.date)}`;
 		case "event_linked":
-			return `${who} opprettet arrangementet`;
+			return `${actorName} opprettet arrangementet`;
 		case "details_changed":
-			return `${who} endret søknaden`;
+			return `${actorName} endret søknaden`;
 		case "status_changed":
 			break;
 	}
 
 	switch (entry.toStatus) {
 		case "offer_sent":
-			return `${who} opprettet tilbud${formatDaySuffix(offerDate, "for ")}`;
+			return `${actorName} opprettet tilbud${formatDaySuffix(offerDate, "for ")}`;
 		case "new_date_requested":
-			return `${who} ba om en annen dato via lenken${quoted}`;
+			return `${actorName} ba om en annen dato via lenken${quoted}`;
 		case "confirmed":
 			return entry.actor === "company"
-				? `${who} godtok tilbudet via lenken`
-				: `${who} markerte søknaden som bekreftet${quoted}`;
+				? `${actorName} godtok tilbudet via lenken`
+				: `${actorName} markerte søknaden som bekreftet${quoted}`;
 		case "declined":
-			return `${who} takket nei via lenken${quoted}`;
+			return `${actorName} takket nei via lenken${quoted}`;
 		case "rejected":
-			return `${who} avslo søknaden${quoted}`;
+			return `${actorName} avslo søknaden${quoted}`;
 		case "withdrawn":
 			return entry.actor === "company"
-				? `${who} takket nei via lenken${quoted}`
-				: `${who} arkiverte søknaden${quoted}`;
+				? `${actorName} takket nei via lenken${quoted}`
+				: `${actorName} arkiverte søknaden${quoted}`;
 		case "applied":
 			return entry.fromStatus && !isActiveStatus(entry.fromStatus)
-				? `${who} gjenåpnet søknaden`
+				? `${actorName} gjenåpnet søknaden`
 				: `Søknaden gikk tilbake til «${STATUS_LABELS.applied}» fordi datoen ble endret`;
 		default:
-			return `${who} endret status`;
+			return `${actorName} endret status`;
 	}
 }
 

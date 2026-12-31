@@ -216,7 +216,7 @@ function buildDemandSeries(
 	);
 }
 
-function WantToWork({ yes, answers }: Readonly<{ yes: number; answers: number }>) {
+function WorkInterest({ yes, answers }: Readonly<{ yes: number; answers: number }>) {
 	const tip = useTip();
 	if (answers === 0) return <span className="text-muted-foreground">Ikke målt</span>;
 	return (
@@ -622,7 +622,7 @@ export function CompaniesTab({
 					<Satisfaction ratings={entry.ratings} />
 				</td>
 				<td className="px-3 py-2 text-right whitespace-nowrap max-md:hidden">
-					<WantToWork yes={entry.yes} answers={entry.answers} />
+					<WorkInterest yes={entry.yes} answers={entry.answers} />
 				</td>
 				<td className="px-4 py-2 whitespace-nowrap text-muted-foreground max-md:hidden">
 					{(entry.lastEvent === null ? null : getSemesterCodeByTime(entry.lastEvent)) ?? "Ingen"}

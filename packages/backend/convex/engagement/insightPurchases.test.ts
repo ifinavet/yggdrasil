@@ -19,7 +19,7 @@ describe("first purchase", () => {
 	const findFirstPurchase = (first: string, ...later: string[]) =>
 		getFirstPurchase(
 			[...later.map((day) => buildPurchase("Annonse", day)), buildPurchase("Bedpres", first)],
-			{ unfinished, knownSince: undefined },
+			{ unfinished, firstStart: undefined },
 		);
 
 	it("counts a return in either of the next two semesters", () => {
@@ -50,9 +50,9 @@ describe("first purchase", () => {
 	it("leaves out companies known from before their first priced purchase", () => {
 		const purchases = [buildPurchase("Bedpres", "2025-03-10")];
 		expect(
-			getFirstPurchase(purchases, { unfinished, knownSince: parseTime("2023-03-10T16:00Z") }),
+			getFirstPurchase(purchases, { unfinished, firstStart: parseTime("2023-03-10T16:00Z") }),
 		).toBeNull();
-		expect(getFirstPurchase([], { unfinished, knownSince: undefined })).toBeNull();
+		expect(getFirstPurchase([], { unfinished, firstStart: undefined })).toBeNull();
 	});
 });
 
