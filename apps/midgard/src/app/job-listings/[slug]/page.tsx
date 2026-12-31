@@ -94,9 +94,7 @@ export default async function JobListingPage({ params }: JobListingParams) {
 										loading="eager"
 									/>
 								) : (
-									<p className="p-8 text-center text-xl font-semibold wrap-anywhere">
-										{company.name}
-									</p>
+									<p className="p-4 text-center font-semibold wrap-anywhere">{company.name}</p>
 								)}
 							</div>
 						</div>
