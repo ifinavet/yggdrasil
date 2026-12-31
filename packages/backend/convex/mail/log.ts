@@ -27,13 +27,15 @@ export async function logEmail(
 	ctx: MutationCtx,
 	{
 		companyId,
+		copyTo,
 		...email
 	}: Message &
 		Pick<Doc<"emails">, "providerId" | "status" | "sentBy" | "approval"> & {
 			companyId?: Id<"companies">;
+			copyTo?: string;
 		},
 ) {
-	const { recipients, audience } = await classifyRecipients(ctx, email, companyId);
+	const { recipients, audience } = await classifyRecipients(ctx, { ...email, copyTo }, companyId);
 	const emailId = await ctx.db.insert("emails", { ...email, audience });
 	for (const recipient of recipients)
 		await ctx.db.insert("emailRecipients", { emailId, ...recipient });

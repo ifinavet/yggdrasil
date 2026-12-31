@@ -7,7 +7,7 @@ import { EMAIL_DELIVERY_LABELS, isEmailDeliveryFailure } from "../lib/emailDeliv
 import { parseOrThrow } from "../lib/validators";
 import { type MessageInput, messageSchema } from "./message";
 import { mailRateLimiter } from "./rateLimits";
-import { classifyRecipients, type Message } from "./recipients";
+import { classifyRecipients, listAddresses, type Message } from "./recipients";
 import { messageFields } from "./schema";
 import { pickMessage, sendApprovedDraft } from "./send";
 import { listSenders, requireSender } from "./senders";
@@ -31,12 +31,20 @@ async function requireOwnDraft(ctx: QueryCtx, draftId: Id<"emailDrafts">) {
 
 export async function createDraft(ctx: MutationCtx, { sender, ...input }: DraftInput) {
 	const user = await requireRole(ctx, internalRoles);
-	const { from, address } = await requireSender(ctx, user, sender);
-	const message = parseOrThrow(messageSchema, input, "E-posten er ugyldig.");
+	const [{ from, address }, { address: copyAddress }] = await Promise.all([
+		requireSender(ctx, user, sender),
+		requireSender(ctx, user),
+	]);
+	const message = parseOrThrow(
+		messageSchema,
+		{ ...input, bcc: [...input.bcc, copyAddress] },
+		"E-posten er ugyldig.",
+	);
 	return await ctx.db.insert("emailDrafts", {
 		...message,
 		from,
 		replyTo: [address],
+		copyTo: listAddresses(input).includes(copyAddress) ? undefined : copyAddress,
 		userId: user._id,
 		version: 1,
 	});
@@ -96,7 +104,7 @@ export async function approveDraft(
 		throw new ConvexError(`Du kan ikke lenger sende fra ${draft.from}. Velg en annen avsender.`);
 	const { ok } = await mailRateLimiter.limit(ctx, "mailRecipient", {
 		key: user._id,
-		count: draft.to.length + draft.cc.length + draft.bcc.length,
+		count: listAddresses(draft).length,
 	});
 	if (!ok) throw new ConvexError("Du har sendt mye e-post på kort tid. Prøv igjen om en time.");
 	await ctx.db.patch(draftId, {
