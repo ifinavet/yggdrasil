@@ -258,7 +258,7 @@ async function findAnswer(
 			onToolExecutionEnd: ({ toolCall, toolOutput }) => {
 				if (toolCall.toolName === PROPOSE_TOOL) runningProposals--;
 				if (toolOutput.type === "tool-result")
-					lookups.addResult(toolCall, (toolOutput.output as ToolOutput).text);
+					lookups.addResult(toolCall, toolOutput.output as ToolOutput);
 			},
 			onStepEnd: (step) => {
 				modelChoice.finishStep(step);
@@ -293,6 +293,8 @@ async function findAnswer(
 	async function writeAnswer(tries: number) {
 		while (runningProposals > 0 && !abortSignal.aborted) await delay(PROPOSAL_CHECK_MS);
 		abortSignal.throwIfAborted();
+		for (const { call, output } of lookups.interruptedCalls)
+			calls.record({ type: "tool-result", ...call, output });
 		const found = lookups.collect();
 		const isLastTry = tries === MAX_MODEL_TRIES && found.length > 0;
 		if (tries > 1) await reportCalls();

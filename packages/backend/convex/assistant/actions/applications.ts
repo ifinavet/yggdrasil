@@ -24,7 +24,6 @@ import type { QueryCtx } from "../../functions";
 import {
 	findApplicationFoodItem,
 	findCompanyProfile,
-	listApplicationsInSemester,
 	loadApplicationTeam,
 } from "../../semesterPlanning/applications/helper";
 import { findLatestOffer } from "../../semesterPlanning/offers/helper";
@@ -44,6 +43,7 @@ import {
 	formatLongDay,
 	formatSemester,
 	LOST_OFFER_NOTICE,
+	listApplicationCandidates,
 	PLAN_PATH,
 	requireApplicationMatch,
 	semesterTarget,
@@ -61,6 +61,9 @@ const { applications, offers } = api.semesterPlanning;
 
 const applicationTarget = {
 	company: buildTextInput(200).describe("Navnet på bedriften som har søkt."),
+	applicationId: buildTextInput(100)
+		.optional()
+		.describe("Fra get_semester_plan. Bruk den når bedriften har flere søknader."),
 	year: semesterTarget.year.optional(),
 	term: semesterTarget.term.optional(),
 	status: z
@@ -85,19 +88,17 @@ async function listCandidates(
 	const candidates = await Promise.all(
 		semesters
 			.filter((semester) => !term || semester.term === term)
-			.map(async (semester) =>
-				(await listApplicationsInSemester(ctx, semester._id)).map((application) => ({
-					application,
-					semester,
-				})),
-			),
+			.map((semester) => listApplicationCandidates(ctx, semester)),
 	);
 	return candidates.flat().filter(({ application }) => !status || application.status === status);
 }
 
-async function findApplication(ctx: QueryCtx, { company, ...filters }: ApplicationTarget) {
+async function findApplication(
+	ctx: QueryCtx,
+	{ company, applicationId, ...filters }: ApplicationTarget,
+) {
 	const candidates = await listCandidates(ctx, filters);
-	const { application, semester } = requireApplicationMatch(candidates, company);
+	const { application, semester } = requireApplicationMatch(candidates, applicationId ?? company);
 	return { application, name: `${application.registry.name} (${formatSemester(semester)})` };
 }
 

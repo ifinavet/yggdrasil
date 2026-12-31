@@ -99,6 +99,43 @@ describe("dates for several applications", () => {
 		});
 	});
 
+	it("tell two applications from the same company apart", async () => {
+		const { leader, getApplication, insertNamed, listStates } = await setupTwo();
+		const first = await getApplication();
+		const submittedAt = Date.parse("2026-12-01T09:30:00Z");
+		const secondId = await insertNamed("FJORDKODE AS", { submittedAt });
+		const problem = await leader.getProblem(ASSIGN, {
+			...spring,
+			dates: `Fjordkode: ${PLAN_DATE}`,
+		});
+		expect(problem).toContain("søkte tirsdag 1. desember kl. 10:30");
+		expect(problem).toContain(first._id);
+		expect(problem).toContain(secondId);
+
+		const { card } = await leader.runAction(ASSIGN, {
+			...spring,
+			dates: `${secondId}: ${PLAN_DATE}`,
+		});
+		expect(card?.changes[0]?.label).toBe("FJORDKODE AS, søkte tirsdag 1. desember kl. 10:30");
+		expect((await getApplication()).assignedDate).toBeUndefined();
+		expect((await listStates())["BYGG: OG DATA AS"]).toEqual(["applied", undefined]);
+
+		await leader.runAction("applications.assignDate", {
+			company: "Fjordkode",
+			applicationId: first._id,
+			date: SECOND_DATE,
+		});
+		expect((await getApplication()).assignedDate).toBe(SECOND_DATE);
+	});
+
+	it("find a company by the name it has in Bifrost", async () => {
+		const { t, companyId, leader, insertNamed, listStates } = await setupTwo();
+		await t.run((ctx) => ctx.db.patch(companyId, { name: "Nordlys" }));
+		await insertNamed("NL HOLDING AS", { companyId });
+		await leader.runAction(ASSIGN, { ...spring, dates: `Nordlys: ${PLAN_DATE}` });
+		expect((await listStates())["NL HOLDING AS"]).toEqual(["applied", PLAN_DATE]);
+	});
+
 	it("names every line that is wrong", async () => {
 		const { leader } = await setupTwo();
 		const problem = await leader.getProblem(ASSIGN, {

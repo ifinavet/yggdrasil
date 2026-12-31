@@ -1,6 +1,7 @@
 import type { ModelMessage, ToolCallPart } from "ai";
+import type { ToolOutput } from "./defineTool";
 
-type FinishedCall = Readonly<{ call: Omit<ToolCallPart, "type">; text: string }>;
+type FinishedCall = Readonly<{ call: Omit<ToolCallPart, "type">; output: ToolOutput }>;
 
 export class FinishedLookups {
 	private readonly messages: ModelMessage[] = [];
@@ -11,8 +12,12 @@ export class FinishedLookups {
 		return this.roundCount;
 	}
 
-	addResult({ toolCallId, toolName, input }: FinishedCall["call"], text: string) {
-		this.interrupted.push({ call: { toolCallId, toolName, input }, text });
+	get interruptedCalls(): readonly FinishedCall[] {
+		return this.interrupted;
+	}
+
+	addResult({ toolCallId, toolName, input }: FinishedCall["call"], output: ToolOutput) {
+		this.interrupted.push({ call: { toolCallId, toolName, input }, output });
 	}
 
 	finishRound(messages: readonly ModelMessage[]) {
@@ -34,11 +39,11 @@ export class FinishedLookups {
 				},
 				{
 					role: "tool",
-					content: this.interrupted.map(({ call: { toolCallId, toolName }, text }) => ({
+					content: this.interrupted.map(({ call: { toolCallId, toolName }, output }) => ({
 						type: "tool-result",
 						toolCallId,
 						toolName,
-						output: { type: "text", value: text },
+						output: { type: "text", value: output.text },
 					})),
 				},
 			]);

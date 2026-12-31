@@ -12,6 +12,7 @@ import {
 	type TestBackend,
 } from "../../test/fixtures";
 import { captureEmails, listAll } from "../../test/mail";
+import { setupPlan } from "../../test/semesterPlan";
 import { api, internal } from "../_generated/api";
 import type { MutationCtx } from "../functions";
 
@@ -28,7 +29,11 @@ const proposal = [
 	},
 ];
 const cutOff: Turn = [buildDelta({ content: "Styret bestemmer nesten" })];
-const broken = vi.hoisted(() => ({ failures: new Map<string, number>(), hold: Promise.resolve() }));
+const broken = vi.hoisted(() => ({
+	failures: new Map<string, number>(),
+	hold: Promise.resolve(),
+	lookupDelayMs: 0,
+}));
 
 type Handler = { _handler: (ctx: MutationCtx, args: object) => Promise<unknown> };
 
@@ -65,6 +70,16 @@ vi.mock("./actionTools", async (importOriginal) => {
 	};
 	return { ...actionTools, createActionTools };
 });
+vi.mock("./lookups/semesterPlan", async (importOriginal) => {
+	const { semesterPlan } = await importOriginal<typeof import("./lookups/semesterPlan")>();
+	const find: typeof semesterPlan.find = async (...request) => {
+		const isReleased = new Promise((resolve) => setTimeout(resolve, broken.lookupDelayMs));
+		const found = await semesterPlan.find(...request);
+		await isReleased;
+		return found;
+	};
+	return { semesterPlan: { ...semesterPlan, find } };
+});
 vi.mock("./conversations", async (importOriginal) => {
 	const conversations = await importOriginal<typeof import("./conversations")>();
 	breakMutation("save", conversations.save);
@@ -97,6 +112,7 @@ beforeEach(() => {
 afterEach(() => {
 	broken.failures.clear();
 	broken.hold = Promise.resolve();
+	broken.lookupDelayMs = 0;
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
@@ -329,6 +345,22 @@ describe("model that fails", () => {
 			role: "tool",
 			content: expect.stringContaining("[1] Produkter og priser"),
 		});
+	});
+
+	it("keeps a late answer about applications out of the reports", async () => {
+		const { leader } = await setupPlan();
+		broken.lookupDelayMs = 91_000;
+		const { sent } = fakeModel(
+			[{ name: "get_semester_plan", args: { semester: "vår", year: 2027 } }],
+			"Fjordkode har søkt [1].",
+		);
+		const { conversationId, answer } = await skipDelays(leader.caller.action(ask, question));
+		expect(sent[1]?.messages.at(-1)?.content).toContain("FJORDKODE AS");
+		expect(answer.toolCalls).toMatchObject([{ name: "get_semester_plan", isRestricted: true }]);
+		const [report] = await leader.caller.query(api.assistant.reports.listByConversation, {
+			conversationId,
+		});
+		expect(report?.isReportable).toBe(false);
 	});
 
 	it("does not look up more when the time is up", async () => {
