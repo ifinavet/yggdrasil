@@ -37,9 +37,9 @@ export function DatePicker({
 }>) {
 	const [open, setOpen] = useState(false);
 	const selected = value ? parseISO(value) : undefined;
-	const thisYear = new Date().getFullYear();
-	const startMonth = new Date(Math.min(thisYear - PAST_YEAR_COUNT, selected?.getFullYear() ?? thisYear), 0);
-	const endMonth = new Date(Math.max(thisYear + futureYearCount, selected?.getFullYear() ?? thisYear), 11);
+	const currentYear = new Date().getFullYear();
+	const startMonth = new Date(Math.min(currentYear - PAST_YEAR_COUNT, selected?.getFullYear() ?? currentYear), 0);
+	const endMonth = new Date(Math.max(currentYear + futureYearCount, selected?.getFullYear() ?? currentYear), 11);
 
 	return (
 		<Popover

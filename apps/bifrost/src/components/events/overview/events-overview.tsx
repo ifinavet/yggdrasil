@@ -17,7 +17,7 @@ import { EventsListGuideHint, EventsListGuideProvider, EventsListGuideReplay } f
 import SelectSemester from "../select-semester";
 import SelectedEvents from "../selected-events";
 import { EventsTable } from "./events-table";
-import { OrganizedEventCard } from "./my-event-card";
+import { OrganizedEventCard } from "./organized-event-card";
 import { type OverviewEvent, splitIntoSections } from "./sections";
 
 function SectionTitle({ children }: Readonly<{ children: ReactNode }>) {

@@ -4,15 +4,15 @@ import { ListSkeleton, LoadingRegion } from "@workspace/ui/components/loading-sk
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { fetchQuery, preloadQuery } from "convex/nextjs";
 import { Suspense } from "react";
+import { SemesterPlanBreadcrumb } from "@/components/semester-planning/semester-plan-breadcrumb";
 import { SemesterPlanner } from "@/components/semester-planning/semester-planner";
-import { SemesterplanBreadcrumb } from "@/components/semester-planning/semesterplan-breadcrumb";
 
 export const instant = false;
 
 export default function SemesterPlanPage() {
 	return (
 		<>
-			<SemesterplanBreadcrumb />
+			<SemesterPlanBreadcrumb />
 
 			<Suspense fallback={<SemesterPlannerSkeleton />}>
 				<LoadedSemesterPlanner />

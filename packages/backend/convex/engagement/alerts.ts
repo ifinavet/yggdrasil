@@ -21,7 +21,7 @@ const DEDUP_WINDOW_MS = DAY_MS;
 
 type Snapshot = Awaited<ReturnType<typeof loadLiveState>>;
 
-const RULE_FOR_STATUS: Partial<Record<Snapshot["status"]["kind"], AlertRule>> = {
+const RULE_BY_STATUS: Partial<Record<Snapshot["status"]["kind"], AlertRule>> = {
 	wave: "unregisterWave",
 	noRegistrations: "noRegistrations",
 };
@@ -106,7 +106,7 @@ export const detectAlerts = internalMutation({
 		const candidates = await Promise.all(
 			(await listUpcomingEvents(ctx, now, WATCHED_EVENT_LIMIT)).map(async (event) => {
 				const snapshot = await loadLiveState(ctx, event, now);
-				const rule = RULE_FOR_STATUS[snapshot.status.kind];
+				const rule = RULE_BY_STATUS[snapshot.status.kind];
 				if (!rule || (await hasRecentAlert(ctx, event, rule, now))) return null;
 				const { name } = await loadCompanyWithLogo(ctx, event.hostingCompany);
 				return { event, rule, ...describeAlert(rule, event, name, snapshot) };

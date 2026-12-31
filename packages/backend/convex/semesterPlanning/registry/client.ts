@@ -36,9 +36,9 @@ function readText(value: unknown): string | undefined {
 
 function readRegistryCode(value: unknown): { code: string; description: string } | undefined {
 	if (!isObject(value)) return undefined;
-	const kode = readText(value.kode);
-	const beskrivelse = readText(value.beskrivelse);
-	return kode && beskrivelse ? { code: kode, description: beskrivelse } : undefined;
+	const code = readText(value.kode);
+	const description = readText(value.beskrivelse);
+	return code && description ? { code, description } : undefined;
 }
 
 async function getJson(url: string): Promise<{ status: number; body: unknown }> {
