@@ -10,7 +10,7 @@ import {
 	hasValidHours,
 } from "@workspace/shared/admissions";
 import type { DEGREE_TYPES } from "@workspace/shared/constants";
-import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
+import { getMidgardUrl } from "@workspace/shared/constants/app-urls";
 import {
 	DATE_PATTERNS,
 	formatDay,

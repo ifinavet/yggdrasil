@@ -28,10 +28,10 @@ import { DemandTab } from "./demand-tab";
 import { EngagementBreadcrumb } from "./engagement-breadcrumb";
 import { InsightContext, useInsight } from "./insight-context";
 import { InsightSkeleton } from "./insight-skeleton";
-import { UpcomingEventsPanel } from "./live-strip";
 import { RevenueTab } from "./revenue-tab";
 import { StudentsTab } from "./students-tab";
 import { TipProvider } from "./tooltip";
+import { UpcomingEventsPanel } from "./upcoming-events-panel";
 import { INSIGHT_TABS, parseTab, useInsightParams } from "./use-insight-params";
 
 const ALL_SCOPE = "all";

@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { buildTermsPath } from "@workspace/shared/semester/application";
 import { MAX_TERMS_FILE_BYTES } from "@workspace/shared/semester/limits";
 import { Button } from "@workspace/ui/components/button";

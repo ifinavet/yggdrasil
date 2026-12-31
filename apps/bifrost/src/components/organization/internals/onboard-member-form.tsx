@@ -10,7 +10,7 @@ import { useMemo } from "react";
 import { toast } from "sonner";
 import { EntryForm } from "../entry-form";
 import type { OnboardingPrefill } from "./access/access-status";
-import { NameField } from "./name-choice";
+import { NameField } from "./name-editor";
 import { type UioUser, UioUserSearch } from "./uio-user-search";
 
 export function OnboardMemberForm({

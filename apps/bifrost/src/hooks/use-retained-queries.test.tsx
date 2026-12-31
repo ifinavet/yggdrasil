@@ -5,7 +5,7 @@ import { getFunctionName } from "convex/server";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { RETAIN_MS, useRetainedQueries } from "./use-lingering-queries";
+import { RETAIN_MS, useRetainedQueries } from "./use-retained-queries";
 
 vi.mock("convex/react", () => ({ useConvex: vi.fn() }));
 

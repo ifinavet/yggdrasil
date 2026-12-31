@@ -4,7 +4,7 @@ import type {
 } from "@workspace/shared/feedback/report";
 import { QUOTE_BOX } from "@workspace/ui/components/feedback/answer-list";
 import { DegreeDonut } from "@workspace/ui/components/feedback/degree-donut";
-import { SegmentBar } from "@workspace/ui/components/segment-strip";
+import { SegmentBar } from "@workspace/ui/components/segment-bar";
 import { Heading } from "@workspace/ui/components/title";
 import {
 	type AnswerGroup,

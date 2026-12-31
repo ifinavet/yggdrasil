@@ -2,7 +2,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { UpcomingData } from "./common/engagement-format";
-import { EventList } from "./live-strip";
+import { EventList } from "./upcoming-events-panel";
 
 vi.mock("next/navigation", () => ({}));
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn(), useQuery: () => undefined }));

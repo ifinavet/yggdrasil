@@ -5,7 +5,7 @@ import {
 	SIGNUP_CURVE_STEPS,
 	type SignupCurveData,
 	sampleSignupPoints,
-} from "@/components/common/pace-points";
+} from "@/components/common/signup-points";
 import { TipProvider, useTip } from "@/components/insight/tooltip";
 
 const WIDTH = 320;

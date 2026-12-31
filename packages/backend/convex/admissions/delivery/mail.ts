@@ -7,7 +7,7 @@ import AdmissionsOfferEmail from "@workspace/emails/admissions-offer-email";
 import AdmissionsRejectionEmail from "@workspace/emails/admissions-rejection-email";
 import WorkspaceWelcomeEmail from "@workspace/emails/workspace-welcome-email";
 import { buildInterviewCalendarUrl } from "@workspace/shared/admissions";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { formatOsloDate } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
