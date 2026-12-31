@@ -34,6 +34,7 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 vi.mock("@workspace/auth/convex", () => ({
 	useConvexAuth: () => ({ isAuthenticated: data.isAuthenticated }),
 }));
+vi.mock("@workspace/auth/client", () => ({ useAuth: () => ({ userId: "user-1" }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
 vi.mock("convex/react", () => ({
 	useAction: () => ask,
@@ -468,7 +469,12 @@ describe("assistant", () => {
 
 describe("lost connection", () => {
 	const LOST = new Error("Connection lost while action was in flight");
-	const pendingQuestion = { questionId: "q1", question: "Hva er FIF?", askedAt: Date.now() };
+	const pendingQuestion = {
+		questionId: "q1",
+		question: "Hva er FIF?",
+		askedAt: Date.now(),
+		userId: "user-1",
+	};
 	const findAlert = () => container.querySelector("[role=alert]");
 	const store = (fields: object) =>
 		sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pendingQuestion, ...fields }));
@@ -535,6 +541,7 @@ describe("lost connection", () => {
 	it.each([
 		["old question", { askedAt: Date.now() - DAY_MS }],
 		["broken question", { question: 1 }],
+		["question from someone else", { userId: "user-2" }],
 	])("reload with an %s", async (_name, fields) => {
 		store(fields);
 		await render();

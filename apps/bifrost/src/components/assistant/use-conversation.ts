@@ -1,3 +1,4 @@
+import { useAuth } from "@workspace/auth/client";
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
@@ -32,6 +33,7 @@ const CONNECTION_ERROR = "Fikk ikke kontakt med Bifrost. Sjekk at du er på nett
 export function useConversation() {
 	const convex = useConvex();
 	const { isAuthenticated } = useConvexAuth();
+	const { userId } = useAuth();
 	const ask = useAction(api.assistant.chat.ask);
 	const stopAnswer = useMutation(api.assistant.progress.stop);
 	const [{ id, turns }, setConversation] = useState(EMPTY);
@@ -42,7 +44,7 @@ export function useConversation() {
 	async function requestAnswer(request: PendingQuestion, answered: Turn[]) {
 		const { conversationId, ...turn } = request;
 		const finish = (result: Partial<Turn>, savedId = conversationId) => {
-			clearPendingQuestion(turn.questionId);
+			if (readPendingQuestion(userId)?.questionId === turn.questionId) clearPendingQuestion();
 			setConversation((current) => {
 				const lastTurn = current.turns.at(-1);
 				if (lastTurn?.questionId !== turn.questionId) return current;
@@ -51,7 +53,7 @@ export function useConversation() {
 			});
 		};
 		latestAction.current++;
-		savePendingQuestion(request);
+		savePendingQuestion(userId, request);
 		setConversation({ id: conversationId, turns: [...answered, turn] });
 		try {
 			const { conversationId: savedId, ...result } = await retry(() => ask(request), {
@@ -76,7 +78,7 @@ export function useConversation() {
 	}
 
 	const resume = useEffectEvent(async () => {
-		const request = readPendingQuestion();
+		const request = readPendingQuestion(userId);
 		if (!request || turns.length > 0) return;
 		const action = ++latestAction.current;
 		const answered = await loadTurns(request.conversationId).catch(() => []);

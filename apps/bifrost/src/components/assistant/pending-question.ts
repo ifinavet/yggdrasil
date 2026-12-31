@@ -10,29 +10,31 @@ const pendingQuestion = z.object({
 	question: z.string(),
 	conversationId: z.custom<ConversationId>((id) => typeof id === "string").optional(),
 	askedAt: z.number(),
+	userId: z.string(),
 });
 
-export type PendingQuestion = Omit<z.infer<typeof pendingQuestion>, "askedAt">;
+export type PendingQuestion = Omit<z.infer<typeof pendingQuestion>, "askedAt" | "userId">;
+type UserId = string | null | undefined;
 
-export function savePendingQuestion(question: PendingQuestion) {
+export function savePendingQuestion(userId: UserId, question: PendingQuestion) {
+	const stored = { ...question, userId, askedAt: Date.now() };
 	try {
-		sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...question, askedAt: Date.now() }));
+		sessionStorage.setItem(PENDING_KEY, JSON.stringify(stored));
 	} catch {}
 }
 
-export function readPendingQuestion() {
+export function readPendingQuestion(owner: UserId) {
 	try {
-		const { askedAt, ...question } = pendingQuestion.parse(
+		const { askedAt, userId, ...question } = pendingQuestion.parse(
 			JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null"),
 		);
-		return askedAt > Date.now() - MAX_AGE_MS ? question : null;
+		return userId === owner && askedAt > Date.now() - MAX_AGE_MS ? question : null;
 	} catch {
 		return null;
 	}
 }
 
-export function clearPendingQuestion(questionId?: string) {
-	if (questionId && readPendingQuestion()?.questionId !== questionId) return;
+export function clearPendingQuestion() {
 	try {
 		sessionStorage.removeItem(PENDING_KEY);
 	} catch {}

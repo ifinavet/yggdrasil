@@ -49,16 +49,20 @@ vi.mock("./progress", async (importOriginal) => {
 	breakMutation("fail", progress.fail);
 	return progress;
 });
-vi.mock("./proposals", async (importOriginal) => {
-	const proposals = await importOriginal<typeof import("./proposals")>();
-	const { _handler: handler } = proposals.rehearse as unknown as Handler;
-	Object.assign(proposals.rehearse, {
-		_handler: async (ctx: MutationCtx, args: object) => {
-			await broken.hold;
-			return await handler(ctx, args);
-		},
-	});
-	return proposals;
+vi.mock("./actionTools", async (importOriginal) => {
+	const actionTools = await importOriginal<typeof import("./actionTools")>();
+	const createActionTools: typeof actionTools.createActionTools = (...options) => {
+		const tools = actionTools.createActionTools(...options);
+		const { execute } = tools.propose_action;
+		Object.assign(tools.propose_action, {
+			execute: async (...request: Parameters<typeof execute>) => {
+				await broken.hold;
+				return await execute(...request);
+			},
+		});
+		return tools;
+	};
+	return { ...actionTools, createActionTools };
 });
 vi.mock("./conversations", async (importOriginal) => {
 	const conversations = await importOriginal<typeof import("./conversations")>();
@@ -287,6 +291,22 @@ describe("model that fails", () => {
 		expect(sent[1]?.messages.at(-1)?.content).toContain("Svar nå");
 	});
 
+	it("stop while a proposal outlives its round", async () => {
+		const { t, companyId, intern } = await setupIntern();
+		await insertEvent(t, companyId);
+		broken.hold = new Promise((resolve) => setTimeout(resolve, 10 * MINUTE_MS));
+		const { sent } = fakeModel(proposal, "Aldri brukt");
+		const askedAt = Date.now();
+		const refusal = getRefusalMessage(intern.action(ask, question));
+		setTimeout(
+			() => intern.mutation(api.assistant.progress.stop, { questionId: question.questionId }),
+			2 * MINUTE_MS,
+		);
+		expect(await skipDelays(refusal, 1000)).toContain("stoppet");
+		expect(Date.now() - askedAt).toBeLessThan(3 * MINUTE_MS);
+		expect(sent).toHaveLength(1);
+	});
+
 	it("keeps lookups from a round that ran out of time", async () => {
 		const { intern } = await setupIntern();
 		const calls = [
@@ -300,7 +320,14 @@ describe("model that fails", () => {
 		);
 		const reply = await skipDelays(intern.action(ask, question), 1000);
 		expect(reply.answer.text).toBe("Styret bestemmer.");
-		expect(sent[1]?.messages.at(-1)?.content).toContain("get_products: [1] Produkter og priser");
+		expect(sent[1]?.messages.at(-2)).toMatchObject({
+			role: "assistant",
+			tool_calls: [{ function: { name: "get_products" } }],
+		});
+		expect(sent[1]?.messages.at(-1)).toMatchObject({
+			role: "tool",
+			content: expect.stringContaining("[1] Produkter og priser"),
+		});
 	});
 
 	it("does not look up more when the time is up", async () => {

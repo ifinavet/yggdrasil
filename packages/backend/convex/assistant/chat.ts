@@ -246,7 +246,7 @@ async function findAnswer(
 			onToolExecutionEnd: ({ toolCall, toolOutput }) => {
 				if (toolCall.toolName === PROPOSE_TOOL) runningProposals--;
 				if (toolOutput.type === "tool-result")
-					lookups.addResult(toolCall.toolName, (toolOutput.output as ToolOutput).text);
+					lookups.addResult(toolCall, (toolOutput.output as ToolOutput).text);
 			},
 			onStepEnd: ({ response }) => {
 				if (response.messages.at(-1)?.role === "tool") lookups.finishRound(response.messages);
@@ -277,7 +277,7 @@ async function findAnswer(
 	}
 
 	async function writeAnswer(tries: number) {
-		while (runningProposals > 0) await delay(PROPOSAL_CHECK_MS);
+		while (runningProposals > 0 && !abortSignal.aborted) await delay(PROPOSAL_CHECK_MS);
 		abortSignal.throwIfAborted();
 		const found = lookups.collect();
 		const isLastTry = tries === MAX_MODEL_TRIES && found.length > 0;
