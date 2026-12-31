@@ -13,8 +13,7 @@ import { isBoardCaller } from "../boardMeetings/access";
 import { findSettings } from "../boardMeetings/helper";
 import { calculateNoticeDate } from "../boardMeetings/rules";
 import { findNextMeeting } from "../boardMeetings/straffepils";
-import { findLatestCampaign } from "../feedback/delivery/campaigns";
-import { findCampaignReport } from "../feedback/reports/helpers";
+import { findEventReport } from "../feedback/reports/helpers";
 import type { QueryCtx } from "../functions";
 import { findSemester } from "../semesterPlanning/semesters/helper";
 import type { loadCaller } from "./caller";
@@ -53,8 +52,7 @@ function suggestTaskQuestion(event: EventTasks, { now, today }: Situation): Sugg
 }
 
 async function hasFinishedReport(ctx: QueryCtx, eventId: Id<"events">) {
-	const campaign = await findLatestCampaign(ctx, eventId);
-	const report = campaign && (await findCampaignReport(ctx, campaign._id));
+	const report = await findEventReport(ctx, eventId);
 	return Boolean(report && report.status !== "building" && report.totalResponses > 0);
 }
 

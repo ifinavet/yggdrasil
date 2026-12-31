@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
-import { findCompanyByOrgNumber } from "../companies/helper";
+import { findCompanyByOrgNumber, findMainSponsor } from "../companies/helper";
 import { ATTENDANCE_POINTS } from "../events/registrations/attendancePoints";
 import { registrationRules } from "../events/registrations/undo";
 import type { MutationCtx } from "../functions";
@@ -21,10 +21,7 @@ import type { DeletionKind } from "./tables";
 async function requireOneMainSponsor(ctx: MutationCtx, deletion: Deletion) {
 	const [company] = await loadDeletedRows(ctx, deletion, "companies");
 	if (!company?.mainSponsor) return;
-	const mainSponsor = await ctx.db
-		.query("companies")
-		.filter((q) => q.eq(q.field("mainSponsor"), true))
-		.first();
+	const mainSponsor = await findMainSponsor(ctx);
 	if (mainSponsor) {
 		throw new ConvexError(
 			`${mainSponsor.name} er blitt hovedsponsor i mellomtiden, så ${company.name} kan ikke gjenopprettes.`,

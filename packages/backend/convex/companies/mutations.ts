@@ -17,7 +17,7 @@ import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
 import { linkApplications } from "./applications";
 import { listBillingAddresses } from "./billingAddresses";
 import { listContacts } from "./contacts";
-import { findCompanyByOrgNumber, requireLogo } from "./helper";
+import { findCompanyByOrgNumber, findMainSponsor, requireLogo } from "./helper";
 import { confirmSponsorPeriod, endSponsorPeriod, startSponsorPeriod } from "./sponsorship";
 
 export const generateUploadUrl = mutation({
@@ -164,10 +164,7 @@ export const updateMainSponsor = mutation({
 
 		const company = await ctx.db.get(id);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
-		const previousMainSponsor = await ctx.db
-			.query("companies")
-			.filter((q) => q.eq(q.field("mainSponsor"), true))
-			.first();
+		const previousMainSponsor = await findMainSponsor(ctx);
 		const now = Date.now();
 		const { from, sponsorPeriods } = startSponsorPeriod(company, now);
 		if (previousMainSponsor?._id === id) {

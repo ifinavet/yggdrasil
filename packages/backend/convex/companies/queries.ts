@@ -4,6 +4,7 @@ import { internalQuery, query } from "../functions";
 import {
 	attachLogoUrl,
 	findCompanyByOrgNumber,
+	findMainSponsor,
 	pickPublicFields,
 	requireImageUrl,
 	requireLogoUrl,
@@ -66,10 +67,7 @@ export const registeredOptions = internalQuery({
 
 export const getMainSponsor = query({
 	handler: async (ctx) => {
-		const mainSponsor = await ctx.db
-			.query("companies")
-			.filter((q) => q.eq(q.field("mainSponsor"), true))
-			.first();
+		const mainSponsor = await findMainSponsor(ctx);
 
 		if (!mainSponsor) return null;
 

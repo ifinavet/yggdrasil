@@ -7,7 +7,7 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { type QueryCtx, query } from "../functions";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { formatFullName } from "../users/names";
-import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
+import { listGroups } from "../users/organization/groups";
 import { findOfferedGroup } from "../users/organization/membership";
 import { listActiveOperations } from "./delivery/workflow";
 import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
@@ -188,11 +188,8 @@ export const availableGroups = query({
 	args: {},
 	handler: async (ctx) => {
 		await getCurrentUserOrThrow(ctx);
-		return await ctx.db
-			.query("internalGroups")
-			.withIndex("by_name")
-			.take(MAX_INTERNAL_GROUPS)
-			.then((groups) => groups.map(({ _id, name }) => ({ _id, name })));
+		const groups = await listGroups(ctx);
+		return groups.map(({ _id, name }) => ({ _id, name }));
 	},
 });
 
@@ -238,10 +235,7 @@ export const adminOverview = query({
 				deliveryIssues: [],
 			};
 		const applications = await listSubmittedApplications(ctx, period._id);
-		const groups = await ctx.db
-			.query("internalGroups")
-			.withIndex("by_name")
-			.take(MAX_INTERNAL_GROUPS);
+		const groups = await listGroups(ctx);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
 		const allInterviews = await listApplicationInterviews(
 			ctx,
