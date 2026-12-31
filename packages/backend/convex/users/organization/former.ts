@@ -66,7 +66,7 @@ async function findOnboardingUserIds(ctx: QueryCtx, account: Doc<"memberAccounts
 	return (await findUsersByEmail(ctx, emails)).map(({ _id }) => _id);
 }
 
-function pickLatestContact(
+function findLatestContact(
 	account: Doc<"memberAccounts">,
 	removed: readonly Doc<"internals">[],
 ): Pick<Doc<"internals">, "contact" | "contactHistory"> {
@@ -75,8 +75,8 @@ function pickLatestContact(
 }
 
 export async function loadOnboardingContact(ctx: QueryCtx, account: Doc<"memberAccounts">) {
-	if (account.contact) return pickLatestContact(account, []);
-	return pickLatestContact(
+	if (account.contact) return findLatestContact(account, []);
+	return findLatestContact(
 		account,
 		await findRemovedInternals(ctx, await findOnboardingUserIds(ctx, account)),
 	);
@@ -92,7 +92,7 @@ export async function claimContact(
 		...(await findOnboardingUserIds(ctx, account)),
 	]);
 	await Promise.all(removed.map((row) => purge(ctx, row._id)));
-	return pickLatestContact(account, removed);
+	return findLatestContact(account, removed);
 }
 
 export const purgeExpiredMembers = internalMutation({

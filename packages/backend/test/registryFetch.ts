@@ -29,14 +29,14 @@ export type RegistryStubs = {
 	unit?: Unit;
 	unitStatus?: number;
 	searchHits?: Unit[];
-	brregDown?: boolean;
+	isBrregDown?: boolean;
 };
 
 function buildBrregResponse(
 	url: string,
-	{ unit, unitStatus, searchHits, brregDown }: Required<RegistryStubs>,
+	{ unit, unitStatus, searchHits, isBrregDown }: Required<RegistryStubs>,
 ): Response {
-	if (brregDown) throw new TypeError("fetch failed");
+	if (isBrregDown) throw new TypeError("fetch failed");
 	if (!url.includes("?")) return Response.json(unit, { status: unitStatus });
 	return Response.json(searchHits.length ? { _embedded: { enheter: searchHits } } : { page: {} });
 }
@@ -45,7 +45,7 @@ export function stubRegistries({
 	unit = buildBrregUnit(),
 	unitStatus = 200,
 	searchHits = [],
-	brregDown = false,
+	isBrregDown = false,
 }: RegistryStubs = {}): string[] {
 	const calls: string[] = [];
 
@@ -57,7 +57,7 @@ export function stubRegistries({
 
 			if (url.startsWith("https://data.brreg.no/")) {
 				return await Promise.resolve(
-					buildBrregResponse(url, { unit, unitStatus, searchHits, brregDown }),
+					buildBrregResponse(url, { unit, unitStatus, searchHits, isBrregDown }),
 				);
 			}
 			throw new Error(`Unexpected fetch in test: ${url}`);

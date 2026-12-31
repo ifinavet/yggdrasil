@@ -2,7 +2,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { median } from "d3-array";
 import { scaleLinear } from "d3-scale";
 import {
-	isReminderPlanned,
+	isReviewedReminder,
 	REMINDER_KINDS,
 	REMINDER_LEAD_TIMES,
 	type ReminderKind,
@@ -39,9 +39,9 @@ export type ForecastTimeline = Timeline & {
 };
 
 function getReminderTime(timeline: ForecastTimeline, kind: ReminderKind) {
-	const recorded = timeline.reminderTimes?.[kind];
-	if (recorded !== undefined) return recorded;
-	return isReminderPlanned(kind) ? timeline.eventStart - REMINDER_LEAD_TIMES[kind] : undefined;
+	const reminderTime = timeline.reminderTimes?.[kind];
+	if (reminderTime !== undefined) return reminderTime;
+	return isReviewedReminder(kind) ? timeline.eventStart - REMINDER_LEAD_TIMES[kind] : undefined;
 }
 
 export function alignCurve(curve: number[], source: ForecastTimeline, target: ForecastTimeline) {
@@ -155,7 +155,7 @@ export function isWave(unregistrations: number, registered: number) {
 	);
 }
 
-export function classify({
+export function classifyEngagement({
 	now,
 	timeline,
 	limit,

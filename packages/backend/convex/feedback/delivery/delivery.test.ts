@@ -559,15 +559,15 @@ describe("campaign lifecycle", () => {
 		await f.t.run((ctx) => ctx.db.delete(f.campaignId));
 		await f.t.run((ctx) => ctx.db.delete(f.versionId));
 		await expect(
-			f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId, { requireSchedule: true })),
+			f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId, { isScheduleRequired: true })),
 		).rejects.toThrow("Publiser");
 		vi.setSystemTime(opensAt);
 		await expect(
-			f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId, { requireSchedule: true })),
+			f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId, { isScheduleRequired: true })),
 		).rejects.toThrow("utsendelsestidspunktet");
 		await f.t.run((ctx) => ctx.db.delete(f.eventId));
 		await expect(
-			f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId, { requireSchedule: true })),
+			f.t.run((ctx) => syncFeedbackCampaign(ctx, f.eventId, { isScheduleRequired: true })),
 		).rejects.toThrow("finnes ikke");
 	});
 	it.each(["disabled", "unpublished", "external"])(

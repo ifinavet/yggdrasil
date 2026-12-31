@@ -5,7 +5,7 @@ import {
 	getRefusalMessage,
 	insertMember,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -33,7 +33,7 @@ const input = {
 type Member = Awaited<ReturnType<typeof setupMember>>;
 
 const loadEmail = async (member: Member, id: Id<"assistantProposals">) =>
-	present((await member.get(id))?.email);
+	requireValue((await member.get(id))?.email);
 
 async function setupMail(options?: Parameters<typeof setupMember>[1]) {
 	const sent = captureEmails();
@@ -92,7 +92,9 @@ describe("proposal", () => {
 		],
 	])("refuses a %s", async (_name, change, problem) => {
 		const { t, member, sent } = await setupMail();
-		expect(present(await member.getProblem(ACTION, { ...input, ...change }))).toContain(problem);
+		expect(requireValue(await member.getProblem(ACTION, { ...input, ...change }))).toContain(
+			problem,
+		);
 		await expectNothingSent(t, sent);
 	});
 

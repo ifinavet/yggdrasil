@@ -65,11 +65,11 @@ export const startDueNotices = internalMutation({
 			findUpcomingMeetings(ctx, getOsloDay(now)),
 			loadCollisions(ctx, now),
 		]);
-		const due = meetings.filter(
+		const dueMeetings = meetings.filter(
 			(meeting) => findPendingNotice(meeting, settings, collision(meeting.date), now) !== null,
 		);
 		await Promise.all(
-			due.map(({ _id }) =>
+			dueMeetings.map(({ _id }) =>
 				ctx.scheduler.runAfter(0, internal.boardMeetings.actions.sendNotice, { meetingId: _id }),
 			),
 		);

@@ -58,13 +58,13 @@ async function setAssignedDate(
 		await ctx.db.patch(application._id, { assignedDate: date });
 	}
 
-	const loggedDate = date ?? application.assignedDate;
+	const activityDate = date ?? application.assignedDate;
 	await logApplicationActivity(
 		ctx,
 		application._id,
 		date ? "date_assigned" : "date_cleared",
 		actor,
-		loggedDate ? { date: loggedDate } : {},
+		activityDate ? { date: activityDate } : {},
 	);
 	return deletion;
 }
@@ -253,13 +253,13 @@ async function buildEditedBilling(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
 	input: ApplicationForm["billing"],
-	hostId?: Id<"companies">,
+	hostCompanyId?: Id<"companies">,
 ) {
-	const companyId = hostId ?? (await findCompanyProfile(ctx, application))?._id;
+	const companyId = hostCompanyId ?? (await findCompanyProfile(ctx, application))?._id;
 	const { addressId } = application.billing;
 	const billing = await linkBilling(ctx, companyId, input, addressId);
 	if (billing.addressId !== addressId) await dropUnclaimedAddress(ctx, addressId);
-	return hostId ? await claimBilling(ctx, hostId, billing) : billing;
+	return hostCompanyId ? await claimBilling(ctx, hostCompanyId, billing) : billing;
 }
 
 export const updateDetails = mutation({

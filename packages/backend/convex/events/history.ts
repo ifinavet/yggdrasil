@@ -6,8 +6,8 @@ import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
 import { TRACKED_EVENT_FIELDS } from "./schema";
 
 async function moveToSemester(ctx: MutationCtx, event: Doc<"events">, eventStart: number) {
-	const [before, after] = [event.eventStart, eventStart].map((at) => getDayTerm(getOsloDay(at)));
-	if (!before || !after || isSameSemester(before, after)) return;
+	const [oldTerm, newTerm] = [event.eventStart, eventStart].map((at) => getDayTerm(getOsloDay(at)));
+	if (!oldTerm || !newTerm || isSameSemester(oldTerm, newTerm)) return;
 	const semesterId = await resolveEventSemester(ctx, eventStart);
 	const planEvent = await findPlanEvent(ctx, event._id);
 	await ctx.db.patch(event._id, { semesterId });

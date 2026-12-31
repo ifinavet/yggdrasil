@@ -16,11 +16,11 @@ export const startSnapshots = internalMutation({
 	handler: async (ctx, { now }) => {
 		const snapshotTime = now ?? Date.now();
 		const today = getOsloDay(snapshotTime);
-		const open = await ctx.db
+		const openSemesters = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
 			.take(2 * (MAX_SEMESTER_YEAR - MIN_SEMESTER_YEAR + 1));
-		const started = open
+		const startedIds = openSemesters
 			.filter(
 				(semester) =>
 					semester.studentSnapshotAt === undefined &&
@@ -28,11 +28,11 @@ export const startSnapshots = internalMutation({
 			)
 			.map(({ _id }) => _id);
 		await Promise.all(
-			started.map((semesterId) =>
+			startedIds.map((semesterId) =>
 				ctx.scheduler.runAfter(0, snapshots.writeSnapshotBatch, { semesterId, now: snapshotTime }),
 			),
 		);
-		return { started };
+		return { started: startedIds };
 	},
 });
 

@@ -8,7 +8,7 @@ import { findGroupName } from "./membership";
 
 const MAX_CHANGES = 50;
 
-type Member = Doc<"internals">;
+type InternalMember = Doc<"internals">;
 type Untracked =
 	| "_id"
 	| "_creationTime"
@@ -17,17 +17,17 @@ type Untracked =
 	| "contact"
 	| "contactHistory"
 	| "contactSkippedAt";
-type Fields = Omit<Member, Untracked>;
+type Fields = Omit<InternalMember, Untracked>;
 type Tracked = Exclude<keyof Fields, "groupId" | "positionId" | "termStartsOn">;
-type History = NonNullable<Member["contactHistory"]>;
-type Values = Partial<Record<MemberField, string>>;
-type Editor = Id<"users"> | undefined;
+type History = NonNullable<InternalMember["contactHistory"]>;
+type ContactValues = Partial<Record<MemberField, string>>;
+type ChangedBy = Id<"users"> | undefined;
 
 export function appendContactChanges(
 	history: History | undefined,
-	before: Values,
-	after: Values,
-	changedBy: Editor,
+	before: ContactValues,
+	after: ContactValues,
+	changedBy: ChangedBy,
 ): History {
 	const changedAt = Date.now();
 	const changes = MEMBER_FIELDS.filter(
@@ -45,9 +45,9 @@ export function appendContactChanges(
 export async function recordChange(
 	ctx: MutationCtx,
 	userId: Id<"users">,
-	before: Values,
-	after: Values,
-	changedBy: Editor,
+	before: ContactValues,
+	after: ContactValues,
+	changedBy: ChangedBy,
 ) {
 	const member = await findInternalByUser(ctx, userId);
 	if (!member) return;
@@ -58,7 +58,7 @@ export async function recordChange(
 
 async function loadMemberValues(
 	ctx: QueryCtx,
-	member: Member,
+	member: InternalMember,
 ): Promise<Record<Tracked, string | undefined> & { position: string; group: string }> {
 	const { termEndsOn, semesterPlanAccess } = member;
 	return {
@@ -73,7 +73,7 @@ export async function updateMember(
 	ctx: MutationCtx,
 	id: Id<"internals">,
 	fields: Partial<Fields>,
-	changedBy: Editor,
+	changedBy: ChangedBy,
 ) {
 	const member = await ctx.db.get(id);
 	if (!member) throw new ConvexError("Fant ikke det interne medlemmet.");

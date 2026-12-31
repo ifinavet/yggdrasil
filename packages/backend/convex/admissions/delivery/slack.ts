@@ -15,14 +15,17 @@ export async function ensureAdmissionsChannel(
 ) {
 	const owner = `admissions:${period._id}`;
 	const aliases = listAdmissionsChannelAliases(period.applicationStartAt, period._id);
-	const [name, fallbackName, ...legacy] = aliases;
-	const existing = legacy.length ? await slack.findOwnedPrivateChannels(aliases, owner) : [];
-	const primary = existing[0] ?? (await slack.ensurePrivateChannel(name, owner, fallbackName));
-	const owned = existing.length ? existing : [primary];
-	const channels = await claimActiveChannels(slack, owned, owner);
-	const isFullSync = channels.length === owned.length;
-	const members = await Promise.all(people.map(({ email }) => slack.lookupByEmail(email)));
-	if (members.some((id) => !id))
+	const [name, fallbackName, ...legacyAliases] = aliases;
+	const aliasChannels = legacyAliases.length
+		? await slack.findOwnedPrivateChannels(aliases, owner)
+		: [];
+	const primaryChannel =
+		aliasChannels[0] ?? (await slack.ensurePrivateChannel(name, owner, fallbackName));
+	const ownedChannels = aliasChannels.length ? aliasChannels : [primaryChannel];
+	const channels = await claimActiveChannels(slack, ownedChannels, owner);
+	const isFullSync = channels.length === ownedChannels.length;
+	const memberIds = await Promise.all(people.map(({ email }) => slack.lookupByEmail(email)));
+	if (memberIds.some((id) => !id))
 		throw new Error(
 			"En eller flere intervjuere mangler en aktiv Slack-konto med samme e-postadresse.",
 		);
@@ -32,23 +35,23 @@ export async function ensureAdmissionsChannel(
 	for (const [index, channel] of channels.entries())
 		await slack.reconcileChannelMembers(
 			channel,
-			[...new Set(members as string[])],
+			[...new Set(memberIds as string[])],
 			managed,
 			isFullSync && index === channels.length - 1 ? persistManagedMembers : keepManaged,
 			true,
 		);
-	return channels[0] ?? primary;
+	return channels[0] ?? primaryChannel;
 }
 
 async function claimActiveChannels(slack: Slack, channels: string[], owner: string) {
-	const infos = await Promise.all(
+	const channelInfos = await Promise.all(
 		channels.map(async (channel) => ({ channel, info: await slack.loadChannelInfo(channel) })),
 	);
-	const active = infos.filter(({ info }) => !info.is_archived);
-	const usable = active.length ? active : infos.slice(0, 1);
-	for (const { channel, info } of usable)
+	const activeInfos = channelInfos.filter(({ info }) => !info.is_archived);
+	const usableInfos = activeInfos.length ? activeInfos : channelInfos.slice(0, 1);
+	for (const { channel, info } of usableInfos)
 		if (info.purpose?.value !== owner) await slack.setChannelPurpose(channel, owner);
-	return usable.map(({ channel }) => channel);
+	return usableInfos.map(({ channel }) => channel);
 }
 
 export async function archiveAdmissionsChannel(slack: Slack, period: Period) {

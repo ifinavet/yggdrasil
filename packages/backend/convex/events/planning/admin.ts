@@ -25,7 +25,7 @@ import {
 	ensurePlanning,
 	findEventPlanning,
 	getCapacityLimit,
-	loadPreparation,
+	loadEventPlanning,
 	parseAnswers,
 	queryUnresolvedEmails,
 	requireEvent,
@@ -43,7 +43,7 @@ export const get = query({
 		await requireRole(ctx, internalRoles);
 		const event = await requireEvent(ctx, eventId);
 		const planning = await findEventPlanning(ctx, eventId);
-		const initial = await loadPreparation(ctx, event);
+		const initial = await loadEventPlanning(ctx, event);
 		const submission =
 			planning?.status === "invited" && planning.latestSubmissionId
 				? await ctx.db.get(planning.latestSubmissionId)
@@ -144,7 +144,7 @@ export const savePreparation = mutation({
 			name: fields.contactName.trim(),
 			email: normalizeEmail(fields.contactEmail),
 		};
-		const changedContact =
+		const isContactChanged =
 			planning.contactEmail !== contact.email ||
 			planning.companyId !== event.hostingCompany ||
 			planning.productId !== fields.productId;
@@ -158,7 +158,7 @@ export const savePreparation = mutation({
 			answers: parsed,
 			revision: revision + 1,
 			companyId: event.hostingCompany,
-			...(changedContact
+			...(isContactChanged
 				? {
 						generation: planning.generation + 1,
 						tokenHash: undefined,

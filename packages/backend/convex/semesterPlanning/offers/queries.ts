@@ -36,18 +36,19 @@ export const getByToken = query({
 		if (!offer || !application) return { state: "unknown" as const };
 
 		const semester = await requireSemester(ctx, application.semesterId);
-		const current =
+		const isCurrent =
 			offer.status === "accepted"
 				? application.status === "confirmed"
 				: isActiveStatus(application.status);
-		const state = offer.status === "declined" || current ? offer.status : ("inactive" as const);
+		const offerState =
+			offer.status === "declined" || isCurrent ? offer.status : ("inactive" as const);
 		const openDates =
-			state === "pending"
+			offerState === "pending"
 				? (await listRequestableDates(ctx, application)).filter((date) => date !== offer.date)
 				: undefined;
 
 		return {
-			state,
+			state: offerState,
 			companyName: application.registry.name,
 			semester: { year: semester.year, term: semester.term },
 			date: offer.date,

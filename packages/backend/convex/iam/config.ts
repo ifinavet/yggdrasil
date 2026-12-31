@@ -46,10 +46,10 @@ function getFakeDirectoryUrl() {
 }
 
 export function buildDirectoryUrl(url: string) {
-	const fake = getFakeDirectoryUrl();
-	if (!fake) return url;
+	const fakeUrl = getFakeDirectoryUrl();
+	if (!fakeUrl) return url;
 	const { pathname, search } = new URL(url);
-	return `${fake}${pathname}${search}`;
+	return `${fakeUrl}${pathname}${search}`;
 }
 
 export function isFakeDirectory() {

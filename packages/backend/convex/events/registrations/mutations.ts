@@ -31,7 +31,7 @@ import {
 	hasSentPointEmail,
 	listAttendancePoints,
 } from "./attendancePoints";
-import { countHeldSeats, countTakenSeats } from "./seats";
+import { countTakenSeats, countUndoSeats } from "./seats";
 
 export const acceptPendingRegistration = mutation({
 	args: {
@@ -201,7 +201,7 @@ export const register = mutation({
 		const occupied = registrations.filter(
 			(reg) => reg.status === "registered" || reg.status === "pending",
 		).length;
-		const takenSeats = occupied + (await countHeldSeats(ctx, eventId, user._id));
+		const takenSeats = occupied + (await countUndoSeats(ctx, eventId, user._id));
 
 		const hasWaitlist = registrations.some((registration) => registration.status === "waitlist");
 
@@ -212,7 +212,7 @@ export const register = mutation({
 			eventId,
 			userId: user._id,
 			status,
-			note: note,
+			note,
 			registrationTime: Date.now(),
 		});
 		await logRegistrationChange(
@@ -296,32 +296,32 @@ export const unregister = mutation({
 
 export const makeStatusPending = async (
 	ctx: MutationCtx,
-	demotedRegistration: Doc<"registrations">,
+	waitlistRegistration: Doc<"registrations">,
 	event: Doc<"events">,
 	touched?: TouchedEvents,
 ) => {
 	if (hasStarted(event)) return;
 
-	const user = await ctx.db.get(demotedRegistration.userId);
+	const user = await ctx.db.get(waitlistRegistration.userId);
 	if (!user || user.deleted) {
 		throw new ConvexError(
-			`Bruker med ID ${demotedRegistration.userId} ikke funnet. Kan ikke oppdatere registrering.`,
+			`Bruker med ID ${waitlistRegistration.userId} ikke funnet. Kan ikke oppdatere registrering.`,
 		);
 	}
 
 	if ((await countTakenSeats(ctx, event._id)) >= event.participationLimit) return;
 
-	await ctx.db.patch(demotedRegistration._id, {
+	await ctx.db.patch(waitlistRegistration._id, {
 		status: "pending",
 		registrationTime: Date.now(),
 	});
-	await logRegistrationChange(ctx, demotedRegistration, "offered", undefined, touched);
+	await logRegistrationChange(ctx, waitlistRegistration, "offered", undefined, touched);
 
 	await ctx.scheduler.runAfter(0, internal.emails.sendAvailableSeatEmail, {
 		participantEmail: user.email,
 		eventTitle: event.title,
 		eventId: event._id,
-		registrationId: demotedRegistration._id,
+		registrationId: waitlistRegistration._id,
 	});
 };
 

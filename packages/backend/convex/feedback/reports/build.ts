@@ -147,7 +147,7 @@ export const prepareClosedReport = internalMutation({
 	},
 });
 
-const anonymizedRows = v.union(
+const anonymizedTables = v.union(
 	v.literal("feedbackReportAnswers"),
 	v.literal("formResponses"),
 	v.literal("feedbackInvites"),
@@ -235,7 +235,7 @@ async function closeReport(
 export const expireReport = internalMutation({
 	args: {
 		reportId: v.id("feedbackReports"),
-		rows: v.optional(anonymizedRows),
+		rows: v.optional(anonymizedTables),
 		cursor: v.optional(v.union(v.string(), v.null())),
 	},
 	handler: async (ctx, { reportId, rows, cursor = null }) => {

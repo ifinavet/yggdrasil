@@ -27,7 +27,7 @@ export function configureSlack() {
 	vi.stubEnv("SLACK_INVITE_LINK", "https://join.slack.com/t/navet/shared_invite/test");
 }
 
-export function fakeDirectories() {
+export function stubFakeDirectories() {
 	const directory = createFakeDirectory();
 	vi.stubGlobal(
 		"fetch",

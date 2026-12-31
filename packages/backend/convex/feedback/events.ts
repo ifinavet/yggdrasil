@@ -43,7 +43,7 @@ export const updateEventFeedbackSettings = mutation({
 		await assertSentFormUnchanged(ctx, event, enabled, formId);
 		await assertSelectableForm(ctx, event, enabled, formId);
 		await ctx.db.patch(eventId, { feedbackEnabled: enabled, feedbackFormId: formId });
-		await syncFeedbackCampaign(ctx, eventId, { requireSchedule: enabled });
+		await syncFeedbackCampaign(ctx, eventId, { isScheduleRequired: enabled });
 	},
 });
 
@@ -68,12 +68,12 @@ export const closeEventFeedback = mutation({
 async function assertSentFormUnchanged(
 	ctx: MutationCtx,
 	event: Doc<"events">,
-	enabled: boolean,
+	isEnabled: boolean,
 	formId: Id<"feedbackForms"> | undefined,
 ) {
 	const campaign = await findLatestCampaign(ctx, event._id);
 	if (!campaign || !(await hasSentForms(ctx, campaign))) return;
-	if (!enabled)
+	if (!isEnabled)
 		throw new ConvexError(
 			"Skjemaet er allerede sendt ut, så tilbakemeldinger kan ikke slås av for dette arrangementet.",
 		);
@@ -84,7 +84,7 @@ async function assertSentFormUnchanged(
 async function assertSelectableForm(
 	ctx: MutationCtx,
 	event: Doc<"events">,
-	enabled: boolean,
+	isEnabled: boolean,
 	formId: Id<"feedbackForms"> | undefined,
 ) {
 	if (formId) {
@@ -95,7 +95,7 @@ async function assertSelectableForm(
 			throw new ConvexError("Velg et publisert skjema.");
 		return;
 	}
-	if (!enabled) return;
+	if (!isEnabled) return;
 	const defaultForm = await getDefaultForm(ctx);
 	if (!defaultForm || !(await getLatestPublishedVersion(ctx, defaultForm._id)))
 		throw new ConvexError("Publiser og velg et standardskjema før tilbakemeldinger slås på.");

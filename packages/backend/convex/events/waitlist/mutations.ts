@@ -7,7 +7,7 @@ import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../..
 import { internalMutation, type MutationCtx } from "../../functions";
 import { hasStarted } from "../helper";
 import { fillOpenSeats } from "../registrations/mutations";
-import { countHeldSeats } from "../registrations/seats";
+import { countUndoSeats } from "../registrations/seats";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
 
 const EVENTS_PER_BATCH = 50;
@@ -70,7 +70,7 @@ export const clearUnseatedRegistrations = internalMutation({
 		const endOfDay = new Date(now);
 		endOfDay.setHours(23, 59, 59, 999);
 
-		const eventsToClear = await ctx.db
+		const todayEvents = await ctx.db
 			.query("events")
 			.withIndex("by_eventStart", (q) =>
 				q.gte("eventStart", startOfDay.getTime()).lte("eventStart", endOfDay.getTime()),
@@ -78,7 +78,7 @@ export const clearUnseatedRegistrations = internalMutation({
 			.collect();
 
 		const touched: TouchedEvents = new Set();
-		await Promise.all(eventsToClear.map((event) => clearEvent(ctx, event, now, touched)));
+		await Promise.all(todayEvents.map((event) => clearEvent(ctx, event, now, touched)));
 		await refreshTouched(ctx, touched);
 	},
 });
@@ -111,8 +111,8 @@ async function clearEvent(
 		event.participationLimit - registrations.filter((reg) => reg.status === "registered").length;
 	if (openSeats <= 0) return;
 
-	const availablePlaces = openSeats - (await countHeldSeats(ctx, event._id));
-	if (availablePlaces <= 0) {
+	const availableSeats = openSeats - (await countUndoSeats(ctx, event._id));
+	if (availableSeats <= 0) {
 		await ctx.scheduler.runAfter(
 			UNDO_WINDOW_MS,
 			internal.events.waitlist.mutations.clearEventWaitlist,
@@ -135,7 +135,7 @@ async function clearEvent(
 			participantEmail: user.email,
 			eventId: event._id,
 			eventTitle: event.title,
-			availableSeats: availablePlaces,
+			availableSeats,
 		});
 
 		await purge(ctx, reg._id);

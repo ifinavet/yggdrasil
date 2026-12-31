@@ -13,12 +13,12 @@ type LateRestoreRules =
 	| { consequences?: never; requireRestorableLate: RestoreRule };
 
 export type KindRules = LateRestoreRules & {
-	requireRightToUndo: (ctx: MutationCtx, deletion: Deletion) => Promise<unknown>;
+	requireUndoAccess: (ctx: MutationCtx, deletion: Deletion) => Promise<unknown>;
 	requireRestorable?: RestoreRule;
 	afterRestore?: RestoreRule;
 	restoredFields?: Record<string, undefined>;
 	erasedFields?: Record<string, undefined>;
-	restorableWithout?: readonly GuardedTable[];
+	optionalTables?: readonly GuardedTable[];
 };
 
 export const ERASED_MESSAGE = "Dataene er slettet for godt og kan ikke gjenopprettes.";

@@ -5,9 +5,9 @@ import { isLocalDevelopment, localIdentity } from "./local";
 type AuthCtx = QueryCtx | MutationCtx;
 
 export async function getCurrentUserOrThrow(ctx: AuthCtx) {
-	const userRecord = await getCurrentUser(ctx);
-	if (!userRecord) throw new ConvexError("Unauthorized: Du må være innlogget for å gjøre dette.");
-	return userRecord;
+	const user = await getCurrentUser(ctx);
+	if (!user) throw new ConvexError("Unauthorized: Du må være innlogget for å gjøre dette.");
+	return user;
 }
 
 export async function getCurrentUser(ctx: AuthCtx) {

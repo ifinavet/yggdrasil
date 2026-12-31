@@ -64,6 +64,6 @@ export const defaultFeedbackFields: FeedbackField[] = [
 	{ key: "other", type: "text", label: "Noe annet du vil si?", placeholder: "", required: false },
 ];
 
-export const writtenFieldKeys: ReadonlySet<string> = new Set(
+export const textFieldKeys: ReadonlySet<string> = new Set(
 	defaultFeedbackFields.filter(({ type }) => type === "text").map(({ key }) => key),
 );

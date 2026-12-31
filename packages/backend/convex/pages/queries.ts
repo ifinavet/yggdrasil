@@ -15,10 +15,10 @@ export async function getVisibleResources(ctx: QueryCtx): Promise<Doc<"resources
 async function requireVisiblePage<Page extends { published: boolean }>(
 	ctx: QueryCtx,
 	page: Page | null,
-	missing: string,
+	notFoundMessage: string,
 ): Promise<Page> {
 	if (!page || (!page.published && !(await hasCurrentUserRole(ctx, editorRoles)))) {
-		throw new ConvexError(missing);
+		throw new ConvexError(notFoundMessage);
 	}
 	return page;
 }

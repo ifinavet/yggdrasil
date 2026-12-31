@@ -10,7 +10,7 @@ import {
 	insertMember,
 	insertRegistration,
 	insertSemester,
-	present,
+	requireValue,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -57,7 +57,7 @@ async function createSlugScenario() {
 			...overrides,
 			foodItem,
 		});
-		return present((await listAllEvents(t)).find(({ _id }) => !existingIds.has(_id)))._id;
+		return requireValue((await listAllEvents(t)).find(({ _id }) => !existingIds.has(_id)))._id;
 	}
 
 	async function update(id: Id<"events">, overrides: Partial<Doc<"events">> = {}) {
@@ -101,7 +101,7 @@ async function createSlugScenario() {
 type Fixture = Awaited<ReturnType<typeof createSlugScenario>>;
 
 async function loadStoredEvent(t: TestBackend, id: Id<"events">) {
-	return present(await t.run((ctx) => ctx.db.get(id)));
+	return requireValue(await t.run((ctx) => ctx.db.get(id)));
 }
 
 function listAllEvents(t: TestBackend) {
@@ -133,7 +133,7 @@ describe("new events", () => {
 		const slugs = await Promise.all(ids.map(loadStoredSlug));
 		expect(slugs[0]).toMatch(TITLE_SLUG);
 		expect(slugs).toEqual([slugs[0], `${slugs[0]}-2`, `${slugs[0]}-3`]);
-		expect(await Promise.all(slugs.map((slug) => resolveEventId(present(slug))))).toEqual(ids);
+		expect(await Promise.all(slugs.map((slug) => resolveEventId(requireValue(slug))))).toEqual(ids);
 	});
 
 	it.each(["TBD", "tbd", "TBD Fjordkode", " "])(
@@ -173,7 +173,7 @@ describe("events from the semester plan", () => {
 				});
 			}),
 		);
-		const ids = [present(first), present(second)] as const;
+		const ids = [requireValue(first), requireValue(second)] as const;
 		expect(await Promise.all(ids.map(loadStoredSlug))).toEqual(ids);
 
 		await update(ids[0], { title: TITLE, published: true });
@@ -182,7 +182,7 @@ describe("events from the semester plan", () => {
 		const slugs = await Promise.all(ids.map(loadStoredSlug));
 		expect(slugs[0]).toMatch(TITLE_SLUG);
 		expect(slugs[1]).toBe(`${slugs[0]}-2`);
-		expect(await Promise.all(slugs.map((slug) => resolveEventId(present(slug))))).toEqual(ids);
+		expect(await Promise.all(slugs.map((slug) => resolveEventId(requireValue(slug))))).toEqual(ids);
 		expect(await Promise.all(ids.map(resolveEventId))).toEqual(ids);
 	});
 });

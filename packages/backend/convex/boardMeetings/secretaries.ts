@@ -16,11 +16,11 @@ export type BoardMember = Readonly<{
 
 type Overrides = Settings["secretaryOverrides"];
 
-function formatShortName(user: Doc<"users">, everyone: readonly Doc<"users">[]) {
-	const shared = everyone.some(
+function formatShortName(user: Doc<"users">, users: readonly Doc<"users">[]) {
+	const hasSharedFirstName = users.some(
 		({ _id, firstName }) => _id !== user._id && firstName === user.firstName,
 	);
-	return shared ? formatFullName(user) : user.firstName;
+	return hasSharedFirstName ? formatFullName(user) : user.firstName;
 }
 
 export async function listBoardMembers(
@@ -61,20 +61,20 @@ export function buildSecretaryOverrides(
 export function assignSecretaries(
 	meetings: readonly Meeting[],
 	board: readonly BoardMember[],
-	skips: (meeting: Meeting) => boolean,
+	isSkipped: (meeting: Meeting) => boolean,
 ): Map<Id<"boardMeetings">, Id<"users">> {
 	const lastTurn = new Map<Id<"users">, number>();
 	const assigned = new Map<Id<"boardMeetings">, Id<"users">>();
-	const pool = board.filter(({ included }) => included).map(({ userId }) => userId);
+	const secretaryIds = board.filter(({ included }) => included).map(({ userId }) => userId);
 	const findPreviousTurn = (userId: Id<"users">) => lastTurn.get(userId) ?? -1;
 
 	for (const [turn, meeting] of meetings.entries()) {
 		if (meeting.cancelled) continue;
 		const secretary =
 			meeting.secretary ??
-			(skips(meeting)
+			(isSkipped(meeting)
 				? undefined
-				: [...pool].sort((a, b) => findPreviousTurn(a) - findPreviousTurn(b))[0]);
+				: [...secretaryIds].sort((a, b) => findPreviousTurn(a) - findPreviousTurn(b))[0]);
 		if (!secretary) continue;
 		lastTurn.set(secretary, turn);
 		assigned.set(meeting._id, secretary);
@@ -88,8 +88,8 @@ export async function loadSecretaryNames(
 	userIds: Iterable<Id<"users">>,
 ) {
 	const names = new Map(board.map(({ userId, name }) => [userId, name]));
-	const former = [...new Set(userIds)].filter((userId) => !names.has(userId));
-	const users = await Promise.all(former.map((userId) => ctx.db.get(userId)));
+	const unlistedUserIds = [...new Set(userIds)].filter((userId) => !names.has(userId));
+	const users = await Promise.all(unlistedUserIds.map((userId) => ctx.db.get(userId)));
 	for (const user of users) if (user) names.set(user._id, formatFullName(user));
 	return names;
 }

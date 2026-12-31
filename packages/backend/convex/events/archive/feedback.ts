@@ -1,4 +1,4 @@
-import { defaultFeedbackFields, writtenFieldKeys } from "@workspace/shared/feedback";
+import { defaultFeedbackFields, textFieldKeys } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import type { Infer } from "convex/values";
 import { v } from "convex/values";
@@ -47,7 +47,7 @@ export async function insertArchivedFeedback(
 		answers.map(async (answer) => ({
 			responseId: await ctx.db.insert("formResponses", { campaignId, ...answer }),
 			texts: addResponseToReport(questions, answer.data).filter(({ fieldKey }) =>
-				writtenFieldKeys.has(fieldKey),
+				textFieldKeys.has(fieldKey),
 			),
 		})),
 	);

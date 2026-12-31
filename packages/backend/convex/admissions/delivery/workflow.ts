@@ -52,15 +52,18 @@ export async function startDelivery(ctx: MutationCtx, operation: Operation) {
 	});
 }
 
-export async function readOperation(ctx: QueryCtx | MutationCtx, ref: Doc<"admissionWorkflows">) {
+export async function readOperation(
+	ctx: QueryCtx | MutationCtx,
+	admissionWorkflow: Doc<"admissionWorkflows">,
+) {
 	const { workflow: run } = await ctx.runQuery(components.workflow.workflow.getStatus, {
-		workflowId: ref.workflowId,
+		workflowId: admissionWorkflow.workflowId,
 	});
 	const { operation } = parse(v.object({ operation: operationValidator }), run.args);
 	return {
 		...operation,
-		...ref,
-		createdAt: ref._creationTime,
+		...admissionWorkflow,
+		createdAt: admissionWorkflow._creationTime,
 		state: run.runResult?.kind ?? ("inProgress" as const),
 		lastError: run.runResult?.kind === "failed" ? run.runResult.error : undefined,
 	};
@@ -70,27 +73,28 @@ export async function listActiveOperations(
 	ctx: QueryCtx | MutationCtx,
 	periodId: Id<"admissionPeriods">,
 ) {
-	const refs = await ctx.db
+	const workflows = await ctx.db
 		.query("admissionWorkflows")
 		.withIndex("by_periodId_and_completedAt", (q) =>
 			q.eq("periodId", periodId).eq("completedAt", undefined),
 		)
 		.take(MAX_APPLICATIONS * 20 + 1);
-	if (refs.length > MAX_APPLICATIONS * 20)
+	if (workflows.length > MAX_APPLICATIONS * 20)
 		throw new ConvexError("For mange utsendinger i opptaket.");
-	return Promise.all(refs.map((ref) => readOperation(ctx, ref)));
+	return Promise.all(workflows.map((admissionWorkflow) => readOperation(ctx, admissionWorkflow)));
 }
 
 export const completed = internalMutation({
 	args: { workflowId: vWorkflowId, result: vResultValidator, context: v.string() },
 	handler: async (ctx, { workflowId, result, context: idempotencyKey }): Promise<void> => {
-		const ref = await findWorkflowByKey(ctx, idempotencyKey);
-		const period = ref ? await ctx.db.get(ref.periodId) : null;
+		const admissionWorkflow = await findWorkflowByKey(ctx, idempotencyKey);
+		const period = admissionWorkflow ? await ctx.db.get(admissionWorkflow.periodId) : null;
 		if (!period) {
 			await workflow.cleanup(ctx, workflowId);
 			return;
 		}
-		if (ref && result.kind !== "failed") await ctx.db.patch(ref._id, { completedAt: Date.now() });
+		if (admissionWorkflow && result.kind !== "failed")
+			await ctx.db.patch(admissionWorkflow._id, { completedAt: Date.now() });
 		if (result.kind === "failed") {
 			const { workflow: run } = await ctx.runQuery(components.workflow.workflow.getStatus, {
 				workflowId,
@@ -106,10 +110,11 @@ export const retry = mutation({
 	args: { idempotencyKey: v.string() },
 	handler: async (ctx, { idempotencyKey }) => {
 		await requireRole(ctx, adminRoles);
-		const ref = await findWorkflowByKey(ctx, idempotencyKey);
-		if (!ref) return { queued: false };
-		if ((await workflow.status(ctx, ref.workflowId)).type !== "failed") return { queued: false };
-		await workflow.restart(ctx, ref.workflowId, { from: 0 });
+		const admissionWorkflow = await findWorkflowByKey(ctx, idempotencyKey);
+		if (!admissionWorkflow) return { queued: false };
+		if ((await workflow.status(ctx, admissionWorkflow.workflowId)).type !== "failed")
+			return { queued: false };
+		await workflow.restart(ctx, admissionWorkflow.workflowId, { from: 0 });
 		return { queued: true };
 	},
 });

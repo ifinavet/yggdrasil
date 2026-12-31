@@ -15,8 +15,8 @@ import {
 import {
 	configureGoogle,
 	configureSlack,
-	fakeDirectories,
 	spyOnWelcomeEmails,
+	stubFakeDirectories,
 } from "../../../test/iamFakes";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -48,7 +48,7 @@ beforeEach(async () => {
 	await insertPosition(t, "Webansvarlig");
 	await configureGoogle();
 	configureSlack();
-	fakeDirectories();
+	stubFakeDirectories();
 	spyOnWelcomeEmails();
 	vi.advanceTimersByTime(HOUR_IN_MS);
 });

@@ -13,7 +13,7 @@ export function findOfferedGroup(ctx: QueryCtx, { reviewedGroupId }: Doc<"admiss
 	return findGroupName(ctx, { groupId: reviewedGroupId });
 }
 
-export async function chooseGroup(
+export async function requireGroupByName(
 	ctx: QueryCtx,
 	name: string,
 	{ groupId }: Membership = {},

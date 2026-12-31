@@ -10,19 +10,23 @@ import {
 import type { TestBackend } from "./fixtures";
 
 export async function loadOperations(ctx: QueryCtx) {
-	const refs = await ctx.db.query("admissionWorkflows").collect();
-	return await Promise.all(refs.map((ref) => readOperation(ctx, ref)));
+	const workflows = await ctx.db.query("admissionWorkflows").collect();
+	return await Promise.all(
+		workflows.map((admissionWorkflow) => readOperation(ctx, admissionWorkflow)),
+	);
 }
 export async function loadPeriodOperations(ctx: QueryCtx, periodId: Id<"admissionPeriods">) {
-	const refs = await ctx.db
+	const workflows = await ctx.db
 		.query("admissionWorkflows")
 		.withIndex("by_periodId", (q) => q.eq("periodId", periodId))
 		.collect();
-	return await Promise.all(refs.map((ref) => readOperation(ctx, ref)));
+	return await Promise.all(
+		workflows.map((admissionWorkflow) => readOperation(ctx, admissionWorkflow)),
+	);
 }
 export async function findOperationByKey(ctx: QueryCtx, key: string) {
-	const ref = await findWorkflowByKey(ctx, key);
-	return ref ? readOperation(ctx, ref) : null;
+	const workflow = await findWorkflowByKey(ctx, key);
+	return workflow ? readOperation(ctx, workflow) : null;
 }
 export async function findFirstOperation(
 	ctx: QueryCtx,
@@ -40,17 +44,17 @@ export async function stageOperation(
 	const { state, ...operation } = input;
 	const id = await startDelivery(ctx, operation);
 	if (state && state !== "inProgress") {
-		const ref = await ctx.db.get(id);
-		if (!ref) throw new Error("Missing workflow reference");
+		const admissionWorkflow = await ctx.db.get(id);
+		if (!admissionWorkflow) throw new Error("Missing workflow reference");
 		const { workflow } = await ctx.runQuery(components.workflow.workflow.getStatus, {
-			workflowId: ref.workflowId,
+			workflowId: admissionWorkflow.workflowId,
 		});
 		let runResult: NonNullable<typeof workflow.runResult>;
 		if (state === "success") runResult = { kind: "success", returnValue: null };
 		else if (state === "failed") runResult = { kind: "failed", error: "Provider unavailable" };
 		else runResult = { kind: "canceled" };
 		await ctx.runMutation(components.workflow.workflow.complete, {
-			workflowId: ref.workflowId,
+			workflowId: admissionWorkflow.workflowId,
 			generationNumber: workflow.generationNumber,
 			runResult,
 		});
@@ -73,14 +77,14 @@ export async function finishOperation(t: TestBackend, key: string, failure?: str
 	const operation = await loadOperationArgs(t, key);
 	if (!failure) await t.mutation(internal.admissions.internal.completeDelivery, { operation });
 	await t.run(async (ctx) => {
-		const ref = await findWorkflowByKey(ctx, key);
-		if (!ref) return;
+		const admissionWorkflow = await findWorkflowByKey(ctx, key);
+		if (!admissionWorkflow) return;
 		const { workflow } = await ctx.runQuery(components.workflow.workflow.getStatus, {
-			workflowId: ref.workflowId,
+			workflowId: admissionWorkflow.workflowId,
 		});
 		if (!workflow.runResult)
 			await ctx.runMutation(components.workflow.workflow.complete, {
-				workflowId: ref.workflowId,
+				workflowId: admissionWorkflow.workflowId,
 				generationNumber: workflow.generationNumber,
 				runResult: failure
 					? { kind: "failed", error: failure }

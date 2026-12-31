@@ -23,7 +23,7 @@ import {
 	insertSemester,
 	insertStudent,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 } from "../../../test/fixtures";
 import { listAll } from "../../../test/mail";
@@ -31,7 +31,7 @@ import { api, internal } from "../../_generated/api";
 import { listRecoverableNotices } from "../../events/slack/recovery";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { findFollowupEnd } from "./lifecycle";
+import { findFollowUpEnd } from "./lifecycle";
 
 const reports = api.feedback.reports;
 const jobs = internal.feedback.reports;
@@ -65,7 +65,7 @@ async function createReportFixture(count = 2) {
 			campaignId,
 			formVersionId,
 			userId: user._id,
-			count: count,
+			count,
 			submittedAt: now - 1,
 		});
 	});
@@ -145,10 +145,10 @@ describe("company feedback reports", () => {
 		expect(page?.report.registrants).toEqual(dashboard);
 		expect(JSON.stringify(page)).not.toContain(f.user._id);
 		expect(JSON.stringify(page)).not.toContain("second@example.test");
-		expect(buildFeedbackReportCsv(present(page).report, present(page).answers)).toContain(
+		expect(buildFeedbackReportCsv(requireValue(page).report, requireValue(page).answers)).toContain(
 			`Grad: Bachelor;${program}, år 2;2`,
 		);
-		expect(buildFeedbackReportCsv(present(page).report, present(page).answers)).toContain(
+		expect(buildFeedbackReportCsv(requireValue(page).report, requireValue(page).answers)).toContain(
 			`Grad: ${DEGREES.aarsstudium};Design, år 1;1`,
 		);
 		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({ registrants: dashboard });
@@ -268,7 +268,7 @@ describe("company feedback reports", () => {
 	it("gives companies no way to join the answers of one student", async () => {
 		const f = await createReportFixture(28);
 		const reportId = await createQueuedReport(f);
-		const companyReport = present(await f.t.action(reports.public.resolveReport, { token }));
+		const companyReport = requireValue(await f.t.action(reports.public.resolveReport, { token }));
 		const stored = await f.t.run((ctx) => ctx.db.query("feedbackReportAnswers").collect());
 		const publicText = JSON.stringify(companyReport);
 		for (const { _id, responseId } of stored) {
@@ -296,14 +296,14 @@ describe("company feedback reports", () => {
 		const f = await createReportFixture(10);
 		const reportId = await f.prepare();
 		const readReport = async () =>
-			present(await f.client.query(reports.queries.getCompanyReport, { reportId }));
+			requireValue(await f.client.query(reports.queries.getCompanyReport, { reportId }));
 		const fullReport = await readReport();
 		expect(fullReport.filters.map(({ id }) => id)).toEqual(["rating", "yesNo"]);
 		const answers = await f.client.query(reports.queries.getReportAnswers, {
 			reportId,
 			paginationOpts,
 		});
-		const hidden = present(answers.page.find(({ fieldKey }) => fieldKey === "toughts"));
+		const hidden = requireValue(answers.page.find(({ fieldKey }) => fieldKey === "toughts"));
 		await f.client.mutation(reports.mutations.setAnswerVisibility, {
 			reportId,
 			revision: 0,
@@ -371,7 +371,7 @@ describe("company feedback reports", () => {
 			await f.t.run(async (ctx) => {
 				const event = await ctx.db.get(f.eventId);
 				if (!event) throw new Error("Missing event");
-				return findFollowupEnd(ctx, event);
+				return findFollowUpEnd(ctx, event);
 			}),
 		).toBeNull();
 		const newToken = "b".repeat(43);
@@ -675,7 +675,7 @@ describe("report boundary cases", () => {
 		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		const sent = scheduled.find(({ name }) => name.includes("notifications:sendMessage"))?.args[0];
 		await f.t.run(async (ctx) => {
-			await listRecoverableNotices(ctx, present(await ctx.db.get(f.eventId)), [], now);
+			await listRecoverableNotices(ctx, requireValue(await ctx.db.get(f.eventId)), [], now);
 		});
 		const recovered = await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").unique());
 		const alert = {
@@ -986,7 +986,7 @@ it("restarts the archive safety week only after a failed report retry is actuall
 		f.t.run(async (ctx) => {
 			const event = await ctx.db.get(f.eventId);
 			if (!event) throw new Error("Missing event");
-			return findFollowupEnd(ctx, event);
+			return findFollowUpEnd(ctx, event);
 		});
 	vi.setSystemTime(now + 3600000);
 	await recordDeliveryEvent("first", "email.sent");

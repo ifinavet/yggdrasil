@@ -15,12 +15,16 @@ import { listingFields } from "./schema";
 
 function resolvePublishTime(
 	existing: Doc<"jobListings"> | null,
-	publish: boolean,
+	isPublishing: boolean,
 	deadline: number,
 ): number | undefined {
 	const publishedAt =
-		(existing && getListingPublishTime(existing)) ?? (publish ? Date.now() : undefined);
-	if (publish && publishedAt !== undefined && deadline > getLatestListingDeadline(publishedAt)) {
+		(existing && getListingPublishTime(existing)) ?? (isPublishing ? Date.now() : undefined);
+	if (
+		isPublishing &&
+		publishedAt !== undefined &&
+		deadline > getLatestListingDeadline(publishedAt)
+	) {
 		throw new ConvexError(
 			`Fristen kan ikke være mer enn ${JOB_LISTING_MAX_ACTIVE_MONTHS} måneder etter at annonsen ble publisert.`,
 		);

@@ -5,10 +5,10 @@ import { isCompleteOrdering } from "../lib/ordering";
 import {
 	diffProduct,
 	getNextSortOrder,
-	getProductOrThrow,
 	MAX_PRODUCTS,
 	parseProductInput,
 	recordChange,
+	requireProduct,
 	requireUniqueName,
 } from "./helpers";
 import { productFields } from "./schema";
@@ -49,7 +49,7 @@ export const update = mutation({
 	args: { id: v.id("products"), ...productFields },
 	handler: async (ctx, { id, ...args }) => {
 		const admin = await requireRole(ctx, adminRoles);
-		const currentProduct = await getProductOrThrow(ctx, id);
+		const currentProduct = await requireProduct(ctx, id);
 		const input = parseProductInput(args);
 		await requireUniqueName(ctx, input.name, id);
 
@@ -68,7 +68,7 @@ export const setActive = mutation({
 	args: { id: v.id("products"), active: v.boolean() },
 	handler: async (ctx, { id, active }) => {
 		const admin = await requireRole(ctx, adminRoles);
-		const currentProduct = await getProductOrThrow(ctx, id);
+		const currentProduct = await requireProduct(ctx, id);
 		if (currentProduct.active === active) return;
 
 		await ctx.db.patch(id, { active });

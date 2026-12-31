@@ -14,7 +14,7 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 	const students = await Promise.all(
 		registrations.map((registration) => findStudentByUser(ctx, registration.userId)),
 	);
-	const studentsInfo = students
+	const studentCohorts = students
 		.filter((student) => student !== null)
 		.map((student) => ({
 			year: student.year,
@@ -30,8 +30,8 @@ export async function getRegistrantStatistics(ctx: QueryCtx, eventId: Id<"events
 		};
 	} = {};
 
-	for (const info of studentsInfo) {
-		const { degree, program, year } = info;
+	for (const cohort of studentCohorts) {
+		const { degree, program, year } = cohort;
 		const encodedProgram = toBase64(program);
 		result[degree] ??= {};
 		result[degree][encodedProgram] ??= {};

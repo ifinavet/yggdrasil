@@ -212,9 +212,9 @@ async function resolveCompanyId(ctx: MutationCtx, order: Doc<"jobListingOrders">
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
 		return company._id;
 	}
-	const draft = order.newCompany;
-	if (!draft) throw new ConvexError("Bestillingen mangler bedrift.");
-	return await registerCompany(ctx, draft);
+	const newCompany = order.newCompany;
+	if (!newCompany) throw new ConvexError("Bestillingen mangler bedrift.");
+	return await registerCompany(ctx, newCompany);
 }
 
 export const approve = mutation({

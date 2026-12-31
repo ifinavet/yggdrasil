@@ -91,7 +91,7 @@ async function reassignSeat(ctx: MutationCtx, deletion: Deletion) {
 }
 
 export const registrationRules: KindRules = {
-	requireRightToUndo: requireOwnerOrOrganizer,
+	requireUndoAccess: requireOwnerOrOrganizer,
 	requireRestorable: requireReturnSeat,
 	afterRestore: restoreRegistration,
 	consequences: reassignSeat,

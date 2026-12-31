@@ -13,7 +13,7 @@ import { isEventPlanned } from "./planEvents/helper";
 import { findSemester, requireEditableSemester, requireSemester } from "./semesters/helper";
 import { clearStudentSnapshots } from "./semesters/studentSnapshots";
 
-const requireRightToUndo = (ctx: MutationCtx) => requireSemesterPlanner(ctx);
+const requireUndoAccess = (ctx: MutationCtx) => requireSemesterPlanner(ctx);
 
 async function requireRestorableApplication(ctx: MutationCtx, deletion: Deletion) {
 	const { semesterId, submissionId } = await requireDeletedRow(
@@ -23,11 +23,12 @@ async function requireRestorableApplication(ctx: MutationCtx, deletion: Deletion
 	);
 	await requireSemester(ctx, semesterId);
 	if (submissionId === undefined) return;
-	const received = await ctx.db
+	const resubmittedApplication = await ctx.db
 		.query("companyApplications")
 		.withIndex("by_submissionId", (q) => q.eq("submissionId", submissionId))
 		.first();
-	if (received) throw new ConvexError("Bedriften har sendt søknaden på nytt i mellomtiden.");
+	if (resubmittedApplication)
+		throw new ConvexError("Bedriften har sendt søknaden på nytt i mellomtiden.");
 }
 
 async function requireRoomInPlan(ctx: MutationCtx, deletion: Deletion) {
@@ -49,17 +50,17 @@ async function requireTermWithoutSemester(ctx: MutationCtx, deletion: Deletion) 
 }
 
 export const companyApplicationRules: KindRules = {
-	requireRightToUndo,
+	requireUndoAccess,
 	requireRestorable: requireRestorableApplication,
 };
 
 export const planEventRules: KindRules = {
-	requireRightToUndo,
+	requireUndoAccess,
 	requireRestorable: requireRoomInPlan,
 };
 
 export const semesterRules: KindRules = {
-	requireRightToUndo,
+	requireUndoAccess,
 	requireRestorable: requireTermWithoutSemester,
 	consequences: async (ctx, deletion) => {
 		const [semester] = await loadDeletedRows(ctx, deletion, "semesters");
@@ -77,11 +78,11 @@ export const semesterRules: KindRules = {
 			studentSnapshotProgress: undefined,
 		});
 	},
-	restorableWithout: ["pendingCompanyApplications", "companyApplicationConfirmations"],
+	optionalTables: ["pendingCompanyApplications", "companyApplicationConfirmations"],
 };
 
 export const draftEventRules: KindRules = {
-	requireRightToUndo,
+	requireUndoAccess,
 	requireRestorable: requireRelinkableEvent,
 	afterRestore: relinkDraftEvent,
 };

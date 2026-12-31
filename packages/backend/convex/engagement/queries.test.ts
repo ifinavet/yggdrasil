@@ -7,7 +7,7 @@ import {
 	insertRegistration,
 	insertStudent,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
@@ -15,7 +15,7 @@ import type { Id } from "../_generated/dataModel";
 
 const parseTimestamp = (iso: string) => Date.parse(iso);
 
-async function createInternClient() {
+async function createInternalClient() {
 	const { t, companyId } = await setup();
 	const intern = await insertMember(t, "internal", "intern@example.com");
 	return { t, companyId, intern: asUser(t, intern) };
@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe("paceCurve", () => {
 	it("drops the projection once registration has closed", async () => {
-		const { t, companyId, intern } = await createInternClient();
+		const { t, companyId, intern } = await createInternalClient();
 		const eventId = await insertEvent(t, companyId, {
 			registrationOpens: parseTimestamp("2026-10-01T10:00:00Z"),
 			eventStart: parseTimestamp("2026-10-10T16:00:00Z"),
@@ -59,7 +59,7 @@ describe("paceCurve", () => {
 	});
 
 	it("does not extrapolate a final count without comparable history", async () => {
-		const { t, companyId, intern } = await createInternClient();
+		const { t, companyId, intern } = await createInternalClient();
 		const eventId = await insertEvent(t, companyId, {
 			registrationOpens: parseTimestamp("2026-10-01T10:00:00Z"),
 			eventStart: parseTimestamp("2026-10-11T10:00:00Z"),
@@ -76,7 +76,7 @@ describe("paceCurve", () => {
 	});
 
 	it("shows no projection before anyone has registered", async () => {
-		const { t, companyId, intern } = await createInternClient();
+		const { t, companyId, intern } = await createInternalClient();
 		const eventId = await insertEvent(t, companyId, {
 			registrationOpens: parseTimestamp("2026-10-01T10:00:00Z"),
 			eventStart: parseTimestamp("2026-10-11T10:00:00Z"),
@@ -95,7 +95,7 @@ describe("historical forecast scenarios", () => {
 	it("uses legacy history without a reminder setting for events with reminders enabled", async () => {
 		vi.stubEnv("APP_ENV", "local");
 		vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3218");
-		const { t, intern } = await createInternClient();
+		const { t, intern } = await createInternalClient();
 		const image = await t.run((ctx) => ctx.storage.store(new Blob(["logo"])));
 		const seeded = await t.mutation(internal.engagement.forecastSeed.insert, { image });
 		const eventId = seeded.eventIds?.[1];
@@ -118,7 +118,7 @@ describe("historical forecast scenarios", () => {
 	it("predicts both recovery and a continued decline, with no optimistic fallback", async () => {
 		vi.stubEnv("APP_ENV", "local");
 		vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3218");
-		const { t, intern } = await createInternClient();
+		const { t, intern } = await createInternalClient();
 		const image = await t.run((ctx) => ctx.storage.store(new Blob(["logo"])));
 		const seeded = await t.mutation(internal.engagement.forecastSeed.insert, { image });
 		if (!seeded.eventIds) throw new Error("Expected preview fixtures");
@@ -131,37 +131,37 @@ describe("historical forecast scenarios", () => {
 		expect(good?.baselineSize).toBe(6);
 		expect(bad?.baselineSize).toBe(6);
 		for (const curve of [good, bad]) {
-			const future = present(curve)
+			const future = requireValue(curve)
 				.points.filter((p) => p.projected !== null)
-				.map((p) => present(p.projected));
+				.map((p) => requireValue(p.projected));
 			expect(future.length).toBeGreaterThan(3);
-			expect(future[0]).toBe(present(curve).registered);
+			expect(future[0]).toBe(requireValue(curve).registered);
 			const lowest = Math.min(...future);
-			expect(lowest).toBeLessThan(present(curve).registered);
+			expect(lowest).toBeLessThan(requireValue(curve).registered);
 			if (curve === good) expect(future.at(-1)).toBeGreaterThan(lowest);
 			else expect(future.at(-1)).toBe(lowest);
-			expect(future.at(-1)).toBe(present(curve).projected);
+			expect(future.at(-1)).toBe(requireValue(curve).projected);
 		}
-		expect(present(good).projected).toBeGreaterThan(present(present(bad).projected));
-		expect(present(bad).projected).toBeLessThan(present(bad).registered);
+		expect(requireValue(good).projected).toBeGreaterThan(requireValue(requireValue(bad).projected));
+		expect(requireValue(bad).projected).toBeLessThan(requireValue(bad).registered);
 		expect(sparse?.projected).toBeNull();
 		expect(sparse?.reminders).toEqual([]);
 		expect(good?.reminders.map((r) => r.status)).toEqual(["Satt i kø", "Planlagt"]);
 		const user = await t.run((ctx) => ctx.db.query("users").first());
-		const event = await t.run((ctx) => ctx.db.get(present(present(seeded.eventIds)[0])));
+		const event = await t.run((ctx) => ctx.db.get(requireValue(requireValue(seeded.eventIds)[0])));
 		await t.run((ctx) =>
 			ctx.db.insert("eventReminderDeliveries", {
-				eventId: present(present(seeded.eventIds)[0]),
-				eventStart: present(event).eventStart,
+				eventId: requireValue(requireValue(seeded.eventIds)[0]),
+				eventStart: requireValue(event).eventStart,
 				kind: "week",
-				userId: present(user)._id,
+				userId: requireValue(user)._id,
 				emailId: "preview-sent",
 				sent: true,
 				sentAt: now - DAY_MS,
 			}),
 		);
 		const sentCurve = await intern.query(api.engagement.queries.paceCurve, {
-			eventId: present(seeded.eventIds[0]),
+			eventId: requireValue(seeded.eventIds[0]),
 			now,
 		});
 		expect(sentCurve?.reminders[0]?.status).toBe("Utsending startet");
@@ -172,7 +172,7 @@ describe("historical forecast scenarios", () => {
 
 describe("unregisterLog", () => {
 	it("shows who left in the latest wave and where they went", async () => {
-		const { t, companyId, intern } = await createInternClient();
+		const { t, companyId, intern } = await createInternalClient();
 		const eventStart = parseTimestamp("2026-10-11T10:00:00Z");
 		const eventId = await insertEvent(t, companyId, { eventStart });
 		const otherId = await insertEvent(t, companyId, { eventStart, title: "Kveldskurs" });

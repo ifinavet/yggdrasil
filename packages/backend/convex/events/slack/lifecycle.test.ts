@@ -12,7 +12,7 @@ import {
 } from "../../../test/fixtures";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { findFollowupEnd } from "../../feedback/reports/lifecycle";
+import { findFollowUpEnd } from "../../feedback/reports/lifecycle";
 import { createSlackClient } from "../../iam/slack";
 import { getOrganizers } from "../queries";
 import { markReminderSent } from "../reminders/delivery";
@@ -1023,7 +1023,7 @@ it("finishes campaigns without a form and safely observes legacy or revoked repo
 		t.run(async (ctx) => {
 			const event = await ctx.db.get(eventId);
 			if (!event) throw new Error("Missing event");
-			return findFollowupEnd(ctx, event);
+			return findFollowUpEnd(ctx, event);
 		});
 	expect(await loadFinishTime()).toBe(START + 15 * DAY_MS);
 	const reportId = await t.run((ctx) =>

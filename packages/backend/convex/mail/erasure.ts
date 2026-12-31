@@ -20,7 +20,7 @@ const listRecipients = (ctx: MutationCtx, emailId: Id<"emails">) =>
 		.withIndex("by_emailId", (q) => q.eq("emailId", emailId))
 		.collect();
 
-function removePerson(email: Doc<"emails">, { name, addresses }: Person) {
+function redactPerson(email: Doc<"emails">, { name, addresses }: Person) {
 	const secrets = [name, ...addresses].filter(Boolean);
 	const clean = (text: string) =>
 		secrets.reduce((cleaned, secret) => cleaned.replaceAll(secret, REMOVED), text);
@@ -47,7 +47,7 @@ async function eraseSentEmails(ctx: MutationCtx, person: Person) {
 		.take(ERASE_BATCH);
 	for (const email of emails)
 		if (email.audience === "internals")
-			await ctx.db.patch(email._id, { ...removePerson(email, person), sentBy: undefined });
+			await ctx.db.patch(email._id, { ...redactPerson(email, person), sentBy: undefined });
 		else await removeEmail(ctx, email._id);
 	return emails.length === ERASE_BATCH;
 }
@@ -59,16 +59,17 @@ async function eraseAddress(ctx: MutationCtx, person: Person, address: string) {
 		.take(ERASE_BATCH);
 	for (const { _id, emailId } of recipients) {
 		const email = await ctx.db.get(emailId);
-		if (email) await ctx.db.patch(emailId, removePerson(email, person));
+		if (email) await ctx.db.patch(emailId, redactPerson(email, person));
 		await ctx.db.patch(_id, { address: REMOVED });
 	}
 	return recipients.length === ERASE_BATCH;
 }
 
 async function erasePerson(ctx: MutationCtx, person: Person) {
-	const pending = [await eraseSentEmails(ctx, person)];
-	for (const address of person.addresses) pending.push(await eraseAddress(ctx, person, address));
-	if (pending.includes(true))
+	const fullBatches = [await eraseSentEmails(ctx, person)];
+	for (const address of person.addresses)
+		fullBatches.push(await eraseAddress(ctx, person, address));
+	if (fullBatches.includes(true))
 		await ctx.scheduler.runAfter(0, internal.mail.erasure.eraseBatch, person);
 }
 

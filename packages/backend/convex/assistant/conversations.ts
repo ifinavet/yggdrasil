@@ -62,10 +62,10 @@ export const history = internalQuery({
 	args: { conversationId },
 	returns: v.array(turn),
 	handler: async (ctx, args) => {
-		const earlier = await getOwnTurns(ctx, args.conversationId);
-		if (earlier.length >= MAX_TURNS)
+		const previousTurns = await getOwnTurns(ctx, args.conversationId);
+		if (previousTurns.length >= MAX_TURNS)
 			throw new ConvexError("Samtalen er blitt for lang. Start en ny samtale.");
-		return earlier;
+		return previousTurns;
 	},
 });
 
@@ -121,16 +121,16 @@ type Erasure = { userId?: Id<"users">; until: number };
 
 export async function eraseConversations(ctx: MutationCtx, { userId, until }: Erasure) {
 	const conversations = ctx.db.query("assistantConversations");
-	const conversationsToErase = await (userId
+	const expiredConversations = await (userId
 		? conversations.withIndex("by_userId", (q) =>
 				q.eq("userId", userId).lt("_creationTime", until + 1),
 			)
 		: conversations.withIndex("by_updatedAt", (q) => q.lte("updatedAt", until))
 	).take(ERASE_BATCH_SIZE);
-	for (const { _id } of conversationsToErase) await eraseConversation(ctx, _id);
+	for (const { _id } of expiredConversations) await eraseConversation(ctx, _id);
 	await eraseSuggestions(ctx, { userId, until });
 	const hasMoreProposals = await eraseProposals(ctx, { userId, until });
-	if (conversationsToErase.length === ERASE_BATCH_SIZE || hasMoreProposals)
+	if (expiredConversations.length === ERASE_BATCH_SIZE || hasMoreProposals)
 		await ctx.scheduler.runAfter(0, internal.assistant.conversations.erase, { userId, until });
 }
 

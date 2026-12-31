@@ -1,4 +1,4 @@
-import { writtenFieldKeys } from "@workspace/shared/feedback";
+import { textFieldKeys } from "@workspace/shared/feedback";
 import { v } from "convex/values";
 import { requireReportAccess } from "../feedback/reports/access";
 import { shuffleAnswers } from "../feedback/reports/helpers";
@@ -38,15 +38,13 @@ export const list = internalQuery({
 				.withIndex("by_reportId_and_visible", (q) => q.eq("reportId", reportId).eq("visible", true))
 				.take(MAX_STORED_ANSWERS + 1),
 		]);
-		const hasUnreadAnswers = storedAnswers.length > MAX_STORED_ANSWERS;
+		const hasMoreAnswers = storedAnswers.length > MAX_STORED_ANSWERS;
 		const shuffledAnswers = await shuffleAnswers(storedAnswers.slice(0, MAX_STORED_ANSWERS));
 		return report.questions
-			.filter(({ key }) => writtenFieldKeys.has(key))
+			.filter(({ key }) => textFieldKeys.has(key))
 			.map(({ key, label }) => {
 				const answers = shuffledAnswers.filter(({ fieldKey }) => fieldKey === key);
-				const leftOut = hasUnreadAnswers
-					? ("ukjent" as const)
-					: Math.max(answers.length - limit, 0);
+				const leftOut = hasMoreAnswers ? ("ukjent" as const) : Math.max(answers.length - limit, 0);
 				return {
 					question: label,
 					answers: answers.slice(0, limit).map(({ text }) => shortenAnswer(anonymize(text))),

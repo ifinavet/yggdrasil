@@ -19,7 +19,9 @@ export async function saveAdmissionCounts(
 	period: Doc<"admissionPeriods">,
 	submitted: readonly Doc<"admissionApplications">[],
 ) {
-	const applications = submitted.filter((app) => hasStatisticsConsent(app.consentVersion));
+	const applications = submitted.filter((application) =>
+		hasStatisticsConsent(application.consentVersion),
+	);
 	if (applications.length < MIN_APPLICANT_GROUP) return;
 	const groups = await listGroups(ctx);
 	const groupNames = new Map<string, string>(groups.map((group) => [group._id, group.name]));
@@ -28,15 +30,17 @@ export async function saveAdmissionCounts(
 		applications: applications.length,
 		accepted: countAccepted(
 			applications.length,
-			applications.filter((app) => app.offerStatus === "accepted").length,
+			applications.filter((application) => application.offerStatus === "accepted").length,
 		),
 		cohorts: countApplicants(applications.map(getCohort)),
 		programs: countApplicants(
-			applications.map((app) => app.studentProfile?.studyProgram || UNKNOWN),
+			applications.map((application) => application.studentProfile?.studyProgram || UNKNOWN),
 		),
 		groups: countApplicants(
-			applications.map((app) =>
-				app.group === "unsure" ? "Usikker ennå" : (groupNames.get(app.group ?? "") ?? UNKNOWN),
+			applications.map((application) =>
+				application.group === "unsure"
+					? "Usikker ennå"
+					: (groupNames.get(application.group ?? "") ?? UNKNOWN),
 			),
 		),
 	});

@@ -23,7 +23,7 @@ export type Root = Readonly<{
 	area: Area;
 	since?: string;
 	isFile?: boolean;
-	onlySpreadsheets?: boolean;
+	isSpreadsheetOnly?: boolean;
 }>;
 
 export const ROOTS: readonly Root[] = [
@@ -35,7 +35,7 @@ export const ROOTS: readonly Root[] = [
 		id: "1Fi6SAA3QS-wkqpvfinx-izemQfD043Un",
 		name: "Planer og oversikter",
 		area: "events",
-		onlySpreadsheets: true,
+		isSpreadsheetOnly: true,
 	},
 	{ id: "1DrOLJz8ezcIAyh9K5H1hR-D7CfuV1PhY", name: "Generelt om Navet", area: "rules" },
 	{
@@ -139,10 +139,10 @@ export function shouldOpenFolder({ id, name }: Readonly<{ id: string; name: stri
 
 type Candidate = Readonly<{ name: string; mimeType: string; modifiedTime: string }>;
 
-function isReadable({ name, mimeType }: Candidate, { onlySpreadsheets }: Root) {
+function isReadable({ name, mimeType }: Candidate, { isSpreadsheetOnly }: Root) {
 	if (isSpreadsheet(mimeType))
 		return isReadInFull(name) || READ_BY_COLUMN.test(normalizeName(name));
-	return READABLE.has(mimeType) && !onlySpreadsheets;
+	return READABLE.has(mimeType) && !isSpreadsheetOnly;
 }
 
 export function isInScope(root: Root, file: Candidate) {
@@ -214,11 +214,12 @@ function removePasswordColumns(text: string) {
 }
 
 export function removeSecrets(text: string) {
-	let safe = removePasswordColumns(text);
-	for (const password of PASSWORDS) safe = safe.replaceAll(password, `$1${REMOVED}`);
+	let redactedText = removePasswordColumns(text);
+	for (const password of PASSWORDS)
+		redactedText = redactedText.replaceAll(password, `$1${REMOVED}`);
 	for (const code of CODES)
-		safe = safe.replaceAll(code, (match, words: string, value: string) =>
+		redactedText = redactedText.replaceAll(code, (match, words: string, value: string) =>
 			/\d/.test(value) ? words + REMOVED : match,
 		);
-	return removePrivateNumbers(safe);
+	return removePrivateNumbers(redactedText);
 }

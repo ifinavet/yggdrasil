@@ -49,13 +49,13 @@ async function requireSharedAddress(ctx: QueryCtx, email: string) {
 export async function requireUniqueName(
 	ctx: MutationCtx,
 	name: string,
-	except?: Id<"internalGroups">,
+	excludedId?: Id<"internalGroups">,
 ) {
 	const existing = await ctx.db
 		.query("internalGroups")
 		.withIndex("by_name", (q) => q.eq("name", name))
 		.take(2);
-	if (existing.some((group) => group._id !== except))
+	if (existing.some((group) => group._id !== excludedId))
 		throw new ConvexError("Gruppenavnet er allerede i bruk.");
 }
 

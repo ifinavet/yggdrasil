@@ -7,7 +7,7 @@ import {
 	grantRole,
 	insertEvent,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -46,7 +46,7 @@ async function createRestoreWorld() {
 	const addCompany = async (name: string, orgNumber: number) => {
 		await admin.mutation(companies.mutations.create, { name, orgNumber, description: "", logo });
 		const all = await admin.query(companies.queries.getAll, {});
-		return present(all.find((company) => company.name === name))._id;
+		return requireValue(all.find((company) => company.name === name))._id;
 	};
 	const removeCompany = async (id: Id<"companies">) =>
 		(await admin.mutation(companies.mutations.remove, { id })).deletionId;

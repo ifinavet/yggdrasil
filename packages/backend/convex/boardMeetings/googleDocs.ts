@@ -14,7 +14,7 @@ import {
 	DRIVE_FOLDER,
 	downloadMarkdown,
 	listFiles,
-	quote,
+	quoteQueryValue,
 	SHARED_DRIVES,
 } from "../lib/googleDrive";
 
@@ -26,20 +26,20 @@ export type Replacement = Readonly<{ find: string; replace: string }>;
 export type Link = Readonly<{ text: string; docId: string }>;
 
 export function createGoogleDocsClient(config: GoogleConfig) {
-	const call = createDriveCall(config, GOOGLE_DRIVE_SCOPE);
+	const callDrive = createDriveCall(config, GOOGLE_DRIVE_SCOPE);
 
-	const findFiles = (action: string, conditions: string[]) =>
-		listFiles<File>(call, action, conditions, "id,name,appProperties");
+	const findFiles = (actionLabel: string, conditions: string[]) =>
+		listFiles<File>(callDrive, actionLabel, conditions, "id,name,appProperties");
 
 	async function ensureFolder(parent: string, name: string) {
-		const action = `finne mappen ${name}`;
-		const [folder] = await findFiles(action, [
-			`${quote(parent)} in parents`,
-			`name = ${quote(name)}`,
-			`mimeType = ${quote(DRIVE_FOLDER)}`,
+		const actionLabel = `finne mappen ${name}`;
+		const [folder] = await findFiles(actionLabel, [
+			`${quoteQueryValue(parent)} in parents`,
+			`name = ${quoteQueryValue(name)}`,
+			`mimeType = ${quoteQueryValue(DRIVE_FOLDER)}`,
 		]);
 		if (folder) return folder.id;
-		const created = await call<File>(`opprette mappen ${name}`, GOOGLE_DRIVE_API_URL, {
+		const created = await callDrive<File>(`opprette mappen ${name}`, GOOGLE_DRIVE_API_URL, {
 			method: "POST",
 			params: SHARED_DRIVES,
 			data: { name, mimeType: DRIVE_FOLDER, parents: [parent] },
@@ -48,7 +48,7 @@ export function createGoogleDocsClient(config: GoogleConfig) {
 	}
 
 	async function updateFile(docId: string, data: object) {
-		await call("oppdatere dokumentet", `${GOOGLE_DRIVE_API_URL}/${docId}`, {
+		await callDrive("oppdatere dokumentet", `${GOOGLE_DRIVE_API_URL}/${docId}`, {
 			method: "PATCH",
 			params: SHARED_DRIVES,
 			data,
@@ -56,16 +56,20 @@ export function createGoogleDocsClient(config: GoogleConfig) {
 	}
 
 	async function editDocument(docId: string, requests: object[]) {
-		await call("fylle ut dokumentet", `${GOOGLE_DOCS_API_URL}/${docId}:batchUpdate`, {
+		await callDrive("fylle ut dokumentet", `${GOOGLE_DOCS_API_URL}/${docId}:batchUpdate`, {
 			method: "POST",
 			data: { requests },
 		});
 	}
 
 	async function insertTextLink(docId: string, link: Link) {
-		const { body } = await call<Document>("lese dokumentet", `${GOOGLE_DOCS_API_URL}/${docId}`, {
-			params: { fields: "body.content.paragraph.elements(startIndex,textRun.content)" },
-		});
+		const { body } = await callDrive<Document>(
+			"lese dokumentet",
+			`${GOOGLE_DOCS_API_URL}/${docId}`,
+			{
+				params: { fields: "body.content.paragraph.elements(startIndex,textRun.content)" },
+			},
+		);
 		const element = body?.content
 			?.flatMap(({ paragraph }) => paragraph?.elements ?? [])
 			.find(({ textRun }) => textRun?.content?.includes(link.text));
@@ -95,14 +99,14 @@ export function createGoogleDocsClient(config: GoogleConfig) {
 	return {
 		async listTemplates() {
 			const files = await findFiles("lese møtemappen", [
-				`${quote(BOARD_MEETINGS_FOLDER_ID)} in parents`,
-				`mimeType = ${quote(DRIVE_DOCUMENT)}`,
+				`${quoteQueryValue(BOARD_MEETINGS_FOLDER_ID)} in parents`,
+				`mimeType = ${quoteQueryValue(DRIVE_DOCUMENT)}`,
 			]);
 			return files.map(({ id, name }) => ({ id, name }));
 		},
 
 		async readMinutes(docId: string) {
-			return await downloadMarkdown(call, "lese referatet", docId);
+			return await downloadMarkdown(callDrive, "lese referatet", docId);
 		},
 
 		async createMinutes({
@@ -125,12 +129,12 @@ export function createGoogleDocsClient(config: GoogleConfig) {
 				Promise.resolve(BOARD_MEETINGS_FOLDER_ID),
 			);
 			const [existing] = await findFiles("lete etter dokumentet", [
-				`${quote(parent)} in parents`,
-				`appProperties has { key = 'boardMeetingId' and value = ${quote(meetingId)} }`,
+				`${quoteQueryValue(parent)} in parents`,
+				`appProperties has { key = 'boardMeetingId' and value = ${quoteQueryValue(meetingId)} }`,
 			]);
 			const file =
 				existing ??
-				(await call<File>("kopiere malen", `${GOOGLE_DRIVE_API_URL}/${templateId}/copy`, {
+				(await callDrive<File>("kopiere malen", `${GOOGLE_DRIVE_API_URL}/${templateId}/copy`, {
 					method: "POST",
 					params: SHARED_DRIVES,
 					data: { name: title, parents: [parent], appProperties: { boardMeetingId: meetingId } },

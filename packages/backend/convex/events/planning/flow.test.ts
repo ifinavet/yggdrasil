@@ -10,7 +10,7 @@ import {
 	insertFoodItem,
 	insertOrganizer,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 } from "../../../test/fixtures";
 import { captureEmails, listAll } from "../../../test/mail";
@@ -23,7 +23,7 @@ import { formatPlanningResponse } from "./notifications";
 const NOW = Date.parse("2026-10-01T10:00:00Z");
 const START = NOW + 30 * DAY_MS;
 const extractToken = (url: string) =>
-	present(new URLSearchParams(new URL(url).hash.slice(1)).get("token"));
+	requireValue(new URLSearchParams(new URL(url).hash.slice(1)).get("token"));
 async function createPlanningScenario() {
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId, { eventStart: START, published: false });
@@ -63,12 +63,14 @@ async function createInvitedPlanning() {
 	const f = await createPlanningScenario();
 	await f.editor.mutation(api.events.planning.admin.send, {
 		eventId: f.eventId,
-		revision: present(f.data.planning).revision,
-		fingerprint: present(f.data.preview).fingerprint,
+		revision: requireValue(f.data.planning).revision,
+		fingerprint: requireValue(f.data.preview).fingerprint,
 	});
-	const mail = present((await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect()))[0]);
-	const token = extractToken(present(mail.url));
-	const form = present(await f.t.mutation(api.events.planning.public.get, { token }));
+	const mail = requireValue(
+		(await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect()))[0],
+	);
+	const token = extractToken(requireValue(mail.url));
+	const form = requireValue(await f.t.mutation(api.events.planning.public.get, { token }));
 	return { ...f, mail, token, form };
 }
 async function createSubmittedPlanning() {
@@ -82,8 +84,13 @@ async function createSubmittedPlanning() {
 	};
 	await f.t.mutation(api.events.planning.public.submit, input);
 	const emails = await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
-	const confirmation = present(emails.find((e) => e.kind === "confirmation"));
-	return { ...f, input, confirmation, confirmationToken: extractToken(present(confirmation.url)) };
+	const confirmation = requireValue(emails.find((e) => e.kind === "confirmation"));
+	return {
+		...f,
+		input,
+		confirmation,
+		confirmationToken: extractToken(requireValue(confirmation.url)),
+	};
 }
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -114,7 +121,7 @@ describe("company event planning", () => {
 					updatedAt: NOW,
 				});
 			}
-			await prepareDuePlanning(ctx, present(await ctx.db.get(f.eventId)), NOW);
+			await prepareDuePlanning(ctx, requireValue(await ctx.db.get(f.eventId)), NOW);
 		});
 		const notices = await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect());
 		expect(notices).toHaveLength(1);
@@ -140,8 +147,8 @@ describe("company event planning", () => {
 		await expect(
 			f.editor.mutation(api.events.planning.admin.send, {
 				eventId: f.eventId,
-				revision: present(f.data.planning).revision,
-				fingerprint: present(f.data.preview).fingerprint,
+				revision: requireValue(f.data.planning).revision,
+				fingerprint: requireValue(f.data.preview).fingerprint,
 			}),
 		).rejects.toThrow();
 		expect(await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").collect())).toHaveLength(1);
@@ -180,12 +187,12 @@ describe("company event planning", () => {
 		const eventId = await insertEvent(t, companyId, { eventStart: START });
 		const due = getEventPlanningTime(START, 35);
 		await t.run(async (ctx) => {
-			const event = present(await ctx.db.get(eventId));
+			const event = requireValue(await ctx.db.get(eventId));
 			await prepareDuePlanning(ctx, event, due - 1);
 		});
 		expect(await t.run((ctx) => ctx.db.query("eventPlanning").collect())).toHaveLength(0);
 		await t.run(async (ctx) => {
-			const event = present(await ctx.db.get(eventId));
+			const event = requireValue(await ctx.db.get(eventId));
 			await prepareDuePlanning(ctx, event, due);
 			await prepareDuePlanning(ctx, event, due);
 		});
@@ -202,7 +209,7 @@ describe("company event planning", () => {
 		await expect(
 			f.editor.mutation(api.events.planning.admin.send, {
 				eventId: f.eventId,
-				revision: present(f.data.planning).revision,
+				revision: requireValue(f.data.planning).revision,
 				fingerprint: "stale",
 			}),
 		).rejects.toThrow();
@@ -216,8 +223,8 @@ describe("company event planning", () => {
 		await expect(
 			f.editor.mutation(api.events.planning.admin.send, {
 				eventId: f.eventId,
-				revision: present(f.data.planning).revision,
-				fingerprint: present(f.data.preview).fingerprint,
+				revision: requireValue(f.data.planning).revision,
+				fingerprint: requireValue(f.data.preview).fingerprint,
 			}),
 		).rejects.toThrow();
 		await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
@@ -404,15 +411,15 @@ describe("company event planning", () => {
 		expect(review.event.published).toBe(false);
 		expect(review.submission?.status).toBe("ready");
 		await f.editor.mutation(api.events.planning.admin.saveReview, {
-			submissionId: present(review.submission)._id,
+			submissionId: requireValue(review.submission)._id,
 			revision: 0,
-			answers: { ...present(review.submission).draft, title: "Redigert tittel" },
+			answers: { ...requireValue(review.submission).draft, title: "Redigert tittel" },
 		});
 		review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
 		const foodItem = await insertFoodItem(f.t);
 		expect(
 			await f.editor.mutation(api.events.planning.admin.approve, {
-				submissionId: present(review.submission)._id,
+				submissionId: requireValue(review.submission)._id,
 				revision: 1,
 				expectedEvent: review.snapshot,
 				acknowledgeChanges: false,
@@ -425,7 +432,7 @@ describe("company event planning", () => {
 		expect(event?.title).toBe("Redigert tittel");
 		await expect(
 			f.editor.mutation(api.events.planning.admin.approve, {
-				submissionId: present(review.submission)._id,
+				submissionId: requireValue(review.submission)._id,
 				revision: 1,
 				expectedEvent: review.snapshot,
 				acknowledgeChanges: false,
@@ -438,7 +445,7 @@ describe("company event planning", () => {
 		const f = await createSubmittedPlanning();
 		await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken });
 		await f.t.run(async (ctx) => {
-			const original = present(await ctx.db.get(present(f.data.planning).companyId));
+			const original = requireValue(await ctx.db.get(requireValue(f.data.planning).companyId));
 			const { _id, _creationTime, ...company } = original;
 			const companyId = await ctx.db.insert("companies", {
 				...company,
@@ -450,14 +457,14 @@ describe("company event planning", () => {
 		const review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
 		await expect(
 			f.editor.mutation(api.events.planning.admin.saveReview, {
-				submissionId: present(review.submission)._id,
+				submissionId: requireValue(review.submission)._id,
 				revision: 0,
-				answers: present(review.submission).draft,
+				answers: requireValue(review.submission).draft,
 			}),
 		).rejects.toThrow("Bedriften er endret");
 		await expect(
 			f.editor.mutation(api.events.planning.admin.approve, {
-				submissionId: present(review.submission)._id,
+				submissionId: requireValue(review.submission)._id,
 				revision: 0,
 				expectedEvent: review.snapshot,
 				acknowledgeChanges: true,
@@ -471,7 +478,7 @@ describe("company event planning", () => {
 		const f = await createSubmittedPlanning();
 		await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken });
 		const review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
-		const submission = present(review.submission);
+		const submission = requireValue(review.submission);
 		const foodItem = await insertFoodItem(f.t);
 		const collectRefusalMessages = (revision: number) =>
 			Promise.all([
@@ -498,7 +505,7 @@ describe("company event planning", () => {
 
 		expect(await collectRefusalMessages(submission.revision + 1)).toEqual([changed, changed]);
 
-		const planningId = present(review.planning)._id;
+		const planningId = requireValue(review.planning)._id;
 		const { generation } = submission;
 		await f.t.run((ctx) => ctx.db.patch(planningId, { generation: generation + 1 }));
 		expect(await collectRefusalMessages(submission.revision)).toEqual(superseded);
@@ -570,7 +577,7 @@ describe("company event planning", () => {
 			},
 		});
 		const submissions = await f.t.run((ctx) => ctx.db.query("eventPlanningSubmissions").collect());
-		expect(present(submissions[0]).answers.ageRestriction).toBe(ageRestriction);
+		expect(requireValue(submissions[0]).answers.ageRestriction).toBe(ageRestriction);
 	});
 	it("exposes the main organizer email as the company contact", async () => {
 		const f = await createInvitedPlanning();
@@ -602,7 +609,7 @@ describe("company event planning", () => {
 		const data = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
 		await f.editor.mutation(api.events.planning.admin.savePreparation, {
 			eventId: f.eventId,
-			revision: present(data.planning).revision,
+			revision: requireValue(data.planning).revision,
 			...f.preparation,
 			contactEmail: "corrected@example.com",
 		});
@@ -730,16 +737,16 @@ describe("company event planning", () => {
 			await f.t.mutation(api.events.planning.public.confirm, { token: f.confirmationToken }),
 		).toEqual({ state: "invalid" });
 		const emails = await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
-		const newest = present(emails.filter((e) => e.kind === "confirmation").at(-1));
+		const newest = requireValue(emails.filter((e) => e.kind === "confirmation").at(-1));
 		await f.t.mutation(api.events.planning.public.confirm, {
-			token: extractToken(present(newest.url)),
+			token: extractToken(requireValue(newest.url)),
 		});
 		const review = await f.editor.query(api.events.planning.admin.get, { eventId: f.eventId });
 		await f.t.run((ctx) => ctx.db.patch(f.eventId, { title: "Endret av en annen arrangør" }));
 		const foodItem = await insertFoodItem(f.t);
 		await expect(
 			f.editor.mutation(api.events.planning.admin.approve, {
-				submissionId: present(review.submission)._id,
+				submissionId: requireValue(review.submission)._id,
 				revision: 0,
 				expectedEvent: review.snapshot,
 				acknowledgeChanges: true,
@@ -756,7 +763,7 @@ describe("company event planning", () => {
 				.query("eventOrganizers")
 				.withIndex("by_eventId", (q) => q.eq("eventId", f.eventId))
 				.collect();
-			await ctx.db.delete(present(organizers[0])._id);
+			await ctx.db.delete(requireValue(organizers[0])._id);
 		});
 		await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
 			id: f.mail._id,
@@ -778,12 +785,12 @@ describe("company event planning", () => {
 		const emails = await f.t.run((ctx) => ctx.db.query("eventPlanningEmails").collect());
 		expect(emails).toHaveLength(2);
 		expect(emails.find((e) => e._id === f.mail._id)?.url).toBeUndefined();
-		const replacement = present(emails.find((e) => e._id !== f.mail._id));
+		const replacement = requireValue(emails.find((e) => e._id !== f.mail._id));
 		expect(replacement.url).not.toBe(f.mail.url);
 		expect(await f.t.mutation(api.events.planning.public.get, { token: f.token })).toBeNull();
 		expect(
 			await f.t.mutation(api.events.planning.public.get, {
-				token: extractToken(present(replacement.url)),
+				token: extractToken(requireValue(replacement.url)),
 			}),
 		).not.toBeNull();
 	});
