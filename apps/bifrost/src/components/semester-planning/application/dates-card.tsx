@@ -82,7 +82,7 @@ export function DatesCard({
 						}
 
 						const closedLabel = closedLabels.get(date);
-						const holder = context.takenBy.get(date);
+						const holder = context.companyByDate.get(date);
 						if (closedLabel || holder) {
 							return (
 								<span

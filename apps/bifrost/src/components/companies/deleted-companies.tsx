@@ -21,6 +21,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { LoadMoreButton } from "@/components/common/load-more-button";
 
 type DeletedCompany = FunctionReturnType<
 	typeof api.deletions.queries.deletedCompanies
@@ -79,15 +80,7 @@ function DeletedCompaniesList() {
 					<DeletedCompanyRow key={company.deletionId} company={company} />
 				))}
 			</Box>
-			{status === "Exhausted" ? null : (
-				<Button
-					variant="outline"
-					disabled={status === "LoadingMore"}
-					onClick={() => loadMore(PAGE_SIZE)}
-				>
-					Vis flere
-				</Button>
-			)}
+			<LoadMoreButton status={status} onLoadMore={() => loadMore(PAGE_SIZE)} />
 		</>
 	);
 }

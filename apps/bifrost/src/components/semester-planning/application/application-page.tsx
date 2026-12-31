@@ -53,7 +53,7 @@ export function ApplicationPage({
 		return {
 			semester: semesterData.semester,
 			dates: semesterData.dates,
-			takenBy: new Map(
+			companyByDate: new Map(
 				applications
 					.filter(
 						(other) =>

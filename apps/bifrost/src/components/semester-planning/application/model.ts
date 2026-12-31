@@ -15,7 +15,7 @@ export type Application = Doc<"companyApplications">;
 export type SemesterContext = {
 	semester: Doc<"semesters">;
 	dates: Doc<"semesterDates">[];
-	takenBy: Map<string, string>;
+	companyByDate: Map<string, string>;
 	memberNames: Map<Id<"users">, string>;
 };
 
@@ -49,10 +49,10 @@ export function moveConsequence(
 	return "";
 }
 
-export function collectFreeDates({ dates, takenBy }: SemesterContext): Set<string> {
+export function collectFreeDates({ dates, companyByDate }: SemesterContext): Set<string> {
 	return new Set(
 		dates
-			.filter((date) => date.closedLabel === undefined && !takenBy.has(date.date))
+			.filter((date) => date.closedLabel === undefined && !companyByDate.has(date.date))
 			.map((date) => date.date),
 	);
 }

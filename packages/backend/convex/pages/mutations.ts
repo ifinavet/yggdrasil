@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type ObjectType, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { editorRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation } from "../functions";
@@ -27,64 +27,46 @@ async function requireFreeIdentifier(
 	return identifier;
 }
 
+const resourceArgs = {
+	title: v.string(),
+	excerpt: v.string(),
+	content: v.string(),
+	tag: v.optional(v.string()),
+	owner: v.optional(v.string()),
+	reviewed: v.optional(v.boolean()),
+	favorite: v.optional(v.boolean()),
+	icon: v.string(),
+	published: v.boolean(),
+};
+
+function buildResourceFields(args: ObjectType<typeof resourceArgs>) {
+	return {
+		title: args.title,
+		excerpt: args.excerpt,
+		content: args.content,
+		tag: args.tag,
+		owner: args.owner,
+		...(args.reviewed && { reviewedAt: Date.now() }),
+		...(args.favorite !== undefined && { favorite: args.favorite }),
+		icon: args.icon,
+		published: args.published,
+		updatedAt: Date.now(),
+	};
+}
+
 export const createResource = mutation({
-	args: {
-		title: v.string(),
-		excerpt: v.string(),
-		content: v.string(),
-		tag: v.optional(v.string()),
-		owner: v.optional(v.string()),
-		reviewed: v.optional(v.boolean()),
-		favorite: v.optional(v.boolean()),
-		icon: v.string(),
-		published: v.boolean(),
-	},
+	args: resourceArgs,
 	handler: async (ctx, args) => {
 		await requireRole(ctx, editorRoles);
-
-		await ctx.db.insert("resources", {
-			title: args.title,
-			excerpt: args.excerpt,
-			content: args.content,
-			tag: args.tag,
-			owner: args.owner,
-			...(args.reviewed && { reviewedAt: Date.now() }),
-			favorite: args.favorite,
-			icon: args.icon,
-			published: args.published,
-			updatedAt: Date.now(),
-		});
+		await ctx.db.insert("resources", buildResourceFields(args));
 	},
 });
 
 export const updateResource = mutation({
-	args: {
-		id: v.id("resources"),
-		title: v.string(),
-		excerpt: v.string(),
-		content: v.string(),
-		tag: v.optional(v.string()),
-		owner: v.optional(v.string()),
-		reviewed: v.optional(v.boolean()),
-		favorite: v.optional(v.boolean()),
-		icon: v.string(),
-		published: v.boolean(),
-	},
-	handler: async (ctx, args) => {
+	args: { id: v.id("resources"), ...resourceArgs },
+	handler: async (ctx, { id, ...args }) => {
 		await requireRole(ctx, editorRoles);
-
-		await ctx.db.patch(args.id, {
-			title: args.title,
-			excerpt: args.excerpt,
-			content: args.content,
-			tag: args.tag,
-			owner: args.owner,
-			...(args.reviewed && { reviewedAt: Date.now() }),
-			...(args.favorite !== undefined && { favorite: args.favorite }),
-			icon: args.icon,
-			published: args.published,
-			updatedAt: Date.now(),
-		});
+		await ctx.db.patch(id, buildResourceFields(args));
 	},
 });
 

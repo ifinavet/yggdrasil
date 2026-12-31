@@ -467,7 +467,7 @@ function ClosedMessage({
 	const { status, assignedDate } = application;
 	const closingChange = findLastStatusChange(activity, status);
 	const freedDate =
-		status !== "rejected" && assignedDate && !context.takenBy.has(assignedDate)
+		status !== "rejected" && assignedDate && !context.companyByDate.has(assignedDate)
 			? assignedDate
 			: undefined;
 	const closerName = closingChange && getActorName(closingChange, application, context.memberNames);

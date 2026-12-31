@@ -19,6 +19,7 @@ import { useAllPages } from "@/hooks/use-all-pages";
 import { useMinute } from "@/hooks/use-minute";
 import { useSearchState } from "@/hooks/use-search-state";
 import { buildProductColors } from "../common/chart-colors";
+import { LoadMoreButton } from "../common/load-more-button";
 import {
 	groupPending,
 	INVOICE_VIEWS,
@@ -47,7 +48,7 @@ function InvoiceListSkeleton() {
 type InvoiceContext = Omit<Parameters<typeof InvoiceRows>[0], "invoices">;
 
 function CancelledInvoices(context: InvoiceContext) {
-	const { results, status, isLoading, loadMore } = usePaginatedQuery(
+	const { results, status, loadMore } = usePaginatedQuery(
 		api.invoicing.admin.list,
 		{ status: "cancelled" },
 		{ initialNumItems: CANCELLED_PAGE_SIZE },
@@ -59,15 +60,7 @@ function CancelledInvoices(context: InvoiceContext) {
 				<EmptyState>Ingen avbrutte fakturaer</EmptyState>
 			)}
 			{results.length > 0 && <InvoiceRows invoices={results} {...context} />}
-			{(status === "CanLoadMore" || status === "LoadingMore") && (
-				<Button
-					variant="outline"
-					disabled={isLoading}
-					onClick={() => loadMore(CANCELLED_PAGE_SIZE)}
-				>
-					Vis flere
-				</Button>
-			)}
+			<LoadMoreButton status={status} onLoadMore={() => loadMore(CANCELLED_PAGE_SIZE)} />
 		</section>
 	);
 }
