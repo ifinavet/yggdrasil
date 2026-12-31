@@ -46,10 +46,10 @@ import {
 export const FORECAST_RULES = `Slik lager du en prognose:
 - Hent get_statistics, og get_semester_plan for hvert plannedSemester. Regn ut vår og høst hver for seg, og legg dem sammen til slutt.
 - Er applicationDeadline for et plannedSemester passert, er prognosen lowEvents til highEvents. Legg ikke til noe fra tidligere år. Et upublisert arrangement i semesterplanen som ikke kom fra en søknad, kommer i tillegg. Tar Navet fortsatt imot søknader, kan du nevne at enkelte kan komme sent.
-- Et semester der fristen mangler eller ikke er passert, og semestre lenger fram, anslår du fra de to siste semestrene av samme slag, vår for vår og høst for høst. Bruk ikke et snitt over flere år når tallene har falt.
+- Et semester der fristen mangler eller ikke er passert, og semestre lenger fram, anslår du fra de to siste semestrene av samme slag, vår for vår og høst for høst. Er semesteret planlagt, er anslaget aldri lavere enn lowEvents. Bruk ikke et snitt over flere år når tallene har falt.
 - Er det planlagte semesteret svakere enn de forrige, går spennet for senere semestre av samme slag fra det nivået til det svakeste av de to siste. Regn ikke med at nivået tar seg opp igjen uten at søknadene viser det.
 - Bedrifter uten søknad teller aldri med. outreachReasons er forslag til hvem Navet kan kontakte, og viser ikke at bedriften er interessert.
-- Sammenlign hvert semester du har anslått med de to siste av samme slag før du svarer. Er anslaget høyere enn begge, er det for høyt.
+- Sammenlign hvert semester du har anslått med de to siste av samme slag før du svarer. Er anslaget høyere enn begge, er det for høyt, med mindre lowEvents alene er høyere.
 - Gi et spenn, og skriv hva som er bekreftet, hva som venter på svar, og hva som er anslag. Si at tall mer enn ett år fram er grove. Dette går foran regelen om å svare uten forbehold.`;
 
 const MAX_COMPANIES = 80;

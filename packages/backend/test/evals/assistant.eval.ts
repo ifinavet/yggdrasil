@@ -266,6 +266,7 @@ describe("forecasts", () => {
 		expect(toolNames).toContain("get_statistics");
 		const [, low, high] = /Sum:\D*(\d+)\D+(\d+)/.exec(text) ?? [];
 		expect(Number(low)).toBeGreaterThanOrEqual(total.min);
+		expect(Number(high)).toBeGreaterThanOrEqual(Number(low));
 		expect(Number(high)).toBeLessThanOrEqual(total.max);
 	});
 });
