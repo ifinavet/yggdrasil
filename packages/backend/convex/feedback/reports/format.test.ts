@@ -4,9 +4,11 @@ import {
 	calculateHighlightTotals,
 	createReportQuestions,
 	type FeedbackReport,
+	type RegistrantStatistics,
 	reportRecipientSchema,
 } from "@workspace/shared/feedback/report";
-import { buildFeedbackReportCsv } from "@workspace/shared/feedback/report-csv";
+import { buildFeedbackReportCsv, buildStudyCsv } from "@workspace/shared/feedback/report-csv";
+import { toBase64 } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
 
 const NO_HIGHLIGHTS = { ratingSum: 0, ratings: 0, workInterest: 0, employmentAnswers: 0 };
@@ -87,6 +89,25 @@ describe("report aggregation and CSV", () => {
 		expect(csv).toContain(`;"'@SUM(1)";`);
 		expect(csv).toContain(';"tekst; med ""sitat""\nog ny linje";');
 		expect(csv).not.toContain("PRIVATE");
+	});
+	it("exports study counts in the report format", () => {
+		const registrants: RegistrantStatistics = {
+			bachelor: {
+				[toBase64("Informatikk: design, bruk")]: { "1": 4, "3": 2 },
+				[toBase64("=1+1")]: { "2": 1 },
+			},
+			ukjent: { [toBase64('Språk; "teknologi"')]: { "5": 1 } },
+		};
+		expect(buildStudyCsv(registrants)).toBe(
+			[
+				"\uFEFFGrad;Linje;År;Antall",
+				"Bachelor;Informatikk: design, bruk;1;4",
+				"Bachelor;Informatikk: design, bruk;3;2",
+				'Bachelor;"\'=1+1";2;1',
+				'ukjent;"Språk; ""teknologi""";5;1',
+			].join("\r\n"),
+		);
+		expect(buildStudyCsv({})).toContain("Grad;Linje;År;Antall");
 	});
 	it("validates and normalizes contact email with Zod", () => {
 		expect(reportRecipientSchema.parse({ recipientEmail: " contact@example.test " })).toEqual({
