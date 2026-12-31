@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import type { EmailId } from "@convex-dev/resend";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertUser, runLive, setup, type TestBackend } from "../../test/fixtures";
 import {
 	buildEmailCallback,
@@ -9,6 +10,7 @@ import {
 	PRIVATE_ADDRESS,
 } from "../../test/mail";
 import { internal } from "../_generated/api";
+import { trackedEmail } from "../lib/trackedEmail";
 import { sendCompanyEmail } from "./company";
 
 const { send } = internal.mail.company;
@@ -17,6 +19,7 @@ const content = {
 	replyTo: ["info@ifinavet.no"],
 	subject: "Kvittering",
 	html: "<p>Hei</p><p>Takk for bestillingen.</p>",
+	idempotencyKey: "receipt",
 };
 
 const sendLive = (t: TestBackend, email: Partial<Parameters<typeof sendCompanyEmail>[1]>) =>
@@ -65,13 +68,60 @@ it("logs without sending in local development", async () => {
 	const sent = captureEmails();
 	vi.stubEnv("APP_ENV", "local");
 	vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
-	await sendLive(t, { idempotencyKey: "key" });
+	await sendLive(t, {});
 	await sendLive(t, {});
 	expect(sent).toEqual([]);
 	expect(await listAll(t, "emails")).toMatchObject([
-		{ status: "sent", providerId: "local:key" },
-		{ status: "sent", providerId: expect.stringMatching(/^local:[\w-]{36}$/) },
+		{ status: "sent", providerId: "local:receipt" },
 	]);
+});
+
+describe("real Resend component", () => {
+	const { apiKey } = trackedEmail.config;
+	beforeEach(() => {
+		vi.stubEnv("APP_ENV", "test");
+		trackedEmail.config.apiKey = "re_test";
+	});
+	afterEach(() => {
+		trackedEmail.config.apiKey = apiKey;
+	});
+
+	const loadProviderEmails = async (t: TestBackend) => {
+		const emails = await listAll(t, "emails");
+		return await t.run((ctx) =>
+			Promise.all(emails.map(({ providerId }) => trackedEmail.get(ctx, providerId as EmailId))),
+		);
+	};
+
+	it("keeps the first email when a key is repeated", async () => {
+		const { t } = await setup();
+		const first = await sendLive(t, {});
+		const repeated = await sendLive(t, { subject: "Endret" });
+		expect(repeated).toEqual(first);
+		expect(await listAll(t, "emails")).toMatchObject([{ subject: "Kvittering" }]);
+		expect(await listAll(t, "emailRecipients")).toHaveLength(1);
+		expect(await loadProviderEmails(t)).toMatchObject([{ subject: "Kvittering" }]);
+	});
+
+	it("sends again with a new key", async () => {
+		const { t } = await setup();
+		const { providerId } = await sendLive(t, {});
+		expect((await sendLive(t, { idempotencyKey: "second" })).providerId).not.toBe(providerId);
+		expect(await loadProviderEmails(t)).toHaveLength(2);
+	});
+
+	it("queues nothing when the mutation rolls back", async () => {
+		const { t } = await setup();
+		let providerId = "";
+		await expect(
+			runLive(t, async (ctx) => {
+				({ providerId } = await sendCompanyEmail(ctx, { ...content, to: CONTACT_ADDRESS }));
+				throw new Error("Rolled back");
+			}),
+		).rejects.toThrow("Rolled back");
+		expect(await t.run((ctx) => trackedEmail.get(ctx, providerId as EmailId))).toBeNull();
+		expect(await listAll(t, "emails")).toEqual([]);
+	});
 });
 
 it.each([

@@ -401,6 +401,7 @@ export const sendConfirmation = internalMutation({
 			...content,
 			companyId: order.companyId,
 			to: order.contact.email,
+			idempotencyKey: `order-confirmation:${confirmation._id}`,
 		});
 		await ctx.db.patch(confirmation._id, { emailId });
 	},
@@ -436,6 +437,9 @@ export const emailContext = internalQuery({
 	returns: v.union(
 		v.null(),
 		v.object({
+			orderId: v.id("jobListingOrders"),
+			confirmedAt: v.optional(v.number()),
+			decidedAt: v.optional(v.number()),
 			companyId: v.optional(v.id("companies")),
 			reference: v.string(),
 			status: v.string(),
@@ -459,6 +463,9 @@ export const emailContext = internalQuery({
 		if (!order) return null;
 		const items = await listOrderItems(ctx, orderId);
 		return {
+			orderId,
+			confirmedAt: order.confirmedAt,
+			decidedAt: order.decidedAt,
 			companyId: order.companyId,
 			reference: order.reference,
 			status: order.status,

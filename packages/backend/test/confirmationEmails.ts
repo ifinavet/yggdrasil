@@ -4,8 +4,8 @@ import { trackedEmail } from "../convex/lib/trackedEmail";
 import { transactionalEmail } from "../convex/lib/transactionalEmail";
 
 export function mockEmailSending() {
-	const sendEmail = vi.fn((_ctx: unknown, _email: SendEmailOptions) =>
-		Promise.resolve("email-id" as EmailId),
+	const sendEmail = vi.fn((_ctx: unknown, { idempotencyKey }: SendEmailOptions) =>
+		Promise.resolve((idempotencyKey ?? crypto.randomUUID()) as EmailId),
 	);
 	for (const client of [transactionalEmail, trackedEmail])
 		vi.spyOn(client, "sendEmail").mockImplementation(

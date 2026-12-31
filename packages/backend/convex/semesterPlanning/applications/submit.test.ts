@@ -903,6 +903,12 @@ describe("confirmation by email", () => {
 		const [email] = collectEmails(spy);
 		const secondToken = extractToken(email?.html);
 		expect(secondToken).not.toBe(firstToken);
+		await t.mutation(internal.semesterPlanning.applications.confirmation.sendConfirmation, {
+			token: secondToken,
+			subject: "Emne",
+			html: "Tekst",
+		});
+		expect(await listAll(t, "emails")).toHaveLength(2);
 
 		await t.mutation(confirmation.confirm, { token: secondToken });
 		expect(await t.query(confirmation.link, { token: firstToken })).toMatchObject({

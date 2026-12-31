@@ -271,6 +271,17 @@ describe("telling companies when applications open", () => {
 		const history = await t.run((ctx) => ctx.db.query("companyInterestHistory").collect());
 		expect(history).toMatchObject([{ companyName: "Fjordkode AS" }]);
 		expect(history[0]).not.toHaveProperty("email");
+
+		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
+		const [nextRow] = await loadCompanyInterest(t);
+		await t.mutation(notify, {
+			subject: "Søk nå",
+			emails: [{ id: nextRow._id, to: nextRow.email, html: "<p>Hei</p>" }],
+		});
+		const keys = send.mock.calls.map(
+			([, email]) => (email as unknown as SendEmailOptions).idempotencyKey,
+		);
+		expect(keys).toEqual([`interest:${row._id}`, `interest:${nextRow._id}`]);
 		send.mockRestore();
 	});
 });

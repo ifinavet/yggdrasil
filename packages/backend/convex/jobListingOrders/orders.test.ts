@@ -682,6 +682,49 @@ describe("email log", () => {
 		expect(await listAll(f.t, "emailRecipients")).toEqual([]);
 	});
 
+	it("sends a new link on request, and once per link", async () => {
+		const f = await createOrderFixture();
+		const { token: firstToken = "", submissionId } = await submitOrder(
+			f.t,
+			buildExistingCompanyForm(f),
+		);
+		const spy = mockEmailSending();
+		await f.t.action(api.jobListingOrders.submit.resendConfirmation, { submissionId });
+		const secondToken = extractToken(collectEmails(spy)[0]?.html);
+		expect(secondToken).not.toBe(firstToken);
+		expect(await listAll(f.t, "emails")).toHaveLength(2);
+
+		await f.t.mutation(internal.jobListingOrders.orders.sendConfirmation, {
+			token: secondToken,
+			subject: "Emne",
+			html: "Tekst",
+		});
+		expect(await listAll(f.t, "emails")).toHaveLength(2);
+	});
+
+	it("sends one receipt per confirmation and one answer per decision", async () => {
+		vi.useFakeTimers();
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(f);
+		const { emails } = internal.jobListingOrders;
+		const countEmails = async () => (await listAll(f.t, "emails")).length;
+		expect(await countEmails()).toBe(2);
+		await f.t.action(emails.sendReceipt, { orderId });
+		expect(await countEmails()).toBe(2);
+
+		const { reject } = api.jobListingOrders.admin;
+		await f.adminClient.mutation(reject, { orderId, reason: "Lenken virker ikke." });
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		await f.t.action(emails.sendRejectionNotice, { orderId });
+		expect(await countEmails()).toBe(3);
+
+		await f.t.run((ctx) => ctx.db.patch(orderId, { status: "confirmed" }));
+		vi.advanceTimersByTime(1);
+		await f.adminClient.mutation(reject, { orderId, reason: "Fristen er ute." });
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await countEmails()).toBe(4);
+	});
+
 	it("sends nothing for an unknown token", async () => {
 		const { t } = await createOrderFixture();
 		const spy = mockEmailSending();

@@ -96,6 +96,7 @@ export const notify = internalMutation({
 				to,
 				subject,
 				html,
+				idempotencyKey: `interest:${id}`,
 			});
 			await ctx.db.delete(id);
 		}

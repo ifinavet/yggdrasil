@@ -54,15 +54,13 @@ type OrderContext = NonNullable<
 const deliver = (
 	ctx: ActionCtx,
 	{ companyId, contact }: OrderContext,
-	subject: string,
-	html: string,
+	email: Readonly<{ subject: string; html: string; idempotencyKey: string }>,
 ) =>
 	ctx.runMutation(internal.mail.company.send, {
 		...orderSender,
+		...email,
 		companyId,
 		to: contact.email,
-		subject,
-		html,
 	});
 
 function createOrderEmail(send: (ctx: ActionCtx, order: OrderContext) => Promise<void>) {
@@ -89,7 +87,11 @@ export const sendReceipt = createOrderEmail(async (ctx, order) => {
 			updateRequested: order.updateRequested,
 		}),
 	);
-	await deliver(ctx, order, `Kvittering for bestilling ${order.reference}`, html);
+	await deliver(ctx, order, {
+		subject: `Kvittering for bestilling ${order.reference}`,
+		html,
+		idempotencyKey: `order-receipt:${order.orderId}:${order.confirmedAt}`,
+	});
 });
 
 export const sendAdminNotice = createOrderEmail(async (ctx, order) => {
@@ -124,7 +126,11 @@ export const sendPublicationNotice = createOrderEmail(async (ctx, order) => {
 			})),
 		}),
 	);
-	await deliver(ctx, order, "Stillingsannonsene er publisert", html);
+	await deliver(ctx, order, {
+		subject: "Stillingsannonsene er publisert",
+		html,
+		idempotencyKey: `order-publication:${order.orderId}:${order.decidedAt}`,
+	});
 });
 
 export const sendRejectionNotice = createOrderEmail(async (ctx, order) => {
@@ -136,7 +142,11 @@ export const sendRejectionNotice = createOrderEmail(async (ctx, order) => {
 			reason: order.rejectionReason,
 		}),
 	);
-	await deliver(ctx, order, `Bestilling ${order.reference} ble ikke publisert`, html);
+	await deliver(ctx, order, {
+		subject: `Bestilling ${order.reference} ble ikke publisert`,
+		html,
+		idempotencyKey: `order-rejection:${order.orderId}:${order.decidedAt}`,
+	});
 });
 
 export { sendPublicationNotice as sendPublished, sendRejectionNotice as sendRejected };

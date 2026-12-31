@@ -49,11 +49,14 @@ async function updateStatus(
 		await ctx.db.patch(_id, { status: next });
 }
 
-export async function recordEmailEvent(ctx: MutationCtx, providerId: string, type: string) {
-	const email = await ctx.db
+export const findEmail = (ctx: MutationCtx, providerId: string) =>
+	ctx.db
 		.query("emails")
 		.withIndex("by_providerId", (q) => q.eq("providerId", providerId))
 		.unique();
+
+export async function recordEmailEvent(ctx: MutationCtx, providerId: string, type: string) {
+	const email = await findEmail(ctx, providerId);
 	if (email) await updateStatus(ctx, email, EMAIL_DELIVERY_EVENT_STATUSES[type]);
 }
 

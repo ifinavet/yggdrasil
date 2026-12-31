@@ -257,6 +257,7 @@ export const sendConfirmation = internalMutation({
 			replyTo: [COMPANY_CONTACT_EMAIL],
 			companyId: (await findCompanyProfile(ctx, pending.form))?._id,
 			to: pending.form.contact.email,
+			idempotencyKey: `application-confirmation:${confirmation._id}`,
 		});
 		await ctx.db.patch(confirmation._id, { emailId });
 	},
