@@ -8,7 +8,12 @@ import { isNavetAddress } from "./senders";
 const MAX_CONTACTS_PER_ADDRESS = 10;
 
 export type Message = ObjectType<typeof messageFields>;
-type Recipients = Pick<Message, "to" | "cc" | "bcc">;
+type Recipients = Pick<Message, "to" | "cc" | "bcc"> & { copyTo?: string };
+
+export const listAddresses = ({ to, cc, bcc, copyTo }: Recipients) =>
+	[...to, ...cc, ...bcc]
+		.map((address) => normalizeEmail(address))
+		.filter((address) => address !== copyTo);
 
 async function findContacts(ctx: QueryCtx, address: string) {
 	const contacts = await ctx.db
@@ -29,14 +34,16 @@ function linkCompany(
 
 export async function classifyRecipients(
 	ctx: QueryCtx,
-	{ to, cc, bcc }: Recipients,
+	message: Recipients,
 	companyId?: Id<"companies">,
 ) {
-	const addresses = [...to, ...cc, ...bcc].map((address) => normalizeEmail(address));
+	const addresses = listAddresses(message);
 	const contacts = await Promise.all(
 		addresses.map(async (address, index) => {
 			const matches = await findContacts(ctx, address);
-			return companyId && index < to.length ? linkCompany(matches, address, companyId) : matches;
+			return companyId && index < message.to.length
+				? linkCompany(matches, address, companyId)
+				: matches;
 		}),
 	);
 	const isOpen =
@@ -46,9 +53,12 @@ export async function classifyRecipients(
 				(address, index) => (contacts[index] ?? []).length > 0 || isNavetAddress(address),
 			));
 	return {
-		recipients: addresses.flatMap((address, index) =>
-			contacts[index]?.length ? contacts[index] : [{ address }],
-		),
+		recipients: [
+			...addresses.flatMap((address, index) =>
+				contacts[index]?.length ? contacts[index] : [{ address }],
+			),
+			...(message.copyTo ? [{ address: message.copyTo }] : []),
+		],
 		audience: isOpen ? ("internals" as const) : ("sender" as const),
 	};
 }

@@ -289,6 +289,35 @@ describe("copy to the sender", () => {
 		expect(sent).toMatchObject([{ replyTo: [GROUP_ADDRESS], bcc: [OWN_ADDRESS] }]);
 	});
 
+	it("does not decide who can read the email", async () => {
+		const { t, companyId, member } = await setupMail();
+		await insertContact(t, companyId, OWN_ADDRESS);
+		const send = async (to: string) =>
+			member.confirm(await member.createProposal(ACTION, { ...input, to }), 1);
+		await send("kollega@ifinavet.no");
+		await send(OWN_ADDRESS);
+		expect((await listAll(t, "emails")).map(({ audience }) => audience)).toEqual([
+			"sender",
+			"internals",
+		]);
+		expect(await listAll(t, "emailRecipients")).toMatchObject([
+			{ address: "kollega@ifinavet.no" },
+			{ address: OWN_ADDRESS },
+			{ address: OWN_ADDRESS, companyId },
+		]);
+	});
+
+	it("is left out of the limit after the user changes address", async () => {
+		const { t, member, sent } = await setupMail();
+		await joinGroup(t, member._id);
+		const to = Array.from({ length: 49 }, (_, index) => `a${index}@annet.invented`).join(",");
+		await member.confirm(await member.createProposal(ACTION, { ...input, to }), 1);
+		const last = await member.createProposal(ACTION, { ...input, sender: GROUP_ADDRESS });
+		await t.run((ctx) => ctx.db.patch(member._id, { email: "nytt.navn@ifinavet.no" }));
+		await member.confirm(last, 1);
+		expect(sent).toHaveLength(2);
+	});
+
 	it("goes to the group when the user has no Navet address", async () => {
 		const { t, member } = await setupMail();
 		await joinGroup(t, member._id);

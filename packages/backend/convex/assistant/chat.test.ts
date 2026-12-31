@@ -868,7 +868,10 @@ describe("contact details of members", () => {
 				updatedAt: 1,
 			}),
 		);
-		const developer = await insertUser(t, "ola@ifinavet.no", { firstName: "Ola", lastName: "Li" });
+		const developer = await insertUser(t, "ola@ifinavet.no", {
+			firstName: "Åse",
+			lastName: "Våge".normalize("NFD"),
+		});
 		await insertInternal(t, developer._id, NO_POSITION, { groupId });
 		await insertUser(t, "student@student.invented", { firstName: "Kari", lastName: "Student" });
 		return { t, intern };
@@ -883,7 +886,7 @@ describe("contact details of members", () => {
 
 	const leader = { name: "Kari Anne Østby", position: "Leder", email: "kari@ifinavet.no" };
 	const developer = {
-		name: "Ola Li",
+		name: `Åse ${"Våge".normalize("NFD")}`,
 		position: NO_POSITION,
 		group: "Webgruppa",
 		email: "ola@ifinavet.no",
@@ -892,6 +895,8 @@ describe("contact details of members", () => {
 	it.each([
 		["first name", "kari", [{ ...leader, phone: "+4741234567" }]],
 		["full name in any case", "KARI østby", [{ ...leader, phone: "+4741234567" }]],
+		["decomposed letters", "åse".normalize("NFD"), [developer]],
+		["a name stored decomposed", "våge", [developer]],
 		["position", "leder", [{ ...leader, phone: "+4741234567" }]],
 		["group", "webgruppa", [developer]],
 	])("finds members by %s", async (_name, search, expected) => {

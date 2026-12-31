@@ -23,6 +23,7 @@ export async function sendApprovedDraft(ctx: MutationCtx, draftId: Id<"emailDraf
 		: await trackedEmail.sendEmail(ctx, { ...message, idempotencyKey: `mail:${draftId}` });
 	const sentEmailId = await logEmail(ctx, {
 		...message,
+		copyTo: draft.copyTo,
 		providerId,
 		status: isLocal ? "sent" : "queued",
 		sentBy: await findSenderId(ctx, draft.approval.userId),

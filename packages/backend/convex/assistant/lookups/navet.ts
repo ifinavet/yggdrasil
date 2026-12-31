@@ -21,8 +21,8 @@ export const organization: Lookup = defineLookup({
 });
 
 function matchesWords(text: string, search: string) {
-	const words = splitWords(text);
-	const parts = splitWords(search);
+	const words = splitWords(text.normalize("NFC"));
+	const parts = splitWords(search.normalize("NFC"));
 	return parts.length > 0 && parts.every((part) => words.some((word) => word.startsWith(part)));
 }
 

@@ -7,7 +7,7 @@ import { EMAIL_DELIVERY_LABELS, isEmailDeliveryFailure } from "../lib/emailDeliv
 import { parseOrThrow } from "../lib/validators";
 import { type MessageInput, messageSchema } from "./message";
 import { mailRateLimiter } from "./rateLimits";
-import { classifyRecipients, type Message } from "./recipients";
+import { classifyRecipients, listAddresses, type Message } from "./recipients";
 import { messageFields } from "./schema";
 import { pickMessage, sendApprovedDraft } from "./send";
 import { listSenders, requireSender } from "./senders";
@@ -44,6 +44,7 @@ export async function createDraft(ctx: MutationCtx, { sender, ...input }: DraftI
 		...message,
 		from,
 		replyTo: [address],
+		copyTo: listAddresses(input).includes(copyAddress) ? undefined : copyAddress,
 		userId: user._id,
 		version: 1,
 	});
@@ -101,12 +102,9 @@ export async function approveDraft(
 	const senders = await listSenders(ctx, user);
 	if (!senders.some(({ from }) => from === draft.from))
 		throw new ConvexError(`Du kan ikke lenger sende fra ${draft.from}. Velg en annen avsender.`);
-	const receivers = [...draft.to, ...draft.cc, ...draft.bcc].filter(
-		(address) => address !== senders[0]?.address,
-	);
 	const { ok } = await mailRateLimiter.limit(ctx, "mailRecipient", {
 		key: user._id,
-		count: Math.max(1, receivers.length),
+		count: listAddresses(draft).length,
 	});
 	if (!ok) throw new ConvexError("Du har sendt mye e-post på kort tid. Prøv igjen om en time.");
 	await ctx.db.patch(draftId, {
