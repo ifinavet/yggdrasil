@@ -17,7 +17,7 @@ import {
 import { api, internal } from "../_generated/api";
 import "./chat";
 
-const { list } = internal.assistant.writtenAnswers;
+const { list } = internal.assistant.textAnswers;
 const eventStart = Date.parse("2026-10-20T16:00:00Z");
 const THOUGHTS = "Hva syntes du om arrangementet og bedriften?";
 const IMPROVEMENTS = "Hva kunne gjort arrangementet bedre?";
@@ -91,7 +91,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe("written answers", () => {
+describe("text answers", () => {
 	const answers = [{ text: "Lærte mye" }];
 
 	it.each([

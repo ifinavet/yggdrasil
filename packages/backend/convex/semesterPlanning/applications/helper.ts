@@ -46,7 +46,7 @@ export type PlanRow = Infer<typeof planRowValidator>;
 
 export type NavetTeam = {
 	responsible: Doc<"users"> | null;
-	org: Doc<"users"> | null;
+	orgResponsible: Doc<"users"> | null;
 	helpers: Doc<"users">[];
 };
 
@@ -66,10 +66,13 @@ type Organizer = Pick<Doc<"eventOrganizers">, "userId" | "role">;
 
 export function buildOrganizerTeam(
 	organizers: readonly Organizer[],
-	preferred?: Id<"users">,
+	preferredResponsibleId?: Id<"users">,
 ): TeamIds {
-	const leads = organizers.filter((o) => o.role === "hovedansvarlig").map((o) => o.userId);
-	const responsibleUserId = preferred && leads.includes(preferred) ? preferred : leads[0];
+	const responsibleIds = organizers.filter((o) => o.role === "hovedansvarlig").map((o) => o.userId);
+	const responsibleUserId =
+		preferredResponsibleId && responsibleIds.includes(preferredResponsibleId)
+			? preferredResponsibleId
+			: responsibleIds[0];
 	const orgResponsibleUserId = organizers.find((o) => o.role === "organsvarlig")?.userId;
 	return {
 		...(responsibleUserId ? { responsibleUserId } : {}),
@@ -84,11 +87,11 @@ export function buildTeamOrganizers(
 	next: TeamIds,
 ): Organizer[] {
 	const team = new Set([next.responsibleUserId, next.orgResponsibleUserId, ...next.helperUserIds]);
-	const otherLeads = organizers.filter(
+	const retainedResponsibles = organizers.filter(
 		(o) =>
 			o.role === "hovedansvarlig" && o.userId !== current.responsibleUserId && !team.has(o.userId),
 	);
-	const otherOrgs = organizers.filter(
+	const retainedOrgResponsibles = organizers.filter(
 		(o) =>
 			o.role === "organsvarlig" && o.userId !== current.orgResponsibleUserId && !team.has(o.userId),
 	);
@@ -96,11 +99,11 @@ export function buildTeamOrganizers(
 		...(next.responsibleUserId
 			? [{ userId: next.responsibleUserId, role: "hovedansvarlig" as const }]
 			: []),
-		...otherLeads.map(({ userId }) => ({ userId, role: "hovedansvarlig" as const })),
+		...retainedResponsibles.map(({ userId }) => ({ userId, role: "hovedansvarlig" as const })),
 		...(next.orgResponsibleUserId
 			? [{ userId: next.orgResponsibleUserId, role: "organsvarlig" as const }]
 			: []),
-		...otherOrgs.map(({ userId }) => ({ userId, role: "organsvarlig" as const })),
+		...retainedOrgResponsibles.map(({ userId }) => ({ userId, role: "organsvarlig" as const })),
 		...next.helperUserIds.map((userId) => ({ userId, role: "medhjelper" as const })),
 	];
 }
@@ -118,7 +121,7 @@ export function listEventOrganizers(
 async function loadTeam(ctx: QueryCtx, team: TeamIds): Promise<NavetTeam> {
 	return {
 		responsible: team.responsibleUserId ? await ctx.db.get(team.responsibleUserId) : null,
-		org: team.orgResponsibleUserId ? await ctx.db.get(team.orgResponsibleUserId) : null,
+		orgResponsible: team.orgResponsibleUserId ? await ctx.db.get(team.orgResponsibleUserId) : null,
 		helpers: await loadUsers(ctx, team.helperUserIds),
 	};
 }
@@ -126,9 +129,12 @@ async function loadTeam(ctx: QueryCtx, team: TeamIds): Promise<NavetTeam> {
 export async function loadEventTeam(
 	ctx: QueryCtx,
 	eventId: Id<"events">,
-	preferred?: Id<"users">,
+	preferredResponsibleId?: Id<"users">,
 ): Promise<NavetTeam> {
-	return loadTeam(ctx, buildOrganizerTeam(await listEventOrganizers(ctx, eventId), preferred));
+	return loadTeam(
+		ctx,
+		buildOrganizerTeam(await listEventOrganizers(ctx, eventId), preferredResponsibleId),
+	);
 }
 
 export async function loadApplicationTeam(
@@ -165,12 +171,12 @@ export async function loadNavetTeam(
 	return loadTeam(ctx, await loadApplicationTeam(ctx, application));
 }
 
-export function buildTeamFields({ responsible, org, helpers }: NavetTeam) {
+export function buildTeamFields({ responsible, orgResponsible, helpers }: NavetTeam) {
 	return {
 		...(responsible
 			? { responsibleUserId: responsible._id, responsibleName: formatFullName(responsible) }
 			: {}),
-		...(org ? { orgResponsibleName: formatFullName(org) } : {}),
+		...(orgResponsible ? { orgResponsibleName: formatFullName(orgResponsible) } : {}),
 		helpers: helpers.map((helper) => ({ userId: helper._id, name: formatFullName(helper) })),
 	};
 }

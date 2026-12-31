@@ -29,7 +29,7 @@ type Turn = {
 	answer?: AssistantAnswer;
 	error?: string;
 	isLost?: boolean;
-	stopped?: boolean;
+	isStopped?: boolean;
 };
 type ConversationState = { id?: ConversationId; turns: Turn[] };
 
@@ -57,7 +57,7 @@ export function useConversation() {
 		currentUserId.current = userId;
 	}, [userId]);
 	const latest = turns.at(-1);
-	const isPending = latest !== undefined && !latest.answer && !latest.error && !latest.stopped;
+	const isPending = latest !== undefined && !latest.answer && !latest.error && !latest.isStopped;
 
 	async function askAsUser({ files, ...request }: AskRequest) {
 		if (currentUserId.current !== userId) throw new ConvexError(OTHER_USER);
@@ -138,11 +138,11 @@ export function useConversation() {
 	async function stop() {
 		if (!latest || !isPending) return;
 		const { questionId } = latest;
-		const setStopped = (stopped: boolean) =>
+		const setStopped = (isStopped: boolean) =>
 			setConversation((current) => ({
 				...current,
 				turns: current.turns.map((turn) =>
-					turn.questionId === questionId ? { ...turn, stopped } : turn,
+					turn.questionId === questionId ? { ...turn, isStopped } : turn,
 				),
 			}));
 		setStopped(true);

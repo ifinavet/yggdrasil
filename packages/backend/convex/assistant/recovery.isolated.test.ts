@@ -1,7 +1,7 @@
 import { MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupIntern } from "../../test/assistant";
-import { buildDelta, fakeModel, type Turn } from "../../test/fakeModel";
+import { buildDelta, stubFakeModel, type Turn } from "../../test/fakeModel";
 import {
 	asUser,
 	getRefusalMessage,
@@ -122,7 +122,7 @@ afterEach(() => {
 describe("failed writes", () => {
 	it("progress", async () => {
 		const { intern } = await setupIntern();
-		fakeModel(lookup, "Styret bestemmer.");
+		stubFakeModel(lookup, "Styret bestemmer.");
 		broken.failures.set("report", 100);
 		const { answer } = await intern.action(ask, question);
 		expect(answer.text).toBe("Styret bestemmer.");
@@ -131,7 +131,7 @@ describe("failed writes", () => {
 
 	it("cleanup", async () => {
 		const { intern } = await setupIntern();
-		fakeModel(402);
+		stubFakeModel(402);
 		broken.failures.set("fail", 100);
 		expect(await getRefusalMessage(intern.action(ask, question))).toContain("språkmodellen");
 		expect(listLogs()).toContain("cleanup");
@@ -139,7 +139,7 @@ describe("failed writes", () => {
 
 	it("saving once", async () => {
 		const { t, intern } = await setupIntern();
-		const { sent } = fakeModel("Styret bestemmer.");
+		const { sent } = stubFakeModel("Styret bestemmer.");
 		broken.failures.set("save", 1);
 		const { answer } = await skipDelays(intern.action(ask, question));
 		expect(answer.text).toBe("Styret bestemmer.");
@@ -149,7 +149,7 @@ describe("failed writes", () => {
 
 	it("saving every time", async () => {
 		const { t, intern } = await setupIntern();
-		fakeModel("Styret bestemmer.");
+		stubFakeModel("Styret bestemmer.");
 		broken.failures.set("save", 100);
 		const refusal = await skipDelays(getRefusalMessage(intern.action(ask, question)));
 		expect(refusal).toContain("Prøv igjen, og si fra til webansvarlig");
@@ -162,7 +162,7 @@ describe("failed writes", () => {
 describe("repeated question", () => {
 	it("after the answer", async () => {
 		const { t, intern } = await setupIntern();
-		const { sent } = fakeModel("Styret bestemmer.");
+		const { sent } = stubFakeModel("Styret bestemmer.");
 		const first = await intern.action(ask, question);
 		expect(await intern.action(ask, question)).toEqual(first);
 		expect(sent).toHaveLength(1);
@@ -171,7 +171,7 @@ describe("repeated question", () => {
 
 	it("while the answer is made", async () => {
 		const { t, intern } = await setupIntern();
-		const { sent } = fakeModel("Styret bestemmer.");
+		const { sent } = stubFakeModel("Styret bestemmer.");
 		const release = holdModel();
 		const replies = Promise.all([intern.action(ask, question), intern.action(ask, question)]);
 		await vi.advanceTimersByTimeAsync(3000);
@@ -184,7 +184,7 @@ describe("repeated question", () => {
 
 	it("after a failure", async () => {
 		const { intern } = await setupIntern();
-		const { sent } = fakeModel(402);
+		const { sent } = stubFakeModel(402);
 		const refusal = await getRefusalMessage(intern.action(ask, question));
 		expect(await getRefusalMessage(intern.action(ask, question))).toBe(refusal);
 		expect(sent).toHaveLength(1);
@@ -192,7 +192,7 @@ describe("repeated question", () => {
 
 	it("after a stop, which cannot undo a finished answer", async () => {
 		const { intern } = await setupIntern();
-		fakeModel("Styret bestemmer.");
+		stubFakeModel("Styret bestemmer.");
 		const { stop } = api.assistant.progress;
 		const first = await intern.action(ask, question);
 		await intern.mutation(stop, { questionId: question.questionId });
@@ -204,7 +204,7 @@ describe("repeated question", () => {
 
 	it("after the conversation is deleted", async () => {
 		const { intern } = await setupIntern();
-		fakeModel("Styret bestemmer.");
+		stubFakeModel("Styret bestemmer.");
 		const { conversationId } = await intern.action(ask, question);
 		await intern.mutation(api.assistant.conversations.remove, { conversationId });
 		expect(await getRefusalMessage(intern.action(ask, question))).toContain("avbrutt");
@@ -212,7 +212,7 @@ describe("repeated question", () => {
 
 	it("when the server died", async () => {
 		const { t, user, intern } = await setupIntern();
-		const { sent } = fakeModel("Styret bestemmer.");
+		const { sent } = stubFakeModel("Styret bestemmer.");
 		const { questionId } = question;
 		await t.mutation(internal.assistant.progress.start, { userId: user._id, questionId });
 		const askedAt = Date.now();
@@ -227,7 +227,7 @@ describe("repeated question", () => {
 		const other = await insertUser(t, "other@ifinavet.no");
 		const student = await insertUser(t, "student@uio.no");
 		await grantRole(t, other._id, "internal");
-		fakeModel("Mitt svar.", "Ditt svar.");
+		stubFakeModel("Mitt svar.", "Ditt svar.");
 		const ownReply = await intern.action(ask, question);
 		const { answer, conversationId } = await asUser(t, other).action(ask, question);
 		expect(answer.text).toBe("Ditt svar.");
@@ -247,7 +247,7 @@ describe("model that fails", () => {
 		["empty answer", ""],
 	])("%s", async (_name, failure) => {
 		const { t, intern } = await setupIntern();
-		const { sent } = fakeModel(lookup, failure, "Styret bestemmer.");
+		const { sent } = stubFakeModel(lookup, failure, "Styret bestemmer.");
 		const { answer } = await skipDelays(intern.action(ask, question));
 		expect(answer.text).toBe("Styret bestemmer.");
 		expect(answer.toolCalls).toHaveLength(1);
@@ -259,7 +259,7 @@ describe("model that fails", () => {
 
 	it("timeout", async () => {
 		const { intern } = await setupIntern();
-		const { sent } = fakeModel("Styret bestemmer.");
+		const { sent } = stubFakeModel("Styret bestemmer.");
 		const answer = fetch;
 		const hang = () => new Response(new ReadableStream());
 		vi.stubGlobal(
@@ -273,7 +273,7 @@ describe("model that fails", () => {
 
 	it("answers from the lookups in the last try", async () => {
 		const { intern } = await setupIntern();
-		const { sent } = fakeModel(lookup, 503, cutOff, "Styret bestemmer. Datoen mangler.");
+		const { sent } = stubFakeModel(lookup, 503, cutOff, "Styret bestemmer. Datoen mangler.");
 		const { answer } = await skipDelays(intern.action(ask, question));
 		expect(answer.text).toBe("Styret bestemmer. Datoen mangler.");
 		expect(sent.map(({ tool_choice }) => tool_choice)).toEqual(["auto", "auto", "auto", "none"]);
@@ -282,7 +282,7 @@ describe("model that fails", () => {
 
 	it("is not asked again when it refuses the key", async () => {
 		const { intern } = await setupIntern();
-		const { sent } = fakeModel(401, "Aldri brukt");
+		const { sent } = stubFakeModel(401, "Aldri brukt");
 		await getRefusalMessage(intern.action(ask, question));
 		expect(sent).toHaveLength(1);
 	});
@@ -290,7 +290,7 @@ describe("model that fails", () => {
 	it("never repeats a proposal", async () => {
 		const { t, companyId, intern } = await setupIntern();
 		await insertEvent(t, companyId);
-		const { sent } = fakeModel(proposal, 503, "Jeg foreslår å krysse av for maten.");
+		const { sent } = stubFakeModel(proposal, 503, "Jeg foreslår å krysse av for maten.");
 		const { answer } = await skipDelays(intern.action(ask, question));
 		expect(answer.proposals).toHaveLength(1);
 		expect(sent.map(({ tool_choice }) => tool_choice)).toEqual(["auto", "auto", "none"]);
@@ -301,7 +301,7 @@ describe("model that fails", () => {
 		const { t, companyId, intern } = await setupIntern();
 		await insertEvent(t, companyId);
 		broken.hold = new Promise((resolve) => setTimeout(resolve, 95_000));
-		const { sent } = fakeModel(proposal, "Jeg foreslår å krysse av for maten.");
+		const { sent } = stubFakeModel(proposal, "Jeg foreslår å krysse av for maten.");
 		const { answer } = await skipDelays(intern.action(ask, question));
 		expect(answer.proposals).toHaveLength(1);
 		expect(sent.map(({ tool_choice }) => tool_choice)).toEqual(["auto", "none"]);
@@ -312,7 +312,7 @@ describe("model that fails", () => {
 		const { t, companyId, intern } = await setupIntern();
 		await insertEvent(t, companyId);
 		broken.hold = new Promise((resolve) => setTimeout(resolve, 10 * MINUTE_MS));
-		const { sent } = fakeModel(proposal, "Aldri brukt");
+		const { sent } = stubFakeModel(proposal, "Aldri brukt");
 		const askedAt = Date.now();
 		const refusal = getRefusalMessage(intern.action(ask, question));
 		setTimeout(
@@ -330,7 +330,7 @@ describe("model that fails", () => {
 			{ name: "get_products", args: {} },
 			{ name: "search_web", args: { query: "IT-markedet" } },
 		];
-		const { sent } = fakeModel(calls, "Styret bestemmer.");
+		const { sent } = stubFakeModel(calls, "Styret bestemmer.");
 		const answer = fetch;
 		vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
 			url.includes("/messages") ? new Promise(() => undefined) : answer(url, init),
@@ -350,7 +350,7 @@ describe("model that fails", () => {
 	it("keeps a late answer about applications out of the reports", async () => {
 		const { leader } = await setupPlan();
 		broken.lookupDelayMs = 91_000;
-		const { sent } = fakeModel(
+		const { sent } = stubFakeModel(
 			[{ name: "get_semester_plan", args: { semester: "vår", year: 2027 } }],
 			"Fjordkode har søkt [1].",
 		);
@@ -365,7 +365,7 @@ describe("model that fails", () => {
 
 	it("does not look up more when the time is up", async () => {
 		const { intern } = await setupIntern();
-		const { sent } = fakeModel(lookup, lookup, "Styret bestemmer.");
+		const { sent } = stubFakeModel(lookup, lookup, "Styret bestemmer.");
 		const answer = fetch;
 		vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
 			vi.setSystemTime(Date.now() + 2.5 * MINUTE_MS);
@@ -378,7 +378,7 @@ describe("model that fails", () => {
 
 	it("stop between two tries", async () => {
 		const { t, intern } = await setupIntern();
-		const { sent } = fakeModel(503, "Aldri brukt");
+		const { sent } = stubFakeModel(503, "Aldri brukt");
 		const refusal = getRefusalMessage(intern.action(ask, question));
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
 		await intern.mutation(api.assistant.progress.stop, { questionId: question.questionId });
@@ -395,7 +395,7 @@ describe("email", () => {
 	async function setupEmail(...turns: Turn[]) {
 		const sent = captureEmails();
 		const world = await setupIntern();
-		const model = fakeModel(...turns);
+		const model = stubFakeModel(...turns);
 		const countCards = async () => [
 			(await world.t.run((ctx) => ctx.db.query("assistantProposals").collect())).length,
 			(await listAll(world.t, "emailDrafts")).length,

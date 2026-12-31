@@ -113,7 +113,7 @@ export const get = query({
 		const { responsibleUserId, orgResponsibleUserId, helperUserIds, foodItem, ...rest } =
 			application;
 		const team = await loadApplicationTeam(ctx, application);
-		const plannedFood = await findApplicationFoodItem(ctx, application);
+		const foodItemId = await findApplicationFoodItem(ctx, application);
 
 		return {
 			application: {
@@ -121,7 +121,7 @@ export const get = query({
 				...(team.responsibleUserId ? { responsibleUserId: team.responsibleUserId } : {}),
 				...(team.orgResponsibleUserId ? { orgResponsibleUserId: team.orgResponsibleUserId } : {}),
 				...(team.helperUserIds.length ? { helperUserIds: team.helperUserIds } : {}),
-				...(plannedFood ? { foodItem: plannedFood } : {}),
+				...(foodItemId ? { foodItem: foodItemId } : {}),
 			},
 			offers,
 			activity,

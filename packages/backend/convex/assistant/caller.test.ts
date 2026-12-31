@@ -1,7 +1,7 @@
 import { NO_POSITION } from "@workspace/shared/organization/position";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupIntern } from "../../test/assistant";
-import { fakeModel } from "../../test/fakeModel";
+import { stubFakeModel } from "../../test/fakeModel";
 import {
 	asUser,
 	getRefusalMessage,
@@ -69,13 +69,13 @@ async function insertMemberAccount(t: TestBackend, isMember: boolean) {
 	);
 }
 
-type Sent = ReturnType<typeof fakeModel>["sent"][number];
+type Sent = ReturnType<typeof stubFakeModel>["sent"][number];
 
 const getSystemMessages = (request?: Sent) =>
 	(request?.messages ?? []).filter(({ role }) => role === "system");
 
 async function askModel(t: TestBackend, user: TestUser, question = "Hva heter jeg?") {
-	const { sent } = fakeModel("Svar.");
+	const { sent } = stubFakeModel("Svar.");
 	await asUser(t, user).action(api.assistant.chat.ask, { question, questionId: "q1" });
 	const [rules, caller] = getSystemMessages(sent[0]).map(({ content }) => content);
 	const text = (caller as unknown as { text: string }[])[0]?.text ?? "";
@@ -331,7 +331,7 @@ describe("caller privacy", () => {
 	it("no access", async () => {
 		const { t } = await setup();
 		const student = await insertUser(t, "student@example.test");
-		const { sent } = fakeModel("Svar.");
+		const { sent } = stubFakeModel("Svar.");
 		const question = { question: "Hva heter jeg?", questionId: "q1" };
 		expect(
 			await getRefusalMessage(asUser(t, student).action(api.assistant.chat.ask, question)),

@@ -3,7 +3,7 @@ import { NO_POSITION } from "@workspace/shared/organization/position";
 import { MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCodeArchive, insertDocument, setupIntern } from "../../test/assistant";
-import { buildDelta, fakeModel } from "../../test/fakeModel";
+import { buildDelta, stubFakeModel } from "../../test/fakeModel";
 import {
 	asUser,
 	getProductId,
@@ -55,7 +55,7 @@ describe("asking", () => {
 		const { t, intern } = await setupIntern();
 		await insertDocument(t, "10.11", "Styret drøftet straffepils.");
 		await insertDocument(t, "24.11", "Straffepils ble vedtatt enstemmig.");
-		const { sent, getToolResults } = fakeModel(
+		const { sent, getToolResults } = stubFakeModel(
 			[{ name: "search_documents", args: { queries: ["straffepils", "vedtatt enstemmig"] } }],
 			[{ name: "read_document", args: { number: 1 } }],
 			"Straffepils ble drøftet [2]. Det ble vedtatt etterpå [2, 1]. Tull [9].",
@@ -76,7 +76,7 @@ describe("asking", () => {
 	it("caches the rules and the lookups between rounds", async () => {
 		const { t, intern } = await setupIntern();
 		await insertDocument(t, "guide", "Bestill mat til bedpres.");
-		const { sent } = fakeModel(
+		const { sent } = stubFakeModel(
 			[{ name: "search_documents", args: { queries: ["bedpres"] } }],
 			[{ name: "read_document", args: { number: 1 } }],
 			"Bestill mat [1].",
@@ -134,7 +134,7 @@ describe("asking", () => {
 		])("$name, without the question or the answer", async ({ cost, upstream, costUsd }) => {
 			const { intern } = await setupIntern();
 			const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
-			fakeModel(buildLookup(cost, upstream), [
+			stubFakeModel(buildLookup(cost, upstream), [
 				buildDelta({ content: "Styret." }),
 				{ ...buildDelta({}, "stop"), model, usage: { ...usage, cost: 0.25 } },
 			]);
@@ -147,7 +147,7 @@ describe("asking", () => {
 		it("counts the finished rounds of an answer that fails", async () => {
 			const { intern } = await setupIntern();
 			const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
-			fakeModel(buildLookup(0.25), 500);
+			stubFakeModel(buildLookup(0.25), 500);
 			await expect(
 				skipDelays(intern.action(ask, buildQuestion("Hvem bestemmer?"))),
 			).rejects.toThrow();
@@ -162,7 +162,7 @@ describe("asking", () => {
 		const mail = "https://docs.google.com/document/u/2/d/mail-mal_1/edit#heading=h.1";
 		await insertDocument(t, "guide", `Send første mail (${mail}).`);
 		await insertDocument(t, "mail-mal_1", "Hei! Vi gleder oss til bedpres.");
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[
 				{ name: "read_document", args: { link: mail } },
 				{ name: "read_document", args: { link: "https://drive.google.com/open?id=mail-mal_1" } },
@@ -181,7 +181,7 @@ describe("asking", () => {
 	it("only links to addresses from the documents", async () => {
 		const { t, intern } = await setupIntern();
 		await insertDocument(t, "guide", "Book stand: https://nettskjema.no/a/63288?side[1]=a#/page/1");
-		fakeModel(
+		stubFakeModel(
 			[{ name: "search_documents", args: { queries: ["stand"] } }],
 			"[Book stand](https://nettskjema.no/a/63288?side[1]=a#/page/1) [1] eller [ring](https://example.com/x).\n\n [1]: #",
 		);
@@ -198,7 +198,7 @@ describe("asking", () => {
 			url: "https://docs.google.com/document/d/guide/edit?usp=drivesdk&ouid=118",
 		});
 		const clean = "https://docs.google.com/spreadsheets/d/plan/edit?gid=7#gid=7";
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[{ name: "search_documents", args: { queries: ["se"] } }],
 			`Se [planen](${clean}) [1].`,
 		);
@@ -213,7 +213,7 @@ describe("asking", () => {
 	it("sends the last five saved turns without their old numbers", async () => {
 		const { t, intern } = await setupIntern();
 		await insertDocument(t, "priser", "En bedpres koster 30 000 kr.");
-		const { sent } = fakeModel(
+		const { sent } = stubFakeModel(
 			[{ name: "search_documents", args: { queries: ["bedpres"] } }],
 			"30 000 kr [1].",
 		);
@@ -238,7 +238,7 @@ describe("asking", () => {
 	it("answers with what it has found when the lookups are used up", async () => {
 		const { intern } = await setupIntern();
 		const lookup = [{ name: "list_documents", args: {} }];
-		const { sent } = fakeModel(...Array(7).fill(lookup), "Satsene står i standardvilkårene.");
+		const { sent } = stubFakeModel(...Array(7).fill(lookup), "Satsene står i standardvilkårene.");
 		const { answer } = await intern.action(ask, buildQuestion("Hva koster det å avlyse?"));
 		expect(answer.text).toBe("Satsene står i standardvilkårene.");
 		expect(sent[7]?.messages.at(-1)?.content).toContain("Svar nå");
@@ -246,7 +246,7 @@ describe("asking", () => {
 
 	it("stops using tools after seven rounds", async () => {
 		const { intern } = await setupIntern();
-		const { sent } = fakeModel(...Array(7).fill([{ name: "list_documents", args: {} }]), "");
+		const { sent } = stubFakeModel(...Array(7).fill([{ name: "list_documents", args: {} }]), "");
 		const refusal = getRefusalMessage(intern.action(ask, buildQuestion("Hei")));
 		expect(await skipDelays(refusal)).toContain("klarte ikke å lage et svar");
 		expect(sent.map(({ tool_choice }) => tool_choice)).toEqual([
@@ -257,7 +257,7 @@ describe("asking", () => {
 
 	it("survives unknown tools and broken arguments", async () => {
 		const { intern } = await setupIntern();
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[
 				{ name: "delete_everything", args: {} },
 				{ name: "toString", args: {} },
@@ -289,7 +289,7 @@ describe("searching the web", () => {
 	it("sends only the search words, to Anthropic with one search, and cites the pages", async () => {
 		const { t, intern } = await setupIntern();
 		await insertDocument(t, "referat", "Styret drøftet bedriften i lukket møte.");
-		const { sent, getToolResults } = fakeModel(
+		const { sent, getToolResults } = stubFakeModel(
 			[{ name: "search_documents", args: { queries: ["bedriften"] } }],
 			search("Bekk ansatte 12345678903"),
 			{
@@ -338,8 +338,17 @@ describe("searching the web", () => {
 
 	it("stops after three searches in one question", async () => {
 		const { intern } = await setupIntern();
-		const one = [search("Bekk"), { found: [{ text: "Funnet", citations: [from(JOBS, "Bekk")] }] }];
-		const { sent, getToolResults } = fakeModel(...one, ...one, ...one, search("Bekk"), "Ferdig.");
+		const searchRound = [
+			search("Bekk"),
+			{ found: [{ text: "Funnet", citations: [from(JOBS, "Bekk")] }] },
+		];
+		const { sent, getToolResults } = stubFakeModel(
+			...searchRound,
+			...searchRound,
+			...searchRound,
+			search("Bekk"),
+			"Ferdig.",
+		);
 		await intern.action(ask, buildQuestion("Søk mye"));
 		expect(sent).toHaveLength(8);
 		expect(getToolResults()[2]).toContain("Funnet");
@@ -348,7 +357,7 @@ describe("searching the web", () => {
 
 	it("still answers when the search fails", async () => {
 		const { intern } = await setupIntern();
-		const { getToolResults } = fakeModel(search("Bekk"), 500, "Jeg fikk ikke søkt på nettet.");
+		const { getToolResults } = stubFakeModel(search("Bekk"), 500, "Jeg fikk ikke søkt på nettet.");
 		const { answer } = await intern.action(ask, buildQuestion("Hva driver Bekk med?"));
 		expect(getToolResults()).toEqual([expect.stringContaining("Oppslaget feilet")]);
 		expect(answer).toEqual({
@@ -380,7 +389,7 @@ describe("searching the web", () => {
 
 	it("does not call the search without a key", async () => {
 		vi.stubEnv("OPENROUTER_API_KEY", "");
-		const { sent } = fakeModel("Aldri brukt");
+		const { sent } = stubFakeModel("Aldri brukt");
 		await expect(searchWeb("Bekk")).rejects.toThrow("OPENROUTER_API_KEY is missing");
 		expect(sent).toHaveLength(0);
 	});
@@ -408,7 +417,7 @@ describe("charts", () => {
 
 	it("saves the chart with the answer", async () => {
 		const intern = await setupPrices();
-		fakeModel(search, showChart, "Bedpres koster mest [1].");
+		stubFakeModel(search, showChart, "Bedpres koster mest [1].");
 		const { answer, conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
 		expect(answer).toMatchObject({ text: "Bedpres koster mest [1].", charts: [chart] });
 		expect(answer.toolCalls?.[1]).toEqual({ id: "2", name: "show_chart", detail: "Priser" });
@@ -419,7 +428,13 @@ describe("charts", () => {
 	it("draws the same figures again in the next question", async () => {
 		const intern = await setupPrices();
 		const line = { ...chart, kind: "line" };
-		const { sent } = fakeModel(search, showChart, "", [{ name: "show_chart", args: line }], "Her.");
+		const { sent } = stubFakeModel(
+			search,
+			showChart,
+			"",
+			[{ name: "show_chart", args: line }],
+			"Her.",
+		);
 		const { conversationId } = await intern.action(ask, buildQuestion("Vis prisene"));
 		const { answer } = await intern.action(ask, {
 			...buildQuestion("Vis det som en linje"),
@@ -437,7 +452,7 @@ describe("charts", () => {
 		["a broken chart", [{ name: "show_chart", args: { ...chart, series: [] } }], "series"],
 	])("answers in text after %s", async (_name, call, problem) => {
 		const { intern } = await setupIntern();
-		const { getToolResults } = fakeModel(call, "Jeg finner ikke prisene.");
+		const { getToolResults } = stubFakeModel(call, "Jeg finner ikke prisene.");
 		const { answer } = await intern.action(ask, buildQuestion("Vis prisene"));
 		expect(getToolResults()[0]).toContain(problem);
 		expect(answer.charts).toBeUndefined();
@@ -463,7 +478,7 @@ describe("checking the code", () => {
 
 	it("searches, reads and cites the file", async () => {
 		const { intern } = await setupIntern();
-		const { getToolResults } = fakeModel(...steps, "Du får to prikker [1].");
+		const { getToolResults } = stubFakeModel(...steps, "Du får to prikker [1].");
 		stubArchive(() => new Response(buildCodeArchive({ [PATH]: CODE })));
 		const { answer } = await intern.action(ask, buildQuestion("Hva koster det å ikke møte?"));
 		expect(getToolResults()).toEqual([
@@ -483,7 +498,7 @@ describe("checking the code", () => {
 
 	it("still answers when GitHub is down", async () => {
 		const { intern } = await setupIntern();
-		const { getToolResults } = fakeModel(...steps, "Jeg fikk ikke sjekket koden.");
+		const { getToolResults } = stubFakeModel(...steps, "Jeg fikk ikke sjekket koden.");
 		stubArchive(() => new Response("", { status: 503 }));
 		const { answer } = await intern.action(ask, buildQuestion("Hva koster det å ikke møte?"));
 		expect(getToolResults()).toHaveLength(2);
@@ -509,7 +524,7 @@ describe("progress", () => {
 		const { t, intern } = await setupIntern();
 		await insertDocument(t, "Bedpresguide", "Slik holder du bedpres.");
 		const otherUser = await insertMember(t, "internal", "other@ifinavet.no");
-		fakeModel(
+		stubFakeModel(
 			[buildToolCall("search_documents", { queries: ["bedpres"] })],
 			[buildToolCall("read_document", { number: 1 })],
 			[buildToolCall("get_products")],
@@ -556,7 +571,7 @@ describe("progress", () => {
 			" stand](https://nett",
 			"skjema.no/a/63288) nå.",
 		];
-		fakeModel([buildToolCall("search_documents", { queries: ["stand"] })]);
+		stubFakeModel([buildToolCall("search_documents", { queries: ["stand"] })]);
 		const model = fetch;
 		const draftTexts: (string | undefined)[] = [];
 		const checkDraft = async () => {
@@ -610,7 +625,7 @@ describe("progress", () => {
 		["just ends", buildDelta({ content: " og" })],
 	])("does not take half an answer for a whole one when the model %s", async (_, last) => {
 		const { t, intern } = await setupIntern();
-		const { sent } = fakeModel([buildDelta({ content: "Straffepils ble vedtatt" }), last]);
+		const { sent } = stubFakeModel([buildDelta({ content: "Straffepils ble vedtatt" }), last]);
 		const refusal = getRefusalMessage(intern.action(ask, buildQuestion("Hei")));
 		expect(await skipDelays(refusal)).toContain("svarer ikke akkurat nå");
 		expect(sent).toHaveLength(3);
@@ -637,7 +652,7 @@ describe("progress", () => {
 
 	it("is gone when the question fails, but not the progress of another question", async () => {
 		const { t, user, intern } = await setupIntern();
-		fakeModel([buildToolCall("list_documents")], 503);
+		stubFakeModel([buildToolCall("list_documents")], 503);
 		await skipDelays(getRefusalMessage(intern.action(ask, buildQuestion("Hei"))));
 		expect(await intern.query(current, { questionId })).toBeNull();
 		const { start, report, fail } = internal.assistant.progress;
@@ -659,7 +674,7 @@ describe("progress", () => {
 		["just before the answer is finished", 2],
 	])("cancels the model and saves nothing when stopped %s", async (_, stopAt) => {
 		const { t, intern } = await setupIntern();
-		const { sent } = fakeModel(
+		const { sent } = stubFakeModel(
 			[buildToolCall("list_documents")],
 			[buildToolCall("get_products")],
 			LONG,
@@ -682,7 +697,7 @@ describe("progress", () => {
 	it("only stops your own question", async () => {
 		const { t, intern } = await setupIntern();
 		const otherUser = await insertMember(t, "internal", "other@ifinavet.no");
-		fakeModel("Ferdig svar.");
+		stubFakeModel("Ferdig svar.");
 		await asUser(t, otherUser).mutation(stop, { questionId });
 		const { answer } = await intern.action(ask, buildQuestion("Hei"));
 		expect(answer.text).toBe("Ferdig svar.");
@@ -708,7 +723,7 @@ describe("Bifrost sources", () => {
 				published: false,
 			});
 		});
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[
 				{ name: "search_documents", args: { queries: ["kaffe"] } },
 				{ name: "list_documents", args: {} },
@@ -800,7 +815,7 @@ describe("Bifrost sources", () => {
 				active: true,
 			}),
 		);
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[
 				{ name: "get_organization", args: {} },
 				{ name: "get_products", args: {} },
@@ -879,7 +894,10 @@ describe("contact details of members", () => {
 
 	async function findMembers(search: string, isChannel = false) {
 		const { intern } = await setupMembers();
-		const { getToolResults } = fakeModel([{ name: "get_members", args: { search } }], "Ok [1].");
+		const { getToolResults } = stubFakeModel(
+			[{ name: "get_members", args: { search } }],
+			"Ok [1].",
+		);
 		await intern.action(ask, { ...buildQuestion("Hva er adressen?"), isChannel });
 		return getToolResults()[0] ?? "";
 	}
@@ -924,7 +942,7 @@ describe("contact details of members", () => {
 	it("refuses a caller without access", async () => {
 		const { t } = await setupMembers();
 		const student = await insertUser(t, "utenfor@student.invented");
-		const { sent } = fakeModel([{ name: "get_members", args: { search: "kari" } }], "Ok.");
+		const { sent } = stubFakeModel([{ name: "get_members", args: { search: "kari" } }], "Ok.");
 		expect(
 			await getRefusalMessage(asUser(t, student).action(ask, buildQuestion("Hvem er Kari?"))),
 		).toContain("Unauthorized");
@@ -1018,7 +1036,7 @@ describe("pages in Bifrost", () => {
 		intern: Awaited<ReturnType<typeof setupIntern>>["intern"],
 		...calls: { name: string; args: object }[]
 	) => {
-		const { getToolResults } = fakeModel(calls, "Ok [1].");
+		const { getToolResults } = stubFakeModel(calls, "Ok [1].");
 		const { answer } = await intern.action(ask, buildQuestion("Hva viser Bifrost?"));
 		return { results: getToolResults(), sources: answer.sources };
 	};
@@ -1434,7 +1452,7 @@ describe("pages in Bifrost", () => {
 		const contact = { name: "Kari Eksempel", email: "kari@example.test" };
 		const phone = "+4740000000";
 		await t.run((ctx) => ctx.db.insert("companyContacts", { companyId, ...contact, phone }));
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[{ name: "get_companies", args: { name: "testbedrift" } }],
 			"Ok [1].",
 		);
@@ -1503,7 +1521,7 @@ describe("pages in Bifrost", () => {
 describe("limits", () => {
 	it("refuses people without a role before calling the model", async () => {
 		const { t } = await setup();
-		const { sent } = fakeModel("Nei.");
+		const { sent } = stubFakeModel("Nei.");
 		const student = asUser(t, await insertUser(t, "student@uio.no"));
 		for (const caller of [t, student])
 			expect(await getRefusalMessage(caller.action(ask, buildQuestion("Hei")))).toContain(
@@ -1514,7 +1532,7 @@ describe("limits", () => {
 
 	it("refuses an empty and a very long question", async () => {
 		const { intern } = await setupIntern();
-		fakeModel("Hei.");
+		stubFakeModel("Hei.");
 		expect(await getRefusalMessage(intern.action(ask, buildQuestion("  ")))).toBe(
 			"Skriv et spørsmål.",
 		);
@@ -1525,7 +1543,7 @@ describe("limits", () => {
 
 	it("limits how much one person can ask", async () => {
 		const { intern } = await setupIntern();
-		fakeModel("Hei.");
+		stubFakeModel("Hei.");
 		for (let count = 0; count < 30; count++) await intern.action(ask, buildQuestion("Hei"));
 		expect(await getRefusalMessage(intern.action(ask, buildQuestion("Hei")))).toContain(
 			"spurt mye",
@@ -1535,13 +1553,13 @@ describe("limits", () => {
 	it("says what is wrong when the model cannot be used", async () => {
 		const { intern } = await setupIntern();
 		const getRefusal = () => getRefusalMessage(intern.action(ask, buildQuestion("Hei")));
-		fakeModel("Hei.");
+		stubFakeModel("Hei.");
 		vi.stubEnv("OPENROUTER_API_KEY", undefined);
 		expect(await getRefusal()).toContain("får ikke brukt språkmodellen");
 		vi.stubEnv("OPENROUTER_API_KEY", "key");
-		fakeModel(402);
+		stubFakeModel(402);
 		expect(await getRefusal()).toContain("får ikke brukt språkmodellen");
-		fakeModel(503);
+		stubFakeModel(503);
 		expect(await skipDelays(getRefusal())).toContain("svarer ikke akkurat nå");
 	});
 });
@@ -1557,7 +1575,7 @@ describe("suggesting changes", () => {
 	it("only suggests, and knows afterwards whether it was confirmed", async () => {
 		const { t, companyId, intern } = await setupIntern();
 		await insertEvent(t, companyId);
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[{ name: "find_actions", args: {} }],
 			[{ name: "propose_action", args: request }],
 			"Jeg foreslår å krysse av for maten.",
@@ -1569,7 +1587,7 @@ describe("suggesting changes", () => {
 
 		const [proposalId] = answer.proposals ?? [];
 		if (!proposalId) throw new Error("No proposal");
-		const { sent } = fakeModel("Ja.");
+		const { sent } = stubFakeModel("Ja.");
 		await intern.mutation(api.assistant.proposals.confirm, { proposalId });
 		expect(await getSteps(t)).toEqual(["food"]);
 		await intern.action(ask, { ...buildQuestion("Er det gjort?"), conversationId });
@@ -1579,13 +1597,13 @@ describe("suggesting changes", () => {
 	it("closes the card when the person writes instead of confirming", async () => {
 		const { t, companyId, intern } = await setupIntern();
 		await insertEvent(t, companyId);
-		fakeModel([{ name: "propose_action", args: request }], "");
+		stubFakeModel([{ name: "propose_action", args: request }], "");
 		const { conversationId, answer } = await intern.action(ask, buildQuestion("Maten er bestilt"));
 		expect(answer.text).toBe("");
 		const [proposalId] = answer.proposals ?? [];
 		if (!proposalId) throw new Error("No proposal");
 
-		const { sent } = fakeModel([{ name: "propose_action", args: request }], "");
+		const { sent } = stubFakeModel([{ name: "propose_action", args: request }], "");
 		const secondReply = await intern.action(ask, { ...buildQuestion("ja"), conversationId });
 		const messages = sent[0]?.messages ?? [];
 		expect(messages.at(-1)?.content).toContain("i stedet for å bekrefte");
@@ -1602,7 +1620,7 @@ describe("suggesting changes", () => {
 	it("tells the model what is wrong, and stops after five", async () => {
 		const { t, companyId, intern } = await setupIntern();
 		await insertEvent(t, companyId);
-		const { getToolResults } = fakeModel(
+		const { getToolResults } = stubFakeModel(
 			[
 				{ name: "propose_action", args: { ...request, input: { event: "Ukjent", step: "food" } } },
 				...["company-contact", "room", "format", "helpers", "food", "practical"].map((step) => ({
@@ -1628,13 +1646,13 @@ describe("suggesting changes", () => {
 		await t.run((ctx) =>
 			ctx.db.insert("boardMeetings", { date: "2027-01-12", time: "07:30", room: "Awk" }),
 		);
-		const { getToolResults } = fakeModel([{ name: "get_board_meetings", args: {} }], "Svar.");
+		const { getToolResults } = stubFakeModel([{ name: "get_board_meetings", args: {} }], "Svar.");
 		await intern.action(ask, buildQuestion("Når er neste styremøte?"));
 		expect(getToolResults()[0]).toContain("Bare styret");
 		expect(getToolResults()[0]).not.toContain("Awk");
 
 		await insertInternal(t, user._id, "Leder");
-		const board = fakeModel([{ name: "get_board_meetings", args: {} }], "Svar.");
+		const board = stubFakeModel([{ name: "get_board_meetings", args: {} }], "Svar.");
 		await intern.action(ask, buildQuestion("Når er neste styremøte?"));
 		expect(board.getToolResults()[0]).toContain("2027-01-12");
 		expect(board.getToolResults()[0]).toContain('"room":"Awk"');

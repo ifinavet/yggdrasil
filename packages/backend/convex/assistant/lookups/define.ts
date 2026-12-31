@@ -14,7 +14,7 @@ export const ARCHIVE_NOTE = `${ARCHIVE_ORIGIN} De har vurderinger og oppmøte de
 export const LISTING_ARCHIVE_NOTE =
 	"archivedListings er stillingsannonser fra før høsten 2025, hentet fra Navets arkiv. Prisen på dem er ukjent, og de er ikke med i salget.";
 
-export type Found = Readonly<{
+export type LookupResult = Readonly<{
 	title: string;
 	path: string;
 	data: unknown;
@@ -24,7 +24,11 @@ export type Found = Readonly<{
 type Definition<Input> = Readonly<{
 	description: string;
 	input: z.ZodType<Input>;
-	find: (ctx: ActionCtx, input: Input, isChannel: boolean) => Promise<Found | Found[] | string>;
+	find: (
+		ctx: ActionCtx,
+		input: Input,
+		isChannel: boolean,
+	) => Promise<LookupResult | LookupResult[] | string>;
 }>;
 
 export type Lookup = Definition<unknown>;

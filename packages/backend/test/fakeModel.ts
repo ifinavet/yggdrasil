@@ -85,7 +85,7 @@ export function createFakeModel(...turns: Turn[]) {
 	return { sent, getToolResults, answerRequest };
 }
 
-export function fakeModel(...turns: Turn[]) {
+export function stubFakeModel(...turns: Turn[]) {
 	const { answerRequest, ...model } = createFakeModel(...turns);
 	vi.stubGlobal(
 		"fetch",

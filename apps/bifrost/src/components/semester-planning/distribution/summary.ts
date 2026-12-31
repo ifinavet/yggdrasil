@@ -22,6 +22,8 @@ export function summarizeDistribution(applications: readonly Application[]) {
 }
 
 export function sortForMatrix(applications: readonly Application[]): Application[] {
-	const rank = (application: Application) => (isActiveStatus(application.status) ? 0 : 1);
-	return [...applications].sort((a, b) => rank(a) - rank(b) || a._creationTime - b._creationTime);
+	const getStatusRank = (application: Application) => (isActiveStatus(application.status) ? 0 : 1);
+	return [...applications].sort(
+		(a, b) => getStatusRank(a) - getStatusRank(b) || a._creationTime - b._creationTime,
+	);
 }

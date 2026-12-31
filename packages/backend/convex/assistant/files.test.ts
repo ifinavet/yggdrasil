@@ -2,7 +2,7 @@ import { MAX_ATTACHED_FILES, MAX_IMAGE_BYTES } from "@workspace/shared/files";
 import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupIntern } from "../../test/assistant";
-import { fakeModel } from "../../test/fakeModel";
+import { stubFakeModel } from "../../test/fakeModel";
 import { asUser, getRefusalMessage, insertMember, insertUser } from "../../test/fixtures";
 import { buildPdf, buildSpreadsheet, buildWordFile } from "../../test/officeFiles";
 import { api, internal } from "../_generated/api";
@@ -206,7 +206,7 @@ describe("asking about files", () => {
 		const { upload, askAbout, intern } = await setupFiles();
 		const note = await upload("notat.txt", "Møtet er flyttet til Java.");
 		const image = await upload("plakat.png", IMAGE);
-		const { sent } = fakeModel("I Java.", "Ja.");
+		const { sent } = stubFakeModel("I Java.", "Ja.");
 		const { conversationId } = await askAbout("Hvor er møtet?", [note.fileId, image.fileId]);
 		const parts = readParts(sent[0]?.messages.at(-1)?.content);
 		expect(parts[0]?.text).toContain('"notat.txt"');
@@ -228,7 +228,7 @@ describe("asking about files", () => {
 	it("tells the model about an image it cannot see", async () => {
 		const { upload, askAbout } = await setupFiles();
 		const { fileId } = await upload("logo.svg", "<svg/>");
-		const { sent } = fakeModel("Ok.");
+		const { sent } = stubFakeModel("Ok.");
 		await askAbout("Bruk logoen", [fileId]);
 		const parts = readParts(sent[0]?.messages.at(-1)?.content);
 		expect(parts[0]?.text).toContain(`"logo.svg" (fileId ${fileId})`);
@@ -237,7 +237,7 @@ describe("asking about files", () => {
 
 	it("refuses files of others, deleted files and too many files", async () => {
 		const { t, upload, askAbout } = await setupFiles();
-		const { sent } = fakeModel("Ok.");
+		const { sent } = stubFakeModel("Ok.");
 		const other = asUser(t, await insertMember(t, "internal", "other@ifinavet.no"));
 		const { fileId } = await upload("notat.txt", "Hemmelig", other);
 		expect(await getRefusalMessage(askAbout("Hva står det?", [fileId]))).toContain("slettet");
@@ -253,7 +253,7 @@ describe("asking about files", () => {
 	it("keeps the answer away from the administrators who read reports", async () => {
 		const { upload, askAbout, intern } = await setupFiles();
 		const { fileId } = await upload("notat.txt", "Privat");
-		fakeModel("Privat.");
+		stubFakeModel("Privat.");
 		const { turnId } = await askAbout("Hva står det?", [fileId]);
 		expect(
 			await getRefusalMessage(intern.mutation(api.assistant.reports.submit, { turnId })),
@@ -265,7 +265,7 @@ describe("erasing files", () => {
 	it("happens with the conversation", async () => {
 		const { upload, askAbout, intern, listFiles, countBlobs } = await setupFiles();
 		const { fileId } = await upload("plakat.png", IMAGE);
-		fakeModel("Fin.");
+		stubFakeModel("Fin.");
 		const { conversationId } = await askAbout("Hva synes du?", [fileId]);
 		expect(await countBlobs()).toBe(1);
 		await intern.mutation(api.assistant.conversations.remove, { conversationId });
@@ -277,7 +277,7 @@ describe("erasing files", () => {
 		const { t, upload, askAbout, listFiles, countBlobs } = await setupFiles();
 		const sentFile = await upload("sendt.png", IMAGE);
 		await upload("angret.png", IMAGE);
-		fakeModel("Ok.");
+		stubFakeModel("Ok.");
 		await askAbout("Hva er dette?", [sentFile.fileId]);
 		await t.mutation(internal.assistant.conversations.eraseExpired, {});
 		expect(await listFiles()).toHaveLength(2);
@@ -291,7 +291,7 @@ describe("erasing files", () => {
 		const { t, user, upload, askAbout, listFiles, countBlobs } = await setupFiles();
 		const { fileId } = await upload("sendt.png", IMAGE);
 		await upload("angret.png", IMAGE);
-		fakeModel("Ok.");
+		stubFakeModel("Ok.");
 		await askAbout("Hva er dette?", [fileId]);
 		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
 			clerkUserId: user.externalId,

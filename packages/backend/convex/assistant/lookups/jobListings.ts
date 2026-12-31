@@ -5,7 +5,7 @@ import { api } from "../../_generated/api";
 import { isArchivedListing } from "../../events/archive/helper";
 import type { ActionCtx } from "../../functions";
 import { formatHtml } from "../actions/targets";
-import { defineLookup, type Found, type Lookup } from "./define";
+import { defineLookup, type Lookup, type LookupResult } from "./define";
 
 const MAX_LISTED = 60;
 const MAX_SEARCHED = 500;
@@ -14,7 +14,7 @@ const LISTINGS_PATH = "/job-listings";
 const CHANNEL_NOTICE =
 	"Telefonnummer og faktura er utelatt fordi andre kan lese kanalen. Brukeren får dem i en direktemelding til deg eller i Spør Odin.";
 
-async function listAll(ctx: ActionCtx): Promise<Found[]> {
+async function listAll(ctx: ActionCtx): Promise<LookupResult[]> {
 	const [listings, orders] = await Promise.all([
 		ctx.runQuery(api.jobListings.queries.getAll, { n: MAX_LISTED }),
 		ctx.runQuery(api.jobListingOrders.admin.listPending, {}),
@@ -40,7 +40,11 @@ async function listAll(ctx: ActionCtx): Promise<Found[]> {
 	];
 }
 
-async function findListings(ctx: ActionCtx, about: string, isChannel: boolean): Promise<Found[]> {
+async function findListings(
+	ctx: ActionCtx,
+	about: string,
+	isChannel: boolean,
+): Promise<LookupResult[]> {
 	const listings = await ctx.runQuery(api.jobListings.queries.getAll, { n: MAX_SEARCHED });
 	const matches = listings.filter(({ title, companyName }) =>
 		matchesSearch([title, companyName], about),
@@ -65,7 +69,11 @@ async function findListings(ctx: ActionCtx, about: string, isChannel: boolean): 
 	);
 }
 
-async function findOrders(ctx: ActionCtx, about: string, isChannel: boolean): Promise<Found[]> {
+async function findOrders(
+	ctx: ActionCtx,
+	about: string,
+	isChannel: boolean,
+): Promise<LookupResult[]> {
 	const pending = await ctx.runQuery(api.jobListingOrders.admin.listPending, {});
 	const orders = await Promise.all(
 		pending

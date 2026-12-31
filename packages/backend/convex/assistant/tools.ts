@@ -6,7 +6,7 @@ import { Codebase } from "./codebase";
 import { defineTool } from "./defineTool";
 import type { Entry } from "./library";
 import { LOOKUPS } from "./lookups";
-import { type Found, formatData } from "./lookups/define";
+import { formatData, type LookupResult } from "./lookups/define";
 import { AREA_KEYS, AREAS } from "./scope";
 import type { SourceList } from "./sources";
 import { loadTraffic } from "./traffic";
@@ -22,9 +22,9 @@ const area = z.enum(AREA_KEYS).optional().describe(areaHelp);
 
 const getDriveId = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1];
 
-type FoundEntry = Entry & Pick<Found, "isRestricted">;
+type FoundEntry = Entry & Pick<LookupResult, "isRestricted">;
 
-const toEntry = ({ title, path, data, isRestricted }: Found): FoundEntry => ({
+const toEntry = ({ title, path, data, isRestricted }: LookupResult): FoundEntry => ({
 	key: `${path} ${title}`,
 	title,
 	url: new URL(path, getBifrostOrigin()).href,
@@ -63,7 +63,7 @@ export function createTools(ctx: ActionCtx, sources: SourceList, isChannel: bool
 			}
 		});
 
-	const fromBifrost = Object.entries(LOOKUPS).map(([name, { description, input, find }]) => [
+	const lookupTools = Object.entries(LOOKUPS).map(([name, { description, input, find }]) => [
 		name,
 		createTool(description, input, async (args) => {
 			const lookupResult = await find(ctx, args, isChannel);
@@ -72,7 +72,7 @@ export function createTools(ctx: ActionCtx, sources: SourceList, isChannel: bool
 	]);
 
 	return {
-		...Object.fromEntries(fromBifrost),
+		...Object.fromEntries(lookupTools),
 		search_documents: createTool(
 			"Søk i dokumentene og ressursene. Søket finner bare eksakte ord, så gi flere korte søk med synonymer, forkortelser og bøyninger, for eksempel bedpres og bedriftspresentasjon. Regnskap, budsjett, overskudd per år, semesterplaner med ansvarlige og kontaktpersoner i bedriftene, medieplanen og oversikten over hvilke bedrifter som har svart ligger også her. Gir utdrag, ikke hele dokumenter. Et treff kan handle om det du søker etter uten at utdraget viser det, så les dokumentet med read_document når utdraget ikke gir svaret.",
 			z.object({ queries: z.array(z.string().min(1).max(200)).min(1).max(4), area }),

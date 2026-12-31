@@ -1,12 +1,12 @@
 import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupMember } from "../../../test/assistant";
-import { fakeModel } from "../../../test/fakeModel";
+import { stubFakeModel } from "../../../test/fakeModel";
 import { getRefusalMessage, insertApplication, insertUser, runLive } from "../../../test/fixtures";
 import { PLAN_DATE, setupPlan } from "../../../test/semesterPlan";
 import { api, internal } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
-import { type Found, formatData } from "./define";
+import { formatData, type LookupResult } from "./define";
 import { semesterPlan } from "./semesterPlan";
 
 const spring = { semester: "vår", year: 2027 };
@@ -36,10 +36,10 @@ async function findPlan({ caller }: Pick<Member, "caller">, company?: string, is
 		{ ...spring, company },
 		isChannel,
 	);
-	return [found].flat() as Found[];
+	return [found].flat() as LookupResult[];
 }
 
-const readData = (found?: Found) => JSON.parse(formatData(found?.data));
+const readData = (found?: LookupResult) => JSON.parse(formatData(found?.data));
 
 async function setupApplications() {
 	const plan = await setupPlan();
@@ -275,7 +275,7 @@ describe("answers about applications", () => {
 		const { leader, intern } = await setupApplications();
 		const { caller } = isPlanner ? leader : intern;
 		for (const isChannel of [false, true]) {
-			const { getToolResults } = fakeModel(
+			const { getToolResults } = stubFakeModel(
 				[{ name: "get_semester_plan", args: spring }],
 				"To bedrifter har svart [1].",
 			);
