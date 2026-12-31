@@ -168,4 +168,11 @@ crons.cron(
 	{},
 );
 
+crons.cron(
+	"Send deadline notices from the assistant",
+	"0 6 * * *",
+	internal.assistant.reminders.startDeadlineNotices,
+	{},
+);
+
 export default crons;

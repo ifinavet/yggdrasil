@@ -55,6 +55,15 @@ export async function enqueueSystemMessage(ctx: MutationCtx, args: MessageArgs, 
 	return id;
 }
 
+export async function eraseDirectMessages(ctx: MutationCtx, slackUserId: string) {
+	const deliveries = await ctx.db
+		.query("slackSystemDeliveries")
+		.withIndex("by_channel_and_clientMsgId", (q) => q.eq("channel", slackUserId))
+		.filter((q) => q.eq(q.field("status"), "pending"))
+		.collect();
+	for (const { _id } of deliveries) await ctx.db.patch(_id, { status: "cancelled", text: "" });
+}
+
 export const enqueue = internalMutation({
 	args: messageArgs,
 	handler: async (ctx, args): Promise<Id<"slackSystemDeliveries"> | null> =>
@@ -158,7 +167,12 @@ export const complete = internalMutation({
 						lastError: error,
 						nextAttemptAt: Date.now() + calculateSlackRetryDelayMs(delivery.attempts),
 					}
-				: { status: "sent" as const, sentAt: Date.now(), lastError: undefined }),
+				: {
+						status: "sent" as const,
+						sentAt: Date.now(),
+						lastError: undefined,
+						...(isDirectMessage(delivery) && { text: "" }),
+					}),
 		});
 	},
 });
@@ -174,6 +188,8 @@ export const pending = internalQuery({
 			.take(50),
 });
 
+const isDirectMessage = ({ channel }: MessageArgs) => /^[UW]/.test(channel);
+
 async function deliverSystemMessage(ctx: ActionCtx, id: Id<"slackSystemDeliveries">) {
 	const config = readSlackConfig();
 	if (!config) return;
@@ -182,7 +198,9 @@ async function deliverSystemMessage(ctx: ActionCtx, id: Id<"slackSystemDeliverie
 	if (!delivery) return;
 	try {
 		const slack = createSlackClient(config);
-		const isRecovery = delivery.attempts > 0 || delivery.since < delivery._creationTime;
+		const isRecovery =
+			!isDirectMessage(delivery) &&
+			(delivery.attempts > 0 || delivery.since < delivery._creationTime);
 		if (
 			!isRecovery ||
 			!(await slack.hasMessage(delivery.channel, delivery.clientMsgId, delivery.since))

@@ -14,7 +14,7 @@ import { mutation, query } from "../../functions";
 import { findAccountByEmail, findUsersByEmail } from "../../iam/accounts";
 import { parseOrThrow } from "../../lib/validators";
 
-const MAX_INTERNAL_GROUPS = 100;
+export const MAX_INTERNAL_GROUPS = 100;
 
 export async function listGroups(ctx: QueryCtx) {
 	return await ctx.db.query("internalGroups").withIndex("by_name").take(MAX_INTERNAL_GROUPS);

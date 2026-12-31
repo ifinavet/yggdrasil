@@ -2,7 +2,11 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { ACCESS_RIGHT_LABELS, ACCESS_RIGHTS, type AccessRight } from "@workspace/shared/constants";
-import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
+import {
+	CONTACT_LABELS,
+	type ContactField,
+	formatPhone,
+} from "@workspace/shared/organization/contact";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { formatDay } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
@@ -25,7 +29,6 @@ import {
 	BOARD_SECTION,
 	buildBoardMemberFields,
 	CONTACT_INPUTS,
-	CONTACT_LABELS,
 	findContactIssue,
 	type Member,
 } from "./members";

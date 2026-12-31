@@ -11,9 +11,12 @@ const HARD_DELETES: Record<string, string> = {
 	"admissions/lifecycle.ts": "privacy: applications are erased when a period ends",
 	"assistant/conversations.ts": "privacy: conversations are erased on request and when they expire",
 	"assistant/documents.ts": "derived: copies of files in Google Drive",
+	"assistant/files.ts": "privacy: files are erased with their conversation",
 	"assistant/progress.ts": "derived: what a running question is doing",
 	"assistant/proposals.ts":
 		"privacy: proposals are erased with their conversation, and a straffepils that is undone",
+	"assistant/reminders.ts":
+		"privacy: reminders are erased once sent, on request and with the account of the user",
 	"assistant/reports.ts": "privacy: reports are erased with their conversation, and when withdrawn",
 	"assistant/slack/threads.ts": "privacy: Slack threads are erased with their conversation",
 	"assistant/suggestions.ts":

@@ -30,7 +30,7 @@ export type ActionRequest = { action: string; input: Infer<typeof actionInput> }
 const STRAFFEPILS_ACTION = "boardMeetings.giveStraffepils";
 
 const CHANNEL_ERROR =
-	"Det gjelder en student, så det kan ikke gjøres i en kanal. Be brukeren skrive til deg i en direktemelding.";
+	"Dette er personlig, så det kan ikke gjøres i en kanal. Be brukeren skrive til deg i en direktemelding.";
 
 const CHANNEL_EMAIL_ERROR =
 	"E-posten går til noen som ikke er registrert som kontaktperson for en bedrift, så den kan ikke lages i en kanal. Be brukeren skrive til deg i en direktemelding.";

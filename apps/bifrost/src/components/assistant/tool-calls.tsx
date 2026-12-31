@@ -3,6 +3,7 @@
 import { Fold } from "@workspace/ui/components/fold";
 import { Step, StepList } from "@workspace/ui/components/step-list";
 import {
+	Bell,
 	ChartNoAxesColumn,
 	Code,
 	Database,
@@ -34,6 +35,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	get_board_meetings: { icon: Database, verb: FETCH, object: "styremøter" },
 	get_companies: { icon: Database, verb: FETCH, object: "bedrifter" },
 	get_emails: { icon: Mail, verb: FETCH, object: "e-poster" },
+	get_event_details: { icon: Database, verb: FETCH, object: "arrangementet" },
 	get_event_feedback: { icon: Database, verb: FETCH, object: "tilbakemeldinger" },
 	get_event_figures: {
 		icon: ChartNoAxesColumn,
@@ -47,10 +49,13 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 		object: "besøk på arrangementene",
 	},
 	get_events: { icon: Database, verb: FETCH, object: "arrangementer" },
+	get_invoices: { icon: Database, verb: FETCH, object: "fakturaer" },
 	get_job_listings: { icon: Database, verb: FETCH, object: "stillingsannonser" },
 	get_members: { icon: Users, verb: FETCH, object: "kontaktinfo til interne" },
 	get_organization: { icon: Database, verb: FETCH, object: "organisasjonen" },
+	get_pages: { icon: FileText, verb: FETCH, object: "sider" },
 	get_products: { icon: Database, verb: FETCH, object: "produkter" },
+	get_reminders: { icon: Bell, verb: FETCH, object: "påminnelsene dine" },
 	get_semester_plan: { icon: Database, verb: FETCH, object: "semesterplanen" },
 	get_statistics: { icon: ChartNoAxesColumn, verb: FETCH, object: "statistikk" },
 	get_study_programs: { icon: ChartNoAxesColumn, verb: FETCH, object: "tall per studieprogram" },

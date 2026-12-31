@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { ACTIONS } from ".";
 
-const DESTRUCTIVE_NAME = /\.(remove|reject|cancel|unregister|delete)/;
+const DESTRUCTIVE_NAME = /\.(remove|reject|cancel|unregister|delete|vacate)/;
 
 it("names the red button of every destructive action", () => {
 	const labels = [...ACTIONS].flatMap(([name, { destructiveLabel }]) =>
@@ -16,8 +16,15 @@ it("names the red button of every destructive action", () => {
 		"companies.remove": "Slett",
 		"companies.removeBillingAddress": "Slett",
 		"companies.removeContact": "Slett",
+		"events.removeOrganizer": "Fjern arrangøren",
+		"events.removeReportLink": "Stopp delingen",
+		"invoices.cancel": "Avbryt fakturaen",
 		"jobListings.remove": "Slett",
 		"orders.reject": "Avvis bestillingen",
+		"organization.removeGroup": "Slett",
+		"organization.removePosition": "Slett",
+		"organization.vacatePosition": "Fjern vervet",
+		"reminders.remove": "Slett",
 		"semesters.remove": "Slett",
 		"semesters.removeEvent": "Ta ut av planen",
 	});

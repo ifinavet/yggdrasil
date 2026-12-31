@@ -37,7 +37,7 @@ export const submit = mutation({
 		const reportableTurns = listReportableTurns(await getTurns(ctx, conversationId));
 		if (!reportableTurns.some((turn) => turn._id === _id))
 			throw new ConvexError(
-				"Svaret kan ikke meldes, fordi samtalen har brukt styremøtene, søknadene fra bedrifter eller en Slack-tråd, eller laget et forslag til endring.",
+				"Svaret kan ikke meldes, fordi samtalen har brukt noe ikke alle administratorer skal se, en vedlagt fil eller en Slack-tråd, eller laget et forslag til endring.",
 			);
 		const { comment } = parseOrThrow(
 			assistantReportSchema,

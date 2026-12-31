@@ -263,10 +263,11 @@ async function getCompany(ctx: ActionCtx, name: string, isChannel: boolean) {
 		getCompanyStats(ctx),
 	]);
 	return await Promise.all(
-		found.slice(0, MAX_MATCHES).map(async ({ _id: companyId, name: title }) => {
-			const [history, contacts] = await Promise.all([
+		found.slice(0, MAX_MATCHES).map(async ({ _id: companyId, name: title, ...profile }) => {
+			const [history, contacts, billingAddresses] = await Promise.all([
 				ctx.runQuery(api.companies.history.getHistory, { companyId }),
 				ctx.runQuery(api.companies.contacts.list, { companyId }),
+				ctx.runQuery(api.companies.billingAddresses.list, { companyId }),
 			]);
 			const companyStats = stats.find(({ company }) => company.companyId === companyId);
 			return {
@@ -275,9 +276,13 @@ async function getCompany(ctx: ActionCtx, name: string, isChannel: boolean) {
 				data: {
 					applicationSemester,
 					...(companyStats && getCompanyFigures(companyStats, reasonsById.get(companyId))),
+					...pick(profile, ["orgNumber", "description"]),
 					contacts: contacts.map((contact) =>
 						pick(contact, isChannel ? ["name", "email"] : ["name", "email", "phone"]),
 					),
+					...(!isChannel && {
+						billingAddresses: billingAddresses.map((row) => pick(row, ["address", "email"])),
+					}),
 					history: history
 						.filter(({ id }) => HISTORY_FOR_ALL_INTERNALS.test(id))
 						.slice(0, MAX_HISTORY)
@@ -289,7 +294,7 @@ async function getCompany(ctx: ActionCtx, name: string, isChannel: boolean) {
 }
 
 export const companies: Lookup = defineLookup({
-	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også kontaktpersonene, arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE} archivedListings er allerede talt med i listings for bedriften. applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
+	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også beskrivelsen, kontaktpersonene, fakturaadressene, arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE} archivedListings er allerede talt med i listings for bedriften. applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),

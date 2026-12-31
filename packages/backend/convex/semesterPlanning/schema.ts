@@ -142,6 +142,7 @@ export const semesterPlanningSchema = {
 	})
 		.index("by_year_and_term", ["year", "term"])
 		.index("by_status", ["status"])
+		.index("by_termsFileId", ["termsFileId"])
 		.index("by_importKey", ["importKey"]),
 
 	semesterDates: defineTable({

@@ -3,7 +3,8 @@ import { PLANNING_FIELDS } from "@workspace/shared/events/planning";
 import { z } from "zod";
 import type { Doc } from "../../_generated/dataModel";
 import { countRegistrationsWithStatus } from "../../events/helper";
-import type { MutationCtx } from "../../functions";
+import { findEventPlanning } from "../../events/planning/helpers";
+import type { MutationCtx, QueryCtx } from "../../functions";
 import { buildTextInput, dateInput, timeInput } from "./define";
 
 export const eventFields = {
@@ -25,4 +26,15 @@ export const eventFields = {
 export async function countOffers(ctx: MutationCtx, event: Doc<"events">, seats: number) {
 	const waitlistCount = await countRegistrationsWithStatus(ctx, event._id, "waitlist");
 	return Math.min(waitlistCount, seats - event.participationLimit);
+}
+
+export async function describeDiscardedAnswers(ctx: QueryCtx, event: Doc<"events">) {
+	const currentPlanning = await findEventPlanning(ctx, event._id);
+	const submission =
+		currentPlanning?.latestSubmissionId && (await ctx.db.get(currentPlanning.latestSubmissionId));
+	return {
+		"Lenken bedriften har fått": currentPlanning?.tokenHash ? "Slutter å virke" : undefined,
+		"Svarene fra bedriften":
+			submission?.status === "ready" ? "Kan ikke lenger godkjennes" : undefined,
+	};
 }

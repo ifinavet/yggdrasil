@@ -9,6 +9,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { AssistantAnswer } from "./answer";
 import {
+	type AttachedFile,
 	clearPendingQuestion,
 	type PendingQuestion,
 	readPendingQuestion,
@@ -16,6 +17,7 @@ import {
 } from "./pending-question";
 
 export type ConversationId = Id<"assistantConversations">;
+export type FileId = Id<"assistantFiles">;
 export type TurnId = Id<"assistantTurns">;
 type AskRequest = Omit<PendingQuestion, "lastTurnId">;
 
@@ -23,6 +25,7 @@ type Turn = {
 	questionId: string;
 	turnId?: TurnId;
 	question: string;
+	files?: AttachedFile[];
 	answer?: AssistantAnswer;
 	error?: string;
 	isLost?: boolean;
@@ -36,6 +39,8 @@ const MAX_LOAD_TRIES = 3;
 const CONNECTION_ERROR = "Fikk ikke kontakt med Bifrost. Sjekk at du er på nett, og prøv igjen.";
 const OTHER_USER = "Du har byttet bruker. Still spørsmålet på nytt.";
 const LOAD_ERROR = "Fikk ikke hentet samtalen. Last inn siden på nytt.";
+
+const listFileIds = (files?: readonly AttachedFile[]) => files?.map(({ fileId }) => fileId);
 
 const isConnectionError = (error: unknown) => !(error instanceof ConvexError);
 
@@ -54,9 +59,9 @@ export function useConversation() {
 	const latest = turns.at(-1);
 	const isPending = latest !== undefined && !latest.answer && !latest.error && !latest.stopped;
 
-	async function askAsUser(request: AskRequest) {
+	async function askAsUser({ files, ...request }: AskRequest) {
 		if (currentUserId.current !== userId) throw new ConvexError(OTHER_USER);
-		return await ask(request);
+		return await ask({ ...request, fileIds: listFileIds(files) });
 	}
 
 	async function requestAnswer(request: AskRequest, answeredTurns: Turn[]) {
@@ -85,10 +90,13 @@ export function useConversation() {
 		}
 	}
 
-	function sendQuestion(question: string) {
-		const lostQuestionId = latest?.isLost && latest.question === question && latest.questionId;
+	function sendQuestion(question: string, files?: AttachedFile[]) {
+		const isSameQuestion =
+			latest?.question === question &&
+			String(listFileIds(latest.files)) === String(listFileIds(files));
+		const lostQuestionId = isSameQuestion && latest.isLost && latest.questionId;
 		return requestAnswer(
-			{ conversationId: id, questionId: lostQuestionId || crypto.randomUUID(), question },
+			{ conversationId: id, questionId: lostQuestionId || crypto.randomUUID(), question, files },
 			turns.filter(({ answer }) => answer),
 		);
 	}

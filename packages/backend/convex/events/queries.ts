@@ -14,7 +14,7 @@ import {
 } from "../auth/accessRights";
 import { loadEventFeedbackStatus } from "../feedback/eventStatus";
 import { internalQuery, type QueryCtx, query } from "../functions";
-import { findContactEmail } from "../iam/accounts";
+import { findContactEmail, getActiveSlackUserId } from "../iam/accounts";
 import { getPlanRights } from "../semesterPlanning/access";
 import { isArchivedEvent } from "./archive/helper";
 import { loadImportedOrganizers } from "./archive/organizers";
@@ -325,10 +325,7 @@ export async function getOrganizers(ctx: QueryCtx, eventId: Id<"events">) {
 				userId: organizer.userId,
 				imageUrl: user.image,
 				email: user.email,
-				slackUserId:
-					!user.deleted && account?.stage === "active" && !account.slackDeactivatedAt
-						? account.slackUserId
-						: undefined,
+				slackUserId: getActiveSlackUserId(user, account),
 			};
 		}),
 	);

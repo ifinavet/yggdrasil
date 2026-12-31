@@ -3,6 +3,7 @@ import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Bubble } from "@workspace/ui/components/bubble";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
+import { FileChip } from "@workspace/ui/components/file-chip";
 import { LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { MessageScroller, MessageScrollerItem } from "@workspace/ui/components/message-scroller";
 import { Note } from "@workspace/ui/components/note";
@@ -77,12 +78,17 @@ export function ConversationView() {
 				<Start onAsk={send} />
 			) : (
 				<MessageScroller label="Samtale" buttonLabel="Gå til siste svar" className="px-(--gutter)">
-					{turns.map(({ questionId, turnId, question, answer, error, stopped }) => {
+					{turns.map(({ questionId, turnId, question, files, answer, error, stopped }) => {
 						const report = turnId && reportByTurnId.get(turnId);
 						return (
 							<MessageScrollerItem key={questionId} messageId={questionId} scrollAnchor>
 								<div className="grid grid-cols-1 gap-5">
-									<Bubble className="ml-auto">{question}</Bubble>
+									<div className="grid min-w-0 justify-items-end gap-2">
+										<Bubble>{question}</Bubble>
+										{files?.map(({ fileId, name }) => (
+											<FileChip key={fileId} name={name} />
+										))}
+									</div>
 									{answer && (
 										<Answer
 											answer={answer}
@@ -97,8 +103,8 @@ export function ConversationView() {
 									{turnId && turnId === blockedTurnId && (
 										<p className="text-caption text-muted-foreground">
 											Du kan ikke melde feil i dette svaret eller de neste i samtalen, fordi den har
-											brukt styremøtene, søknadene fra bedrifter eller en Slack-tråd, eller laget et
-											forslag til endring.
+											brukt noe ikke alle administratorer skal se, en vedlagt fil eller en
+											Slack-tråd, eller laget et forslag til endring.
 										</p>
 									)}
 									{!answer && !error && !stopped && <AnswerProgress questionId={questionId} />}
@@ -107,7 +113,7 @@ export function ConversationView() {
 											tone={stopped ? "neutral" : "bad"}
 											role={stopped ? "status" : "alert"}
 											action={
-												<Button variant="outline" size="sm" onClick={() => send(question)}>
+												<Button variant="outline" size="sm" onClick={() => send(question, files)}>
 													Prøv igjen
 												</Button>
 											}

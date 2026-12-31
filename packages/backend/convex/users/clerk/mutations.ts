@@ -4,6 +4,7 @@ import { ConvexError, type Validator, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { eraseConversations } from "../../assistant/conversations";
+import { eraseReminders } from "../../assistant/reminders";
 import { findUserByExternalId } from "../../auth/currentUser";
 import { removeStraffepils } from "../../boardMeetings/straffepils";
 import { purge, withDeleted } from "../../deletions/database";
@@ -220,6 +221,7 @@ export const deleteFromClerk = internalMutation({
 
 		await removeNameFromFeedback(ctx, user);
 		await eraseUserEmails(ctx, user, await listOwnAddresses(ctx, user));
+		await eraseReminders(ctx, user);
 		await offboardRemovedMember(ctx, user._id);
 		await revokeAccessRights(ctx, user._id);
 		await removeInternalPositions(ctx, user._id);

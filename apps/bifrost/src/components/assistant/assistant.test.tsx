@@ -6,6 +6,7 @@ import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Answer, renderAnswerText } from "./answer";
 import { AssistantPage } from "./assistant-page";
@@ -16,8 +17,9 @@ import { AssistantLauncher } from "./launcher";
 import { PENDING_KEY } from "./pending-question";
 import { SIZE_KEY } from "./size";
 
-const { ask, refresh, open, mutate, data } = vi.hoisted(() => ({
+const { ask, readFile, refresh, open, mutate, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
+	readFile: vi.fn(),
 	refresh: vi.fn(),
 	open: vi.fn(),
 	mutate: vi.fn(),
@@ -50,7 +52,9 @@ vi.mock("@workspace/auth/client", () => ({ useAuth: () => ({ userId: data.userId
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
 vi.mock("convex/react", () => ({
 	useAction: (reference: never) =>
-		getFunctionName(reference).endsWith(":refresh") ? refresh : ask,
+		({ "assistant/fileReader:add": readFile, "assistant/suggestions:refresh": refresh })[
+			getFunctionName(reference) as string
+		] ?? ask,
 	useConvex: () => convex,
 	useMutation: (reference: never) => (args: object) =>
 		mutate(getFunctionName(reference).split(":")[1], args),
@@ -153,6 +157,7 @@ beforeEach(() => {
 	localStorage.clear();
 	sessionStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
+	readFile.mockReset();
 	refresh.mockReset().mockResolvedValue(null);
 	open.mockReset();
 	mutate.mockReset().mockResolvedValue(null);
@@ -439,6 +444,118 @@ describe("assistant", () => {
 		await click("Kopier mail");
 		expect(writeText.mock.calls).toEqual([["Bedpres"], ["Hei!\n\nDere kommer [DATO]."]]);
 		expect(container.textContent).toContain("Husk kopi");
+	});
+
+	describe("attached files", () => {
+		const createFile = (name: string, size = 3) => new File([new Uint8Array(size)], name);
+		const findChips = () =>
+			[...document.querySelectorAll("[aria-label='Vedlagte filer'] li")].map(
+				({ textContent }) => textContent,
+			);
+		const choose = (...files: File[]) =>
+			act(async () => {
+				const input = document.querySelector<HTMLInputElement>("input[type=file]");
+				if (!input) throw new Error("No file input");
+				Object.defineProperty(input, "files", { value: files, configurable: true });
+				input.dispatchEvent(new Event("change", { bubbles: true }));
+			});
+		const paste = (files: File[], text = "") =>
+			act(async () => {
+				const event = new Event("paste", { bubbles: true, cancelable: true });
+				Object.assign(event, { clipboardData: { files, getData: () => text } });
+				findTextarea().dispatchEvent(event);
+			});
+		const upload = vi.fn();
+
+		beforeEach(() => {
+			upload.mockReset().mockImplementation(async () => Response.json({ storageId: "s1" }));
+			vi.stubGlobal("fetch", upload);
+			mutate.mockResolvedValue("https://upload.test");
+			readFile.mockImplementation(async ({ name }: { name: string }) => ({
+				fileId: `id-${name}`,
+				name,
+			}));
+		});
+
+		it("are uploaded, sent with the question and shown with it", async () => {
+			await render();
+			await choose(createFile("plan.pdf"), createFile("logo.png"));
+			expect(findChips()).toEqual(["plan.pdf", "logo.png"]);
+			await click("Fjern logo.png");
+			await press({});
+			expect(ask).not.toHaveBeenCalled();
+			await write("Hva står her?");
+			await press({});
+			expect(readFile).toHaveBeenCalledWith({ storageId: "s1", name: "plan.pdf" });
+			expect(ask).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ question: "Hva står her?", fileIds: ["id-plan.pdf"] }),
+			);
+			expect(ask.mock.lastCall?.[0]).not.toHaveProperty("files");
+			expect(findChips()).toEqual([]);
+			expect(container.textContent).toContain("plan.pdf");
+			await write("Og nå?");
+			await press({});
+			expect(ask.mock.lastCall?.[0].fileIds).toBeUndefined();
+		});
+
+		it("wait for the upload before the question is sent", async () => {
+			let finish: (response: Response) => void = () => undefined;
+			upload.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+			await render();
+			await write("Hva står her?");
+			await choose(createFile("plan.pdf"));
+			await press({});
+			expect(ask).not.toHaveBeenCalled();
+			expect(findButton("Send").disabled).toBe(true);
+			expect(findTextarea().value).toBe("Hva står her?");
+			await act(async () => finish(Response.json({ storageId: "s1" })));
+			await press({});
+			expect(ask).toHaveBeenCalledTimes(1);
+		});
+
+		it("follow the question when it is asked again", async () => {
+			ask.mockRejectedValueOnce(new ConvexError("Assistenten svarer ikke akkurat nå."));
+			await render();
+			await choose(createFile("plan.pdf"));
+			await write("Hva står her?");
+			await press({});
+			await click("Prøv igjen");
+			expect(ask).toHaveBeenCalledTimes(2);
+			expect(ask.mock.lastCall?.[0].fileIds).toEqual(["id-plan.pdf"]);
+		});
+
+		it.each([
+			["the wrong type", createFile("film.mp4"), "film.mp4: Filen må være"],
+			["empty", createFile("plan.pdf", 0), "plan.pdf: Filen er tom."],
+			["too large", createFile("plan.pdf", 10_000_001), "plan.pdf: Filen kan være høyst 10 MB."],
+		])("are refused when they are %s", async (_name, file, message) => {
+			const showError = vi.spyOn(toast, "error");
+			await render();
+			await choose(file);
+			expect(findChips()).toEqual([]);
+			expect(upload).not.toHaveBeenCalled();
+			expect(showError).toHaveBeenCalledWith(expect.stringContaining(message));
+		});
+
+		it("are removed when they cannot be read, and are at most four", async () => {
+			const showError = vi.spyOn(toast, "error");
+			readFile.mockRejectedValueOnce(new ConvexError("Fant ingen tekst i filen."));
+			await render();
+			await choose(createFile("skannet.pdf"));
+			expect(findChips()).toEqual([]);
+			expect(showError).toHaveBeenCalledWith("skannet.pdf: Fant ingen tekst i filen.");
+			await choose(...["a", "b", "c", "d", "e"].map((name) => createFile(`${name}.pdf`)));
+			expect(findChips()).toEqual(["a.pdf", "b.pdf", "c.pdf", "d.pdf"]);
+			expect(showError).toHaveBeenCalledWith("Du kan legge ved høyst 4 filer.");
+		});
+
+		it("can be pasted, but text from a document is still pasted as text", async () => {
+			await render();
+			await paste([createFile("image.png")], "Tekst fra Word");
+			expect(findChips()).toEqual([]);
+			await paste([createFile("image.png")]);
+			expect(findChips()).toEqual(["image.png"]);
+		});
 	});
 
 	it("shows what went wrong and can try again", async () => {

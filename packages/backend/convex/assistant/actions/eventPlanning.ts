@@ -1,5 +1,12 @@
 import { EVENT_CHECKLIST } from "@workspace/shared/events/checklist";
-import { formatAgeRestriction, PLANNING_FIELDS } from "@workspace/shared/events/planning";
+import {
+	ANSWER_CHOICES,
+	formatAgeRestriction,
+	PLANNING_FIELDS,
+	VENUE_CHOICES,
+} from "@workspace/shared/events/planning";
+import { renderMarkdown } from "@workspace/shared/markdown";
+import { FOOD_PURCHASERS } from "@workspace/shared/semester/labels";
 import { convertOsloDateTime, getOsloDay } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import { pick } from "convex-helpers";
@@ -12,6 +19,7 @@ import {
 	findEventPlanning,
 	loadEventPlanning,
 	parseAnswers,
+	queryUnresolvedEmails,
 	serializeEventSnapshot,
 } from "../../events/planning/helpers";
 import type { QueryCtx } from "../../functions";
@@ -21,9 +29,11 @@ import {
 	buildTextInput,
 	defineAction,
 	emailInput,
+	getChange,
 	listValues,
+	timeInput,
 } from "./define";
-import { countOffers, eventFields } from "./eventTargets";
+import { countOffers, describeDiscardedAnswers, eventFields } from "./eventTargets";
 import {
 	eventTarget,
 	findEvent,
@@ -33,6 +43,7 @@ import {
 	formatDateTime,
 	formatHtml,
 	getEventPath,
+	getMarkdownChange,
 	MISSING_FOOD_ERROR,
 	updateDateTime,
 } from "./targets";
@@ -40,6 +51,7 @@ import {
 const CONTACT_STEP = EVENT_CHECKLIST.flatMap((phase) => [...phase.steps]).find(
 	({ id }) => id === "company-contact",
 );
+const FOOD_BUYERS = { company: "Bedriften", navet: "Navet", undecided: "Bestemmes senere" };
 const { planning } = api.events;
 
 async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
@@ -49,17 +61,6 @@ async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
 		companyId: event.hostingCompany,
 		revision: savedPlanning?.revision ?? 0,
 		isCompanyReplaced: savedPlanning !== null && savedPlanning.companyId !== event.hostingCompany,
-	};
-}
-
-async function describeDiscardedAnswers(ctx: QueryCtx, event: Doc<"events">) {
-	const currentPlanning = await findEventPlanning(ctx, event._id);
-	const submission =
-		currentPlanning?.latestSubmissionId && (await ctx.db.get(currentPlanning.latestSubmissionId));
-	return {
-		"Lenken bedriften har fått": currentPlanning?.tokenHash ? "Slutter å virke" : undefined,
-		"Svarene fra bedriften":
-			submission?.status === "ready" ? "Kan ikke lenger godkjennes" : undefined,
 	};
 }
 
@@ -125,9 +126,96 @@ export const sendInvitation: Action = defineAction({
 	},
 });
 
+async function requireAnswers(ctx: QueryCtx, event: Doc<"events">) {
+	const currentPlanning = await findEventPlanning(ctx, event._id);
+	const submission =
+		currentPlanning?.latestSubmissionId && (await ctx.db.get(currentPlanning.latestSubmissionId));
+	if (!currentPlanning || submission?.status !== "ready")
+		throw new ConvexError("Det finnes ingen svar fra bedriften som venter på godkjenning.");
+	return { currentPlanning, submission };
+}
+
+const answerChoice = z.enum(["yes", "no", "unsure"]);
+const answerFields = {
+	title: eventFields.title.optional(),
+	teaser: eventFields.teaser.optional(),
+	description: buildTextInput(PLANNING_FIELDS.description.max)
+		.optional()
+		.describe("Hele beskrivelsen i markdown."),
+	location: buildTextInput(PLANNING_FIELDS.location.max).optional(),
+	capacity: eventFields.seats.optional(),
+	startTime: timeInput.optional(),
+	language: eventFields.language.optional(),
+	venue: z.enum(["campus", "escape", "own", "other", "unsure"]).optional(),
+	foodAndDrinks: answerChoice.optional(),
+	foodPurchasedBy: z.enum(FOOD_PURCHASERS).optional(),
+	food: buildTextInput(PLANNING_FIELDS.food.max)
+		.optional()
+		.describe("Det bedriften ønsker av mat og drikke."),
+	alcohol: answerChoice.optional().describe("Med yes blir det 18-årsgrense."),
+	stand: answerChoice.optional(),
+	standDetails: buildTextInput(PLANNING_FIELDS.standDetails.max).optional(),
+	notes: buildTextInput(PLANNING_FIELDS.notes.max)
+		.optional()
+		.describe("Andre ønsker fra bedriften."),
+};
+const formatChoice = (choice: z.infer<typeof answerChoice>) => ANSWER_CHOICES[choice];
+
+export const correctAnswers: Action = defineAction({
+	description:
+		"Rett på det bedriften svarte i skjemaet om arrangementet, før svarene godkjennes. Arrangementet endres ikke før de er godkjent med events.approvePlanning. Hent get_event_details først, og ta bare med det som skal rettes.",
+	input: z.object({ ...eventTarget, ...answerFields }),
+	isAllowed: allowInternals,
+	plan: async (ctx, { event: search, eventDate, description, ...corrections }) => {
+		const event = await findEvent(ctx, { event: search, eventDate }, Date.now());
+		const { currentPlanning, submission } = await requireAnswers(ctx, event);
+		const { draft } = submission;
+		const answers = await parseAnswers(ctx, currentPlanning, event, {
+			...draft,
+			...corrections,
+			...(description ? { description: renderMarkdown(description) } : {}),
+		});
+		return {
+			title: `Rett på svarene fra bedriften om ${event.title}`,
+			changes: [
+				...getChange(PLANNING_FIELDS.title.label, draft.title, answers.title),
+				...getChange(PLANNING_FIELDS.teaser.label, draft.teaser, answers.teaser),
+				...getMarkdownChange(PLANNING_FIELDS.description.label, draft.description, description),
+				...getChange(PLANNING_FIELDS.location.label, draft.location, answers.location),
+				...getChange("Lokale", VENUE_CHOICES[draft.venue], VENUE_CHOICES[answers.venue]),
+				...getChange("Plasser", String(draft.capacity), String(answers.capacity)),
+				...getChange("Starter", draft.startTime, answers.startTime),
+				...getChange("Språk", draft.language, answers.language),
+				...getChange(
+					"Servering",
+					formatChoice(draft.foodAndDrinks),
+					formatChoice(answers.foodAndDrinks),
+				),
+				...getChange(
+					"Kjøper inn maten",
+					FOOD_BUYERS[draft.foodPurchasedBy],
+					FOOD_BUYERS[answers.foodPurchasedBy],
+				),
+				...getChange(PLANNING_FIELDS.food.label, draft.food, answers.food),
+				...getChange("Alkohol", formatChoice(draft.alcohol), formatChoice(answers.alcohol)),
+				...getChange("Stand", formatChoice(draft.stand), formatChoice(answers.stand)),
+				...getChange("Om standen", draft.standDetails, answers.standDetails),
+				...getChange(PLANNING_FIELDS.notes.label, draft.notes, answers.notes),
+			],
+			path: getEventPath(event),
+			save: () =>
+				ctx.runMutation(planning.admin.saveReview, {
+					submissionId: submission._id,
+					revision: submission.revision,
+					answers,
+				}),
+		};
+	},
+});
+
 export const approvePlanning: Action = defineAction({
 	description:
-		"Godkjenn det bedriften svarte i skjemaet om arrangementet. Da får arrangementet tekstene og tallene deres og publiseres. Ta med mat eller åpning av påmeldingen når det mangler eller skal endres. Vil brukeren rette på svarene først, må det gjøres i Bifrost.",
+		"Godkjenn det bedriften svarte i skjemaet om arrangementet. Da får arrangementet tekstene og tallene deres og publiseres. Ta med mat eller åpning av påmeldingen når det mangler eller skal endres. Vil brukeren rette på svarene først, bruker du events.correctAnswers, og godkjenner etterpå.",
 	input: z.object({
 		...eventTarget,
 		food: eventFields.food.optional(),
@@ -137,11 +225,7 @@ export const approvePlanning: Action = defineAction({
 	isAllowed: allowInternals,
 	plan: async (ctx, { food, registrationDate, registrationTime, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
-		const currentPlanning = await findEventPlanning(ctx, event._id);
-		const submission =
-			currentPlanning?.latestSubmissionId && (await ctx.db.get(currentPlanning.latestSubmissionId));
-		if (!currentPlanning || submission?.status !== "ready")
-			throw new ConvexError("Det finnes ingen svar fra bedriften som venter på godkjenning.");
+		const { currentPlanning, submission } = await requireAnswers(ctx, event);
 		const foodId = food ? (await findFoodItem(ctx, food))._id : event.foodItem;
 		const foodItem = foodId && (await ctx.db.get(foodId));
 		if (!foodItem) throw new ConvexError(MISSING_FOOD_ERROR);
@@ -197,6 +281,33 @@ export const approvePlanning: Action = defineAction({
 				});
 				if (!ok) throw new ConvexError(error ?? "Arrangementet ble ikke publisert.");
 			},
+		};
+	},
+});
+
+export const resendInvitation: Action = defineAction({
+	description:
+		"Send e-posten med skjemaet til bedriften på nytt når den ikke kom frem. Er adressen feil, åpner du planleggingen med events.reopenPlanning og sender til riktig adresse med events.sendInvitation.",
+	input: z.object(eventTarget),
+	isAllowed: allowInternals,
+	plan: async (ctx, target) => {
+		const event = await findEvent(ctx, target, Date.now());
+		const currentPlanning = await findEventPlanning(ctx, event._id);
+		const failedEmails = currentPlanning
+			? await queryUnresolvedEmails(ctx, currentPlanning._id).collect()
+			: [];
+		const email = failedEmails.filter(({ kind }) => kind === "invitation").at(-1);
+		if (!email) throw new ConvexError("Ingen e-post til bedriften har feilet.");
+		return {
+			title: `Send skjemaet om ${event.title} til bedriften på nytt`,
+			changes: listValues({
+				"E-post til": email.envelope.to,
+				"Kopi til": email.envelope.cc.join(", "),
+				Emne: email.envelope.subject,
+				Tekst: email.envelope.text,
+			}),
+			path: getEventPath(event),
+			save: () => ctx.runMutation(planning.admin.retryEmail, { id: email._id }),
 		};
 	},
 });

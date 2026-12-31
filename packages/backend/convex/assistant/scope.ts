@@ -1,4 +1,5 @@
 import { BOARD_MEETINGS_FOLDER_ID } from "@workspace/shared/constants";
+import { FILE_TYPES } from "@workspace/shared/files";
 
 export const AREAS = {
 	boardMeetings: "Styremøter",
@@ -60,15 +61,15 @@ const ROOT_IDS = new Set(ROOTS.map(({ id }) => id));
 export const READABLE_TYPES = {
 	document: "application/vnd.google-apps.document",
 	slides: "application/vnd.google-apps.presentation",
-	word: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-	pdf: "application/pdf",
+	word: FILE_TYPES.word,
+	pdf: FILE_TYPES.pdf,
 } as const;
 
 const READABLE = new Set<string>(Object.values(READABLE_TYPES));
 
 export const SPREADSHEET_TYPES = {
 	sheets: "application/vnd.google-apps.spreadsheet",
-	excel: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	excel: FILE_TYPES.excel,
 } as const;
 
 const SPREADSHEET = new Set<string>(Object.values(SPREADSHEET_TYPES));
@@ -211,6 +212,22 @@ function removePasswordColumns(text: string) {
 			return cells.join("|");
 		})
 		.join("\n");
+}
+
+const PASSWORD_HEADER = /^\W*(?:passord|password|pin-?kode)\W*$/i;
+
+export function removePasswordCells(rows: readonly string[][]) {
+	const header = rows.find((cells) => cells.filter(Boolean).length > 1);
+	const passwordColumns = new Set<number>();
+	return rows.map((cells) => {
+		const safeCells = cells.map((cell, column) =>
+			cell && passwordColumns.has(column) ? REMOVED : cell,
+		);
+		const headerPattern = cells === header ? PASSWORD_WORD : PASSWORD_HEADER;
+		for (const [column, cell] of cells.entries())
+			if (headerPattern.test(cell)) passwordColumns.add(column);
+		return safeCells;
+	});
 }
 
 export function removeSecrets(text: string) {

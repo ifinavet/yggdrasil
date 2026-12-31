@@ -1,5 +1,6 @@
 "use node";
 
+import { parseCsv } from "@workspace/shared/files/csv";
 import { formatDay } from "@workspace/shared/time";
 import readSpreadsheet, { type CellValue } from "read-excel-file/universal-single-thread";
 import {
@@ -7,6 +8,7 @@ import {
 	isExcludedName,
 	isReadInFull,
 	KEY_COLUMNS,
+	removePasswordCells,
 	UNNAMED_RESPONSIBLE_COLUMN,
 } from "./scope";
 
@@ -52,20 +54,31 @@ function readAllowedColumns(rows: readonly string[][]) {
 	return answer < 0 ? lines : [countAnswers(body.map((row) => row[answer] ?? "")), ...lines];
 }
 
-export async function readSpreadsheetText(title: string, file: ArrayBuffer) {
-	const sheets = await readSpreadsheet(file);
-	return sheets
-		.filter(({ sheet }) => !isExcludedName(sheet))
-		.map(({ sheet, data }) => {
-			const rows = data.map((row) => row.map(formatCell));
-			return {
-				sheet,
-				lines: (isReadInFull(title) ? rows.map(formatRow) : readAllowedColumns(rows)).filter(
-					Boolean,
-				),
-			};
-		})
+type Sheet = Readonly<{ sheet: string; data: (CellValue | null)[][] }>;
+type ReadRows = (rows: readonly string[][]) => string[];
+
+const readAllColumns: ReadRows = (rows) => rows.map(formatRow);
+
+const formatSheets = (sheets: readonly Sheet[], readRows: ReadRows) =>
+	sheets
+		.map(({ sheet, data }) => ({
+			sheet,
+			lines: readRows(removePasswordCells(data.map((row) => row.map(formatCell)))).filter(Boolean),
+		}))
 		.filter(({ lines }) => lines.length > 0)
 		.map(({ sheet, lines }) => `## ${sheet}\n${lines.join("\n")}`)
 		.join("\n\n");
+
+export async function readSpreadsheetText(title: string, file: ArrayBuffer) {
+	const sheets = await readSpreadsheet(file);
+	return formatSheets(
+		sheets.filter(({ sheet }) => !isExcludedName(sheet)),
+		isReadInFull(title) ? readAllColumns : readAllowedColumns,
+	);
 }
+
+export const readAllSpreadsheetText = async (file: ArrayBuffer) =>
+	formatSheets(await readSpreadsheet(file), readAllColumns);
+
+export const readCsvText = (text: string) =>
+	readAllColumns(removePasswordCells(parseCsv(text).map((row) => row.map(formatCell)))).join("\n");

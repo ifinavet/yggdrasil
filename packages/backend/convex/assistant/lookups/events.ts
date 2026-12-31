@@ -67,6 +67,26 @@ export const events: Lookup = defineLookup({
 	},
 });
 
+export const eventDetails: Lookup = defineLookup({
+	description:
+		"Hent alt om ett arrangement fra de siste to månedene eller fremover: tekstene, språk, mat, produkt, alle arrangørene, den ekstra teksten i påminnelsen til de påmeldte, skjemaet til bedriften med svarene deres, e-poster som ikke kom frem, og om rapporten er sendt til bedriften. Bruk den før du endrer eller skriver tekst til et arrangement. I companyAnswers er company bedriften og unsure ikke avklart.",
+	input: z.object({
+		event: eventSearchInput,
+		eventDate: z.iso
+			.date()
+			.optional()
+			.describe("Datoen som ÅÅÅÅ-MM-DD. Bruk den når flere passer."),
+	}),
+	find: async (ctx, target) => {
+		const { total, events } = await ctx.runQuery(internal.assistant.eventDetails.search, target);
+		return events.map(({ eventId, title, details }) => ({
+			title,
+			path: `/events/${eventId}`,
+			data: { ...details, totalEvents: total > events.length ? total : undefined },
+		}));
+	},
+});
+
 export const eventFeedback: Lookup = defineLookup({
 	description:
 		"Hent hva studentene svarte i tilbakemeldingene på et arrangement, som antall per svar. written er det studentene skrev med egne ord, uten navn, i tilfeldig rekkefølge, og leftOut er hvor mange svar som ikke er med, eller ukjent når det er flere enn boten kan telle. Fritekstsvar på spørsmål noen har lagt til i skjemaet selv, er ikke med. Er written en setning, er svarene utelatt av den grunnen.",

@@ -41,6 +41,21 @@ export async function findUserAccount(ctx: QueryCtx, userId: Id<"users">, email:
 	);
 }
 
+export const getActiveSlackUserId = (
+	user: Pick<Doc<"users">, "deleted">,
+	account: Doc<"memberAccounts"> | null,
+) =>
+	!user.deleted && account?.stage === "active" && !account.slackDeactivatedAt
+		? account.slackUserId
+		: undefined;
+
+export async function findSlackUserId(ctx: QueryCtx, userId: Id<"users">) {
+	const user = await ctx.db.get(userId);
+	return user
+		? getActiveSlackUserId(user, await findUserAccount(ctx, userId, user.email))
+		: undefined;
+}
+
 export async function findWorkspaceEmail(
 	ctx: Parameters<typeof findUserAccount>[0],
 	user: Doc<"users">,

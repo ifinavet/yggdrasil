@@ -290,7 +290,7 @@ describe("answers with content for the board", () => {
 			expect(
 				await getRefusalMessage(reporter.mutation(submit, { turnId: refusedTurnId })),
 			).toContain(
-				"samtalen har brukt styremøtene, søknadene fra bedrifter eller en Slack-tråd, eller laget et forslag til endring",
+				"samtalen har brukt noe ikke alle administratorer skal se, en vedlagt fil eller en Slack-tråd, eller laget et forslag til endring",
 			);
 		await reporter.mutation(submit, { turnId });
 		expect((await listOpen(admin)).reports).toHaveLength(1);

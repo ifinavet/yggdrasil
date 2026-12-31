@@ -63,6 +63,8 @@ export async function hasUserRole(
 	return userRole !== null && allowedRoles.includes(userRole);
 }
 
+export const isSuperAdmin = (ctx: QueryCtx, userId: Id<"users">) =>
+	hasUserRole(ctx, userId, superAdminRoles);
 export const isAdmin = (ctx: QueryCtx, userId: Id<"users">) => hasUserRole(ctx, userId, adminRoles);
 export const isEditor = (ctx: QueryCtx, userId: Id<"users">) =>
 	hasUserRole(ctx, userId, editorRoles);

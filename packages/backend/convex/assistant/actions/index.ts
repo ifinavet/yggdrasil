@@ -8,11 +8,15 @@ import * as companies from "./companies";
 import type { Action } from "./define";
 import * as emails from "./emails";
 import * as eventPlanning from "./eventPlanning";
+import * as eventReports from "./eventReports";
 import * as events from "./events";
+import * as invoices from "./invoices";
 import * as jobListings from "./jobListings";
 import * as orders from "./orders";
+import * as organization from "./organization";
 import * as pages from "./pages";
 import * as products from "./products";
+import * as reminders from "./reminders";
 import * as resources from "./resources";
 import * as semesters from "./semesters";
 
@@ -21,14 +25,15 @@ type Area = { label: string; actions: Readonly<Record<string, Action>> };
 const ACTION_AREAS: Readonly<Record<string, Area>> = {
 	events: {
 		label:
-			"arrangementer, arrangører, mat, sjekkliste, påminnelser, tilbakemeldingsskjema og invitasjon til bedriften",
-		actions: { ...events, ...eventPlanning },
+			"arrangementer, arrangører, mat, sjekkliste, påminnelser til de påmeldte, tilbakemeldingsskjema, rapport og skjemaet til bedriften",
+		actions: { ...events, ...eventPlanning, ...eventReports },
 	},
 	attendance: { label: "oppmøte, avmelding og prikker for studenter", actions: attendance },
 	jobListings: { label: "stillingsannonser", actions: jobListings },
 	orders: { label: "bestillinger av stillingsannonser fra bedrifter", actions: orders },
 	companies: { label: "bedrifter, kontaktpersoner og fakturaadresser", actions: companies },
 	emails: { label: "sende e-post fra brukeren eller gruppen", actions: emails },
+	invoices: { label: "fakturaer til bedrifter", actions: invoices },
 	products: { label: "produkter og priser", actions: products },
 	semesters: {
 		label: "semestre, søknadsfrister og arrangementene i semesterplanen",
@@ -39,6 +44,14 @@ const ACTION_AREAS: Readonly<Record<string, Area>> = {
 		actions: { ...applications, ...applicationBatches },
 	},
 	boardMeetings: { label: "styremøter og straffepils", actions: boardMeetings },
+	organization: {
+		label: "kontaktinformasjonen, gruppene og vervene til de interne",
+		actions: organization,
+	},
+	reminders: {
+		label: "påminnelser og varsler om frister på Slack til brukeren selv",
+		actions: reminders,
+	},
 	resources: { label: "artikler i Ressurser", actions: resources },
 	pages: { label: "sider på ifinavet.no", actions: pages },
 };
