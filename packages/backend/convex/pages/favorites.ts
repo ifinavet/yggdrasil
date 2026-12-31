@@ -18,11 +18,11 @@ export const listUserFavorites = query({
 			(await queryFavorites(ctx, user._id).collect()).map((row) => [row.target, row.favorite]),
 		);
 		const resources = await getVisibleResources(ctx);
-		const tags = new Set(
+		const folderNames = new Set(
 			resources.filter(({ published }) => published).map((resource) => getFolderName(resource)),
 		);
 		return {
-			folders: [...tags].filter((folder) => favoriteByTarget.get(folder)),
+			folders: [...folderNames].filter((folder) => favoriteByTarget.get(folder)),
 			resources: resources.filter(({ _id, favorite }) => favoriteByTarget.get(_id) ?? favorite),
 		};
 	},

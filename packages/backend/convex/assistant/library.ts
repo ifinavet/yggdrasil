@@ -77,13 +77,13 @@ async function searchDocuments(
 	ctx: QueryCtx,
 	field: (typeof DOCUMENT_FIELDS)[number]["field"],
 	query: string,
-	filterArea?: Doc<"assistantTexts">["area"],
+	areaFilter?: Doc<"assistantTexts">["area"],
 ) {
 	const texts = await ctx.db
 		.query("assistantTexts")
 		.withSearchIndex(`search_${field}`, (q) => {
 			const search = q.search(field, query);
-			return filterArea ? search.eq("area", filterArea) : search;
+			return areaFilter ? search.eq("area", areaFilter) : search;
 		})
 		.take(HITS_PER_QUERY);
 	return await Promise.all(

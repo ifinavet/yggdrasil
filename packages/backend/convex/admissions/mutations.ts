@@ -148,8 +148,8 @@ export async function validateInterviewers(
 		new Set(userIds).size !== userIds.length
 	)
 		throw new ConvexError("Velg minst to ulike intervjuere, maksimalt 30.");
-	const eligibility = await Promise.all(userIds.map((id) => hasUserRole(ctx, id, internalRoles)));
-	if (eligibility.some((value) => !value))
+	const internalFlags = await Promise.all(userIds.map((id) => hasUserRole(ctx, id, internalRoles)));
+	if (internalFlags.some((value) => !value))
 		throw new ConvexError("Alle intervjuere må være aktive interne medlemmer.");
 }
 

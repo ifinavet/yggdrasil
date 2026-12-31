@@ -66,10 +66,10 @@ async function eraseAddress(ctx: MutationCtx, person: Person, address: string) {
 }
 
 async function erasePerson(ctx: MutationCtx, person: Person) {
-	const fullBatches = [await eraseSentEmails(ctx, person)];
+	const fullBatchFlags = [await eraseSentEmails(ctx, person)];
 	for (const address of person.addresses)
-		fullBatches.push(await eraseAddress(ctx, person, address));
-	if (fullBatches.includes(true))
+		fullBatchFlags.push(await eraseAddress(ctx, person, address));
+	if (fullBatchFlags.includes(true))
 		await ctx.scheduler.runAfter(0, internal.mail.erasure.eraseBatch, person);
 }
 
