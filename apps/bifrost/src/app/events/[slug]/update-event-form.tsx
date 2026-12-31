@@ -1,13 +1,12 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatOsloToday } from "@workspace/shared/time";
 import { type Preloaded, useMutation, usePreloadedQuery } from "convex/react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import EventForm from "@/components/events/event-form/event-form";
 import { toEventMutationArgs } from "@/components/events/event-form/to-event-mutation-args";
 import type { EventFormValues } from "@/constants/schemas/event-form-schema";
+import { notifySave } from "@/lib/save-feedback";
 
 export default function UpdateEventForm({
 	preloadedEvent,
@@ -41,20 +40,14 @@ export default function UpdateEventForm({
 	};
 
 	const handleSubmit = (values: EventFormValues, published: boolean) => {
-		updateEventMutation({ id: event._id, ...toEventMutationArgs(values, published) })
-			.then(() => {
-				toast.success("Arrangement oppdatert!", {
-					description: `Arrangement oppdatert, ${formatOsloToday()}`,
-				});
-				router.push("/events");
-			})
-			.catch((error) => {
-				console.error(error);
-				console.error("Noe gikk galt!");
-				toast.error("Noe gikk galt!", {
-					description: error.message,
-				});
-			});
+		void notifySave(
+			updateEventMutation({ id: event._id, ...toEventMutationArgs(values, published) }),
+			{
+				title: "Arrangement oppdatert!",
+				description: "Arrangement oppdatert",
+				onSuccess: () => router.push("/events"),
+			},
+		);
 	};
 
 	const onDefaultSubmit = (values: EventFormValues) => handleSubmit(values, true);

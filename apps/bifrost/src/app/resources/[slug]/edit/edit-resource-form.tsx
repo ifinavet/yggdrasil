@@ -4,13 +4,12 @@ import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { ResourceFormValues } from "@workspace/shared/resources";
-import { formatOsloToday } from "@workspace/shared/time";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
-import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
 import { ResourceFormSkeleton } from "@/components/resources/resource-form-skeleton";
+import { notifySave } from "@/lib/save-feedback";
 
 export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> }>) {
 	const router = useRouter();
@@ -36,42 +35,38 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 		icon: resource.icon ?? "",
 	};
 	const handleUpdateResource = async (values: ResourceFormValues, published: boolean) => {
-		await updateResource({
-			id,
-			title: values.title,
-			excerpt: values.excerpt,
-			content: values.content,
-			tag: values.tag,
-			owner: values.owner || undefined,
-			reviewed: values.reviewed,
-			favorite: values.favorite,
-			icon: values.icon,
-			published,
-		})
-			.then(() => {
-				toast.success("Ressurs oppdatert!", {
-					description: `Ressurs oppdatert, ${formatOsloToday()}`,
-				});
+		await notifySave(
+			updateResource({
+				id,
+				title: values.title,
+				excerpt: values.excerpt,
+				content: values.content,
+				tag: values.tag,
+				owner: values.owner || undefined,
+				reviewed: values.reviewed,
+				favorite: values.favorite,
+				icon: values.icon,
+				published,
+			}),
+			{
+				title: "Ressurs oppdatert!",
+				description: "Ressurs oppdatert",
+				onSuccess: () => {
+					posthog.capture("bifrost-resource_updated", {
+						resource_id: id,
+						resource_published: published,
+					});
 
-				posthog.capture("bifrost-resource_updated", {
-					resource_id: id,
-					resource_published: published,
-				});
-
-				router.push(`/resources/${id}`);
-			})
-			.catch((error) => {
-				console.error("Noe gikk galt!", error);
-
-				toast.error("Noe gikk galt!", {
-					description: error.message,
-				});
-
-				posthog.captureException("bifrost-resource_update_error", {
-					site: "bifrost",
-					error,
-				});
-			});
+					router.push(`/resources/${id}`);
+				},
+				onError: (error) => {
+					posthog.captureException("bifrost-resource_update_error", {
+						site: "bifrost",
+						error,
+					});
+				},
+			},
+		);
 	};
 
 	const onSubmitAndPublish = (values: ResourceFormValues) => handleUpdateResource(values, true);
