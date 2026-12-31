@@ -1,5 +1,6 @@
+import { type CalendarSemester, formatSemesterCode } from "../time";
 import { deriveEventSemester, getAttendance, getDemand, type InsightEvent } from "./calculations";
-import { formatSemesterCode, getInsightSemester, type InsightSemester } from "./semesters";
+import { getInsightSemester } from "./semesters";
 
 export const APPLICATION_RANK = {
 	none: 0,
@@ -170,7 +171,7 @@ function listOutboundReasons(entry: CompanyStats, recentCodes: ReadonlySet<strin
 
 export function collectOutboundTargets<C extends InsightCompany>(
 	stats: readonly CompanyStats<C>[],
-	semesters: readonly InsightSemester[],
+	semesters: readonly CalendarSemester[],
 ): OutboundTarget<C>[] {
 	const codes = semesters.map(formatSemesterCode);
 	const recentCodes = new Set(codes.slice(-RECENT_SEMESTERS));

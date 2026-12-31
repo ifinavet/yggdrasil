@@ -3,13 +3,17 @@
 import { api } from "@workspace/backend/convex/api";
 import {
 	buildSemesterKey,
-	formatSemesterLabel,
 	listPreviousSemesters,
 	parseSemesterKey,
-	type SemesterRef,
 	STATS_WINDOW_SIZE,
 } from "@workspace/shared/products";
-import { DATE_PATTERNS, formatOsloDate, getLatestSemester } from "@workspace/shared/time";
+import {
+	type CalendarSemester,
+	DATE_PATTERNS,
+	formatOsloDate,
+	formatSemesterLabel,
+	getLatestSemester,
+} from "@workspace/shared/time";
 import { getConvexErrorMessage, pluralize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
@@ -63,7 +67,7 @@ export function GiftCardDraw() {
 function SemesterDraw({
 	semester,
 	draw: { candidates, answeredEvents, winner },
-}: Readonly<{ semester: SemesterRef; draw: Draw }>) {
+}: Readonly<{ semester: CalendarSemester; draw: Draw }>) {
 	const drawWinner = useMutation(api.feedback.draw.drawWinner);
 
 	async function confirmDraw() {

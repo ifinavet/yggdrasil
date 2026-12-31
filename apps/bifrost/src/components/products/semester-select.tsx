@@ -1,15 +1,16 @@
 "use client";
 
-import {
-	buildSemesterKey,
-	formatSemesterLabel,
-	type SemesterRef,
-} from "@workspace/shared/products";
+import { buildSemesterKey } from "@workspace/shared/products";
 import { SEMESTER_LABEL } from "@workspace/shared/semester/labels";
-import { getEventSemester, isSemesterRunning } from "@workspace/shared/time";
+import {
+	type CalendarSemester,
+	formatSemesterLabel,
+	getEventSemester,
+	isSemesterRunning,
+} from "@workspace/shared/time";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 
-export function getCurrentSemester(): SemesterRef {
+export function getCurrentSemester(): CalendarSemester {
 	return getEventSemester(Date.now());
 }
 
@@ -17,7 +18,7 @@ export function getCurrentSemesterKey() {
 	return buildSemesterKey(getCurrentSemester());
 }
 
-function formatOptionLabel(semester: SemesterRef, currentKey: string) {
+function formatOptionLabel(semester: CalendarSemester, currentKey: string) {
 	const label = formatSemesterLabel(semester);
 	const running = buildSemesterKey(semester) === currentKey && isSemesterRunning(Date.now());
 	return running ? `${label} (pågår)` : label;
@@ -28,7 +29,7 @@ export function SemesterSelect({
 	value,
 	onChange,
 }: Readonly<{
-	semesters: readonly SemesterRef[];
+	semesters: readonly CalendarSemester[];
 	value: string;
 	onChange: (key: string) => void;
 }>) {

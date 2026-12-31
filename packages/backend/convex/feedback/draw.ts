@@ -1,5 +1,5 @@
 import { isUioEmail, normalizeEmail } from "@workspace/shared/iam";
-import type { SemesterRef } from "@workspace/shared/products";
+import type { CalendarSemester } from "@workspace/shared/time";
 import { pickRandomIndex } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -62,7 +62,7 @@ function buildDrawPerson(user: Doc<"users">) {
 	};
 }
 
-async function loadCandidates(ctx: QueryCtx, { semester, year }: SemesterRef) {
+async function loadCandidates(ctx: QueryCtx, { semester, year }: CalendarSemester) {
 	const [events, members] = await Promise.all([
 		loadSemesterEvents(ctx, semester, year),
 		loadMembers(ctx),
@@ -82,14 +82,14 @@ async function loadCandidates(ctx: QueryCtx, { semester, year }: SemesterRef) {
 	};
 }
 
-async function findDraw(ctx: QueryCtx, { semester, year }: SemesterRef) {
+async function findDraw(ctx: QueryCtx, { semester, year }: CalendarSemester) {
 	return await ctx.db
 		.query("giftCardDraws")
 		.withIndex("by_year_and_semester", (index) => index.eq("year", year).eq("semester", semester))
 		.unique();
 }
 
-async function loadWinner(ctx: QueryCtx, semester: SemesterRef) {
+async function loadWinner(ctx: QueryCtx, semester: CalendarSemester) {
 	const draw = await findDraw(ctx, semester);
 	if (!draw) return null;
 	const [winner, drawer] = await Promise.all([ctx.db.get(draw.winnerId), ctx.db.get(draw.drawnBy)]);

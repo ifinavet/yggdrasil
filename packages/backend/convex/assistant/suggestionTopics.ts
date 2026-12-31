@@ -1,10 +1,7 @@
-import {
-	formatInsightSemester,
-	getNextSemester,
-	type InsightSemester,
-} from "@workspace/shared/insight";
+import { formatInsightSemester, getNextSemester } from "@workspace/shared/insight";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import {
+	type CalendarSemester,
 	formatDay,
 	getLatestSemester,
 	hasDeadlinePassed,
@@ -34,12 +31,13 @@ type Topic = Readonly<{
 
 type EventTasks = Awaited<ReturnType<typeof loadEventTasks>>["events"][number];
 
-const buildSemesterRef = ({ semester, year }: InsightSemester) => ({
+const buildSemesterRef = ({ semester, year }: CalendarSemester) => ({
 	term: TERM_BY_SEMESTER[semester],
 	year,
 });
 
-const formatSemester = (semester: InsightSemester) => formatInsightSemester(semester).toLowerCase();
+const formatSemester = (semester: CalendarSemester) =>
+	formatInsightSemester(semester).toLowerCase();
 
 function suggestTaskQuestion(event: EventTasks, { now, today }: Situation): Suggestion[] {
 	const dueDates = event.remainingSteps.flatMap(({ dueDate }) => dueDate ?? []);

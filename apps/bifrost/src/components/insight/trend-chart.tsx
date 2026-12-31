@@ -1,11 +1,8 @@
 "use client";
 
-import {
-	FIRST_TRACKED_SEMESTER,
-	formatSemesterCode,
-	type SeasonFilter,
-} from "@workspace/shared/insight";
+import { FIRST_TRACKED_SEMESTER, type SeasonFilter } from "@workspace/shared/insight";
 import type { EventSemester } from "@workspace/shared/time";
+import { formatSemesterCode } from "@workspace/shared/time";
 import { useId, useState } from "react";
 import { InsightPanel, InsightTable, type Legend } from "./insight-panel";
 import { TipMuted, TipSwatch, useTip } from "./tooltip";

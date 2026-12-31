@@ -1,8 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { formatSemesterAbbreviation } from "@workspace/shared/products";
-import { getEventSemester } from "@workspace/shared/time";
+import { formatSemesterCode, getEventSemester } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
@@ -40,7 +39,7 @@ function useInvoiceMarking({ _id: invoiceId, serviceAt }: InvoiceSummary) {
 	const markInvoiceSent = () =>
 		saveMarking(async () => {
 			await markSent({ invoiceId });
-			toast.success(`Lagt under Sendt ${formatSemesterAbbreviation(getEventSemester(serviceAt))}`, {
+			toast.success(`Lagt under Sendt ${formatSemesterCode(getEventSemester(serviceAt))}`, {
 				action: { label: <UndoLabel />, onClick: () => void reopenInvoice() },
 			});
 		}, "Kunne ikke merke fakturaen som sendt.");

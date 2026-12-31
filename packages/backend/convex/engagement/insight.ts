@@ -13,14 +13,12 @@ import {
 	countSemesterPrikker,
 	countStudents,
 	FIRST_INSIGHT_START,
-	formatSemesterCode,
 	getFirstPurchase,
 	getInsightSemester,
 	getNextSemester,
 	getSameDateLastYear,
 	INVOICE_START,
 	type InsightEvent,
-	type InsightSemester,
 	isPrikkSemesterMeasured,
 	listInsightSemesters,
 	type Purchase,
@@ -30,7 +28,9 @@ import {
 } from "@workspace/shared/insight";
 import { listDatedListingSales, type Sale } from "@workspace/shared/products";
 import {
+	type CalendarSemester,
 	convertOsloDateTime,
+	formatSemesterCode,
 	getEventSemesterRange,
 	getHourStart,
 	getLatestSemester,
@@ -907,7 +907,7 @@ async function loadArchivedListings(ctx: QueryCtx) {
 	});
 }
 
-const findPlanSemester = (ctx: QueryCtx, { year, semester }: InsightSemester) =>
+const findPlanSemester = (ctx: QueryCtx, { year, semester }: CalendarSemester) =>
 	findSemester(ctx, year, TERM_BY_SEMESTER[semester]);
 
 function toApplicationState(status: Doc<"companyApplications">["status"]): ApplicationState {
@@ -915,7 +915,7 @@ function toApplicationState(status: Doc<"companyApplications">["status"]): Appli
 	return status === "offer_sent" || status === "new_date_requested" ? "offer" : "none";
 }
 
-async function loadApplicationStatuses(ctx: QueryCtx, target: InsightSemester) {
+async function loadApplicationStatuses(ctx: QueryCtx, target: CalendarSemester) {
 	const status = new Map<Id<"companies">, ApplicationState>();
 	const semester = await findPlanSemester(ctx, target);
 	if (!semester) return status;
@@ -1137,7 +1137,7 @@ function createPriceLookup(ctx: QueryCtx) {
 	};
 }
 
-async function loadBookedEvents(ctx: QueryCtx, target: InsightSemester, now: number) {
+async function loadBookedEvents(ctx: QueryCtx, target: CalendarSemester, now: number) {
 	const { start, end } = getEventSemesterRange(target.semester, target.year);
 	const events = await ctx.db
 		.query("events")
@@ -1156,7 +1156,7 @@ async function loadBookedEvents(ctx: QueryCtx, target: InsightSemester, now: num
 	});
 }
 
-async function buildBudget(ctx: QueryCtx, target: InsightSemester, now: number) {
+async function buildBudget(ctx: QueryCtx, target: CalendarSemester, now: number) {
 	const published = await loadBookedEvents(ctx, target, now);
 	const publishedOre = published.reduce((total, event) => total + event.priceOre, 0);
 	const empty = {

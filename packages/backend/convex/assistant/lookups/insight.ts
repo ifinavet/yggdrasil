@@ -7,13 +7,11 @@ import {
 	formatCompanyStatus,
 	formatInsightSemester,
 	formatRating,
-	formatSemesterCode,
 	formatShare,
 	formatShortProgramName,
 	getAttendance,
 	getAverageTurnout,
 	getDemand,
-	type InsightSemester,
 	isSameSemester,
 	isSemesterEvent,
 	listInsightSemesters,
@@ -21,7 +19,13 @@ import {
 	sumAdmissions,
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
-import { getHourStart, getLatestSemester, isSemesterRunning } from "@workspace/shared/time";
+import {
+	type CalendarSemester,
+	formatSemesterCode,
+	getHourStart,
+	getLatestSemester,
+	isSemesterRunning,
+} from "@workspace/shared/time";
 import { sum } from "@workspace/shared/utils";
 import type { FunctionReturnType } from "convex/server";
 import { pick } from "convex-helpers";
@@ -64,7 +68,7 @@ const getShare = (part: number, whole: number) =>
 const summarizeInterest = (yes: number, answers: number) =>
 	answers > 0 ? { share: getShare(yes, answers), answers } : undefined;
 
-function getSemesterFigures(semester: InsightSemester, { events, students, revenue }: Figures) {
+function getSemesterFigures(semester: CalendarSemester, { events, students, revenue }: Figures) {
 	const code = formatSemesterCode(semester);
 	const isInSemester = (row: { code: string }) => row.code === code;
 	const heldEvents = events.filter((event) => isSemesterEvent(event, semester));

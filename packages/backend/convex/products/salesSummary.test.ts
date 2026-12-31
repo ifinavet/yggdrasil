@@ -3,21 +3,23 @@ import {
 	calculateJobListingSales,
 	filterSemesterSales,
 	filterWindowSales,
-	formatSemesterAbbreviation,
-	formatSemesterLabel,
 	listCountedSales,
 	listDatedListingSales,
 	listPreviousSemesters,
 	listStatsWindow,
 	parseSemesterKey,
 	type Sale,
-	type SemesterRef,
 	summarizeProductSales,
 } from "@workspace/shared/products";
+import {
+	type CalendarSemester,
+	formatSemesterCode,
+	formatSemesterLabel,
+} from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 
-const VAR_2027: SemesterRef = { semester: "vår", year: 2027 };
-const HOST_2027: SemesterRef = { semester: "høst", year: 2027 };
+const VAR_2027: CalendarSemester = { semester: "vår", year: 2027 };
+const HOST_2027: CalendarSemester = { semester: "høst", year: 2027 };
 
 const baseSale: Sale = {
 	semester: "vår",
@@ -44,7 +46,7 @@ describe("semester helpers", () => {
 
 	it("formats full and abbreviated labels", () => {
 		expect(formatSemesterLabel(HOST_2027)).toBe("Høst 2027");
-		expect(formatSemesterAbbreviation(VAR_2027)).toBe("V27");
+		expect(formatSemesterCode(VAR_2027)).toBe("V27");
 	});
 
 	it("round trips a key", () => {

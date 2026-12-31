@@ -13,7 +13,6 @@ import {
 	formatCompanyStatus,
 	formatInsightSemester,
 	formatRating,
-	formatSemesterCode,
 	formatShare,
 	getAttendance,
 	getComeback,
@@ -24,6 +23,7 @@ import {
 	type InsightEvent,
 } from "@workspace/shared/insight";
 import { formatCount, formatNokFromOre } from "@workspace/shared/products";
+import { formatSemesterCode } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { Table } from "@workspace/ui/components/table";
 import type { FunctionReturnType } from "convex/server";
