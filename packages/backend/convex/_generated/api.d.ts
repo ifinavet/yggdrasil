@@ -92,6 +92,7 @@ import type * as assistant_slack_tokenProvider from "../assistant/slack/tokenPro
 import type * as assistant_sources from "../assistant/sources.js";
 import type * as assistant_spreadsheets from "../assistant/spreadsheets.js";
 import type * as assistant_stopWords from "../assistant/stopWords.js";
+import type * as assistant_suggestionFacts from "../assistant/suggestionFacts.js";
 import type * as assistant_suggestionTopics from "../assistant/suggestionTopics.js";
 import type * as assistant_suggestionWriter from "../assistant/suggestionWriter.js";
 import type * as assistant_suggestions from "../assistant/suggestions.js";
@@ -440,6 +441,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/sources": typeof assistant_sources;
   "assistant/spreadsheets": typeof assistant_spreadsheets;
   "assistant/stopWords": typeof assistant_stopWords;
+  "assistant/suggestionFacts": typeof assistant_suggestionFacts;
   "assistant/suggestionTopics": typeof assistant_suggestionTopics;
   "assistant/suggestionWriter": typeof assistant_suggestionWriter;
   "assistant/suggestions": typeof assistant_suggestions;

@@ -145,9 +145,8 @@ export const assistantSchema = {
 		earlierQuestions: v.array(v.string()),
 		claimedAt: v.number(),
 		writtenAt: v.optional(v.number()),
-	})
-		.index("by_userId", ["userId"])
-		.index("by_claimedAt", ["claimedAt"]),
+		writeDeadline: v.optional(v.number()),
+	}).index("by_userId", ["userId"]),
 
 	assistantReports: defineTable({
 		turnId: v.id("assistantTurns"),

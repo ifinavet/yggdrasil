@@ -160,17 +160,18 @@ export async function listAreaDocuments(ctx: QueryCtx, area: Area) {
 		.sort((a, b) => getDocumentDay(b).localeCompare(getDocumentDay(a)));
 }
 
+export async function listPublishedResources(ctx: QueryCtx) {
+	const resources = await ctx.db.query("resources").collect();
+	return resources.filter(({ published }) => published).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
 export const list = internalQuery({
 	args: { area: v.optional(area) },
 	returns: v.array(entry),
 	handler: async (ctx, args) => {
 		if (!args.area) {
-			const resources = await ctx.db.query("resources").collect();
-			return resources
-				.filter(({ published }) => published)
-				.sort((a, b) => b.updatedAt - a.updatedAt)
-				.slice(0, MAX_LISTED)
-				.map(describeResource);
+			const resources = await listPublishedResources(ctx);
+			return resources.slice(0, MAX_LISTED).map(describeResource);
 		}
 		const documents = await listAreaDocuments(ctx, args.area);
 		return documents.slice(0, MAX_LISTED).map(describeDocument);

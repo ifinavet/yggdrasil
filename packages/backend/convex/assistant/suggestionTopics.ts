@@ -215,3 +215,11 @@ export const TOPICS: readonly Topic[] = [
 	routines,
 	companies,
 ];
+
+export const listTopicSuggestions = (ctx: QueryCtx, situation: Situation) =>
+	Promise.all(
+		TOPICS.map(async ({ tools, suggest }) => ({
+			tools,
+			suggestions: await suggest(ctx, situation),
+		})),
+	);

@@ -47,7 +47,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-describe("answers with suggestions", () => {
+describe("suggestions", () => {
 	it.concurrent.each(MEMBERS)("$name", async ({ name, position, event, asked }) => {
 		const { t, user, companyId, intern } = await setupIntern();
 		await insertInternal(t, user._id, position);

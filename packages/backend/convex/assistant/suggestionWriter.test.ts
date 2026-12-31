@@ -153,6 +153,9 @@ describe("refresh", () => {
 			await context.intern.mutation(api.assistant.conversations.removeAll, {});
 		}
 		expect(sent).toHaveLength(10);
+		vi.setSystemTime(NOON + DAY_MS);
+		await context.intern.action(refresh, {});
+		expect(sent).toHaveLength(11);
 	});
 
 	it("refuses people who are not internals", async () => {
@@ -191,6 +194,7 @@ describe("failures", () => {
 		const context = await setupIntern();
 		fakeWriter(reply);
 		expect(await open(context)).toEqual(STANDARD);
+		expect(await context.intern.query(suggestions.isWriting, { now: Date.now() })).toBe(false);
 		const sent = fakeWriter(FIRST);
 		vi.setSystemTime(NOON + 9 * MINUTE_MS);
 		expect(await open(context)).toEqual(STANDARD);
@@ -326,16 +330,17 @@ describe("facts", () => {
 	});
 
 	it.each([
-		["board", "Økonomiansvarlig", {}, true, true],
-		["planner", NO_POSITION, { semesterPlanAccess: true }, false, true],
-		["intern", NO_POSITION, {}, false, false],
-	])("lookups: %s", async (_name, position, access, hasMeetings, hasPlan) => {
+		["board", "Økonomiansvarlig", {}, true],
+		["planner", NO_POSITION, { semesterPlanAccess: true }, false],
+		["intern", NO_POSITION, {}, false],
+	])("lookups: %s", async (_name, position, access, hasMeetings) => {
 		const sent = fakeWriter(FIRST);
 		const { t, user, intern } = await setupIntern();
 		await insertInternal(t, user._id, position, access);
 		await intern.action(refresh, {});
 		expect(getPrompt(sent).includes("Hent styremøtene i Bifrost")).toBe(hasMeetings);
-		expect(getPrompt(sent).includes("Hent semesterplanen")).toBe(hasPlan);
+		for (const lookup of ["Hent semesterplanen", "Søk i dokumentene", "Hent besøkstall"])
+			expect(getPrompt(sent)).toContain(lookup);
 	});
 });
 
@@ -362,6 +367,8 @@ describe("erasure", () => {
 	it("follows the retention period", async () => {
 		fakeWriter(FIRST);
 		const context = await setupIntern();
+		await open(context);
+		vi.setSystemTime(NOON + 29 * DAY_MS);
 		await open(context);
 		vi.setSystemTime(NOON + ASSISTANT_RETENTION_DAYS * DAY_MS - SECOND_MS);
 		await context.t.mutation(conversations.eraseExpired, {});
