@@ -136,3 +136,33 @@ describe("job listings of a deleted company", () => {
 		expect(listing.title).toBe("Slettes");
 	});
 });
+
+describe("job listings from a company without a logo", () => {
+	it("are listed beside the others", async () => {
+		const { t, listingId } = await insertListingWithProduct();
+		const orphanListingId = await t.run(async (ctx) => {
+			const { _id, _creationTime, ...listing } = requireValue(await ctx.db.get(listingId));
+			const {
+				_id: _,
+				_creationTime: __,
+				...company
+			} = requireValue(await ctx.db.get(listing.company));
+			const image = await ctx.storage.store(new Blob(["gone"]));
+			const logo = await ctx.db.insert("companyLogos", { name: "gone", image });
+			await ctx.db.delete(logo);
+			const companyId = await ctx.db.insert("companies", {
+				...company,
+				orgNumber: 987654321,
+				name: "Uten logo",
+				logo,
+			});
+			return ctx.db.insert("jobListings", { ...listing, company: companyId });
+		});
+
+		const listings = await t.query(api.jobListings.queries.getAllPublishedAndActive, {});
+		const logoById = new Map(listings.map(({ _id, companyLogo }) => [_id, companyLogo]));
+
+		expect(logoById.get(listingId)).toMatch(/^http/);
+		expect(logoById.get(orphanListingId)).toBeNull();
+	});
+});

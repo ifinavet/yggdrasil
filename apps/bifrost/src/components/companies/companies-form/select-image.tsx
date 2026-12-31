@@ -155,7 +155,7 @@ export default function SelectImage({ field }: Readonly<{ field: FormField<strin
 			</div>
 
 			<div className="over mb-1 h-[200px]">
-				{selectedImage && (
+				{selectedImage?.imageUrl && (
 					<Image
 						src={selectedImage.imageUrl}
 						alt={selectedImageName.current}

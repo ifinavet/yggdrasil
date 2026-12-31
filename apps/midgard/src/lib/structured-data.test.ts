@@ -33,6 +33,14 @@ describe("buildJobPostingJsonLd", () => {
 		expect(posting.datePosted).toBe("2026-11-01T00:00:00.000Z");
 	});
 
+	it("leaves the logo out when the company has none", () => {
+		const posting = buildJobPostingJsonLd({ listing, company: { ...company, imageUrl: null } });
+		expect(JSON.parse(serializeJsonLd(posting)).hiringOrganization).toEqual({
+			"@type": "Organization",
+			name: "Bekk",
+		});
+	});
+
 	it("leaves the employment type out for an unknown listing type", () => {
 		const posting = buildJobPostingJsonLd({ listing: { ...listing, type: "Annet" }, company });
 		expect(JSON.parse(serializeJsonLd(posting))).not.toHaveProperty("employmentType");

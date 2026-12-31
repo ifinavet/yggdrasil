@@ -6,8 +6,7 @@ import {
 	findCompanyByOrgNumber,
 	findMainSponsor,
 	pickPublicFields,
-	requireImageUrl,
-	requireLogoUrl,
+	resolveLogoUrl,
 } from "./helper";
 
 export const getAllPaged = query({
@@ -71,7 +70,7 @@ export const getMainSponsor = query({
 
 		if (!mainSponsor) return null;
 
-		return { ...pickPublicFields(mainSponsor), imageUrl: await requireLogoUrl(ctx, mainSponsor) };
+		return { ...pickPublicFields(mainSponsor), imageUrl: await resolveLogoUrl(ctx, mainSponsor) };
 	},
 });
 
@@ -85,7 +84,7 @@ export const getById = query({
 			throw new Error(`Company with ID ${id} not found`);
 		}
 
-		return { ...pickPublicFields(company), imageUrl: await requireLogoUrl(ctx, company) };
+		return { ...pickPublicFields(company), imageUrl: await resolveLogoUrl(ctx, company) };
 	},
 });
 
@@ -108,7 +107,7 @@ export const getCompanyLogosPaged = query({
 		const logos = await ctx.db.query("companyLogos").paginate(paginationOpts);
 
 		const logosWithImages = await Promise.all(
-			logos.page.map(async (logo) => ({ ...logo, imageUrl: await requireImageUrl(ctx, logo) })),
+			logos.page.map(async (logo) => ({ ...logo, imageUrl: await ctx.storage.getUrl(logo.image) })),
 		);
 
 		return {
@@ -128,10 +127,8 @@ export const getCompanyLogoById = query({
 		}
 
 		const logo = await ctx.db.get(id);
-		if (!logo) {
-			throw new Error(`Company logo with ID ${id} not found`);
-		}
+		if (!logo) return null;
 
-		return { ...logo, imageUrl: await requireImageUrl(ctx, logo) };
+		return { ...logo, imageUrl: await ctx.storage.getUrl(logo.image) };
 	},
 });

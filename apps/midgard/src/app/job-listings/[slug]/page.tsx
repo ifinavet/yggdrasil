@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: JobListingParams): Promise<Me
 		description: listing.teaser,
 		alternates: { canonical: `/job-listings/${listingId}` },
 		openGraph: {
-			images: [{ url: company.imageUrl, alt: company.name }],
+			images: company.imageUrl ? [{ url: company.imageUrl, alt: company.name }] : undefined,
 		},
 	};
 }
@@ -83,15 +83,19 @@ export default async function JobListingPage({ params }: JobListingParams) {
 						<div className="relative aspect-square w-full">
 							<div className="absolute top-0 left-0 h-1/2 w-full bg-transparent"></div>
 							<div className="absolute bottom-0 left-0 h-1/2 w-full rounded-t-xl bg-muted"></div>
-							<div className="border-logo-border bg-logo absolute inset-12 grid place-content-center rounded-full border-2">
-								<Image
-									src={company.imageUrl}
-									alt={company.name}
-									width={200}
-									height={200}
-									className="p-4"
-									loading="eager"
-								/>
+							<div className="border-logo-border bg-logo absolute inset-12 grid place-content-center rounded-full border-2 text-black">
+								{company.imageUrl ? (
+									<Image
+										src={company.imageUrl}
+										alt={company.name}
+										width={200}
+										height={200}
+										className="p-4"
+										loading="eager"
+									/>
+								) : (
+									<p className="p-4 text-center font-semibold wrap-anywhere">{company.name}</p>
+								)}
 							</div>
 						</div>
 						<div className="rounded-b-xl bg-muted px-8 pb-8">
