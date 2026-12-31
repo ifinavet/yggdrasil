@@ -23,7 +23,9 @@ import {
 	formatAuthorInitials,
 	formatChangeTime,
 } from "./product-history-format";
-import { REVENUE_ESTIMATE_NOTE } from "./stats/sales-kpis";
+
+const REVENUE_ESTIMATE_NOTE =
+	"Inntektene er estimater basert på listepris. De tar ikke hensyn til rabatter, særavtaler eller hva som faktisk er fakturert.";
 
 type ProductChanges = NonNullable<
 	FunctionReturnType<typeof api.products.queries.getWithChanges>
