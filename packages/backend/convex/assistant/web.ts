@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Entry } from "./library";
 import { PROVIDER, SMALL_MODEL } from "./model";
 import { removePrivateNumbers } from "./scope";
-import { logUsage } from "./usage";
+import { getHighestCost, logUsage } from "./usage";
 
 const ENDPOINT = "https://openrouter.ai/api/v1/messages";
 const MAX_TOKENS = 3000;
@@ -18,7 +18,12 @@ const reply = z.object({
 		z.object({ text: z.string().default(""), citations: z.array(citation).nullish() }),
 	),
 	usage: z
-		.object({ input_tokens: z.number(), output_tokens: z.number(), cost: z.number().optional() })
+		.object({
+			input_tokens: z.number(),
+			output_tokens: z.number(),
+			cost: z.number().optional(),
+			cost_details: z.object({ upstream_inference_cost: z.number().nullish() }).nullish(),
+		})
 		.optional()
 		.catch(undefined),
 });
@@ -50,7 +55,7 @@ export async function searchWeb(query: string): Promise<Entry[]> {
 				model: SMALL_MODEL,
 				inputTokens: usage.input_tokens,
 				outputTokens: usage.output_tokens,
-				costUsd: usage.cost,
+				costUsd: getHighestCost(usage.cost, usage.cost_details?.upstream_inference_cost),
 			},
 		]);
 	const lines = content

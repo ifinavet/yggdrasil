@@ -124,8 +124,8 @@ calls `convex run`.
 `pnpm --filter @workspace/backend eval` asks the assistant in Bifrost a few made-up questions with the real model, and
 `eval:all` asks all of them. Both need `OPENROUTER_API_KEY` in the shell, print what they cost, and stop at 2 USD unless
 `EVAL_BUDGET_USD` says otherwise. They never run in CI. `eval:compare` runs all of them twice, the second time with
-Haiku as `ASSISTANT_FIRST_MODEL`: Haiku answers small questions, and `ASSISTANT_MODEL` takes over after three rounds
-and for every change in Bifrost. The variable is unset by default.
+Haiku as `ASSISTANT_FIRST_MODEL`: Haiku answers small questions, and `ASSISTANT_MODEL` takes over after three rounds,
+for every change in Bifrost, and when a question needs event figures or statistics. The variable is unset by default.
 
 Biome covers the whole repo except `packages/ui`, which `biome.json` excludes. `pnpm lint` prints errors only; `pnpm exec biome check .` adds the warnings. `pnpm compile`
 skips prerendering, so it needs no Convex deployment and works on forks; midgard's prerendered pages

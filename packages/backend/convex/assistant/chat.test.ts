@@ -108,7 +108,7 @@ describe("asking", () => {
 			outputTokens: 20,
 		};
 		const model = "anthropic/claude-sonnet-5.6";
-		const buildLookup = (cost?: number) => [
+		const buildLookup = (cost?: number, upstreamCost?: number) => [
 			buildDelta({
 				tool_calls: [
 					{
@@ -119,16 +119,22 @@ describe("asking", () => {
 					},
 				],
 			}),
-			{ ...buildDelta({}, "tool_calls"), model, usage: { ...usage, cost } },
+			{
+				...buildDelta({}, "tool_calls"),
+				model,
+				usage: { ...usage, cost, cost_details: { upstream_inference_cost: upstreamCost } },
+			},
 		];
 
 		it.each([
 			{ name: "sums the cost of all rounds", cost: 0.25, costUsd: 0.5 },
 			{ name: "leaves out a cost that is not reported", cost: undefined, costUsd: undefined },
-		])("$name, without the question or the answer", async ({ cost, costUsd }) => {
+			{ name: "counts the price of an own provider key", cost: 0, upstream: 0.5, costUsd: 0.75 },
+			{ name: "counts a price reported twice once", cost: 0.25, upstream: 0.25, costUsd: 0.5 },
+		])("$name, without the question or the answer", async ({ cost, upstream, costUsd }) => {
 			const { intern } = await setupIntern();
 			const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
-			fakeModel(buildLookup(cost), [
+			fakeModel(buildLookup(cost, upstream), [
 				buildDelta({ content: "Styret." }),
 				{ ...buildDelta({}, "stop"), model, usage: { ...usage, cost: 0.25 } },
 			]);
@@ -352,9 +358,15 @@ describe("searching the web", () => {
 		});
 	});
 
-	it("logs what the search cost, without the search words", async () => {
+	it.each([
+		{ name: "OpenRouter", billed: { cost: 0.0101 } },
+		{
+			name: "an own provider key",
+			billed: { cost: 0, cost_details: { upstream_inference_cost: 0.0101 } },
+		},
+	])("logs what the search cost with $name, without the search words", async ({ billed }) => {
 		const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
-		const usage = { input_tokens: 900, output_tokens: 80, cost: 0.0101 };
+		const usage = { input_tokens: 900, output_tokens: 80, ...billed };
 		vi.stubGlobal("fetch", async () => Response.json({ content: [], usage }));
 		await searchWeb("Bekk");
 		expect(info.mock.calls).toEqual([
