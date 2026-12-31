@@ -9,6 +9,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
 import { FileButton } from "@workspace/ui/components/file-button";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { uploadFile } from "@workspace/ui/lib/upload-file";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { ExternalLink, FileText, X } from "lucide-react";
@@ -32,14 +33,8 @@ export function TermsFileField({
 				if (file.type !== "application/pdf" || file.size > MAX_TERMS_FILE_BYTES) {
 					throw new ConvexError(FILE_SIZE_MESSAGE);
 				}
-				const response = await fetch(await generateUploadUrl(), {
-					method: "POST",
-					headers: { "Content-Type": file.type },
-					body: file,
-				});
-				if (!response.ok) throw new ConvexError("Kunne ikke laste opp PDF-en.");
-				const { storageId } = (await response.json()) as { storageId: Id<"_storage"> };
-				await setTermsFile({ semesterId: semester._id, fileId: storageId });
+				const storageId = await uploadFile(file, () => generateUploadUrl());
+				await setTermsFile({ semesterId: semester._id, fileId: storageId as Id<"_storage"> });
 			},
 			() => toast.success("Standardvilkårene er lastet opp."),
 			"Kunne ikke laste opp PDF-en.",

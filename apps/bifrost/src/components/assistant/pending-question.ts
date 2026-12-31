@@ -1,6 +1,6 @@
 import { MINUTE_MS } from "@workspace/shared/time";
 import { z } from "zod";
-import type { ConversationId, TurnId } from "./use-conversation";
+import type { ConversationId, FileId, TurnId } from "./use-conversation";
 
 export const PENDING_KEY = "assistant-pending-question";
 const MAX_AGE_MS = 10 * MINUTE_MS;
@@ -8,12 +8,16 @@ const MAX_AGE_MS = 10 * MINUTE_MS;
 const pendingQuestion = z.object({
 	questionId: z.string(),
 	question: z.string(),
+	files: z
+		.array(z.object({ fileId: z.custom<FileId>((id) => typeof id === "string"), name: z.string() }))
+		.optional(),
 	conversationId: z.custom<ConversationId>((id) => typeof id === "string").optional(),
 	lastTurnId: z.custom<TurnId>((id) => typeof id === "string").optional(),
 	askedAt: z.number(),
 	userId: z.string(),
 });
 
+export type AttachedFile = NonNullable<z.infer<typeof pendingQuestion>["files"]>[number];
 export type PendingQuestion = Omit<z.infer<typeof pendingQuestion>, "askedAt" | "userId">;
 type UserId = string | null | undefined;
 

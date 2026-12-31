@@ -1,3 +1,4 @@
+import { getFileProblem, MAX_ATTACHED_FILES } from "@workspace/shared/files";
 import { getConvexErrorMessage, retry } from "@workspace/shared/utils";
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError, type Infer, v } from "convex/values";
@@ -6,7 +7,7 @@ import { type ActionCtx, internalAction } from "../../functions";
 import { readSlackConfig } from "../../iam/config";
 import { createSlackClient, type SlackClient } from "../../iam/slack";
 import { buildLiteralUnion } from "../../lib/validators";
-import { type Chart, slackCard, slackThreadKey } from "../schema";
+import { type Chart, slackCard, slackFile, slackThreadKey } from "../schema";
 import { createNameLoader, loadThreadMessages } from "./context";
 import { buildAnswerMessages, buildChartMessage, buildProposalMessage } from "./messages";
 import { readQuestion } from "./question";
@@ -16,6 +17,9 @@ import { createUserToken } from "./token";
 const MAX_ASK_TRIES = 3;
 const STATUS = "leter etter svaret …";
 const NO_ACCESS = "Jeg finner ingen med tilgang til Bifrost på e-posten du har i Slack.";
+const MISSING_FILE =
+	"Jeg fikk ikke lest filen fra Slack. Legg den ved i chatten i Bifrost i stedet.";
+const FILE_QUESTION = "Se på filen jeg la ved.";
 const MISSING_PROPOSAL = "Forslaget er slettet eller hører til noen andre.";
 
 type Card = Infer<typeof slackCard>;
@@ -50,6 +54,31 @@ function describeProblem(error: unknown) {
 	return getConvexErrorMessage(error);
 }
 
+async function attachSlackFiles(
+	ctx: ActionCtx,
+	slack: SlackClient,
+	client: ConvexHttpClient,
+	files: readonly Infer<typeof slackFile>[] = [],
+) {
+	if (files.length > MAX_ATTACHED_FILES)
+		throw new ConvexError(`Du kan legge ved høyst ${MAX_ATTACHED_FILES} filer.`);
+	return await Promise.all(
+		files.map(async ({ name, url }) => {
+			const blob =
+				url &&
+				(await slack.downloadFile(url).catch((error: unknown) => {
+					console.error("Could not download a file from Slack", error);
+					return null;
+				}));
+			if (!blob) throw new ConvexError(MISSING_FILE);
+			const problem = getFileProblem(name, blob.size);
+			if (problem) throw new ConvexError(`${name}: ${problem}`);
+			const storageId = await ctx.storage.store(blob);
+			return await client.action(api.assistant.fileReader.add, { storageId, name });
+		}),
+	);
+}
+
 async function closeCards(
 	slack: SlackClient,
 	client: ConvexHttpClient,
@@ -81,6 +110,7 @@ export const answerMessage = internalAction({
 		threadId: v.id("assistantSlackThreads"),
 		messageTs: v.string(),
 		text: v.string(),
+		files: v.optional(v.array(slackFile)),
 		conversationId: v.optional(v.id("assistantConversations")),
 		earlierCards: v.array(slackCard),
 	},
@@ -104,9 +134,11 @@ export const answerMessage = internalAction({
 					},
 				),
 			]);
+			const files = await attachSlackFiles(ctx, slack, client, message.files);
 			const request = {
 				conversationId,
-				question,
+				question: question || (files.length > 0 ? FILE_QUESTION : question),
+				fileIds: files.map(({ fileId }) => fileId),
 				questionId: `${channel}:${messageTs}`,
 				thread,
 				isChannel: !isDirectMessage(channel),

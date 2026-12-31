@@ -144,11 +144,19 @@ describe("access", () => {
 		const leader = await setupMember(t, { position: "Leder" });
 		const listAreas = async ({ caller }: typeof intern) =>
 			new Set((await listActionNames(caller))?.map((name) => name.split(".")[0]));
-		const internalAreas = ["events", "attendance", "jobListings", "orders", "emails"];
+		const internalAreas = [
+			"events",
+			"attendance",
+			"jobListings",
+			"orders",
+			"emails",
+			"organization",
+			"reminders",
+		];
 		expect(await listAreas(intern)).toEqual(new Set(internalAreas));
 		expect(await listAreas(editor)).toEqual(new Set([...internalAreas, "resources", "pages"]));
 		expect(await listAreas(admin)).toEqual(
-			new Set([...internalAreas, "companies", "products", "resources", "pages"]),
+			new Set([...internalAreas, "companies", "invoices", "products", "resources", "pages"]),
 		);
 		expect(await listAreas(leader)).toEqual(
 			new Set([...internalAreas, "semesters", "applications", "boardMeetings"]),

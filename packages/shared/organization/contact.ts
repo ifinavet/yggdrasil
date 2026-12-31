@@ -6,6 +6,13 @@ export const CONTACT_FIELDS = ["phone", "birthDate", "privateEmail", "cardNumber
 
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 
+export const CONTACT_LABELS: Readonly<Record<ContactField, string>> = {
+	phone: "Telefon",
+	birthDate: "Fødselsdato",
+	privateEmail: "Privat e-post",
+	cardNumber: "UiO-kortnummer",
+};
+
 const EARLIEST_BIRTH_DATE = "1900-01-01";
 const NORWEGIAN_NUMBER = /^\+47(\d{3})(\d{2})(\d{3})$/;
 

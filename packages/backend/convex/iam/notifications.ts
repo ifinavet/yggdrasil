@@ -154,7 +154,12 @@ export const complete = internalMutation({
 						lastError: error,
 						nextAttemptAt: Date.now() + calculateSlackRetryDelayMs(item.attempts),
 					}
-				: { status: "sent" as const, sentAt: Date.now(), lastError: undefined }),
+				: {
+						status: "sent" as const,
+						sentAt: Date.now(),
+						lastError: undefined,
+						...(isDirectMessage(item) && { text: "" }),
+					}),
 		});
 	},
 });
@@ -170,6 +175,8 @@ export const pending = internalQuery({
 			.take(50),
 });
 
+const isDirectMessage = ({ channel }: MessageArgs) => /^[UW]/.test(channel);
+
 async function deliver(ctx: ActionCtx, id: Id<"slackSystemDeliveries">) {
 	const config = readSlackConfig();
 	if (!config) return;
@@ -178,7 +185,8 @@ async function deliver(ctx: ActionCtx, id: Id<"slackSystemDeliveries">) {
 	if (!item) return;
 	try {
 		const slack = createSlackClient(config);
-		const recover = item.attempts > 0 || item.since < item._creationTime;
+		const recover =
+			!isDirectMessage(item) && (item.attempts > 0 || item.since < item._creationTime);
 		if (!recover || !(await slack.hasMessage(item.channel, item.clientMsgId, item.since)))
 			await slack.postMessage(item.channel, item.text, item.clientMsgId, true);
 		await ctx.runMutation(internal.iam.notifications.complete, { id, token });

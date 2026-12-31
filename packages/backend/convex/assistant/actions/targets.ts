@@ -37,7 +37,7 @@ export async function findCompany(ctx: QueryCtx, name: string) {
 		companies,
 		(company) => company.name,
 		name,
-		"Fant ikke bedriften. Sjekk navnet i get_companies. Nye bedrifter må opprettes i Bifrost, fordi de trenger en logo.",
+		"Fant ikke bedriften. Sjekk navnet i get_companies. Nye bedrifter opprettes med companies.create.",
 	);
 }
 
@@ -80,20 +80,27 @@ export const eventTarget = {
 		.describe("Datoen arrangementet har nå. Bruk den når flere passer."),
 };
 
-export async function findEvent(
-	ctx: QueryCtx,
-	target: { event: string; eventDate?: string },
-	earliestStart: number,
-) {
-	return requireMatch(
-		await searchEvents(ctx, target, earliestStart),
+type EventTarget = { event: string; eventDate?: string };
+
+const requireEventMatch = (events: readonly Doc<"events">[]) =>
+	requireMatch(
+		events,
 		({ title, eventStart }) => `${title}, ${getOsloDay(eventStart)}`,
 		"Fant ikke arrangementet. Sjekk navnet i get_events.",
 	);
-}
 
-export const findRecentEvent = (ctx: QueryCtx, target: { event: string; eventDate?: string }) =>
+export const findEvent = async (ctx: QueryCtx, target: EventTarget, earliestStart: number) =>
+	requireEventMatch(await searchEvents(ctx, target, earliestStart));
+
+export const findRecentEvent = (ctx: QueryCtx, target: EventTarget) =>
 	findEvent(ctx, target, Date.now() - RECENT_DAYS * DAY_MS);
+
+export async function findUpcomingOrRecentEvent(ctx: QueryCtx, target: EventTarget) {
+	const now = Date.now();
+	const events = await searchEvents(ctx, target, now - RECENT_DAYS * DAY_MS);
+	const upcomingEvents = events.filter(({ eventStart }) => eventStart > now);
+	return requireEventMatch(upcomingEvents.length > 0 ? upcomingEvents : events);
+}
 
 export async function hasPendingInvoice(ctx: QueryCtx, applicationId: Id<"companyApplications">) {
 	const invoice = await findInvoice(ctx, { kind: "companyApplication", applicationId });

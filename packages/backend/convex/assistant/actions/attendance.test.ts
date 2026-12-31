@@ -98,6 +98,72 @@ describe("setting attendance", () => {
 	});
 });
 
+describe("setting attendance for the rest", () => {
+	const complete = { event, status: "no_show" };
+
+	it("records only those who are missing, and never says who they are", async () => {
+		const { intern, insertAttendee, listStatuses, listPoints } = await setupAttendance();
+		await intern.runAction("attendance.setAttendance", {
+			event,
+			student: "Kari",
+			status: "confirmed",
+		});
+		await insertAttendee("Per", "Testmann");
+		await insertAttendee("Eva", "Testdame");
+		const { card } = await intern.runAction("attendance.completeAttendance", complete);
+		expect(card?.title).toBe("Registrer oppmøte for 2 studenter på Bedpres");
+		expect(card?.changes).toEqual(
+			expect.arrayContaining([
+				{ label: "Allerede ført", to: "1 student" },
+				{ label: "Prikker", to: "2 prikker til hver av dem" },
+			]),
+		);
+		expect(JSON.stringify(card)).not.toMatch(/Kari|Per |Testmann|Eva|Testdame/);
+		expect(await listStatuses()).toEqual(["confirmed", "no_show", "no_show"]);
+		expect(await listPoints()).toHaveLength(2);
+		expect(await intern.getProblem("attendance.completeAttendance", complete)).toContain(
+			"allerede er",
+		);
+	});
+
+	it("waits until the event has started", async () => {
+		const { intern } = await setupAttendance({ startOffset: HOUR_MS });
+		expect(await intern.getProblem("attendance.completeAttendance", complete)).toContain(
+			"ikke startet",
+		);
+	});
+
+	it("handles a full auditorium in one confirmation, and refuses more", async () => {
+		const { t, companyId } = await setup({ transactionLimits: true });
+		const intern = await setupMember(t);
+		const eventId = await insertEvent(t, companyId, {
+			title: event,
+			eventStart: Date.now() - HOUR_MS,
+			participationLimit: 200,
+		});
+		const insertAttendees = async (from: number, to: number) => {
+			for (let index = from; index < to; index++) {
+				const user = await insertUser(t, `student${index}@uio.example`);
+				await insertStudent(t, user._id);
+				await insertRegistration(t, eventId, user._id, "registered");
+			}
+		};
+		await insertAttendees(0, 151);
+		expect(await intern.getProblem("attendance.completeAttendance", complete)).toContain(
+			"for mange",
+		);
+		const [first] = await runLive(t, (ctx) => ctx.db.query("registrations").collect());
+		await t.run(async (ctx) => {
+			if (first) await ctx.db.patch(first._id, { attendanceStatus: "confirmed" });
+		});
+		await intern.runAction("attendance.completeAttendance", complete);
+		const statuses = await runLive(t, async (ctx) =>
+			(await ctx.db.query("registrations").collect()).map((row) => row.attendanceStatus),
+		);
+		expect(statuses.filter((status) => status === "no_show")).toHaveLength(150);
+	});
+});
+
 describe("notices on the card", () => {
 	const getNotice = (card?: { changes: { label: string; to: string }[] }) =>
 		card?.changes.find(({ label }) => label === "Varsel")?.to;

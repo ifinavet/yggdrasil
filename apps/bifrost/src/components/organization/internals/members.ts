@@ -1,5 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import {
+	CONTACT_LABELS,
 	type ContactField,
 	contactSchemas,
 	formatPhone,
@@ -15,13 +16,6 @@ type Queries = typeof api.users.organization.queries;
 export type ActiveMember = FunctionReturnType<Queries["getAllInternals"]>[number];
 export type PendingMember = FunctionReturnType<Queries["getPendingMembers"]>[number];
 export type Member = ActiveMember | PendingMember;
-
-export const CONTACT_LABELS: Record<ContactField, string> = {
-	phone: "Telefon",
-	birthDate: "Fødselsdato",
-	privateEmail: "Privat e-post",
-	cardNumber: "UiO-kortnummer",
-};
 
 export const CONTACT_INPUTS: Record<ContactField, FieldEditorProps["input"]> = {
 	phone: { type: "tel", autoComplete: "off", placeholder: "412 34 567" },

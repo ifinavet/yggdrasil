@@ -3,7 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
-import type { ContactField } from "@workspace/shared/organization/contact";
+import { CONTACT_LABELS, type ContactField } from "@workspace/shared/organization/contact";
 import { DAY_MS } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
@@ -17,7 +17,7 @@ import Link from "next/link";
 import { type MouseEvent, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { CONTACT_INPUTS, CONTACT_LABELS, findContactIssue } from "./internals/members";
+import { CONTACT_INPUTS, findContactIssue } from "./internals/members";
 
 type MissingContact = FunctionReturnType<typeof api.users.organization.contactPrompt.missing>;
 

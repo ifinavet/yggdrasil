@@ -71,8 +71,8 @@ describe("saved conversations", () => {
 		expect(listed[0]?.title).toMatch(/^Hva er a+$/);
 		expect(listed[0]?.title).toHaveLength(80);
 		expect(await intern.query(turns, { conversationId: first })).toEqual([
-			{ turnId, question: expect.stringContaining("Hva\ner"), answer },
-			{ turnId: nextTurnId, question: "Og nå?", answer },
+			{ turnId, question: expect.stringContaining("Hva\ner"), answer, files: [] },
+			{ turnId: nextTurnId, question: "Og nå?", answer, files: [] },
 		]);
 	});
 
@@ -208,7 +208,7 @@ describe("asking", () => {
 			questionId: "1",
 		});
 		expect(bodies[0]).toContain(clean);
-		const saved = [{ turnId, question: clean, answer: { text: "Ok.", sources: [] } }];
+		const saved = [{ turnId, question: clean, files: [], answer: { text: "Ok.", sources: [] } }];
 		expect(await intern.query(turns, { conversationId })).toEqual(saved);
 		const failure = intern.action(api.assistant.chat.ask, {
 			conversationId,

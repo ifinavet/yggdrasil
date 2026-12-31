@@ -3,16 +3,16 @@ import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../../functions";
-import { slackCard, slackThreadKey } from "../schema";
+import { slackCard, slackFile, slackThreadKey } from "../schema";
 
 const MAX_ANSWER_MS = 10 * MINUTE_MS;
 const MAX_ERASED_THREADS = 500;
 const BUSY_NOTICE = "Jeg svarer fortsatt på det forrige spørsmålet. Skriv igjen når svaret er her.";
 
 export const receiveMessage = internalMutation({
-	args: { ...slackThreadKey, messageTs: v.string(), text: v.string() },
+	args: { ...slackThreadKey, messageTs: v.string(), text: v.string(), files: v.array(slackFile) },
 	returns: v.null(),
-	handler: async (ctx, { messageTs, text, ...threadKey }) => {
+	handler: async (ctx, { messageTs, text, files, ...threadKey }) => {
 		const { channel, threadTs, slackUserId } = threadKey;
 		const thread = await ctx.db
 			.query("assistantSlackThreads")
@@ -40,6 +40,7 @@ export const receiveMessage = internalMutation({
 			...threadKey,
 			messageTs,
 			text,
+			files,
 			conversationId: thread?.conversationId,
 			earlierCards: thread?.cards ?? [],
 		});

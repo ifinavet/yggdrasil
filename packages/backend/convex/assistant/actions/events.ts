@@ -15,6 +15,7 @@ import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { countRegistrationsWithStatus } from "../../events/helper";
+import { getOrganizers } from "../../events/queries";
 import { listReminderRecipients, loadReminderInfo } from "../../events/reminders/queries";
 import { getEditableEventFields } from "../../events/schema";
 import { getDefaultForm } from "../../feedback/forms/helpers";
@@ -29,9 +30,10 @@ import {
 	defineAction,
 	getChange,
 	listValues,
+	requirePersonMatch,
 	timeInput,
 } from "./define";
-import { countOffers, eventFields } from "./eventTargets";
+import { countOffers, describeDiscardedAnswers, eventFields } from "./eventTargets";
 import {
 	companyInput,
 	eventTarget,
@@ -41,6 +43,7 @@ import {
 	findInternal,
 	findProduct,
 	findRecentEvent,
+	findUpcomingOrRecentEvent,
 	formatDateTime,
 	getEventPath,
 	getMarkdownChange,
@@ -58,6 +61,8 @@ const roleDescription = ORGANIZER_ROLES.map((role) => `${role} = ${ORGANIZER_ROL
 
 const { reminders } = api.events;
 const formatSeats = (count: number) => pluralize(count, "plass", "plasser");
+
+const OWN_REGISTRATION_LABEL = "På ifinavet.no";
 
 const TEXT_KEYS = ["title", "teaser", "location", "language", "ageRestriction"] as const;
 
@@ -106,6 +111,10 @@ async function describeApplicationMove(ctx: QueryCtx, event: Doc<"events">) {
 	});
 }
 
+const externalUrlInput = z
+	.url({ protocol: /^https?$/ })
+	.describe("Bare når påmeldingen skjer på en annen nettside.");
+
 export const create: Action = defineAction({
 	description:
 		"Opprett et arrangement. Det lagres som et utkast, med mindre brukeren ber om at det publiseres. Tekster og sted som ikke er klare, kan utelates i et utkast.",
@@ -125,10 +134,7 @@ export const create: Action = defineAction({
 		description: eventFields.description.default(EVENT_TEXT_PLACEHOLDER),
 		language: eventFields.language.default("Norsk"),
 		ageRestriction: eventFields.ageRestriction.default("Ingen aldersgrense"),
-		externalUrl: z
-			.url({ protocol: /^https?$/ })
-			.optional()
-			.describe("Bare når påmeldingen skjer på en annen nettside."),
+		externalUrl: externalUrlInput.optional(),
 		isPublished: z.boolean().default(false),
 	}),
 	isAllowed: allowInternals,
@@ -187,27 +193,52 @@ export const create: Action = defineAction({
 
 export const update: Action = defineAction({
 	description:
-		"Endre tid, sted, plasser, påmelding, mat, produkt eller tekster på et arrangement som ikke har startet. Ta bare med det som skal endres. En ny beskrivelse erstatter hele den gamle.",
+		"Endre tid, sted, plasser, påmelding, bedrift, mat, produkt eller tekster på et arrangement. Ta bare med det som skal endres. En ny beskrivelse erstatter hele den gamle. Tid, plasser og påmelding kan ikke endres etter at arrangementet har startet.",
 	input: z.object({
 		...eventTarget,
 		date: dateInput.optional().describe("Ny dato som ÅÅÅÅ-MM-DD."),
 		time: timeInput.optional().describe("Nytt klokkeslett som TT:MM."),
+		company: companyInput.optional().describe("Bedriften som skal stå som arrangør i stedet."),
+		externalUrl: externalUrlInput.optional(),
+		hasOwnRegistration: z
+			.literal(true)
+			.optional()
+			.describe("Ta den med når påmeldingen skal flyttes fra en annen nettside til ifinavet.no."),
 		...z.object(eventFields).partial().shape,
 	}),
 	isAllowed: allowInternals,
-	plan: async (ctx, { date, time, seats, description, product, food, ...input }) => {
-		const event = await findEvent(ctx, input, Date.now());
+	plan: async (ctx, { date, time, seats, description, product, food, company, ...input }) => {
+		const event = await findUpcomingOrRecentEvent(ctx, input);
+		const hasNewTerms = [
+			date,
+			time,
+			seats,
+			input.registrationDate,
+			input.registrationTime,
+			input.externalUrl,
+			input.hasOwnRegistration,
+		].some((value) => value !== undefined);
+		if (hasNewTerms && event.eventStart <= Date.now())
+			throw new ConvexError(
+				"Arrangementet har startet, så tid, plasser og påmelding kan ikke endres.",
+			);
 		const eventStart = updateDateTime(event.eventStart, date, time);
 		const registrationOpens = updateDateTime(
 			event.registrationOpens,
 			input.registrationDate,
 			input.registrationTime,
 		);
-		assertSchedule(eventStart, registrationOpens);
+		if (hasNewTerms) assertSchedule(eventStart, registrationOpens);
 		const participationLimit = seats ?? event.participationLimit;
 		const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
 		if (participationLimit < event.participationLimit && participationLimit < registeredCount)
 			throw new ConvexError(`Det er allerede ${registeredCount} påmeldte.`);
+		const currentUrl = event.externalEvent ? event.externalUrl : undefined;
+		const externalUrl = input.hasOwnRegistration ? undefined : (input.externalUrl ?? currentUrl);
+		if (externalUrl && !event.externalEvent && registeredCount > 0)
+			throw new ConvexError(
+				`${pluralize(registeredCount, "student", "studenter")} har allerede meldt seg på hos Navet, så påmeldingen kan ikke flyttes.`,
+			);
 		const offerCount = await countOffers(ctx, event, participationLimit);
 		const { title, teaser, location, language, ageRestriction } = {
 			...pick(event, [...TEXT_KEYS]),
@@ -216,6 +247,9 @@ export const update: Action = defineAction({
 		const currentFood = event.foodItem ? await ctx.db.get(event.foodItem) : null;
 		const newFood = food ? await findFoodItem(ctx, food) : currentFood;
 		const newProduct = product ? await findProduct(ctx, product) : undefined;
+		const currentCompany = await ctx.db.get(event.hostingCompany);
+		const newCompany = company ? await findCompany(ctx, company) : currentCompany;
+		const hasNewCompany = newCompany?._id !== currentCompany?._id;
 		const hasNewDate = getOsloDay(eventStart) !== getOsloDay(event.eventStart);
 		return {
 			title:
@@ -224,12 +258,19 @@ export const update: Action = defineAction({
 					: `Endre ${event.title}`,
 			changes: [
 				...getChange("Tittel", event.title, title),
+				...getChange("Bedrift", currentCompany?.name, newCompany?.name),
+				...(hasNewCompany ? listValues(await describeDiscardedAnswers(ctx, event)) : []),
 				...getChange("Tid", formatDateTime(event.eventStart), formatDateTime(eventStart)),
 				...(hasNewDate ? await describeApplicationMove(ctx, event) : []),
 				...getChange(
 					"Påmelding åpner",
 					formatDateTime(event.registrationOpens),
 					formatDateTime(registrationOpens),
+				),
+				...getChange(
+					"Påmelding",
+					currentUrl ?? OWN_REGISTRATION_LABEL,
+					externalUrl ?? OWN_REGISTRATION_LABEL,
 				),
 				...getChange("Sted", event.location, location),
 				...getChange(
@@ -255,6 +296,10 @@ export const update: Action = defineAction({
 					eventStart,
 					registrationOpens,
 					participationLimit,
+					...(externalUrl === currentUrl
+						? {}
+						: { externalUrl, externalEvent: externalUrl !== undefined }),
+					...(newCompany ? { hostingCompany: newCompany._id } : {}),
 					foodItem: newFood?._id,
 					...(newProduct ? { productId: newProduct._id } : {}),
 					...(description ? { description: renderMarkdown(description) } : {}),
@@ -289,7 +334,7 @@ export const setPublished: Action = defineAction({
 });
 
 export const setOrganizer: Action = defineAction({
-	description: `Legg til en intern som arrangør, eller bytt rollen til en som er det fra før. Rollene er ${roleDescription.join("; ")}. Å fjerne en arrangør må gjøres på arrangementet i Bifrost.`,
+	description: `Legg til en intern som arrangør, eller bytt rollen til en som er det fra før. Rollene er ${roleDescription.join("; ")}.`,
 	input: z.object({
 		...eventTarget,
 		person: buildTextInput(100).describe("Navnet på den interne."),
@@ -315,6 +360,38 @@ export const setOrganizer: Action = defineAction({
 						...organizers.filter((organizer) => organizer.userId !== userId),
 						{ userId, role },
 					],
+				}),
+		};
+	},
+});
+
+export const removeOrganizer: Action = defineAction({
+	destructiveLabel: "Fjern arrangøren",
+	description: "Fjern en arrangør fra et arrangement.",
+	input: z.object({
+		...eventTarget,
+		person: buildTextInput(100).describe("Navnet på arrangøren."),
+	}),
+	isAllowed: allowInternals,
+	plan: async (ctx, { person, ...target }) => {
+		const event = await findUpcomingOrRecentEvent(ctx, target);
+		const organizers = await getOrganizers(ctx, event._id);
+		const { userId, name, role } = requirePersonMatch(
+			organizers,
+			person,
+			`Fant ikke arrangøren. ${event.title} har ${organizers.map((row) => row.name).join(", ") || "ingen"}.`,
+		);
+		return {
+			title: `Fjern arrangør fra ${event.title}`,
+			changes: listValues({
+				Navn: name,
+				Rolle: ORGANIZER_ROLE_LABELS[role],
+				Etterpå: organizers.length === 1 ? "Arrangementet har ingen arrangører" : undefined,
+			}),
+			path: getEventPath(event),
+			save: async () =>
+				saveEvent(ctx, event, {
+					organizers: (await listOrganizers(ctx, event)).filter((row) => row.userId !== userId),
 				}),
 		};
 	},
@@ -448,6 +525,26 @@ export const sendReminder: Action = defineAction({
 			path: getEventPath(event),
 			save: () =>
 				ctx.runMutation(reminders.mutations.approveEventReminder, { eventId: event._id, text }),
+		};
+	},
+});
+
+export const resendReminder: Action = defineAction({
+	description:
+		"Prøv å sende påminnelsen til de påmeldte på nytt når den ble godkjent, men ikke levert.",
+	input: z.object(eventTarget),
+	isAllowed: allowInternals,
+	plan: async (ctx, target) => {
+		const event = await findEvent(ctx, target, Date.now());
+		const { length: recipientCount } = await listReminderRecipients(ctx, event._id);
+		return {
+			title: `Send påminnelsen på nytt til ${pluralize(recipientCount, "påmeldt", "påmeldte")}`,
+			changes: listValues({
+				Arrangement: event.title,
+				"Ekstra tekst": await loadReminderInfo(ctx, event._id),
+			}),
+			path: getEventPath(event),
+			save: () => ctx.runMutation(reminders.mutations.retryEventReminder, { eventId: event._id }),
 		};
 	},
 });

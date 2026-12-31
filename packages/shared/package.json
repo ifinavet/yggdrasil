@@ -36,6 +36,7 @@
 		"./events/archived-organizers": "./events/archived-organizers.ts",
 		"./events/archived-prices": "./events/archived-prices.ts",
 		"./events/food": "./events/food.ts",
+		"./files": "./files/index.ts",
 		"./feature-flags": "./feature-flags.ts",
 		"./products": "./products/index.ts",
 		"./job-listing-orders": "./job-listing-orders/index.ts",

@@ -1,4 +1,5 @@
 import { BOARD_MEETINGS_FOLDER_ID } from "@workspace/shared/constants";
+import { FILE_TYPES } from "@workspace/shared/files";
 
 export const AREAS = {
 	boardMeetings: "Styremøter",
@@ -60,15 +61,15 @@ const ROOT_IDS = new Set(ROOTS.map(({ id }) => id));
 export const READABLE_TYPES = {
 	document: "application/vnd.google-apps.document",
 	slides: "application/vnd.google-apps.presentation",
-	word: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-	pdf: "application/pdf",
+	word: FILE_TYPES.word,
+	pdf: FILE_TYPES.pdf,
 } as const;
 
 const READABLE = new Set<string>(Object.values(READABLE_TYPES));
 
 export const SPREADSHEET_TYPES = {
 	sheets: "application/vnd.google-apps.spreadsheet",
-	excel: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	excel: FILE_TYPES.excel,
 } as const;
 
 const SPREADSHEET = new Set<string>(Object.values(SPREADSHEET_TYPES));

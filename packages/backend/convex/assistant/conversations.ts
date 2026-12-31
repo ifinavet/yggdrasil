@@ -12,10 +12,17 @@ import {
 	type QueryCtx,
 	query,
 } from "../functions";
+import {
+	attachFiles,
+	eraseUserFiles,
+	listFileNames,
+	removeFiles,
+	removeUnattachedFiles,
+} from "./files";
 import { getProgress, removeStaleProgress, STOPPED } from "./progress";
 import { attachProposals, eraseProposals, removeProposals } from "./proposals";
 import { removeReport } from "./reports";
-import { answerFields } from "./schema";
+import { answerFields, attachedFile } from "./schema";
 import { removeSlackThreads, removeUnansweredThreads } from "./slack/threads";
 import {
 	buildConversationTitle,
@@ -30,15 +37,18 @@ const ERASE_BATCH_SIZE = 5;
 const conversationId = v.id("assistantConversations");
 const turnId = v.id("assistantTurns");
 const turnFields = { question: v.string(), answer: v.object(answerFields) };
-const turn = v.object({ turnId, ...turnFields });
+const turn = v.object({ turnId, ...turnFields, files: v.array(v.object(attachedFile)) });
 
 async function getOwnTurns(ctx: QueryCtx, id: Id<"assistantConversations">) {
 	await requireOwnConversation(ctx, id);
-	return (await getTurns(ctx, id)).map(({ _id, question, answer }) => ({
-		turnId: _id,
-		question,
-		answer,
-	}));
+	return await Promise.all(
+		(await getTurns(ctx, id)).map(async ({ _id, question, answer, fileIds }) => ({
+			turnId: _id,
+			question,
+			answer,
+			files: await listFileNames(ctx, fileIds),
+		})),
+	);
 }
 
 export const list = query({
@@ -73,10 +83,11 @@ export const save = internalMutation({
 		conversationId: v.optional(conversationId),
 		questionId: v.string(),
 		hasThread: v.optional(v.boolean()),
+		fileIds: v.optional(v.array(v.id("assistantFiles"))),
 		...turnFields,
 	},
 	returns: v.object({ conversationId, turnId }),
-	handler: async (ctx, { conversationId: existing, questionId, question, answer, hasThread }) => {
+	handler: async (ctx, { conversationId: existing, questionId, ...turnContent }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		const progress = await getProgress(ctx, { userId, questionId });
 		if (progress?.stopped) throw new ConvexError(STOPPED);
@@ -91,25 +102,25 @@ export const save = internalMutation({
 			existing ??
 			(await ctx.db.insert("assistantConversations", {
 				userId,
-				title: buildConversationTitle(question),
+				title: buildConversationTitle(turnContent.question),
 				updatedAt,
 			}));
 		const savedTurnId = await ctx.db.insert("assistantTurns", {
 			conversationId: id,
-			question,
-			answer,
-			hasThread,
+			...turnContent,
 		});
-		await attachProposals(ctx, answer.proposals);
+		await attachProposals(ctx, turnContent.answer.proposals);
+		await attachFiles(ctx, userId, turnContent.fileIds);
 		if (progress) await ctx.db.replace(progress._id, { userId, questionId, turnId: savedTurnId });
 		return { conversationId: id, turnId: savedTurnId };
 	},
 });
 
 async function eraseConversation(ctx: MutationCtx, id: Id<"assistantConversations">) {
-	for (const { _id, answer } of await getTurns(ctx, id)) {
+	for (const { _id, answer, fileIds } of await getTurns(ctx, id)) {
 		await removeProposals(ctx, answer.proposals);
 		await removeReport(ctx, _id);
+		await removeFiles(ctx, fileIds);
 		await ctx.db.delete(_id);
 	}
 	await removeSlackThreads(ctx, id);
@@ -128,7 +139,8 @@ export async function eraseConversations(ctx: MutationCtx, { userId, until }: Er
 	).take(ERASE_BATCH_SIZE);
 	for (const { _id } of conversationsToErase) await eraseConversation(ctx, _id);
 	const hasMoreProposals = await eraseProposals(ctx, { userId, until });
-	if (conversationsToErase.length === ERASE_BATCH_SIZE || hasMoreProposals)
+	const hasMoreFiles = userId !== undefined && (await eraseUserFiles(ctx, { userId, until }));
+	if (conversationsToErase.length === ERASE_BATCH_SIZE || hasMoreProposals || hasMoreFiles)
 		await ctx.scheduler.runAfter(0, internal.assistant.conversations.erase, { userId, until });
 }
 
@@ -148,6 +160,7 @@ export const eraseExpired = internalMutation({
 		await eraseConversations(ctx, { until: Date.now() - ASSISTANT_RETENTION_DAYS * DAY_MS });
 		await removeStaleProgress(ctx);
 		await removeUnansweredThreads(ctx);
+		await removeUnattachedFiles(ctx);
 		return null;
 	},
 });

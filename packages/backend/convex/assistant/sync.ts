@@ -2,8 +2,6 @@
 
 import { GOOGLE_DRIVE_API_URL, GOOGLE_DRIVE_READ_SCOPE } from "@workspace/shared/constants";
 import { type ObjectType, v } from "convex/values";
-import mammoth from "mammoth";
-import { extractText } from "unpdf";
 import { internal } from "../_generated/api";
 import { type ActionCtx, internalAction } from "../functions";
 import { type GoogleConfig, isDirectoryDisabled, readGoogleConfig } from "../iam/config";
@@ -17,6 +15,7 @@ import {
 	quote,
 	SHARED_DRIVES,
 } from "../lib/googleDrive";
+import { readPdfText, readWordText } from "./fileText";
 import type { fileFields } from "./schema";
 import {
 	getNewestFiles,
@@ -122,9 +121,9 @@ async function readText(call: DriveCall, { driveId, mimeType, title }: LibraryFi
 				responseType: "text",
 			});
 		case READABLE_TYPES.word:
-			return (await mammoth.extractRawText({ buffer: Buffer.from(await download()) })).value;
+			return await readWordText(await download());
 		case READABLE_TYPES.pdf:
-			return (await extractText(new Uint8Array(await download()), { mergePages: true })).text;
+			return await readPdfText(await download());
 		case SPREADSHEET_TYPES.excel:
 			return await readSpreadsheetText(title, await download());
 		case SPREADSHEET_TYPES.sheets:

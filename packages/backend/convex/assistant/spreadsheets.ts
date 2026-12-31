@@ -52,20 +52,28 @@ function readAllowedColumns(rows: readonly string[][]) {
 	return answer < 0 ? lines : [countAnswers(body.map((row) => row[answer] ?? "")), ...lines];
 }
 
-export async function readSpreadsheetText(title: string, file: ArrayBuffer) {
-	const sheets = await readSpreadsheet(file);
-	return sheets
-		.filter(({ sheet }) => !isExcludedName(sheet))
-		.map(({ sheet, data }) => {
-			const rows = data.map((row) => row.map(formatCell));
-			return {
-				sheet,
-				lines: (isReadInFull(title) ? rows.map(formatRow) : readAllowedColumns(rows)).filter(
-					Boolean,
-				),
-			};
-		})
+type Sheet = Readonly<{ sheet: string; data: (CellValue | null)[][] }>;
+type ReadRows = (rows: readonly string[][]) => string[];
+
+const readAllColumns: ReadRows = (rows) => rows.map(formatRow);
+
+const formatSheets = (sheets: readonly Sheet[], readRows: ReadRows) =>
+	sheets
+		.map(({ sheet, data }) => ({
+			sheet,
+			lines: readRows(data.map((row) => row.map(formatCell))).filter(Boolean),
+		}))
 		.filter(({ lines }) => lines.length > 0)
 		.map(({ sheet, lines }) => `## ${sheet}\n${lines.join("\n")}`)
 		.join("\n\n");
+
+export async function readSpreadsheetText(title: string, file: ArrayBuffer) {
+	const sheets = await readSpreadsheet(file);
+	return formatSheets(
+		sheets.filter(({ sheet }) => !isExcludedName(sheet)),
+		isReadInFull(title) ? readAllColumns : readAllowedColumns,
+	);
 }
+
+export const readAllSpreadsheetText = async (file: ArrayBuffer) =>
+	formatSheets(await readSpreadsheet(file), readAllColumns);

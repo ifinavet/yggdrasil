@@ -39,6 +39,7 @@ import {
 import { eventTarget, findRecentEvent } from "./targets";
 
 const MAX_REGISTRATIONS = 1000;
+const MAX_COMPLETED = 150;
 const POINT_NOTICE = "Studenten får e-post om prikken etter et døgn";
 
 const student = buildTextInput(100).describe("Navnet på studenten.");
@@ -71,11 +72,14 @@ async function buildPointNotice(
 		: POINT_NOTICE;
 }
 
-async function findRegistration(ctx: QueryCtx, event: Doc<"events">, name: string) {
-	const registrations = await ctx.db
+const listRegistrations = (ctx: QueryCtx, event: Doc<"events">) =>
+	ctx.db
 		.query("registrations")
 		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
 		.take(MAX_REGISTRATIONS);
+
+async function findRegistration(ctx: QueryCtx, event: Doc<"events">, name: string) {
+	const registrations = await listRegistrations(ctx, event);
 	return requireStudent(
 		await Promise.all(
 			registrations.map(async (registration) => ({
@@ -178,6 +182,52 @@ export const setAttendance: Action = defineAction({
 					id: registration._id,
 					newStatus: status,
 				}),
+		};
+	},
+});
+
+export const completeAttendance: Action = defineAction({
+	isPrivate: true,
+	description:
+		"Registrer det samme oppmøtet på alle påmeldte som ikke har fått oppmøtet ført ennå. confirmed = møtte, no_show = møtte ikke og får 2 prikker hver. Skal noen få noe annet, registrerer brukeren dem først. Du får bare vite antallet, aldri hvem det gjelder.",
+	input: z.object({ ...eventTarget, status: z.enum(["confirmed", "no_show"]) }),
+	isAllowed: allowInternals,
+	plan: async (ctx, { status, ...target }) => {
+		const event = await findRecentEvent(ctx, target);
+		if (event.eventStart > Date.now()) throw new ConvexError("Arrangementet har ikke startet.");
+		const registered = (await listRegistrations(ctx, event)).filter(
+			(registration) => registration.status === "registered",
+		);
+		const unrecorded = registered.filter(({ attendanceStatus }) => !attendanceStatus);
+		if (unrecorded.length > MAX_COMPLETED)
+			throw new ConvexError(
+				`Det mangler oppmøte på ${unrecorded.length} studenter. Det er for mange på én gang, så det må gjøres i Bifrost.`,
+			);
+		const points = ATTENDANCE_POINTS[status];
+		const count = pluralize(unrecorded.length, "student", "studenter");
+		return {
+			title: `Registrer oppmøte for ${count} på ${event.title}`,
+			changes:
+				unrecorded.length === 0
+					? []
+					: listValues({
+							Oppmøte: ATTENDANCE_STATUS_LABELS[status],
+							"Allerede ført": pluralize(
+								registered.length - unrecorded.length,
+								"student",
+								"studenter",
+							),
+							Prikker: points > 0 ? `${formatPoints(points)} til hver av dem` : undefined,
+							Varsel: points > 0 ? "Studentene får e-post om prikkene etter et døgn" : undefined,
+						}),
+			path: getRegistrationsPath(event),
+			save: async () => {
+				for (const { _id } of unrecorded)
+					await ctx.runMutation(api.events.registrations.mutations.updateAttendance, {
+						id: _id,
+						newStatus: status,
+					});
+			},
 		};
 	},
 });

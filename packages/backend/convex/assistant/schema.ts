@@ -52,6 +52,14 @@ export const savedAnswerFields = {
 	answer: v.object(answerFields),
 };
 
+export const attachedFile = { fileId: v.id("assistantFiles"), name: v.string() };
+
+export const fileContentFields = {
+	contentType: v.string(),
+	text: v.optional(v.string()),
+	storageId: v.optional(v.id("_storage")),
+};
+
 export const card = v.object({
 	title: v.string(),
 	changes: v.array(v.object({ label: v.string(), from: v.optional(v.string()), to: v.string() })),
@@ -84,6 +92,8 @@ export const slackThreadKey = {
 	threadTs: v.string(),
 	slackUserId: v.string(),
 };
+
+export const slackFile = v.object({ name: v.string(), url: v.optional(v.string()) });
 
 export const slackCard = v.object({
 	proposalId: v.id("assistantProposals"),
@@ -138,7 +148,17 @@ export const assistantSchema = {
 		question: v.string(),
 		answer: v.object(answerFields),
 		hasThread: v.optional(v.boolean()),
+		fileIds: v.optional(v.array(v.id("assistantFiles"))),
 	}).index("by_conversationId", ["conversationId"]),
+
+	assistantFiles: defineTable({
+		userId: v.id("users"),
+		name: v.string(),
+		isAttached: v.boolean(),
+		...fileContentFields,
+	})
+		.index("by_userId", ["userId"])
+		.index("by_isAttached", ["isAttached"]),
 
 	assistantReports: defineTable({
 		turnId: v.id("assistantTurns"),
@@ -159,6 +179,14 @@ export const assistantSchema = {
 	})
 		.index("by_userId", ["userId"])
 		.index("by_isAttached", ["isAttached"]),
+
+	assistantReminders: defineTable({
+		userId: v.id("users"),
+		text: v.string(),
+		remindAt: v.number(),
+	}).index("by_userId_and_remindAt", ["userId", "remindAt"]),
+
+	assistantDeadlineNotices: defineTable({ userId: v.id("users") }).index("by_userId", ["userId"]),
 
 	assistantSlackThreads: defineTable({
 		...slackThreadKey,

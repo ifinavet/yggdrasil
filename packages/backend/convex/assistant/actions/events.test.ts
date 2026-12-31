@@ -13,6 +13,7 @@ import {
 	present,
 	runLive,
 	setup,
+	uploadLogo,
 } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
@@ -100,6 +101,72 @@ describe("creating an event", () => {
 });
 
 describe("changing an event", () => {
+	it("changes texts after the start, but not the terms the students signed up for", async () => {
+		const { intern, getEvent } = await setupEvent({ eventStart: Date.now() - DAY_IN_MS });
+		await intern.runAction("events.update", { event, teaser: "Takk for sist" });
+		expect(await getEvent()).toMatchObject({ teaser: "Takk for sist" });
+		const terms = {
+			seats: 90,
+			date: "2027-02-01",
+			externalUrl: "https://example.com/meld-deg-pa",
+		};
+		for (const [field, value] of Object.entries(terms))
+			expect(await intern.getProblem("events.update", { event, [field]: value })).toContain(
+				"har startet",
+			);
+	});
+
+	it("moves the event to another company", async () => {
+		const { t, intern, eventId, getEvent } = await setupEvent();
+		const logo = await uploadLogo(t);
+		const newCompanyId = await t.run(async (ctx) =>
+			ctx.db.insert("companies", {
+				name: "Fjordkode",
+				orgNumber: 923609016,
+				description: "Lager programvare",
+				logo: await ctx.db.insert("companyLogos", { name: "logo.png", image: logo }),
+				mainSponsor: false,
+			}),
+		);
+		const { card } = await intern.runAction("events.update", { event, company: "Fjordkode" });
+		expect(card?.changes).toEqual([{ label: "Bedrift", from: "Testbedrift", to: "Fjordkode" }]);
+		expect(await getEvent()).toMatchObject({ _id: eventId, hostingCompany: newCompanyId });
+	});
+
+	it("moves the registration to another website and back", async () => {
+		const { t, intern, eventId, getEvent } = await setupEvent();
+		const externalUrl = "https://example.com/meld-deg-pa";
+		await intern.runAction("events.update", { event, externalUrl });
+		expect(await getEvent()).toMatchObject({ externalEvent: true, externalUrl });
+		await intern.runAction("events.update", { event, hasOwnRegistration: true });
+		expect(await getEvent()).toMatchObject({ externalEvent: false });
+		await insertRegistration(t, eventId, (await insertUser(t, "a@uio.example"))._id, "registered");
+		expect(await intern.getProblem("events.update", { event, externalUrl })).toContain(
+			"kan ikke flyttes",
+		);
+		expect(
+			await intern.getProblem("events.update", { event, externalUrl: "javascript:alert(1)" }),
+		).not.toBeNull();
+	});
+
+	it("removes an organizer, and says when nobody is left", async () => {
+		const { t, intern, eventId, listOrganizers } = await setupEvent();
+		const helper = await setupMember(t, { firstName: "Ola" });
+		await insertOrganizer(t, eventId, helper._id, "medhjelper");
+		const { card } = await intern.runAction("events.removeOrganizer", { event, person: "Ola" });
+		expect(card?.changes.map(({ label }) => label)).toEqual(["Navn", "Rolle"]);
+		expect((await listOrganizers()).map(({ userId }) => userId)).toEqual([intern._id]);
+		expect(await intern.getProblem("events.removeOrganizer", { event, person: "Ola" })).toContain(
+			"Fant ikke arrangøren",
+		);
+		const last = await intern.runAction("events.removeOrganizer", { event, person: "Kari" });
+		expect(last.card?.changes).toContainEqual({
+			label: "Etterpå",
+			to: "Arrangementet har ingen arrangører",
+		});
+		expect(await listOrganizers()).toEqual([]);
+	});
+
 	it("unpublishes and publishes", async () => {
 		const { intern, getEvent } = await setupEvent({ description: "<p>Alt om kvelden</p>" });
 		await intern.runAction("events.setPublished", { event, isPublished: false });
@@ -310,6 +377,37 @@ describe("answers from the company", () => {
 		const proposal = await intern.get(id);
 		expect(proposal?.isOutdated).toBe(true);
 		expect(proposal?.card.changes[0]?.label).toBe("Endret etter at bedriften svarte");
+	});
+
+	it("can be corrected before they are approved", async () => {
+		const { t, intern, getEvent, confirm } = await setupSubmission();
+		const correction = { event, capacity: 30, teaser: "Møt oss", description: "Nytt **innhold**" };
+		expect(await intern.getProblem("events.correctAnswers", correction)).toContain("ingen svar");
+		await confirm();
+		const { card } = await intern.runAction("events.correctAnswers", correction);
+		expect(card?.changes).toEqual(
+			expect.arrayContaining([
+				{ label: "Plasser", from: "35", to: "30" },
+				expect.objectContaining({ from: "Møt utviklerne våre", to: "Møt oss" }),
+				expect.objectContaining({ from: "Faglig innhold", to: "Nytt **innhold**" }),
+			]),
+		);
+		expect(card?.changes).toHaveLength(3);
+		expect(await getEvent()).toMatchObject({ published: false, title: event });
+		expect(await intern.getProblem("events.correctAnswers", { event, capacity: 30 })).toContain(
+			"allerede er",
+		);
+		expect(
+			await intern.getProblem("events.correctAnswers", { event, capacity: -1 }),
+		).not.toBeNull();
+		await intern.runAction("events.approvePlanning", input);
+		expect(await getEvent()).toMatchObject({
+			participationLimit: 30,
+			teaser: "Møt oss",
+			description: expect.stringContaining("<strong>innhold</strong>"),
+		});
+		const submissions = await t.run((ctx) => ctx.db.query("eventPlanningSubmissions").collect());
+		expect(submissions).toMatchObject([{ status: "approved" }]);
 	});
 
 	it("say how many on the waitlist are offered a seat", async () => {

@@ -2,21 +2,27 @@
 
 import { Button } from "@workspace/ui/components/button";
 import { Upload } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 
 export function FileButton({
 	id,
 	accept,
+	multiple,
 	disabled,
 	onSelect,
+	icon = <Upload />,
 	children,
-}: Readonly<{
-	id: string;
-	accept: string;
-	disabled?: boolean;
-	onSelect: (file: File) => void;
-	children: ReactNode;
-}>) {
+	"aria-label": label,
+	...props
+}: Readonly<
+	Omit<ComponentProps<typeof Button>, "onSelect" | "onClick" | "type"> & {
+		id: string;
+		accept: string;
+		multiple?: boolean;
+		icon?: ReactNode;
+		onSelect: (...files: File[]) => void;
+	}
+>) {
 	const input = useRef<HTMLInputElement>(null);
 	return (
 		<>
@@ -25,13 +31,15 @@ export function FileButton({
 				id={id}
 				type="file"
 				accept={accept}
+				multiple={multiple}
+				aria-label={label}
 				disabled={disabled}
 				className="sr-only"
 				tabIndex={-1}
 				onChange={(event) => {
-					const file = event.target.files?.[0];
+					const files = [...(event.target.files ?? [])];
 					event.target.value = "";
-					if (file) onSelect(file);
+					if (files.length > 0) onSelect(...files);
 				}}
 			/>
 			<Button
@@ -39,9 +47,11 @@ export function FileButton({
 				variant="outline"
 				size="sm"
 				disabled={disabled}
+				aria-label={label}
 				onClick={() => input.current?.click()}
+				{...props}
 			>
-				<Upload /> {children}
+				{icon} {children}
 			</Button>
 		</>
 	);

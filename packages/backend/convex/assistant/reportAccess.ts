@@ -7,15 +7,19 @@ export const TOOL_READERS: ReadonlyMap<string, ToolReaders> = new Map([
 	["get_board_meetings", "board"],
 	["get_companies", "internals"],
 	["get_emails", "internals"],
+	["get_event_details", "internals"],
 	["get_event_feedback", "internals"],
 	["get_event_figures", "internals"],
 	["get_event_tasks", "internals"],
 	["get_event_traffic", "internals"],
 	["get_events", "internals"],
+	["get_invoices", "board"],
 	["get_job_listings", "internals"],
 	["get_members", "internals"],
 	["get_organization", "internals"],
+	["get_pages", "internals"],
 	["get_products", "internals"],
+	["get_reminders", "internals"],
 	["get_semester_plan", "internals"],
 	["get_statistics", "internals"],
 	["get_study_programs", "internals"],
@@ -30,9 +34,9 @@ export const TOOL_READERS: ReadonlyMap<string, ToolReaders> = new Map([
 	["show_chart", "internals"],
 ]);
 
-function hasBoardContent({ answer, hasThread }: Doc<"assistantTurns">) {
+function hasBoardContent({ answer, hasThread, fileIds }: Doc<"assistantTurns">) {
 	const { toolCalls, sources } = answer;
-	if (hasThread) return true;
+	if (hasThread || fileIds) return true;
 	if (!toolCalls) return sources.length > 0;
 	return toolCalls.some(
 		({ name, isRestricted }) => isRestricted || TOOL_READERS.get(name) !== "internals",

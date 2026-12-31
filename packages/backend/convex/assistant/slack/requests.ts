@@ -1,3 +1,4 @@
+import { getFileType, isImage, MAX_IMAGE_BYTES } from "@workspace/shared/files";
 import { z } from "zod";
 import type { Id } from "../../_generated/dataModel";
 
@@ -6,6 +7,21 @@ export const PROPOSAL_RESPONSES = ["confirm", "cancel", "undo"] as const;
 export type ProposalResponse = (typeof PROPOSAL_RESPONSES)[number];
 
 const OLD_UNDO_ID = "undoStraffepils";
+
+const slackFile = z.object({
+	name: z.string().optional(),
+	size: z.number().optional(),
+	url_private_download: z.string().optional(),
+	thumb_1024: z.string().optional(),
+});
+
+const SLACK_FILES_URL = "https://files.slack.com/";
+
+function readFile({ name = "fil", size = 0, ...urls }: z.infer<typeof slackFile>) {
+	const isLargeImage = isImage(getFileType(name) ?? "") && size > MAX_IMAGE_BYTES;
+	const url = (isLargeImage && urls.thumb_1024) || urls.url_private_download;
+	return { name, url: url?.startsWith(SLACK_FILES_URL) ? url : undefined };
+}
 
 const eventRequest = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("url_verification"), challenge: z.string() }),
@@ -22,6 +38,7 @@ const eventRequest = z.discriminatedUnion("type", [
 			channel: z.string().optional(),
 			ts: z.string().optional(),
 			thread_ts: z.string().optional(),
+			files: z.array(slackFile).optional(),
 		}),
 	}),
 ]);
@@ -30,7 +47,18 @@ export function parseEventRequest(body: string) {
 	const request = eventRequest.safeParse(JSON.parse(body)).data;
 	if (!request) return null;
 	if (request.type === "url_verification") return { challenge: request.challenge };
-	const { type, channel_type, subtype, bot_id, user, channel, ts, thread_ts, text } = request.event;
+	const {
+		type,
+		channel_type,
+		subtype,
+		bot_id,
+		user,
+		channel,
+		ts,
+		thread_ts,
+		text,
+		files = [],
+	} = request.event;
 	const isForBot = type === "app_mention" || (type === "message" && channel_type === "im");
 	if (!isForBot || bot_id || !READABLE_SUBTYPES.has(subtype)) return null;
 	if (!user || !channel || !ts) return null;
@@ -42,6 +70,7 @@ export function parseEventRequest(body: string) {
 			messageTs: ts,
 			slackUserId: user,
 			text: text ?? "",
+			files: files.map(readFile),
 		},
 	};
 }

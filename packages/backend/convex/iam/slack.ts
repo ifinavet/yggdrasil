@@ -301,6 +301,16 @@ export function createSlackClient(config: SlackConfig) {
 			if (!body.ok) throw new SlackError(`Slack avviste statusen: ${body.error}.`);
 		},
 
+		async downloadFile(url: string) {
+			const response = await fetch(buildDirectoryUrl(url), {
+				headers: { Authorization: `Bearer ${config.botToken}` },
+				signal: AbortSignal.timeout(TIMEOUT_MS),
+			});
+			if (!response.ok || response.headers.get("Content-Type")?.startsWith("text/html"))
+				throw new SlackError(`Slack avviste nedlastingen med ${response.status}.`);
+			return await response.blob();
+		},
+
 		identifyBot,
 
 		async loadUser(id: string) {

@@ -1,15 +1,22 @@
 import { billingAddressSchema } from "@workspace/shared/companies/billing-address";
 import { companyContactSchema } from "@workspace/shared/companies/contact";
+import { MAX_FILE_NAME_LENGTH } from "@workspace/shared/files";
 import { SPONSOR_BASIS_MAX_LENGTH } from "@workspace/shared/organization/sponsor-start";
+import {
+	formatOrgNumber,
+	isValidOrgNumber,
+	toCompanyProfileOrgNumber,
+} from "@workspace/shared/semester/org-number";
 import { formatDay } from "@workspace/shared/time";
-import { pick } from "convex-helpers";
 import { z } from "zod";
 import { api } from "../../_generated/api";
-import type { Doc } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { isAdmin } from "../../auth/accessRights";
+import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { listBillingAddresses } from "../../companies/billingAddresses";
 import { listContacts } from "../../companies/contacts";
-import type { QueryCtx } from "../../functions";
+import type { MutationCtx, QueryCtx } from "../../functions";
+import { findAttachedImage, releaseImage } from "../files";
 import {
 	type Action,
 	buildDeletionUndo,
@@ -26,6 +33,11 @@ import { companyInput, findCompany } from "./targets";
 
 const { mutations, contacts, billingAddresses } = api.companies;
 
+const nameInput = buildTextInput(200);
+const descriptionInput = z.string().trim().min(10).max(5000);
+const logoInput = buildTextInput(MAX_FILE_NAME_LENGTH).describe(
+	"Filnavnet på bildet brukeren la ved i chatten.",
+);
 const phoneInput = buildTextInput(20);
 const contactNameInput = companyContactSchema.shape.name;
 const addressInput = billingAddressSchema.shape.address.describe("Hele fakturaadressen.");
@@ -55,29 +67,81 @@ async function findAddress(ctx: QueryCtx, company: Doc<"companies">, address: st
 	);
 }
 
+type AttachedImage = Awaited<ReturnType<typeof findAttachedImage>>;
+
+const findLogo = async (ctx: QueryCtx, name: string) =>
+	await findAttachedImage(ctx, (await getCurrentUserOrThrow(ctx))._id, name);
+
+async function saveLogo(
+	ctx: MutationCtx,
+	{ fileId, storageId, name }: AttachedImage,
+): Promise<Id<"companyLogos">> {
+	const logoId = await ctx.runMutation(mutations.uploadCompanyLogo, { id: storageId, name });
+	await releaseImage(ctx, fileId);
+	return logoId;
+}
+
+export const create: Action = defineAction({
+	description:
+		"Opprett en bedrift i Bifrost. Den trenger en logo, som brukeren legger ved i chatten som PNG, SVG, WebP eller JPEG. Mangler logoen, ber du om den.",
+	input: z.object({
+		name: nameInput,
+		orgNumber: z
+			.string()
+			.refine(isValidOrgNumber, "Organisasjonsnummeret er ikke gyldig. Spør brukeren om det."),
+		description: descriptionInput.describe("Hva bedriften driver med, slik studentene ser det."),
+		logo: logoInput,
+	}),
+	isAllowed: isAdmin,
+	plan: async (ctx, { name, orgNumber, description, ...input }) => {
+		const logo = await findLogo(ctx, input.logo);
+		return {
+			title: "Ny bedrift",
+			changes: listValues({
+				Navn: name,
+				Organisasjonsnummer: formatOrgNumber(orgNumber),
+				Beskrivelse: description,
+				Logo: logo.name,
+			}),
+			path: "/companies",
+			save: async () =>
+				ctx.runMutation(mutations.create, {
+					name,
+					orgNumber: toCompanyProfileOrgNumber(orgNumber),
+					description,
+					logo: await saveLogo(ctx, logo),
+				}),
+		};
+	},
+});
+
 export const update: Action = defineAction({
 	description:
-		"Endre navn eller beskrivelse på en bedrift. Nye bedrifter og logoer må legges inn i Bifrost.",
+		"Endre navn, beskrivelse eller logo på en bedrift. En ny logo må brukeren legge ved i chatten.",
 	input: z.object({
 		company: companyInput,
-		name: buildTextInput(200).optional(),
-		description: z.string().trim().min(10).max(5000).optional(),
+		name: nameInput.optional(),
+		description: descriptionInput.optional(),
+		logo: logoInput.optional(),
 	}),
 	isAllowed: isAdmin,
 	plan: async (ctx, input) => {
 		const company = await findCompany(ctx, input.company);
 		const { name = company.name, description = company.description } = input;
+		const logo = input.logo ? await findLogo(ctx, input.logo) : undefined;
 		return {
 			title: `Endre ${company.name}`,
 			changes: [
 				...getChange("Navn", company.name, name),
 				...getChange("Beskrivelse", company.description, description),
+				...listValues({ "Ny logo": logo?.name }),
 			],
 			path: getCompanyPath(company),
-			save: () =>
+			save: async () =>
 				ctx.runMutation(mutations.update, {
 					id: company._id,
-					...pick(company, ["orgNumber", "logo"]),
+					orgNumber: company.orgNumber,
+					logo: logo ? await saveLogo(ctx, logo) : company.logo,
 					name,
 					description,
 				}),
