@@ -8,6 +8,7 @@ import { formatDay } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
+import { UndoLabel } from "@workspace/ui/components/undo-label";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMutation } from "convex/react";
 import { TriangleAlert } from "lucide-react";
@@ -112,7 +113,7 @@ export function AssignCell({
 			await assignDate({ applicationId: application._id, date });
 			toast.success(`${name} er flyttet til ${formatShortDay(date)}.`, {
 				action: {
-					label: "Angre",
+					label: <UndoLabel />,
 					onClick: () => {
 						assignDate({ applicationId: application._id, date: from }).catch((error) =>
 							toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),

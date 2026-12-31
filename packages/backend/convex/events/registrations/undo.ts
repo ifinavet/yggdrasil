@@ -1,4 +1,3 @@
-import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
@@ -13,6 +12,7 @@ import type { MutationCtx } from "../../functions";
 import { givePoints } from "../../points/mutations";
 import { findStudentByUser } from "../../users/students/helper";
 import { isEventOrganizerOrAdmin } from "../helper";
+import { isLateSelfUnregistration } from "./attendancePoints";
 import { fillOpenSeats } from "./mutations";
 import { countTakenSeats, findRegistration } from "./seats";
 
@@ -67,9 +67,7 @@ async function addLateLeavePoint(
 	registration: Doc<"registrations">,
 	event: Doc<"events">,
 ) {
-	const isSelfUnregistered = deletion.actor === registration.userId;
-	const late = event.eventStart - deletion.deletedAt < DAY_MS;
-	if (!isSelfUnregistered || !late || registration.status !== "registered") return;
+	if (!isLateSelfUnregistration(registration, event, deletion.actor, deletion.deletedAt)) return;
 	const current = await findRegistration(ctx, event._id, registration.userId);
 	if (current?.status === "registered") return;
 

@@ -8,7 +8,7 @@ const proposalId = "p1" as Id<"assistantProposals">;
 
 async function suggestChange(runMutation: () => Promise<unknown>) {
 	const proposals: Id<"assistantProposals">[] = [];
-	const tools = createActionTools({ runMutation } as unknown as ActionCtx, proposals);
+	const tools = createActionTools({ runMutation } as unknown as ActionCtx, proposals, false);
 	const reply = await tools.propose_action.execute?.(request, {
 		toolCallId: "1",
 		messages: [],

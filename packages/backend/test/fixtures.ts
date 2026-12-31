@@ -466,6 +466,36 @@ export async function insertApplication(
 	);
 }
 
+export async function insertPendingApplication(ctx: MutationCtx, semesterId: Id<"semesters">) {
+	return await ctx.db.insert("pendingCompanyApplications", {
+		semesterId,
+		submissionId: "pending-abcdef",
+		form: {
+			orgNumber: "924773189",
+			contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+4741234567" },
+			productId: await getSeededProductId(ctx, "regularEvent"),
+			minStudents: 25,
+			maxStudents: 40,
+			description: "Presentasjon og kodeoppgave.",
+			availableDates: ["2027-02-09"],
+			venue: "campus",
+			wantsToUseEscape: "unsure",
+			foodAndDrinks: false,
+			foodPurchasedBy: "undecided",
+			billing: { email: "faktura@fjordkode.no" },
+			targetDegrees: [],
+			targetStudyPrograms: [],
+			consent: true,
+		},
+		registry: {
+			name: "FJORDKODE AS",
+			organizationForm: { code: "AS", description: "Aksjeselskap" },
+			fetchedAt: Date.now(),
+		},
+		submittedAt: Date.now(),
+	});
+}
+
 export async function loadApplication(t: TestBackend, applicationId: Id<"companyApplications">) {
 	const application = await t.run((ctx) => ctx.db.get(applicationId));
 	if (!application) throw new Error("Expected the application to exist.");

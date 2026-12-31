@@ -20,7 +20,7 @@ import { type DeletionReceipt, softDelete } from "../deletions/softDelete";
 import { requireFoodItem } from "../events/food";
 import { insertEventWithOrganizers, setEventOrganizers } from "../events/helper";
 import { patchEventTrackingChanges } from "../events/history";
-import { syncFeedbackCampaign } from "../feedback/delivery/campaigns";
+import { findLatestCampaign, syncFeedbackCampaign } from "../feedback/delivery/campaigns";
 import type { MutationCtx } from "../functions";
 import { cancelInvoice, exemptInvoice, findInvoice, scheduleInvoice } from "../invoicing/schedule";
 import { findProduct } from "../products/helpers";
@@ -216,10 +216,7 @@ export async function detachEvent(
 		);
 	}
 
-	const campaign = await ctx.db
-		.query("feedbackCampaigns")
-		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
-		.first();
+	const campaign = await findLatestCampaign(ctx, event._id);
 	const invoice = await findInvoice(ctx, buildInvoiceSource(application));
 	await cancelInvoice(ctx, buildInvoiceSource(application));
 	if (campaign) return null;
