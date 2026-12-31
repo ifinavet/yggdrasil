@@ -1,4 +1,4 @@
-import { defaultFeedbackFields } from "@workspace/shared/feedback";
+import { writtenFieldKeys } from "@workspace/shared/feedback";
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { requireReportAccess } from "../feedback/reports/access";
@@ -9,9 +9,6 @@ import { MIN_GROUP_FOR_ANONYMITY } from "./anonymity";
 
 const MAX_STORED_ANSWERS = 1000;
 const MAX_ANSWER_LENGTH = 300;
-const WRITTEN_KEYS = new Set(
-	defaultFeedbackFields.filter(({ type }) => type === "text").map(({ key }) => key),
-);
 
 async function shuffleAnswers<Answer extends Readonly<{ _id: Id<"feedbackReportAnswers"> }>>(
 	answers: readonly Answer[],
@@ -55,7 +52,7 @@ export const list = internalQuery({
 		const hasUnreadAnswers = storedAnswers.length > MAX_STORED_ANSWERS;
 		const shuffledAnswers = await shuffleAnswers(storedAnswers.slice(0, MAX_STORED_ANSWERS));
 		return report.questions
-			.filter(({ key }) => WRITTEN_KEYS.has(key))
+			.filter(({ key }) => writtenFieldKeys.has(key))
 			.map(({ key, label }) => {
 				const answers = shuffledAnswers.filter(({ fieldKey }) => fieldKey === key);
 				const leftOut = hasUnreadAnswers

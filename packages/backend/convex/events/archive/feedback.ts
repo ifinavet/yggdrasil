@@ -1,4 +1,4 @@
-import { defaultFeedbackFields } from "@workspace/shared/feedback";
+import { defaultFeedbackFields, writtenFieldKeys } from "@workspace/shared/feedback";
 import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import type { Infer } from "convex/values";
 import { v } from "convex/values";
@@ -10,10 +10,6 @@ import type { MutationCtx } from "../../functions";
 export const archivedAnswers = v.array(importedResponse.omit("campaignId"));
 
 type ArchivedAnswers = Infer<typeof archivedAnswers>;
-
-const WRITTEN_KEYS = new Set(
-	defaultFeedbackFields.filter(({ type }) => type === "text").map(({ key }) => key),
-);
 
 async function hasOwnFeedback(ctx: MutationCtx, event: Doc<"events">) {
 	const campaign = await findLatestCampaign(ctx, event._id);
@@ -51,7 +47,7 @@ export async function insertArchivedFeedback(
 		answers.map(async (answer) => ({
 			responseId: await ctx.db.insert("formResponses", { campaignId, ...answer }),
 			texts: addResponseToReport(questions, answer.data).filter(({ fieldKey }) =>
-				WRITTEN_KEYS.has(fieldKey),
+				writtenFieldKeys.has(fieldKey),
 			),
 		})),
 	);
