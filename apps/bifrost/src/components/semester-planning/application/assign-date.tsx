@@ -14,7 +14,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from "react
 import type { DayButtonProps } from "react-day-picker";
 import { toast } from "sonner";
 import { formatShortDay } from "../format";
-import { buildCalendarProps, CALENDAR_CELL, MONTH_GRID } from "../semester-calendar";
+import { buildCalendarProps, CALENDAR_BUTTON, CALENDAR_CELL } from "../semester-calendar";
 import { type Application, moveConsequence, type SemesterContext, useRunMutation } from "./model";
 
 const OFFER_STATUSES: ReadonlySet<Application["status"]> = new Set([
@@ -170,9 +170,6 @@ function formatDayState(option: DateOption): string {
 	return "ledig";
 }
 
-const TOUCH_AREA =
-	"relative max-sm:before:absolute max-sm:before:inset-y-0 max-sm:before:left-1/2 max-sm:before:w-11 max-sm:before:-translate-x-1/2";
-
 const DateCalendarContext = createContext<{
 	byDate: ReadonlyMap<string, DateOption>;
 	picked: string | undefined;
@@ -205,7 +202,7 @@ function DateCalendar({
 	return (
 		<DateCalendarContext.Provider value={context}>
 			<Calendar
-				{...buildCalendarProps(first, last, MONTH_GRID)}
+				{...buildCalendarProps(first, last)}
 				mode="single"
 				selected={picked ? parseISO(picked) : undefined}
 				onSelect={(day) => day && onPick(toIsoDay(day))}
@@ -249,8 +246,7 @@ function DateCalendarDay({
 					: undefined
 			}
 			className={cn(
-				CALENDAR_CELL,
-				TOUCH_AREA,
+				CALENDAR_BUTTON,
 				"transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
 				getDayClasses(option, isPicked),
 			)}

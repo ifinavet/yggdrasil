@@ -6,6 +6,7 @@ import { Button } from "@workspace/ui/components/button";
 import { ReportDetails } from "@workspace/ui/components/feedback/report-details";
 import { type ReportContent, ReportOverview } from "@workspace/ui/components/feedback/report-overview";
 import { Heading } from "@workspace/ui/components/title";
+import { downloadFile } from "@workspace/ui/lib/download-file";
 import { groupAnswers, labelFilters } from "@workspace/ui/lib/report-rows";
 import { CLOSED_VIEW, REPORT_TOPICS, type ReportTopic, type ReportView } from "@workspace/ui/lib/report-view";
 import { ArrowLeft, Download } from "lucide-react";
@@ -55,12 +56,11 @@ function ExportButton({ report, answers }: ReportProps) {
 		try {
 			const { buildFeedbackReportCsv } = await import("@workspace/shared/feedback/report-csv");
 			const csv = buildFeedbackReportCsv(report, answers);
-			const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = `rapport-bedriftspresentasjon-${getOsloDay(report.eventStart)}.csv`;
-			link.click();
-			setTimeout(() => URL.revokeObjectURL(url), 1000);
+			downloadFile(
+				csv,
+				`rapport-bedriftspresentasjon-${getOsloDay(report.eventStart)}.csv`,
+				"text/csv",
+			);
 		} catch {
 			toast.error("Kunne ikke eksportere rapporten. Prøv igjen.");
 		} finally {

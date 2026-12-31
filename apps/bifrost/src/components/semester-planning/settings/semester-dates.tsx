@@ -17,7 +17,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import type { DayButtonProps, MonthProps } from "react-day-picker";
 import { toast } from "sonner";
 import { formatShortDay } from "../format";
-import { buildCalendarProps, CALENDAR_CELL, MONTH_GRID } from "../semester-calendar";
+import { buildCalendarProps, CALENDAR_BUTTON, CALENDAR_CELL } from "../semester-calendar";
 
 type SemesterDate = Doc<"semesterDates">;
 
@@ -55,7 +55,7 @@ export function SemesterDates({
 	return (
 		<SemesterDatesContext.Provider value={context}>
 			<Calendar
-				{...buildCalendarProps(first, last, MONTH_GRID)}
+				{...buildCalendarProps(first, last)}
 				mode="single"
 				selected={openDate ? parseISO(openDate) : undefined}
 				onSelect={(day) => setOpenDate(day ? toIsoDay(day) : null)}
@@ -176,7 +176,7 @@ function DateCell({
 					title={isClosed ? formatClosedLabel(day.closedLabel ?? "") : undefined}
 					aria-label={`${fullDay}, ${state}`}
 					className={cn(
-						CALENDAR_CELL,
+						CALENDAR_BUTTON,
 						"transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:hover:bg-transparent",
 						isClosed ? CLOSED_DATE : OPEN_DATE,
 						open && "ring-2 ring-foreground/70",
