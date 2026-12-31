@@ -38,6 +38,14 @@ export type ReportRowContent = {
 export type ReportFilter = AnswerFilter & { label: string };
 export type AnswerGroup = { key: string; label: string; answers: ReportTextAnswer[] };
 
+export const isDefaultLabel = ({ key, label }: Pick<ReportQuestion, "key" | "label">) =>
+	defaultFeedbackFields.some((field) => field.key === key && field.label === label);
+
+export const getQuestionName = (
+	question: Pick<ReportQuestion, "key" | "label">,
+	shortNames: ReadonlyMap<string, string>,
+) => (isDefaultLabel(question) && shortNames.get(question.key)) || question.label;
+
 const getShade = (rank: number) => Math.max(MIN_SHADE, SHADE_STEP ** rank);
 
 const buildSegments = (buckets: readonly ReportBucket[]): Segment[] =>
@@ -73,10 +81,12 @@ function formatChannel(channel: string) {
 	return `Via ${isProperNoun ? channel : channel.charAt(0).toLowerCase() + channel.slice(1)}`;
 }
 
-function buildOptionsRow({ key, label, buckets, answered }: ReportQuestion) {
+function buildOptionsRow(question: ReportQuestion) {
+	const { key, label, buckets, answered } = question;
 	const ranked = [...buckets].sort((a, b) => b.count - a.count);
 	const [top] = ranked;
-	const isChannelQuestion = key === channelQuestionKey && top !== undefined && top.count > 0;
+	const isChannelQuestion =
+		key === channelQuestionKey && isDefaultLabel(question) && top !== undefined && top.count > 0;
 	return {
 		name: isChannelQuestion ? formatChannel(top.label) : label,
 		value: String(top?.count ?? 0),
@@ -86,7 +96,7 @@ function buildOptionsRow({ key, label, buckets, answered }: ReportQuestion) {
 }
 
 export function buildQuestionRow(question: ReportQuestion): ReportRowContent {
-	const name = SHORT_QUESTION_NAMES.get(question.key) ?? question.label;
+	const name = getQuestionName(question, SHORT_QUESTION_NAMES);
 	if (question.type === "rating") return { name, ...buildRatingRow(question) };
 	if (question.type === "yesNo") return { name, ...buildYesNoRow(question) };
 	return buildOptionsRow(question);
@@ -139,9 +149,6 @@ export function groupAnswers(
 		.filter((group) => group.answers.length > 0);
 }
 
-export const isDefaultLabel = ({ key, label }: Pick<ReportQuestion, "key" | "label">) =>
-	defaultFeedbackFields.some((field) => field.key === key && field.label === label);
-
 export function labelFilters(
 	filters: readonly AnswerFilter[],
 	questions: readonly ReportQuestion[],
@@ -149,7 +156,6 @@ export function labelFilters(
 	return filters.flatMap((filter) => {
 		const question = questions.find(({ key }) => key === filter.questionKey);
 		if (!question) return [];
-		const name = isDefaultLabel(question) ? FILTER_NAMES.get(question.key) : undefined;
-		return [{ ...filter, label: name ?? question.label }];
+		return [{ ...filter, label: getQuestionName(question, FILTER_NAMES) }];
 	});
 }

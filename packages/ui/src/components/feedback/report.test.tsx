@@ -273,6 +273,12 @@ describe("FeedbackReportView", () => {
 		expect(container.textContent).not.toContain("Hva syntes de?");
 	});
 
+	it("keeps an edited rating question in full", async () => {
+		await render({ report: { questions: [{ ...RATING_QUESTION, label: "Hvordan var lokalet?" }] } });
+		expect(container.textContent).toContain("Hvordan var lokalet?4,7");
+		expect(container.textContent).not.toContain("Arrangementet4,7");
+	});
+
 	it("keeps an edited work question in full", async () => {
 		await render({ report: { questions: [{ ...WORK_QUESTION, label: "Vil du ha sommerjobb?" }] } });
 		expect(listHeadings()).toContain("Vil du ha sommerjobb?");
