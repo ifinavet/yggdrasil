@@ -191,6 +191,15 @@ export const create: Action = defineAction({
 	},
 });
 
+function assertSeatLimit(
+	event: Doc<"events">,
+	participationLimit: number,
+	registeredCount: number,
+) {
+	if (participationLimit < event.participationLimit && participationLimit < registeredCount)
+		throw new ConvexError(`Det er allerede ${registeredCount} påmeldte.`);
+}
+
 export const update: Action = defineAction({
 	description:
 		"Endre tid, sted, plasser, påmelding, bedrift, mat, produkt eller tekster på et arrangement. Ta bare med det som skal endres. En ny beskrivelse erstatter hele den gamle. Tid, plasser og påmelding kan ikke endres etter at arrangementet har startet.",
@@ -231,8 +240,7 @@ export const update: Action = defineAction({
 		if (hasNewTerms) assertSchedule(eventStart, registrationOpens);
 		const participationLimit = seats ?? event.participationLimit;
 		const registeredCount = await countRegistrationsWithStatus(ctx, event._id, "registered");
-		if (participationLimit < event.participationLimit && participationLimit < registeredCount)
-			throw new ConvexError(`Det er allerede ${registeredCount} påmeldte.`);
+		assertSeatLimit(event, participationLimit, registeredCount);
 		const currentUrl = event.externalEvent ? event.externalUrl : undefined;
 		const externalUrl = input.hasOwnRegistration ? undefined : (input.externalUrl ?? currentUrl);
 		if (externalUrl && !event.externalEvent && registeredCount > 0)

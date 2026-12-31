@@ -31,7 +31,7 @@ export function buildSpreadsheet(sheets: Record<string, Cell[][]>) {
 	const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 	const links = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 	const buildAddressAttribute = (row: number, column: number) =>
-		` r="${String.fromCharCode(65 + column)}${row + 1}"`;
+		` r="${String.fromCodePoint(65 + column)}${row + 1}"`;
 	const buildSheetXml = (rows: Cell[][]) =>
 		`<worksheet xmlns="${main}"><sheetData>${rows
 			.map(

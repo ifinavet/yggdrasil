@@ -183,20 +183,16 @@ export const updateGroup: Action = defineAction({
 		const group = await findGroup(ctx, input.group);
 		const { name = group.name, description = group.description, email = group.email } = input;
 		const currentLeader = group.leader ? await ctx.db.get(group.leader) : null;
+		const currentLeaderName = currentLeader ? formatFullName(currentLeader) : NO_LEADER;
 		const leader = input.leader ? await findInternal(ctx, input.leader) : undefined;
+		const leaderName = input.leader === undefined ? currentLeaderName : (leader?.name ?? NO_LEADER);
 		return {
 			title: `Endre gruppen ${group.name}`,
 			changes: [
 				...getChange("Navn", group.name, name),
 				...getOptionalChange("Beskrivelse", group.description, description),
 				...getOptionalChange("E-post", group.email, email),
-				...(input.leader === undefined
-					? []
-					: getChange(
-							"Leder",
-							currentLeader ? formatFullName(currentLeader) : NO_LEADER,
-							leader?.name ?? NO_LEADER,
-						)),
+				...getChange("Leder", currentLeaderName, leaderName),
 			],
 			path: GROUPS_PATH,
 			save: () =>
@@ -272,9 +268,10 @@ export const assignPosition: Action = defineAction({
 		const holder = input.replaces && (await requireHolder(ctx, input.replaces, position));
 		if (holder && holder.member._id === member._id)
 			throw new ConvexError(`${name} har allerede vervet.`);
+		const groupSource = holder ? holder.member : member;
 		const group = input.group
 			? (await findGroup(ctx, input.group)).name
-			: await findGroupName(ctx, holder ? holder.member : member);
+			: await findGroupName(ctx, groupSource);
 		const role = await getAssignedAccessRole(ctx, member.userId);
 		const hasAdminAccess = role !== null && adminRoles.includes(role);
 		const currentPosition = await loadHeldPosition(ctx, member);
