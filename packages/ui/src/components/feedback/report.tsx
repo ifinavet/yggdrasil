@@ -1,61 +1,60 @@
 "use client";
 
-import type { FeedbackReport, ReportQuestion, ReportTextAnswer } from "@workspace/shared/feedback/report";
-import { buildReportHighlights } from "@workspace/shared/feedback/report";
-import { DATE_PATTERNS, formatOsloDate, getOsloDay } from "@workspace/shared/time";
+import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import { getOsloDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
+import { ReportDetails } from "@workspace/ui/components/feedback/report-details";
+import { type ReportContent, ReportOverview } from "@workspace/ui/components/feedback/report-overview";
+import { Heading } from "@workspace/ui/components/title";
+import { groupAnswers } from "@workspace/ui/lib/report-rows";
+import { REPORT_TOPICS, type ReportTopic } from "@workspace/ui/lib/report-topics";
 import { cn } from "@workspace/ui/lib/utils";
-import { Download } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import Image from "next/image";
-import { Progress } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import NavetLogo from "../../assets/navet/logo_n_blaa.webp";
-import styles from "./report.module.css";
-import { RegistrationStatistics } from "./registration-statistics";
 
-function ReportDistribution({ question }: Readonly<{ question: ReportQuestion }>) {
-	return (
-		<div className={question.type === "options" ? styles.options : undefined}>
-			{question.buckets.map((bucket) => (
-				<div className={styles.barRow} key={bucket.value}>
-					<span>{bucket.label}</span>
-					<Progress.Root
-						className={styles.track}
-						value={bucket.count}
-						max={Math.max(question.answered, 1)}
-						aria-label={`${question.label}: ${bucket.label}`}
-						getValueLabel={(value) => `${value} av ${question.answered} svar`}
-					>
-						<Progress.Indicator
-							className={styles.fill}
-							style={{ width: `${(bucket.count / Math.max(question.answered, 1)) * 100}%` }}
-						/>
-					</Progress.Root>
-					<span className={styles.count}>{bucket.count}</span>
-				</div>
-			))}
-		</div>
-	);
+type ReportProps = Readonly<{ report: FeedbackReport; answers: ReportTextAnswer[] }>;
+
+function buildContent({ report, answers }: ReportProps): ReportContent {
+	const { registrants, totalResponses } = report;
+	const questions = totalResponses > 0 ? report.questions : [];
+	const workInterest = questions.find(({ key, type }) => key === "want_to_work" && type === "yesNo");
+	return {
+		registrants: registrants && Object.keys(registrants).length > 0 ? registrants : undefined,
+		ratings: questions.filter(({ type }) => type === "rating"),
+		workInterest,
+		choices: questions.filter(
+			(question) => ["options", "yesNo"].includes(question.type) && question !== workInterest,
+		),
+		comments: groupAnswers(
+			[...questions].sort((a, b) => Number(b.type === "text") - Number(a.type === "text")),
+			answers.filter(({ visible }) => visible),
+		),
+	};
 }
 
-export function FeedbackReportView({
-	report,
-	answers,
-	className,
-	allowExport = true,
-}: Readonly<{
-	report: FeedbackReport;
-	answers: ReportTextAnswer[];
-	className?: string;
-	allowExport?: boolean;
-}>) {
-	const [exporting, setExporting] = useState(false);
+function EmptyNote({
+	report: { totalResponses, questions },
+	content: { comments },
+}: Readonly<{ report: FeedbackReport; content: ReportContent }>) {
+	if (totalResponses === 0) return <p>Ingen tilbakemeldinger ble sendt inn.</p>;
+	if (comments.length > 0 || questions.every(({ type }) => type !== "text")) return null;
+	return <p>Ingen tekstsvar deles.</p>;
+}
+
+function hasTopic({ registrants, ...lists }: ReportContent, topic: ReportTopic) {
+	return topic === "students" ? registrants !== undefined : lists[topic].length > 0;
+}
+
+function ExportButton({ report, answers }: ReportProps) {
+	const [isExporting, setExporting] = useState(false);
 	async function downloadCsv() {
 		setExporting(true);
 		try {
-			const { buildFeedbackReportCsv: feedbackReportCsv } = await import("@workspace/shared/feedback/report-csv");
-			const csv = feedbackReportCsv(report, answers);
+			const { buildFeedbackReportCsv } = await import("@workspace/shared/feedback/report-csv");
+			const csv = buildFeedbackReportCsv(report, answers);
 			const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
 			const link = document.createElement("a");
 			link.href = url;
@@ -69,106 +68,111 @@ export function FeedbackReportView({
 		}
 	}
 	return (
-		<article className={cn(styles.report, className)}>
-			<div className={styles.brands}>
-				<Image src={NavetLogo} alt="Navet" className={styles.navetLogo} />
-				{report.companyLogoUrl ? (
-					<Image
-						src={report.companyLogoUrl}
-						alt={report.companyName}
-						width={148}
-						height={38}
-						className={styles.companyLogo}
-						unoptimized
-					/>
-				) : (
-					<span className="font-semibold">{report.companyName}</span>
-				)}
-			</div>
-			<h2 className={styles.heading}>Rapport fra bedriftspresentasjon</h2>
-			<div className={styles.actions}>
-				<p>{formatOsloDate(report.eventStart, DATE_PATTERNS.dayMonthYear)}</p>
-				{allowExport ? (
-					<Button
-						variant="outline"
-						size="sm"
-						className={styles.csvButton}
-						onClick={() => void downloadCsv()}
-						disabled={exporting}
-					>
-						<Download aria-hidden="true" />
-						{exporting ? "Eksporterer…" : "Last ned CSV"}
-					</Button>
-				) : null}
-			</div>
-			{report.registrants ? (
-				<div className="@container mb-8">
-					<RegistrationStatistics data={report.registrants} />
-				</div>
-			) : null}
-			<FeedbackReportResponses report={report} answers={answers} />
-		</article>
+		<Button
+			type="button"
+			variant="ghost"
+			size="icon"
+			title="Last ned CSV"
+			aria-label="Last ned CSV"
+			disabled={isExporting}
+			onClick={() => void downloadCsv()}
+		>
+			<Download aria-hidden />
+		</Button>
 	);
 }
 
-function FeedbackReportResponses({
+function ReportHeader({ report, answers, allowExport }: ReportProps & { allowExport: boolean }) {
+	const { companyLogoUrl, companyName, eventTitle } = report;
+	return (
+		<header>
+			{companyLogoUrl && (
+				<Image
+					src={companyLogoUrl}
+					alt={companyName}
+					width={148}
+					height={38}
+					className="mb-3 h-9.5 w-37 object-contain object-left"
+					unoptimized
+				/>
+			)}
+			<div className="flex items-start justify-between gap-4">
+				<Heading className="min-w-0 wrap-anywhere">{eventTitle}</Heading>
+				<div className="flex flex-none items-center gap-2">
+					{allowExport && <ExportButton report={report} answers={answers} />}
+					<Image
+						src={NavetLogo}
+						alt="Navet"
+						className="h-8 w-auto object-contain dark:brightness-0 dark:invert"
+					/>
+				</div>
+			</div>
+		</header>
+	);
+}
+
+function useTopicFocus(topic: ReportTopic | null) {
+	const containerRef = useRef<HTMLElement>(null);
+	const previousTopic = useRef(topic);
+	useEffect(() => {
+		const closedTopic = previousTopic.current;
+		if (closedTopic === topic) return;
+		previousTopic.current = topic;
+		const container = containerRef.current;
+		if (topic) container?.scrollIntoView({ block: "start" });
+		container
+			?.querySelector<HTMLElement>(`[data-topic="${topic ?? closedTopic}"]`)
+			?.focus({ preventScroll: topic !== null });
+	}, [topic]);
+	return containerRef;
+}
+
+export function FeedbackReportView({
 	report,
 	answers,
-}: Readonly<{ report: FeedbackReport; answers: ReportTextAnswer[] }>) {
-	const highlights = buildReportHighlights(report);
+	topic,
+	onTopicChange,
+	className,
+	allowExport = true,
+}: ReportProps &
+	Readonly<{
+		topic: ReportTopic | null;
+		onTopicChange: (topic: ReportTopic | null) => void;
+		className?: string;
+		allowExport?: boolean;
+	}>) {
+	const content = buildContent({ report, answers });
+	const openTopic = topic && hasTopic(content, topic) ? topic : null;
+	const containerRef = useTopicFocus(openTopic);
 	return (
-		<>
-			{" "}
-			{report.totalResponses === 0 ? (
-				<p className={styles.empty}>Ingen tilbakemeldinger ble sendt inn.</p>
-			) : (
-				<>
-					<div className={styles.highlights} aria-label="Høydepunkter">
-						<div>
-							<strong>{report.totalResponses}</strong>
-							<span>tilbakemeldinger</span>
-						</div>
-						{highlights.rating !== null ? (
-							<div>
-								<strong>
-									{highlights.rating.toLocaleString("nb-NO", {
-										minimumFractionDigits: 1,
-										maximumFractionDigits: 1,
-									})}{" "}
-									<small>/ 5</small>
-								</strong>
-								<span>snitt på hvordan deltakerne syntes arrangementet var</span>
-							</div>
-						) : null}
-						{highlights.employment !== null ? (
-							<div>
-								<strong>{Math.round(highlights.employment * 100)} %</strong>
-								<span>av deltakerne kan tenke seg å jobbe her</span>
-							</div>
-						) : null}
-					</div>
-					{report.questions.map((question) => {
-						const textAnswers = answers.filter(
-							(answer) => answer.visible && answer.fieldKey === question.key,
-						);
-						return (
-							<section key={question.key} className={styles.question}>
-								<h3>{question.label}</h3>
-								<ReportDistribution question={question} />
-								{question.type === "options" && textAnswers.length > 0 ? (
-									<h4>Utdypinger fra «Annet»</h4>
-								) : null}
-								{textAnswers.map((answer) => (
-									<blockquote key={answer.id}>{answer.text}</blockquote>
-								))}
-								{question.type === "text" && textAnswers.length === 0 ? (
-									<p className={styles.muted}>Ingen tekstsvar deles for dette spørsmålet.</p>
-								) : null}
-							</section>
-						);
-					})}
-				</>
-			)}
-		</>
+		<article ref={containerRef} className={cn("@container scroll-mt-20 bg-card text-foreground", className)}>
+			<div className="grid grid-cols-[minmax(0,1fr)] gap-8 p-5 @min-[521px]:p-8">
+				{openTopic ? (
+					<>
+						<header className="grid justify-items-start gap-3">
+							<Button
+								type="button"
+								variant="ghost"
+								className="-ml-3 max-sm:min-h-11"
+								onClick={() => onTopicChange(null)}
+							>
+								<ArrowLeft aria-hidden />
+								Oversikt
+							</Button>
+							<Heading data-topic={openTopic} tabIndex={-1} className="outline-none">
+								{REPORT_TOPICS[openTopic]}
+							</Heading>
+						</header>
+						<ReportDetails topic={openTopic} content={content} />
+					</>
+				) : (
+					<>
+						<ReportHeader report={report} answers={answers} allowExport={allowExport} />
+						<ReportOverview content={content} onOpen={onTopicChange} />
+						<EmptyNote report={report} content={content} />
+					</>
+				)}
+			</div>
+		</article>
 	);
 }

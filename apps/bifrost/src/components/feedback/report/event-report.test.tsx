@@ -295,8 +295,9 @@ describe("EventReport", () => {
 		await render();
 		expect(findRow("Via venner")).toBeDefined();
 		await click(control);
+		await click("Hva sa de?");
 		const preview = document.querySelector("[role=dialog]")?.textContent;
-		expect(preview).toContain("Hvordan syntes du arrangementet var?");
+		expect(preview).toContain("Hva syntes du?");
 		expect(preview).toContain("Langt");
 		expect(preview).not.toContain("Kjedelig");
 		expect(preview).not.toContain(CHANNEL_QUESTION.label);

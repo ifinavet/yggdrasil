@@ -14,4 +14,3 @@ export { delay, retry } from "./retry";
 export { hasSearchWords, matchesSearch, splitSearchWords } from "./search";
 export { buildAsciiSlug } from "./slug";
 export { isHttpUrl } from "./urls";
-export { toVariableName } from "./variable-names";

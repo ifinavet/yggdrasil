@@ -3,10 +3,11 @@
 import type { ReportTextAnswer } from "@workspace/shared/feedback/report";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
+import type { AnswerGroup } from "@workspace/ui/lib/report-rows";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-import type { AnswerGroup } from "./report-rows";
+
 
 const COLLAPSED_ANSWERS = 4;
 const MAX_COLLAPSED = COLLAPSED_ANSWERS + 1;
@@ -43,7 +44,8 @@ function AnswerSection({
 	group: { label, answers },
 	controls,
 }: Readonly<{ group: AnswerGroup; controls?: AnswerControls }>) {
-	const [isExpanded, setExpanded] = useState(answers.length <= MAX_COLLAPSED);
+	const [hasExpanded, setExpanded] = useState(false);
+	const isExpanded = hasExpanded || answers.length <= MAX_COLLAPSED;
 	const shown = isExpanded ? answers : answers.slice(0, COLLAPSED_ANSWERS);
 	return (
 		<section className="grid justify-items-start gap-1">

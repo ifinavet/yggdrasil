@@ -6,7 +6,9 @@ import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
 import { Heading } from "@workspace/ui/components/title";
+import { parseReportTopic, type ReportTopic } from "@workspace/ui/lib/report-topics";
 import { useAction } from "convex/react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readFeedbackToken } from "@/lib/feedback/form";
 import { useLocationHash } from "@/lib/use-location-hash";
@@ -29,10 +31,21 @@ export function CompanyReportPage() {
 		/>
 	);
 }
+function useReportTopic() {
+	const pathname = usePathname();
+	const topic = parseReportTopic(useSearchParams().get("topic"));
+	const setTopic = (nextTopic: ReportTopic | null) => {
+		const search = nextTopic ? `?topic=${nextTopic}` : "";
+		window.history.pushState(null, "", `${pathname}${search}${window.location.hash}`);
+	};
+	return [topic, setTopic] as const;
+}
+
 function CompanyReport({
 	token,
 	onRetry,
 }: Readonly<{ token: string | null; onRetry: () => void }>) {
+	const [topic, setTopic] = useReportTopic();
 	const resolve = useAction(api.feedback.reports.public.resolveReport);
 	const [result, setResult] = useState<{
 		report: FeedbackReport;
@@ -98,7 +111,12 @@ function CompanyReport({
 					<p className="border-b bg-muted/40 px-[22px] py-3 text-sm text-muted-foreground min-[521px]:px-[34px]">
 						Du kan videresende lenken til andre som skal se rapporten.
 					</p>
-					<FeedbackReportView report={result.report} answers={result.answers} />
+					<FeedbackReportView
+						report={result.report}
+						answers={result.answers}
+						topic={topic}
+						onTopicChange={setTopic}
+					/>
 				</>
 			) : (
 				<div className="space-y-4 p-8">

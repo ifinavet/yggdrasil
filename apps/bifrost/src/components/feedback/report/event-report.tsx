@@ -10,12 +10,20 @@ import {
 	reportAccessDeniedMessage,
 } from "@workspace/shared/feedback/report";
 import { pluralize } from "@workspace/shared/utils";
+import { type AnswerControls, AnswerList } from "@workspace/ui/components/feedback/answer-list";
 import DegreeTable from "@workspace/ui/components/feedback/degree-table";
 import { Fold } from "@workspace/ui/components/fold";
 import { Note } from "@workspace/ui/components/note";
+import { ResultBars } from "@workspace/ui/components/result-bars";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import {
+	buildQuestionResults,
+	buildQuestionRow,
+	groupAnswers,
+	summarizeStudies,
+} from "@workspace/ui/lib/report-rows";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import {
 	Building2,
@@ -31,7 +39,6 @@ import {
 	Target,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ResultBars } from "@/components/common/result-bars";
 import { useEventTracking } from "@/components/events/use-event-tracking";
 import { CreateReportNowButton } from "../create-report-now-button";
 import {
@@ -40,15 +47,8 @@ import {
 	formatDeliverySchedule,
 } from "../feedback-delivery-status";
 import { REPORT_STATUS_LABELS } from "../status-labels";
-import { type AnswerControls, AnswerList } from "./answer-list";
 import { ReportMenu } from "./report-menu";
 import { ReportRow } from "./report-row";
-import {
-	buildQuestionResults,
-	buildQuestionRow,
-	groupAnswers,
-	summarizeStudies,
-} from "./report-rows";
 import { REPORT_LAYOUT, ReportRowsSkeleton } from "./report-skeleton";
 import { SendReportButton } from "./send-report-button";
 import { type PreparedReport, type ReportState, useEventReport } from "./use-event-report";
