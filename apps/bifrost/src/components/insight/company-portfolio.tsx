@@ -64,7 +64,7 @@ function CompanyDot({
 					<div>{formatNokFromOre(stats.revenueOre)} i inntekt</div>
 					<div>{formatShare(stats.demand ?? 0)} etterspørsel</div>
 					<TipMuted>
-						{formatCount(stats.events)} arrangementer, {formatCount(stats.listings)} annonser
+						{appendListingCount(`${formatCount(stats.events)} arrangementer`, stats)}
 					</TipMuted>
 				</div>,
 			)}
@@ -282,7 +282,7 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 			key: entry.company.companyId,
 			name: entry.company.name,
 			ore: entry.revenueOre,
-			detail: `${formatCount(entry.events)} arrangementer, ${formatCount(entry.listings)} annonser`,
+			detail: appendListingCount(`${formatCount(entry.events)} arrangementer`, entry),
 		})),
 		...(rest.length > 0
 			? [
@@ -383,8 +383,14 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	);
 }
 
-export function isListingCountUnknown({ own, listings }: CompanyStats) {
+type ListingCount = Pick<CompanyStats, "own" | "listings">;
+
+export function isListingCountUnknown({ own, listings }: ListingCount) {
 	return own.length > 0 && own.every(({ isArchived }) => isArchived) && !listings;
+}
+
+export function appendListingCount(text: string, count: ListingCount) {
+	return isListingCountUnknown(count) ? text : `${text}, ${formatCount(count.listings)} annonser`;
 }
 
 function isRevenueUnknown(stats: CompanyStats) {

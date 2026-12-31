@@ -36,6 +36,7 @@ import {
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
 import {
+	appendListingCount,
 	CompanyMap,
 	CompanyTenure,
 	isListingCountUnknown,
@@ -545,7 +546,12 @@ export function CompaniesTab({
 							bases: codes.map((code) => {
 								const sale = salesByCode.get(code);
 								return sale
-									? `${formatNokFromOre(sale.ore)}, ${formatCount(sale.listings)} annonser`
+									? appendListingCount(formatNokFromOre(sale.ore), {
+											own: companyEvents.filter(
+												({ start }) => getSemesterCodeByTime(start) === code,
+											),
+											listings: sale.listings,
+										})
 									: null;
 							}),
 						}}

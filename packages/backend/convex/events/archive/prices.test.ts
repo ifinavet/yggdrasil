@@ -157,6 +157,7 @@ describe("price archive import", () => {
 		["a list", [], "liste med priser"],
 		["a price that is not a row", { prices: ["Fjordkode"] }, "mangler"],
 		["a price without an event", { prices: [{ product: "Annonse", priceKroner: 1 }] }, "mangler"],
+		["a long event key", { prices: [buildPrice({ eventKey: "a".repeat(201) })] }, "mangler"],
 		["a blank product", { prices: [buildPrice({ product: " " })] }, "mangler"],
 	])("explains in Norwegian what is wrong with %s", async (_, archive, message) => {
 		const { admin } = await setupPrices();

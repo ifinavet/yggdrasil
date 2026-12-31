@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { convertOreToKroner, MAX_PRICE_ORE } from "../products";
-import { archiveKey } from "./archive";
 
 const FILE_MESSAGE = "Filen har ikke en liste med priser.";
 const ROW_MESSAGE = "En rad i filen mangler arrangement eller produkt.";
@@ -8,7 +7,7 @@ const PRICE_MESSAGE = "En pris i filen er ugyldig.";
 
 const archivedPriceSchema = z.object(
 	{
-		eventKey: z.string(ROW_MESSAGE).trim().min(1, ROW_MESSAGE).pipe(archiveKey),
+		eventKey: z.string(ROW_MESSAGE).trim().min(1, ROW_MESSAGE).max(200, ROW_MESSAGE),
 		product: z.string(ROW_MESSAGE).trim().min(1, ROW_MESSAGE).max(200, ROW_MESSAGE),
 		priceKroner: z
 			.number(PRICE_MESSAGE)
