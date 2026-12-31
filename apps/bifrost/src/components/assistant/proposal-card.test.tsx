@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { getFunctionName } from "convex/server";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -68,6 +69,24 @@ describe("a suggested change", () => {
 		expect(mutate.mock.calls).toEqual([["confirm", { proposalId }]]);
 	});
 
+	it.each([
+		{ destructiveLabel: undefined, label: "Bekreft", color: "bg-primary" },
+		{ destructiveLabel: "Slett", label: "Slett", color: "bg-destructive" },
+	])("has a $color button named $label after the cancel button", async (button) => {
+		await renderCard({ card, status: "open", destructiveLabel: button.destructiveLabel });
+		const buttons = [...page.querySelectorAll("section button")];
+		expect(buttons.map(({ textContent }) => textContent)).toEqual(["Avbryt", button.label]);
+		expect(buttons[1]?.classList.contains(button.color)).toBe(true);
+	});
+
+	it("shows that it is saving, and takes no other answer meanwhile", async () => {
+		await renderCard({ card, status: "open", destructiveLabel: "Slett" });
+		mutate.mockReturnValueOnce(new Promise(() => undefined));
+		await clickButton("Slett");
+		expect(findButton("Jobber …")?.disabled).toBe(true);
+		expect(findButton("Avbryt")?.disabled).toBe(true);
+	});
+
 	it("can be cancelled", async () => {
 		await renderCard({ card, status: "open" });
 		await clickButton("Avbryt");
@@ -90,6 +109,39 @@ describe("a suggested change", () => {
 		expect(page.querySelector("[role=alert]")?.textContent).toBe("Noe gikk galt. Prøv igjen.");
 		await clickButton("Bekreft");
 		expect(page.querySelector("[role=alert]")).toBeNull();
+	});
+
+	it("can undo a deletion until the deadline, also after a reload", async () => {
+		vi.useFakeTimers();
+		const deleted = { card, status: "done", undoDeadline: Date.now() + UNDO_WINDOW_MS };
+		await renderCard(deleted);
+		expect(page.querySelector("[role=status]")?.textContent).toContain(`${UNDO_WINDOW_MS / 1000}`);
+		expect(findButton("Angre")?.querySelector("svg.lucide-undo-2")).not.toBeNull();
+		await clickButton("Angre");
+		expect(mutate.mock.calls).toEqual([["undo", { proposalId }]]);
+
+		await act(async () => vi.advanceTimersByTime(UNDO_WINDOW_MS));
+		expect(findButton("Angre")).toBeUndefined();
+		vi.useRealTimers();
+	});
+
+	it("offers undo after confirming on a computer with a fast clock", async () => {
+		await renderCard({ card, status: "open" });
+		await clickButton("Bekreft");
+		await renderCard({ card, status: "done", undoDeadline: Date.now() - 60_000 });
+		expect(findButton("Angre")).toBeDefined();
+	});
+
+	it("offers no undo after the deadline", async () => {
+		await renderCard({ card, status: "done", undoDeadline: Date.now() - 1 });
+		expect(findButton("Angre")).toBeUndefined();
+	});
+
+	it("offers no undo for what was not deleted", async () => {
+		await renderCard({ card, status: "open" });
+		await clickButton("Bekreft");
+		await renderCard({ card, status: "done" });
+		expect(findButton("Angre")).toBeUndefined();
 	});
 
 	it("asks for a new look when it is isOutdated, and shows nothing when it is erased", async () => {
@@ -149,6 +201,6 @@ describe("a straffepils", () => {
 		await renderCard({ ...straffepils, status: "done" });
 		expect(page.textContent).toContain("Straffepils gitt");
 		await clickButton("Angre");
-		expect(mutate.mock.calls).toEqual([["undoStraffepils", { proposalId }]]);
+		expect(mutate.mock.calls).toEqual([["undo", { proposalId }]]);
 	});
 });

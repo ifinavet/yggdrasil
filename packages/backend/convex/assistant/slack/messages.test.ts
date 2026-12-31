@@ -76,6 +76,31 @@ describe("buildProposalMessage", () => {
 		for (const text of texts) expect(text.length).toBeLessThanOrEqual(3000);
 		expect(texts.join(" ").split(/\s/)).toEqual(["*&lt;Tittel&gt;*", "*Tekst:*", ...words]);
 	});
+
+	const listButtons = (state: Partial<Parameters<typeof buildProposalMessage>[0]>) => {
+		const card = { title: "Slett bedrift", changes: [], path: "/" };
+		const { blocks } = buildProposalMessage(
+			{ card, status: "open", isStraffepils: false, ...state },
+			"id",
+		);
+		return (
+			blocks as { type: string; elements: { text: { text: string }; style?: string }[] }[]
+		).flatMap(({ type, elements }) =>
+			type === "actions" ? elements.map(({ text, style }) => [text.text, style]) : [],
+		);
+	};
+
+	it.each([
+		["a change", {}, [["Bekreft", "primary"], ["Avbryt"]]],
+		["a deletion", { destructiveLabel: "Slett" }, [["Slett", "danger"], ["Avbryt"]]],
+		[
+			"a finished deletion",
+			{ destructiveLabel: "Slett", status: "done", undoDeadline: Number.POSITIVE_INFINITY },
+			[["↩️ Angre"]],
+		],
+	] as const)("has the right buttons on %s", (_name, state, buttons) => {
+		expect(listButtons(state)).toEqual(buttons.map(([label, style]) => [label, style]));
+	});
 });
 
 describe("buildChartMessage", () => {

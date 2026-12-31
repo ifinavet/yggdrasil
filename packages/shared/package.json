@@ -42,6 +42,7 @@
 		"./markdown": "./markdown.ts",
 		"./logo": "./logo/index.ts",
 		"./time": "./time/index.ts",
+		"./resources": "./resources/index.ts",
 		"./semester/org-number": "./semester/org-number.ts",
 		"./semester/limits": "./semester/limits.ts",
 		"./semester/interest": "./semester/interest.ts",

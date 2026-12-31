@@ -5,12 +5,12 @@ import {
 	DAY_IN_MS,
 	endUndoWindow,
 	getRefusalMessage,
-	getSeededProductId,
 	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
 	insertOrganizer,
+	insertPendingApplication,
 	insertSemester,
 	insertStudent,
 	insertUser,
@@ -722,33 +722,7 @@ describe("deleteSemester", () => {
 				degree: "Bachelor",
 				year: 2,
 			});
-			const pendingId = await ctx.db.insert("pendingCompanyApplications", {
-				semesterId,
-				submissionId: "pending-abcdef",
-				form: {
-					orgNumber: "924773189",
-					contact: { name: "Ingrid Solberg", email: "ingrid@fjordkode.no", phone: "+4741234567" },
-					productId: await getSeededProductId(ctx, "regularEvent"),
-					minStudents: 25,
-					maxStudents: 40,
-					description: "Presentasjon og kodeoppgave.",
-					availableDates: ["2027-02-09"],
-					venue: "campus",
-					wantsToUseEscape: "unsure",
-					foodAndDrinks: false,
-					foodPurchasedBy: "undecided",
-					billing: { email: "faktura@fjordkode.no" },
-					targetDegrees: [],
-					targetStudyPrograms: [],
-					consent: true,
-				},
-				registry: {
-					name: "FJORDKODE AS",
-					organizationForm: { code: "AS", description: "Aksjeselskap" },
-					fetchedAt: Date.now(),
-				},
-				submittedAt: Date.now(),
-			});
+			const pendingId = await insertPendingApplication(ctx, semesterId);
 			await ctx.db.insert("companyApplicationConfirmations", {
 				pendingId,
 				tokenHash: "hash",

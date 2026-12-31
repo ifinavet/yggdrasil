@@ -6,6 +6,7 @@ import { getEventSemester } from "@workspace/shared/time";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
+import { UndoLabel } from "@workspace/ui/components/undo-label";
 import { useMutation } from "convex/react";
 import { Check, Undo2 } from "lucide-react";
 import { useState } from "react";
@@ -40,7 +41,7 @@ function useInvoiceMarking({ _id: invoiceId, serviceAt }: InvoiceSummary) {
 		saveMarking(async () => {
 			await markSent({ invoiceId });
 			toast.success(`Lagt under Sendt ${formatSemesterAbbreviation(getEventSemester(serviceAt))}`, {
-				action: { label: "Angre", onClick: () => void reopenInvoice() },
+				action: { label: <UndoLabel />, onClick: () => void reopenInvoice() },
 			});
 		}, "Kunne ikke merke fakturaen som sendt.");
 

@@ -1,4 +1,3 @@
-import type { SendEmailOptions } from "@convex-dev/resend";
 import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	AGE_BY_ALCOHOL,
@@ -22,12 +21,12 @@ import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { isValidEmailToken } from "../../lib/emailConfirmation";
 import { getHuginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
-import { trackedEmail } from "../../lib/trackedEmail";
 import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
+import { findCompanyProfile } from "../../semesterPlanning/applications/helper";
 import { loadHeldPosition } from "../../users/organization/heldPosition";
 import { findInternalByUser } from "../../users/organization/helper";
-import { getOrganizerEmails, getOrganizers } from "../queries";
+import { getOrganizers } from "../queries";
 
 export const eventArgsError = "Arrangementet er avsluttet eller utilgjengelig.";
 export function findEventPlanning(ctx: QueryCtx, eventId: Id<"events">) {
@@ -117,20 +116,17 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 		contacts: contacts.map(({ name, email, role }) => ({ name, email, role })),
 	};
 }
-export async function sendEventEmail(
-	ctx: MutationCtx,
-	eventId: Id<"events">,
-	{ sendToOrganizers, to, cc, ...email }: SendEmailOptions & { sendToOrganizers: boolean },
-) {
-	const bcc = sendToOrganizers ? await getOrganizerEmails(ctx, eventId, to) : undefined;
-	return trackedEmail.sendEmail(ctx, { ...email, to, cc, bcc });
+async function findHostApplication(ctx: QueryCtx, event: Doc<"events">) {
+	const application = await ctx.db
+		.query("companyApplications")
+		.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
+		.first();
+	const applicant = application && (await findCompanyProfile(ctx, application));
+	return applicant?._id === event.hostingCompany ? application : null;
 }
 export async function buildInitialPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const [order, sender, food, contacts] = await Promise.all([
-		ctx.db
-			.query("companyApplications")
-			.withIndex("by_eventId", (q) => q.eq("eventId", event._id))
-			.first(),
+		findHostApplication(ctx, event),
 		getSender(ctx, event._id),
 		event.foodItem ? ctx.db.get(event.foodItem) : null,
 		listContacts(ctx, event.hostingCompany),
@@ -230,7 +226,10 @@ export function serializeEnvelope(envelope: Doc<"eventPlanningEmails">["envelope
 }
 export async function buildInvitationPreview(
 	ctx: QueryCtx,
-	planning: Doc<"eventPlanning">,
+	planning: Pick<
+		Doc<"eventPlanning">,
+		"companyId" | "contactEmail" | "contactName" | "productId" | "revision" | "signature"
+	>,
 	event: Doc<"events">,
 ) {
 	const sender = await getSender(ctx, event._id);

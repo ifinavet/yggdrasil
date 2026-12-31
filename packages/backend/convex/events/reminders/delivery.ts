@@ -3,7 +3,7 @@ import { feedbackSender } from "../../feedback/delivery/queue";
 import type { MutationCtx } from "../../functions";
 import { internalMutation } from "../../functions";
 import { buildLiteralUnion } from "../../lib/validators";
-import { sendEventEmail } from "../planning/helpers";
+import { sendEventEmail } from "../planning/email";
 import { formatReminderSentText } from "../slack/messages";
 import { queueEventNotification } from "../slack/state";
 import { REMINDER_KINDS } from "./schedule";

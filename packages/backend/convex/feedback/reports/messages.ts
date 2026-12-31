@@ -1,7 +1,7 @@
 import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import { v } from "convex/values";
 import { isLocalDevelopment } from "../../auth/local";
-import { sendEventEmail } from "../../events/planning/helpers";
+import { sendEventEmail } from "../../events/planning/email";
 import { internalMutation, internalQuery } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
 import { loadFeedbackSignature } from "../delivery/emailContext";

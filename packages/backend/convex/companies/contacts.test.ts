@@ -192,7 +192,11 @@ describe("the planning form", () => {
 			await runLive(t, (ctx) => upsertContact(ctx, companyId, contact));
 		}
 		if (applicant) {
-			await insertApplication(t, await insertSemester(t), { eventId, contact: applicant });
+			await insertApplication(t, await insertSemester(t), {
+				eventId,
+				companyId,
+				contact: applicant,
+			});
 		}
 		const { initial } = await admin.query(api.events.planning.admin.get, { eventId });
 		expect({ name: initial.contactName, email: initial.contactEmail }).toEqual({

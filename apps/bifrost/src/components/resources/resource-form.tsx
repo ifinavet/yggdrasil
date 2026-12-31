@@ -3,6 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
+import { type ResourceFormValues, resourceSchema } from "@workspace/shared/resources";
 import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
 import {
 	LabeledField,
@@ -21,7 +22,6 @@ import {
 } from "@/components/common/forms/form-submit-actions";
 import { ContentField } from "@/components/common/forms/markdown-editor/content-field";
 import { cardIcons, folderNames, isCardIcon } from "@/constants/resource-constants";
-import { type ResourceFormValues, resourceSchema } from "@/constants/schemas/resource-form-schema";
 
 const toItems = (names: readonly string[]) =>
 	[...new Set(names)].filter(Boolean).map((name) => ({ id: name, label: name }));
