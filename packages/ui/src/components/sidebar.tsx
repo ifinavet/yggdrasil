@@ -39,9 +39,16 @@ type SidebarContextProps = {
 	setOpenMobile: (open: boolean) => void;
 	isMobile: boolean;
 	toggleSidebar: () => void;
+	trigger: React.RefObject<HTMLButtonElement | null>;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
+
+function isPlainLinkClick(event: React.MouseEvent) {
+	const link = event.target instanceof Element && event.target.closest("a[href]");
+	const isNewTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+	return !!link && !isNewTab && link.getAttribute("target") !== "_blank";
+}
 
 function useSidebar() {
 	const context = React.useContext(SidebarContext);
@@ -67,6 +74,7 @@ function SidebarProvider({
 }) {
 	const isMobile = useIsMobile();
 	const [openMobile, setOpenMobile] = React.useState(false);
+	const trigger = React.useRef<HTMLButtonElement>(null);
 
 	const [_open, _setOpen] = React.useState(defaultOpen);
 	const open = openProp ?? _open;
@@ -100,6 +108,13 @@ function SidebarProvider({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [toggleSidebar]);
 
+	React.useEffect(() => {
+		const closeMobileSidebar = () => setOpenMobile(false);
+
+		window.addEventListener("popstate", closeMobileSidebar);
+		return () => window.removeEventListener("popstate", closeMobileSidebar);
+	}, []);
+
 	const state = open ? "expanded" : "collapsed";
 
 	const contextValue = React.useMemo<SidebarContextProps>(
@@ -111,6 +126,7 @@ function SidebarProvider({
 			openMobile,
 			setOpenMobile,
 			toggleSidebar,
+			trigger,
 		}),
 		[state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
 	);
@@ -152,7 +168,7 @@ function Sidebar({
 	variant?: "sidebar" | "floating" | "inset";
 	collapsible?: "offcanvas" | "icon" | "none";
 }) {
-	const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+	const { isMobile, state, openMobile, setOpenMobile, trigger } = useSidebar();
 
 	if (collapsible === "none") {
 		return (
@@ -176,13 +192,20 @@ function Sidebar({
 					data-sidebar='sidebar'
 					data-slot='sidebar'
 					data-mobile='true'
-					className='w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden'
+					className='w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground ease-out data-[state=closed]:duration-150 data-[state=open]:duration-200 [&>button]:hidden'
 					style={
 						{
 							"--sidebar-width": SIDEBAR_WIDTH_MOBILE,
 						} as React.CSSProperties
 					}
 					side={side}
+					onClick={(event) => {
+						if (isPlainLinkClick(event)) setOpenMobile(false);
+					}}
+					onCloseAutoFocus={(event) => {
+						event.preventDefault();
+						trigger.current?.focus({ preventScroll: true });
+					}}
 				>
 					<SheetHeader className='sr-only'>
 						<SheetTitle>Sidebar</SheetTitle>
@@ -241,15 +264,16 @@ function Sidebar({
 }
 
 function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-	const { toggleSidebar } = useSidebar();
+	const { toggleSidebar, trigger } = useSidebar();
 
 	return (
 		<Button
+			ref={trigger}
 			data-sidebar='trigger'
 			data-slot='sidebar-trigger'
 			variant='ghost'
 			size='icon'
-			className={cn("size-7", className)}
+			className={cn("size-7 max-md:size-11", className)}
 			onClick={(event) => {
 				onClick?.(event);
 				toggleSidebar();
@@ -495,7 +519,7 @@ function SidebarMenuButton({
 		/>
 	);
 
-	if (!tooltip) {
+	if (!tooltip || isMobile) {
 		return button;
 	}
 
@@ -511,7 +535,7 @@ function SidebarMenuButton({
 			<TooltipContent
 				side='right'
 				align='center'
-				hidden={state !== "collapsed" || isMobile}
+				hidden={state !== "collapsed"}
 				{...tooltip}
 			/>
 		</Tooltip>

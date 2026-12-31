@@ -5,7 +5,6 @@ import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import {
 	DropdownMenu,
-	DropdownMenuContent,
 	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuLabel,
@@ -43,6 +42,7 @@ import Link from "next/link";
 import LogoNBlue from "@/assets/navet/logo_n_blaa.webp";
 import LogoBlue from "@/assets/navet/simple_logo_blaa.webp";
 import { SidebarContentGroup } from "./sidebar-content-group";
+import { UserMenuContent } from "./user-menu-content";
 
 const externalServices = [
 	{
@@ -185,12 +185,7 @@ export default async function BifrostSidebar() {
 									<ChevronsUpDown className="ml-auto size-4" />
 								</SidebarMenuButton>
 							</DropdownMenuTrigger>
-							<DropdownMenuContent
-								className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
-								side="right"
-								align="end"
-								sideOffset={4}
-							>
+							<UserMenuContent>
 								<DropdownMenuLabel className="p-0 font-normal">
 									<div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
 										<SidebarUser
@@ -216,7 +211,7 @@ export default async function BifrostSidebar() {
 										Logg ut
 									</DropdownMenuItem>
 								</SignOutButton>
-							</DropdownMenuContent>
+							</UserMenuContent>
 						</DropdownMenu>
 					</SidebarMenuItem>
 				</SidebarMenu>
