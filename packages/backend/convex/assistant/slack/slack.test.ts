@@ -407,7 +407,7 @@ describe("Slack access", () => {
 
 	it("refuses a locked account with a second open user", async () => {
 		const slack = await setupSlack("Aldri brukt");
-		const _second = await insertMember(slack.t, "internal", "kari@uio.no");
+		await insertMember(slack.t, "internal", "kari@uio.no");
 		await slack.t.run(async (ctx) => {
 			await ctx.db.patch(slack.user._id, { locked: true });
 			await ctx.db.insert("memberAccounts", {
@@ -509,7 +509,7 @@ describe("Slack proposal cards", () => {
 
 	it("refuses a click from someone else", async () => {
 		const slack = await setupProposal();
-		const _colleague = await insertMember(slack.t, "super-admin", "ola@ifinavet.no");
+		await insertMember(slack.t, "super-admin", "ola@ifinavet.no");
 		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
 		await slack.click("confirm", slack.card, "U2");
 		expect(await slack.getSeats()).toBe(40);

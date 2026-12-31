@@ -102,7 +102,7 @@ describe("Slack email card", () => {
 
 	it("refuses a click from a colleague", async () => {
 		const slack = await setupEmailCard();
-		const _colleague = await insertMember(slack.t, "super-admin", "ola@ifinavet.no");
+		await insertMember(slack.t, "super-admin", "ola@ifinavet.no");
 		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
 		await slack.click("confirm", present(slack.card), "U2");
 		expect(slack.sent).toEqual([]);
