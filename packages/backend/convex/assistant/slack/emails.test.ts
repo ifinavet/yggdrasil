@@ -28,11 +28,12 @@ async function setupEmailCard({ to = CONTACT_ADDRESS, text = TEXT } = {}) {
 	const input = { to, subject: "Velkommen", text };
 	const slack = await setupSlack(
 		[{ name: "propose_action", args: { action: "emails.send", input } }],
-		"",
+		"Send den med knappen på kortet.",
 	);
 	await insertContact(slack.t, slack.companyId);
 	await slack.ask(QUESTION);
-	return { ...slack, sent, card: slack.getMessages()[0] };
+	const getCard = () => slack.getMessages().find(({ text }) => text === "Send e-post");
+	return { ...slack, sent, getCard, card: getCard() };
 }
 
 beforeEach(() => {
@@ -75,7 +76,7 @@ describe("Slack email card", () => {
 				text: TEXT,
 			},
 		]);
-		expect(JSON.stringify(slack.getMessages()[0]?.blocks)).toContain("✅ På vei");
+		expect(JSON.stringify(slack.getCard()?.blocks)).toContain("✅ På vei");
 	});
 
 	it("sends nothing when the sender changed after the card was posted", async () => {
@@ -87,7 +88,16 @@ describe("Slack email card", () => {
 		});
 		await slack.click("confirm", card);
 		expect(slack.sent).toEqual([]);
-		expect(JSON.stringify(slack.getMessages()[0]?.blocks)).toContain("endret siden du så den");
+		expect(JSON.stringify(slack.getCard()?.blocks)).toContain("endret siden du så den");
+	});
+
+	it("has one card when Slack delivers the question twice", async () => {
+		const slack = await setupEmailCard();
+		const messages = slack.getMessages();
+		await slack.ask(QUESTION);
+		expect(slack.getMessages()).toEqual(messages);
+		expect(await listAll(slack.t, "emailDrafts")).toHaveLength(1);
+		expect(slack.sent).toEqual([]);
 	});
 
 	it("refuses a click from a colleague", async () => {

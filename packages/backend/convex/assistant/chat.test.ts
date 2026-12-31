@@ -1386,7 +1386,10 @@ describe("suggesting changes", () => {
 		const { getToolResults } = fakeModel(
 			[
 				{ name: "propose_action", args: { ...request, input: { event: "Ukjent", step: "food" } } },
-				...Array.from({ length: 6 }, () => ({ name: "propose_action", args: request })),
+				...["company-contact", "room", "format", "helpers", "food", "practical"].map((step) => ({
+					name: "propose_action",
+					args: { ...request, input: { event: "Testarrangement", step } },
+				})),
 			],
 			"Klart.",
 		);

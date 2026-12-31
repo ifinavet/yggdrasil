@@ -4,6 +4,7 @@ import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../functions";
 import { ACTION_AREA_LIST, ACTION_AREA_NAMES } from "./actions";
 import { defineTool, type ToolOutput } from "./defineTool";
+import type { ActionRequest } from "./proposals";
 
 const MAX_PROPOSALS = 5;
 const MAX_TRIES = 2;
@@ -30,6 +31,9 @@ export const ACTION_RULES = `Slik gjør du endringer i Bifrost:
 - Det som blir slettet, og endringer i styremøter kan angres på kortet i ti sekunder.
 - Finnes ikke handlingen, sier du at brukeren må gjøre det i Bifrost.`;
 
+const getRequestKey = ({ action, input }: ActionRequest) =>
+	JSON.stringify([action, Object.entries(input).sort(([a], [b]) => a.localeCompare(b))]);
+
 async function retryTool(run: () => Promise<ToolOutput>) {
 	for (let tries = 0; tries < MAX_TRIES; tries++)
 		try {
@@ -46,6 +50,7 @@ export function createActionTools(
 	isChannel: boolean,
 	canPropose = () => true,
 ) {
+	const proposedKeys = new Set<string>();
 	return {
 		find_actions: defineTool(
 			"Hent handlingene brukeren har tilgang til på et område i Bifrost, med feltene de trenger. Bruk den før propose_action. Uten område får du alle handlingene med en kort beskrivelse, men uten feltene, og det passer når brukeren spør hva du kan gjøre.",
@@ -67,6 +72,9 @@ export function createActionTools(
 				retryTool(async () => {
 					if (!canPropose())
 						return { text: "Forslaget ble ikke laget. Foreslå det på nytt.", outcome: "failed" };
+					const requestKey = getRequestKey(request);
+					if (proposedKeys.has(requestKey))
+						return { text: "Dette forslaget vises allerede på et kort under svaret." };
 					if (proposals.length >= MAX_PROPOSALS)
 						return { text: "Du kan ikke lage flere forslag i dette svaret.", outcome: "failed" };
 					const result = await ctx.runMutation(internal.assistant.proposalDrafts.propose, {
@@ -76,6 +84,7 @@ export function createActionTools(
 					if ("problem" in result)
 						return { text: `Forslaget ble ikke laget. ${result.problem}`, outcome: "failed" };
 					proposals.push(result.proposalId);
+					proposedKeys.add(requestKey);
 					return { text: "Forslaget vises på et kort under svaret. Det er ikke lagret ennå." };
 				}),
 		),
