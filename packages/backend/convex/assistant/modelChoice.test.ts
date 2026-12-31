@@ -49,6 +49,9 @@ describe("chosen model", () => {
 		{ name: "two lookups", steps: buildSteps("search_documents", "read_document"), model: HAIKU },
 		{ name: "three lookups", steps: buildSteps("get_events", "get_events", "x"), model: SONNET },
 		{ name: "change", steps: buildSteps("find_actions"), model: SONNET },
+		{ name: "event figures", steps: buildSteps("get_event_figures"), model: SONNET },
+		{ name: "statistics", steps: buildSteps("get_events", "get_statistics"), model: SONNET },
+		{ name: "study programs", steps: buildSteps("get_study_programs"), model: SONNET },
 		{ name: "early proposal", steps: buildSteps("propose_action"), model: SONNET },
 	])("$name", ({ steps, model }) => {
 		const choice = new ModelChoice();

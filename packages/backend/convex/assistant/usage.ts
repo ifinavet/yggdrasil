@@ -18,18 +18,27 @@ type ModelResult = Readonly<{
 }>;
 
 const billedMetadata = z.object({
-	openrouter: z.object({ usage: z.object({ cost: z.number() }) }),
+	openrouter: z.object({
+		usage: z.object({
+			cost: z.number(),
+			costDetails: z.object({ upstreamInferenceCost: z.number() }).optional(),
+		}),
+	}),
 });
+
+export const getHighestCost = (cost?: number, upstreamCost?: number | null) =>
+	cost === undefined ? undefined : Math.max(cost, upstreamCost ?? 0);
 
 export function toModelCall({ usage, response, providerMetadata }: ModelResult): ModelCall {
 	const { cacheReadTokens, cacheWriteTokens } = usage.inputTokenDetails;
+	const billed = billedMetadata.safeParse(providerMetadata).data?.openrouter.usage;
 	return {
 		model: response?.modelId,
 		inputTokens: usage.inputTokens,
 		cacheReadTokens,
 		cacheWriteTokens,
 		outputTokens: usage.outputTokens,
-		costUsd: billedMetadata.safeParse(providerMetadata).data?.openrouter.usage.cost,
+		costUsd: getHighestCost(billed?.cost, billed?.costDetails?.upstreamInferenceCost),
 	};
 }
 
