@@ -16,6 +16,8 @@ const HARD_DELETES: Record<string, string> = {
 		"privacy: proposals are erased with their conversation, and a straffepils that is undone",
 	"assistant/reports.ts": "privacy: reports are erased with their conversation, and when withdrawn",
 	"assistant/slack/threads.ts": "privacy: Slack threads are erased with their conversation",
+	"assistant/suggestions.ts":
+		"privacy: suggestions are erased with the conversations they build on, and when they expire",
 	"boardMeetings/settings.ts": "derived",
 	"boardMeetings/straffepils.ts": "privacy: account deletion",
 	"deletions/database.ts": "implements purge()",
