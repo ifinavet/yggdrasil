@@ -5,6 +5,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { adminRoles, hasUserRole, internalRoles, requireRole } from "../../auth/accessRights";
 import { mutation, type QueryCtx, query } from "../../functions";
 import { buildLiteralUnion, parseOrThrow } from "../../lib/validators";
+import { formatFullName } from "../names";
 import { loadOnboardingContact } from "./former";
 import { findCallerInternal } from "./helper";
 import { appendContactChanges } from "./history";
@@ -91,7 +92,7 @@ export const history = query({
 		const formatEditorName = (field: MemberField, id: Id<"users"> | undefined) => {
 			if (!id) return field === "joined" ? undefined : "Automatisk";
 			const editor = editors.get(id);
-			return editor ? `${editor.firstName} ${editor.lastName}` : "Slettet bruker";
+			return editor ? formatFullName(editor) : "Slettet bruker";
 		};
 
 		const current: Partial<Record<MemberField, string>> = { ...contact };

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { query } from "../functions";
+import { formatFullName } from "../users/names";
 import { MAX_PRODUCTS } from "./helpers";
 
 const MAX_CHANGES_SHOWN = 50;
@@ -49,7 +50,7 @@ export const getWithChanges = query({
 				const author = change.changedBy ? await ctx.db.get(change.changedBy) : null;
 				return {
 					...change,
-					changedByName: author ? `${author.firstName} ${author.lastName}` : null,
+					changedByName: author ? formatFullName(author) : null,
 				};
 			}),
 		);

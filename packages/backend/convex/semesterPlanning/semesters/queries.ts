@@ -5,6 +5,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { type QueryCtx, query } from "../../functions";
 import schema from "../../schema";
+import { formatFullName } from "../../users/names";
 import { semesterTerm } from "../schema";
 import { acceptsApplications, buildTermsLink, listSemesterDates, requireSemester } from "./helper";
 
@@ -87,7 +88,7 @@ export const get = query({
 		return {
 			semester,
 			dates,
-			finalizedByName: finalizer ? `${finalizer.firstName} ${finalizer.lastName}` : null,
+			finalizedByName: finalizer ? formatFullName(finalizer) : null,
 		};
 	},
 });

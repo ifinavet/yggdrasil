@@ -12,6 +12,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../functions";
 import { enqueueSystemMessage } from "../../iam/notifications";
 import { getBifrostOrigin } from "../../lib/origins";
+import { formatFullName } from "../../users/names";
 import { queueEventNotification } from "../slack/state";
 
 export function buildPlanningUrl(event: Doc<"events">, modal = "prepare") {
@@ -98,7 +99,7 @@ export async function notifyInvitationApproved(
 	recipient: string,
 ) {
 	const company = await ctx.db.get(event.hostingCompany);
-	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
+	const name = formatFullName(user) || user.email;
 	await enqueueSystemMessage(ctx, {
 		channel: SYSTEM_ALERTS_CHANNEL,
 		clientMsgId: `planning:${event._id}:send-approved:${emailId}`,

@@ -8,6 +8,7 @@ import { loadSemesterEvents } from "../events/helper";
 import { eventSemesterValidator } from "../events/queries";
 import { mutation, type QueryCtx, query } from "../functions";
 import { accountStages, isCurrentStage } from "../iam/schema";
+import { formatFullName } from "../users/names";
 import { findLatestCampaign } from "./delivery/campaigns";
 
 const MAX_MEMBERS = 500;
@@ -56,7 +57,7 @@ async function findEventRespondents(ctx: QueryCtx, eventId: Id<"events">) {
 function buildDrawPerson(user: Doc<"users">) {
 	return {
 		userId: user._id,
-		name: `${user.firstName} ${user.lastName}`,
+		name: formatFullName(user),
 		username: formatUsername(user.email),
 	};
 }

@@ -194,11 +194,7 @@ export const decideCompanyUpdate: Action = defineAction({
 	isAllowed,
 	plan: async (ctx, input) => {
 		const { row, name } = await findOrder(ctx, input.order);
-		const requests = await ctx.db
-			.query("companyUpdateRequests")
-			.withIndex("by_orderId", (q) => q.eq("orderId", row._id))
-			.take(10);
-		const request = requests.find(({ status }) => status === "pending");
+		const request = await findPendingUpdate(ctx, row._id);
 		if (!request) throw new ConvexError("Bedriften har ikke bedt om noen endring som venter.");
 		const company = await ctx.db.get(request.companyId);
 		const { displayName, description, logo } = request.changes;

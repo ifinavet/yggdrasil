@@ -1,11 +1,12 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import { findLeadOrganizer } from "../../events/helper";
 import type { QueryCtx } from "../../functions";
+import { formatFullName } from "../../users/names";
 import { FEEDBACK_REPLY_TO } from "./queue";
 
 export async function loadFeedbackSignature(ctx: QueryCtx, eventId: Id<"events">) {
 	const user = await findLeadOrganizer(ctx, eventId);
-	if (user) return { name: `${user.firstName} ${user.lastName}`, email: user.email };
+	if (user) return { name: formatFullName(user), email: user.email };
 	return { name: "Navet", email: FEEDBACK_REPLY_TO };
 }
 

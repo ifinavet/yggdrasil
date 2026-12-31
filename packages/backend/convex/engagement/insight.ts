@@ -51,6 +51,7 @@ import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { MAX_PRODUCTS } from "../products/helpers";
 import { buildEventSales, loadCompanyInfo, loadListingSales } from "../products/stats";
 import { findCompanyProfile } from "../semesterPlanning/applications/helper";
+import { findSemester } from "../semesterPlanning/semesters/helper";
 import { getCohortGroup, getCohortLabel } from "./audience";
 import { isComparable } from "./curves";
 import { loadStudentDirectory } from "./queries";
@@ -906,14 +907,8 @@ async function loadArchivedListings(ctx: QueryCtx) {
 	});
 }
 
-async function findSemesterByTerm(ctx: QueryCtx, semester: InsightSemester) {
-	return await ctx.db
-		.query("semesters")
-		.withIndex("by_year_and_term", (q) =>
-			q.eq("year", semester.year).eq("term", TERM_BY_SEMESTER[semester.semester]),
-		)
-		.first();
-}
+const findPlanSemester = (ctx: QueryCtx, { year, semester }: InsightSemester) =>
+	findSemester(ctx, year, TERM_BY_SEMESTER[semester]);
 
 function toApplicationState(status: Doc<"companyApplications">["status"]): ApplicationState {
 	if (status === "confirmed" || status === "declined" || status === "applied") return status;
@@ -922,7 +917,7 @@ function toApplicationState(status: Doc<"companyApplications">["status"]): Appli
 
 async function loadApplicationStatuses(ctx: QueryCtx, target: InsightSemester) {
 	const status = new Map<Id<"companies">, ApplicationState>();
-	const semester = await findSemesterByTerm(ctx, target);
+	const semester = await findPlanSemester(ctx, target);
 	if (!semester) return status;
 	const applications = await listApplications(ctx, semester._id);
 	const lookupCompany = createCompanyLookup(ctx);
@@ -944,7 +939,7 @@ async function loadPlanDemand(ctx: QueryCtx, now: number) {
 		listInsightSemesters(now)
 			.concat(getNextSemester(getLatestSemester(now)))
 			.map(async (semester) => {
-				const storedSemester = await findSemesterByTerm(ctx, semester);
+				const storedSemester = await findPlanSemester(ctx, semester);
 				if (!storedSemester) return null;
 				const [dates, applications] = await Promise.all([
 					ctx.db
@@ -1177,7 +1172,7 @@ async function buildBudget(ctx: QueryCtx, target: InsightSemester, now: number) 
 		offerHighOre: 0,
 		competingDates: [] as string[],
 	};
-	const semester = await findSemesterByTerm(ctx, target);
+	const semester = await findPlanSemester(ctx, target);
 	if (!semester) return empty;
 	const { start, end } = getEventSemesterRange(target.semester, target.year);
 	const [applications, dates, publishedOrders] = await Promise.all([

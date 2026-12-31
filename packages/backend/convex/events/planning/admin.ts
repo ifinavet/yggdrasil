@@ -1,5 +1,6 @@
 import { hasEventText } from "@workspace/shared/events/checklist";
 import { PLANNING_PATH } from "@workspace/shared/events/planning";
+import { normalizeEmail } from "@workspace/shared/iam";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import {
 	convertOsloDateTime,
@@ -146,7 +147,7 @@ export const savePreparation = mutation({
 		const parsed = await parseAnswers(ctx, fields, event, fields.answers);
 		const contact = {
 			name: fields.contactName.trim(),
-			email: fields.contactEmail.trim().toLowerCase(),
+			email: normalizeEmail(fields.contactEmail),
 		};
 		const changedContact =
 			planning.contactEmail !== contact.email ||
