@@ -13,8 +13,10 @@ type RevenueData = ComponentProps<typeof RevenueTab>["data"];
 
 const createBudget = (overrides: Partial<RevenueData["budget"]>): RevenueData["budget"] => ({
 	target: { semester: "vår", year: 2027 },
+	applicationDeadline: undefined,
 	applications: 0,
 	waiting: 0,
+	undecidedCompanies: 0,
 	bookedOre: 0,
 	confirmedEvents: 0,
 	confirmedListings: 0,
