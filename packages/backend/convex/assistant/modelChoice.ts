@@ -4,6 +4,7 @@ const MAX_SMALL_STEPS = 3;
 const MAIN_MODEL_TOOLS = new Set([
 	"find_actions",
 	"get_event_figures",
+	"get_event_traffic",
 	"get_statistics",
 	"get_study_programs",
 	"propose_action",

@@ -3,6 +3,7 @@ import type { Lookup } from "./define";
 import { emails } from "./emails";
 import { eventFigures } from "./eventFigures";
 import { eventFeedback, events, eventTasks, semesterPlan } from "./events";
+import { eventTraffic } from "./eventTraffic";
 import { companies, statistics, studyPrograms } from "./insight";
 import { jobListings, members, organization, products } from "./navet";
 
@@ -13,6 +14,7 @@ export const LOOKUPS: Readonly<Record<string, Lookup>> = {
 	get_events: events,
 	get_event_figures: eventFigures,
 	get_event_tasks: eventTasks,
+	get_event_traffic: eventTraffic,
 	get_statistics: statistics,
 	get_study_programs: studyPrograms,
 	get_companies: companies,
