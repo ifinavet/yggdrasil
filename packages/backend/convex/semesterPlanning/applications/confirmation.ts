@@ -1,4 +1,5 @@
 import { maskEmail } from "@workspace/shared/companies/billing-address";
+import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
@@ -39,6 +40,8 @@ import {
 import { getBifrostOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { parseOrThrow } from "../../lib/validators";
+import { sendCompanyEmail } from "../../mail/company";
+import { removeEmail } from "../../mail/erasure";
 import { getProductOrThrow } from "../../products/helpers";
 import { logApplicationActivity } from "../applicationLifecycle";
 import { CONSENT_VERSION, FORM_VERSION } from "../rules";
@@ -206,7 +209,11 @@ async function eraseConfirmations(
 	if (shouldKeepUnexpired && confirmations.some((confirmation) => confirmation.expiresAt > now)) {
 		return false;
 	}
-	await Promise.all(confirmations.map((confirmation) => purge(ctx, confirmation._id)));
+	const pending = await withDeleted(ctx).get(pendingId);
+	for (const { _id, emailId } of confirmations) {
+		if (emailId && !pending?.applicationId) await removeEmail(ctx, emailId);
+		await purge(ctx, _id);
+	}
 	return true;
 }
 
@@ -229,13 +236,36 @@ export const addConfirmationToken = internalMutation({
 	},
 });
 
-async function openLink(ctx: QueryCtx, token: string, now: number) {
-	if (!isValidEmailToken(token)) return { state: "invalid" as const };
+async function findConfirmation(ctx: QueryCtx, token: string) {
 	const tokenHash = await hashLinkToken(token);
-	const confirmation = await ctx.db
+	return await ctx.db
 		.query("companyApplicationConfirmations")
 		.withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash))
 		.unique();
+}
+
+export const sendConfirmation = internalMutation({
+	args: { token: v.string(), subject: v.string(), html: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { token, ...content }) => {
+		const confirmation = await findConfirmation(ctx, token);
+		const pending = confirmation && (await ctx.db.get(confirmation.pendingId));
+		if (!pending) return null;
+		const { emailId } = await sendCompanyEmail(ctx, {
+			...content,
+			from: `Navet <${INFO_EMAIL}>`,
+			replyTo: [COMPANY_CONTACT_EMAIL],
+			companyId: (await findCompanyProfile(ctx, pending.form))?._id,
+			to: pending.form.contact.email,
+		});
+		await ctx.db.patch(confirmation._id, { emailId });
+		return null;
+	},
+});
+
+async function openLink(ctx: QueryCtx, token: string, now: number) {
+	if (!isValidEmailToken(token)) return { state: "invalid" as const };
+	const confirmation = await findConfirmation(ctx, token);
 	const pending = confirmation ? await ctx.db.get(confirmation.pendingId) : null;
 	if (!confirmation || !pending) return { state: "invalid" as const };
 	if (getConfirmationState(confirmation, now) === "expired") return { state: "expired" as const };

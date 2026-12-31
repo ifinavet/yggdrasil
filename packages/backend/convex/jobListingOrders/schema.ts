@@ -76,6 +76,7 @@ export const jobListingOrdersSchema = {
 		tokenHash: v.string(),
 		expiresAt: v.number(),
 		usedAt: v.optional(v.number()),
+		emailId: v.optional(v.id("emails")),
 	})
 		.index("by_tokenHash", ["tokenHash"])
 		.index("by_orderId", ["orderId"]),

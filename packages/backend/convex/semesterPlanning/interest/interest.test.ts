@@ -11,6 +11,7 @@ import {
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
+import { listAll } from "../../../test/mail";
 import { api, internal } from "../../_generated/api";
 
 const register = api.semesterPlanning.interest.mutations.register;
@@ -23,6 +24,18 @@ async function loadScheduledEmails(t: TestBackend) {
 }
 
 describe("register", () => {
+	it("leaves Navet's own notice out of the log", async () => {
+		const { t } = await setup();
+		vi.useFakeTimers();
+		const send = vi.spyOn(Resend.prototype, "sendEmail").mockResolvedValue("email" as EmailId);
+		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(send).toHaveBeenCalledOnce();
+		expect(await listAll(t, "emails")).toEqual([]);
+		send.mockRestore();
+		vi.useRealTimers();
+	});
+
 	it("emails Navet the company's name and trimmed email", async () => {
 		const { t } = await setup();
 
@@ -237,7 +250,8 @@ describe("telling companies when applications open", () => {
 	});
 
 	it("emails each company once", async () => {
-		const { t } = await setup();
+		const { t, companyId } = await setup();
+		await t.run((ctx) => ctx.db.patch(companyId, { name: "Fjordkode AS" }));
 		await t.mutation(register, { companyName: "Fjordkode AS", email: "ingrid@fjordkode.no" });
 		const [row] = await loadCompanyInterest(t);
 		const notify = internal.semesterPlanning.interest.mutations.notify;
@@ -249,6 +263,10 @@ describe("telling companies when applications open", () => {
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(send.mock.calls[0]?.[1]).toMatchObject({ to: "ingrid@fjordkode.no", subject: "Søk nå" });
+		expect(await listAll(t, "emails")).toMatchObject([
+			{ to: ["ingrid@fjordkode.no"], subject: "Søk nå", text: "Hei", audience: "internals" },
+		]);
+		expect(await listAll(t, "emailRecipients")).toMatchObject([{ companyId }]);
 		expect(await loadCompanyInterest(t)).toEqual([]);
 		const history = await t.run((ctx) => ctx.db.query("companyInterestHistory").collect());
 		expect(history).toMatchObject([{ companyName: "Fjordkode AS" }]);

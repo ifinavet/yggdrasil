@@ -2,7 +2,6 @@
 
 import { render } from "@react-email/render";
 import CompanyApplicationConfirmEmail from "@workspace/emails/company-application-confirm-email";
-import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { APPLICATION_CONFIRM_PATH } from "@workspace/shared/semester/application";
 import { isValidOrgNumber } from "@workspace/shared/semester/org-number";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
@@ -12,7 +11,6 @@ import { isLocalDevelopment } from "../../auth/local";
 import { type ActionCtx, action } from "../../functions";
 import { getHuginOrigin } from "../../lib/origins";
 import { generateLinkToken } from "../../lib/tokens";
-import { transactionalEmail } from "../../lib/transactionalEmail";
 import { rateLimiter } from "../rateLimits";
 import { requireActiveBrregUnit } from "../registry/client";
 import { applicationForm } from "../schema";
@@ -30,13 +28,11 @@ export function buildConfirmationUrl(token: string): string {
 async function sendConfirmationEmail(
 	ctx: ActionCtx,
 	{
-		email,
 		companyName,
 		subject,
 		paragraphs,
 		token,
 	}: Readonly<{
-		email: string;
 		companyName: string;
 		subject: string;
 		paragraphs: string[];
@@ -44,15 +40,11 @@ async function sendConfirmationEmail(
 	}>,
 ) {
 	const url = buildConfirmationUrl(token);
-	if (isLocalDevelopment()) {
+	if (isLocalDevelopment())
 		console.log(`Bekreftelseslenke for søknaden fra ${companyName}: ${url}`);
-		return;
-	}
 	const html = await render(CompanyApplicationConfirmEmail({ subject, paragraphs, url }));
-	await transactionalEmail.sendEmail(ctx, {
-		from: `Navet <${INFO_EMAIL}>`,
-		replyTo: [COMPANY_CONTACT_EMAIL],
-		to: email,
+	await ctx.runMutation(internal.semesterPlanning.applications.confirmation.sendConfirmation, {
+		token,
 		subject,
 		html,
 	});

@@ -1,7 +1,7 @@
 import type { EmailId } from "@convex-dev/resend";
 import { MINUTE_MS } from "@workspace/shared/time";
 import { v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../functions";
 import {
 	canUpdateEmailDeliveryStatus,
@@ -25,9 +25,15 @@ const PROVIDER_STATUSES: Readonly<Record<string, EmailDeliveryStatus | undefined
 
 export async function logEmail(
 	ctx: MutationCtx,
-	email: Message & Pick<Doc<"emails">, "providerId" | "status" | "sentBy" | "approval">,
+	{
+		companyId,
+		...email
+	}: Message &
+		Pick<Doc<"emails">, "providerId" | "status" | "sentBy" | "approval"> & {
+			companyId?: Id<"companies">;
+		},
 ) {
-	const { recipients, audience } = await classifyRecipients(ctx, email);
+	const { recipients, audience } = await classifyRecipients(ctx, email, companyId);
 	const emailId = await ctx.db.insert("emails", { ...email, audience });
 	for (const recipient of recipients)
 		await ctx.db.insert("emailRecipients", { emailId, ...recipient });

@@ -35,6 +35,11 @@ function removePerson(email: Doc<"emails">, { name, addresses }: Person) {
 	};
 }
 
+export async function removeEmail(ctx: MutationCtx, emailId: Id<"emails">) {
+	for (const { _id } of await listRecipients(ctx, emailId)) await ctx.db.delete(_id);
+	if (await ctx.db.get(emailId)) await ctx.db.delete(emailId);
+}
+
 async function eraseSentEmails(ctx: MutationCtx, person: Person) {
 	const emails = await ctx.db
 		.query("emails")
@@ -43,10 +48,7 @@ async function eraseSentEmails(ctx: MutationCtx, person: Person) {
 	for (const email of emails)
 		if (email.audience === "internals")
 			await ctx.db.patch(email._id, { ...removePerson(email, person), sentBy: undefined });
-		else {
-			for (const { _id } of await listRecipients(ctx, email._id)) await ctx.db.delete(_id);
-			await ctx.db.delete(email._id);
-		}
+		else await removeEmail(ctx, email._id);
 	return emails.length === ERASE_BATCH;
 }
 

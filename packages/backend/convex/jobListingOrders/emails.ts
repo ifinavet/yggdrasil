@@ -7,7 +7,6 @@ import JobListingOrderPublishedEmail from "@workspace/emails/job-listing-order-p
 import JobListingOrderReceiptEmail from "@workspace/emails/job-listing-order-receipt-email";
 import JobListingOrderRejectedEmail from "@workspace/emails/job-listing-order-rejected-email";
 import { JOB_LISTING_ORDER_EMAIL } from "@workspace/shared/constants";
-import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	JOB_LISTING_ORDER_CONFIRM_PATH,
 	JOB_LISTINGS_PATH,
@@ -20,11 +19,7 @@ import { isLocalDevelopment } from "../auth/local";
 import { type ActionCtx, internalAction } from "../functions";
 import { getBifrostOrigin, getHuginOrigin, getMidgardOrigin } from "../lib/origins";
 import { transactionalEmail } from "../lib/transactionalEmail";
-
-const orderSender = {
-	from: `Navet <${INFO_EMAIL}>`,
-	replyTo: [JOB_LISTING_ORDER_EMAIL],
-};
+import { orderSender } from "./sender";
 
 export function buildConfirmationUrl(token: string): string {
 	const url = new URL(JOB_LISTING_ORDER_CONFIRM_PATH, getHuginOrigin());
@@ -32,24 +27,22 @@ export function buildConfirmationUrl(token: string): string {
 	return url.toString();
 }
 
-async function deliver(ctx: ActionCtx, to: string, subject: string, html: string) {
-	if (isLocalDevelopment()) return;
-	await transactionalEmail.sendEmail(ctx, { ...orderSender, to, subject, html });
-}
-
 export async function sendConfirmationEmail(
 	ctx: ActionCtx,
 	{
-		to,
 		companyName,
 		reference,
 		token,
-	}: Readonly<{ to: string; companyName: string; reference: string; token: string }>,
+	}: Readonly<{ companyName: string; reference: string; token: string }>,
 ) {
 	const url = buildConfirmationUrl(token);
 	if (isLocalDevelopment()) console.log(`Bekreftelseslenke for ${reference}: ${url}`);
 	const html = await render(JobListingOrderConfirmEmail({ companyName, reference, url }));
-	await deliver(ctx, to, `Bekreft bestillingen ${reference}`, html);
+	await ctx.runMutation(internal.jobListingOrders.orders.sendConfirmation, {
+		token,
+		subject: `Bekreft bestillingen ${reference}`,
+		html,
+	});
 }
 
 const orderArgs = { orderId: v.id("jobListingOrders") };
@@ -57,6 +50,20 @@ const orderArgs = { orderId: v.id("jobListingOrders") };
 type OrderContext = NonNullable<
 	FunctionReturnType<typeof internal.jobListingOrders.orders.emailContext>
 >;
+
+const deliver = (
+	ctx: ActionCtx,
+	{ companyId, contact }: OrderContext,
+	subject: string,
+	html: string,
+) =>
+	ctx.runMutation(internal.mail.company.send, {
+		...orderSender,
+		companyId,
+		to: contact.email,
+		subject,
+		html,
+	});
 
 function createOrderEmail(send: (ctx: ActionCtx, order: OrderContext) => Promise<void>) {
 	return internalAction({
@@ -82,10 +89,11 @@ export const sendReceipt = createOrderEmail(async (ctx, order) => {
 			updateRequested: order.updateRequested,
 		}),
 	);
-	await deliver(ctx, order.contact.email, `Kvittering for bestilling ${order.reference}`, html);
+	await deliver(ctx, order, `Kvittering for bestilling ${order.reference}`, html);
 });
 
 export const sendAdminNotice = createOrderEmail(async (ctx, order) => {
+	if (isLocalDevelopment()) return;
 	const html = await render(
 		JobListingOrderAdminEmail({
 			companyName: order.companyName,
@@ -96,12 +104,12 @@ export const sendAdminNotice = createOrderEmail(async (ctx, order) => {
 			reviewUrl: `${getBifrostOrigin()}${JOB_LISTINGS_PATH}`,
 		}),
 	);
-	await deliver(
-		ctx,
-		JOB_LISTING_ORDER_EMAIL,
-		`Ny bestilling ${order.reference}: ${order.companyName}`,
+	await transactionalEmail.sendEmail(ctx, {
+		...orderSender,
+		to: JOB_LISTING_ORDER_EMAIL,
+		subject: `Ny bestilling ${order.reference}: ${order.companyName}`,
 		html,
-	);
+	});
 });
 
 export const sendPublicationNotice = createOrderEmail(async (ctx, order) => {
@@ -116,7 +124,7 @@ export const sendPublicationNotice = createOrderEmail(async (ctx, order) => {
 			})),
 		}),
 	);
-	await deliver(ctx, order.contact.email, "Stillingsannonsene er publisert", html);
+	await deliver(ctx, order, "Stillingsannonsene er publisert", html);
 });
 
 export const sendRejectionNotice = createOrderEmail(async (ctx, order) => {
@@ -128,7 +136,7 @@ export const sendRejectionNotice = createOrderEmail(async (ctx, order) => {
 			reason: order.rejectionReason,
 		}),
 	);
-	await deliver(ctx, order.contact.email, `Bestilling ${order.reference} ble ikke publisert`, html);
+	await deliver(ctx, order, `Bestilling ${order.reference} ble ikke publisert`, html);
 });
 
 export { sendPublicationNotice as sendPublished, sendRejectionNotice as sendRejected };

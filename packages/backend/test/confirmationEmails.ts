@@ -1,13 +1,21 @@
 import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import { vi } from "vitest";
+import { trackedEmail } from "../convex/lib/trackedEmail";
 import { transactionalEmail } from "../convex/lib/transactionalEmail";
 
 export function mockEmailSending() {
-	return vi.spyOn(transactionalEmail, "sendEmail").mockResolvedValue("email-id" as EmailId);
+	const sendEmail = vi.fn((_ctx: unknown, _email: SendEmailOptions) =>
+		Promise.resolve("email-id" as EmailId),
+	);
+	for (const client of [transactionalEmail, trackedEmail])
+		vi.spyOn(client, "sendEmail").mockImplementation(
+			sendEmail as unknown as typeof client.sendEmail,
+		);
+	return sendEmail;
 }
 
 export function collectEmails(spy: ReturnType<typeof mockEmailSending>) {
-	return spy.mock.calls.map((call) => (call as unknown as [unknown, SendEmailOptions])[1]);
+	return spy.mock.calls.map(([, email]) => email);
 }
 
 export function extractToken(html: string | undefined) {

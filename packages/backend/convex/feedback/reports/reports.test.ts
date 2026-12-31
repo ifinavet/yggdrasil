@@ -24,6 +24,7 @@ import {
 	present,
 	setup,
 } from "../../../test/fixtures";
+import { listAll } from "../../../test/mail";
 import { api, internal } from "../../_generated/api";
 import { listRecoverableNotices } from "../../events/slack/recovery";
 import { hashLinkToken } from "../../lib/tokens";
@@ -790,6 +791,17 @@ describe("report boundary cases", () => {
 		expect(await f.t.run((ctx) => trackedEmail.status(ctx, emailId))).toMatchObject({
 			status: "waiting",
 		});
+		const [logged] = await listAll(f.t, "emails");
+		expect(logged).toMatchObject({
+			to: ["contact@example.test"],
+			bcc: ["lead@example.test"],
+			providerId: emailId,
+			status: "queued",
+			audience: "internals",
+			text: expect.stringContaining("(personlig lenke)"),
+		});
+		expect(logged?.text).not.toContain("token=");
+		expect((await listAll(f.t, "emailRecipients"))[0]?.companyId).toBe(f.companyId);
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect())).toEqual([]);
 		for (const type of [
 			"email.sent",

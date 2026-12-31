@@ -15,8 +15,9 @@ import {
 	type TestBackend,
 	uploadLogo,
 } from "../../test/fixtures";
+import { listAll } from "../../test/mail";
 import { buildBrregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../test/registryFetch";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
 const LISTING_PRODUCT = {
@@ -335,10 +336,9 @@ describe("confirm", () => {
 			},
 		});
 		expect((await loadSingleOrder(f.t)).status).toBe("confirmed");
-		expect(collectEmails(spy).map((email) => email.to)).toEqual([
-			"ingrid@fjordkode.no",
-			"annonse@ifinavet.no",
-		]);
+		const recipients = collectEmails(spy).map((email) => email.to);
+		expect(recipients).toHaveLength(2);
+		expect(new Set(recipients)).toEqual(new Set(["ingrid@fjordkode.no", "annonse@ifinavet.no"]));
 	});
 
 	it("shows the same receipt when the link is opened again", async () => {
@@ -635,6 +635,63 @@ describe("admin review", () => {
 
 		const updated = await f.adminClient.query(api.jobListingOrders.admin.getOrder, { orderId });
 		expect(updated?.items[0]?.title).toBe("Backendutvikler i Oslo");
+	});
+});
+
+describe("email log", () => {
+	it("logs the emails to the company, without the link and Navet's own notice", async () => {
+		const f = await createOrderFixture();
+		const { token = "" } = await submitOrder(f.t, buildExistingCompanyForm(f));
+		vi.useFakeTimers();
+		mockEmailSending();
+		await f.t.mutation(api.jobListingOrders.orders.confirm, { token });
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		await f.adminClient.mutation(api.jobListingOrders.admin.approve, {
+			orderId: (await loadSingleOrder(f.t))._id,
+		});
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const { reference } = await loadSingleOrder(f.t);
+		const emails = await listAll(f.t, "emails");
+		expect(emails.map(({ subject }) => subject)).toEqual([
+			`Bekreft bestillingen ${reference}`,
+			`Kvittering for bestilling ${reference}`,
+			"Stillingsannonsene er publisert",
+		]);
+		for (const { to, audience, status } of emails)
+			expect({ to, audience, status }).toEqual({
+				to: ["ingrid@fjordkode.no"],
+				audience: "internals",
+				status: "queued",
+			});
+		expect(emails[0]?.text).toContain("(personlig lenke)");
+		expect(JSON.stringify(emails)).not.toContain(token);
+		const recipients = await listAll(f.t, "emailRecipients");
+		expect(recipients.map(({ companyId }) => companyId)).toEqual(Array(3).fill(f.companyId));
+	});
+
+	it("removes the email when nobody confirms", async () => {
+		vi.useFakeTimers();
+		const f = await createOrderFixture();
+		await submitOrder(f.t, buildExistingCompanyForm(f));
+		expect(await listAll(f.t, "emails")).toHaveLength(1);
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await listAll(f.t, "emails")).toEqual([]);
+		expect(await listAll(f.t, "emailRecipients")).toEqual([]);
+	});
+
+	it("sends nothing for an unknown token", async () => {
+		const { t } = await createOrderFixture();
+		const spy = mockEmailSending();
+		await t.mutation(internal.jobListingOrders.orders.sendConfirmation, {
+			token: "x".repeat(43),
+			subject: "Emne",
+			html: "Tekst",
+		});
+		expect(spy).not.toHaveBeenCalled();
+		expect(await listAll(t, "emails")).toEqual([]);
 	});
 });
 

@@ -13,6 +13,7 @@ import {
 	present,
 	setup,
 } from "../../../test/fixtures";
+import { listAll } from "../../../test/mail";
 import { api, internal } from "../../_generated/api";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { getOrganizerEmails } from "../queries";
@@ -248,6 +249,22 @@ describe("company event planning", () => {
 		expect(confirmation?.to).toBe("contact@example.com");
 		expect(confirmation?.cc).toEqual([]);
 		expect(confirmation?.bcc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
+
+		const emails = await listAll(f.t, "emails");
+		expect(emails.map(({ subject, to, cc, bcc }) => ({ subject, to, cc, bcc }))).toEqual([
+			{ subject: invitation?.subject, to: ["contact@example.com"], cc: invitation?.cc, bcc: [] },
+			{
+				subject: confirmation?.subject,
+				to: ["contact@example.com"],
+				cc: [],
+				bcc: confirmation?.bcc,
+			},
+		]);
+		for (const { text, audience } of emails) {
+			expect(text).toContain("(personlig lenke)");
+			expect(text).not.toContain("token=");
+			expect(audience).toBe("internals");
+		}
 	});
 	it("leaves out organizers who are the recipient or have no usable address", async () => {
 		const f = await createSubmittedPlanning();

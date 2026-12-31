@@ -2,8 +2,8 @@ import { v } from "convex/values";
 import { feedbackSender } from "../../feedback/delivery/queue";
 import type { MutationCtx } from "../../functions";
 import { internalMutation } from "../../functions";
+import { trackedEmail } from "../../lib/trackedEmail";
 import { buildLiteralUnion } from "../../lib/validators";
-import { sendEventEmail } from "../planning/email";
 import { formatReminderSentText } from "../slack/messages";
 import { queueEventNotification } from "../slack/state";
 import { REMINDER_KINDS } from "./schedule";
@@ -39,8 +39,7 @@ export const enqueue = internalMutation({
 			)
 			.unique();
 		if (existing) return;
-		const emailId = await sendEventEmail(ctx, eventId, {
-			sendToOrganizers: false,
+		const emailId = await trackedEmail.sendEmail(ctx, {
 			...feedbackSender,
 			replyTo: [replyTo],
 			to,

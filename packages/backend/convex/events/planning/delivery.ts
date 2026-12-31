@@ -12,7 +12,8 @@ import {
 	EMAIL_DELIVERY_EVENT_STATUSES,
 } from "../../lib/emailDelivery";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { sendEventEmail } from "./email";
+import { sendCompanyEmail } from "../../mail/company";
+import { getOrganizerEmails } from "../queries";
 import { buildInvitationPreview, serializeEnvelope } from "./helpers";
 import { notifyInvitationSent, notifyPlanning } from "./notifications";
 
@@ -81,15 +82,17 @@ export const enqueueRendered = internalMutation({
 			}
 		}
 		const { body, signature } = splitPlanningEmail(email.envelope.text);
-		const emailId = isLocalDevelopment()
-			? `local:${id}`
-			: await sendEventEmail(ctx, event._id, {
-					sendToOrganizers: email.kind === "confirmation",
-					...email.envelope,
-					html,
-					text: [body, email.url, signature].filter(Boolean).join("\n\n"),
-					idempotencyKey: `planning:${id}`,
-				});
+		const { providerId: emailId } = await sendCompanyEmail(ctx, {
+			companyId: planning.companyId,
+			...email.envelope,
+			bcc:
+				email.kind === "confirmation"
+					? await getOrganizerEmails(ctx, event._id, email.envelope.to)
+					: undefined,
+			html,
+			text: [body, email.url, signature].filter(Boolean).join("\n\n"),
+			idempotencyKey: `planning:${id}`,
+		});
 		await ctx.db.patch(id, {
 			emailId,
 			url: undefined,

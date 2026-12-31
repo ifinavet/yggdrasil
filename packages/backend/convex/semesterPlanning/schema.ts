@@ -280,6 +280,7 @@ export const semesterPlanningSchema = {
 		tokenHash: v.string(),
 		expiresAt: v.number(),
 		usedAt: v.optional(v.number()),
+		emailId: v.optional(v.id("emails")),
 		...softDeleteFields,
 	})
 		.index("by_tokenHash", ["tokenHash"])

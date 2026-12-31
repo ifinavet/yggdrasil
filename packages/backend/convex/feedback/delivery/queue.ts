@@ -2,9 +2,9 @@ import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/con
 import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { isLocalDevelopment } from "../../auth/local";
-import { sendEventEmail } from "../../events/planning/email";
 import type { MutationCtx } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
+import { trackedEmail } from "../../lib/trackedEmail";
 
 export const FEEDBACK_REPLY_TO = EVENT_CONTACT_EMAIL;
 export const feedbackSender = {
@@ -34,8 +34,7 @@ export async function queueFeedbackEmail(
 	const { subject, html, url } = email;
 	const emailId = isLocalDevelopment()
 		? `local:${idempotencyKey}`
-		: await sendEventEmail(ctx, campaign.eventId, {
-				sendToOrganizers: false,
+		: await trackedEmail.sendEmail(ctx, {
 				...feedbackSender,
 				to,
 				subject,
