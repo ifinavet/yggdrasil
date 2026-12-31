@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 import { getDegreeName } from "../constants";
-import { fromBase64 } from "../utils/base";
+import { fromBase64 } from "../utils/base64";
 import type { FeedbackReport, RegistrantStatistics, ReportTextAnswer } from "./report";
 
 type CsvRow = (string | number)[];

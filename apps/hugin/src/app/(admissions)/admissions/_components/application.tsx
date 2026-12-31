@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
-import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
+import { getMidgardUrl } from "@workspace/shared/constants/app-urls";
 import { getOsloDay, getUpcomingTerm } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Spinner } from "@workspace/ui/components/spinner";

@@ -1,4 +1,4 @@
-export { fromBase64, toBase64 } from "./base";
+export { fromBase64, toBase64 } from "./base64";
 export { convertEmptyToUndefined, TEXT_BLANK } from "./blank";
 export { capitalize } from "./capitalize";
 export { clamp } from "./clamp";

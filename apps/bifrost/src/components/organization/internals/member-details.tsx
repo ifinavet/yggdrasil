@@ -15,7 +15,7 @@ import { useMutation } from "convex/react";
 import { LockKeyhole, Trash2 } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
-import { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
+import { boardMemberSchema } from "@/constants/schemas/board-member-form-schema";
 import { AddUioEmail } from "./add-uio-email";
 import { GoogleMark, SlackMark } from "./brand-marks";
 import { getGoogleConnection, getSlackConnection } from "./connections";
@@ -29,7 +29,7 @@ import {
 	findContactIssue,
 	type Member,
 } from "./members";
-import { NameEditor } from "./name-choice";
+import { NameEditor } from "./name-editor";
 import { PositionActions } from "./position-actions";
 
 export type Viewer = Readonly<{ isAdmin: boolean; isSuperAdmin: boolean }>;

@@ -17,7 +17,7 @@ import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { useSearchState } from "@/hooks/use-search-state";
 import { PageSkeleton } from "../common/page-skeleton";
-import { AddBoardMember } from "./board-members/add-boardmember";
+import { AddBoardMember } from "./board-members/add-board-member";
 import { BoardPositions } from "./board-positions";
 import { GuideHint, GuideReplay, OrganizationGuide } from "./guide";
 import { InternalGroups } from "./internal-groups";

@@ -1,5 +1,5 @@
 import { api } from "@workspace/backend/convex/api";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
 import {
 	formatDay,

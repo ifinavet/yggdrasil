@@ -11,8 +11,8 @@ import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
 import Link from "next/link";
-import EventCard from "../events/events-card";
 import NoMoreEventsEventCard from "../events/no-more-events-event-card";
+import EventCard from "../events/upcoming-event-card";
 
 export default async function EventsCarousel({ className }: Readonly<{ className?: string }>) {
 	"use cache";

@@ -14,7 +14,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import { useRef, useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { SIGNUP_CURVE_STEPS, sampleSignupPoints } from "@/components/common/pace-points";
+import { SIGNUP_CURVE_STEPS, sampleSignupPoints } from "@/components/common/signup-points";
 import { useStableQuery } from "@/hooks/use-stable-query";
 import {
 	type EngagementAlert,

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Heading } from "@workspace/ui/components/title";
 import { usePeriodRefresh } from "@workspace/ui/hooks/use-period-refresh";

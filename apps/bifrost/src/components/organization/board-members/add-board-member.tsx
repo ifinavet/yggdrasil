@@ -13,10 +13,10 @@ import InternalMemberSelect from "@/components/common/forms/internal-member-sele
 import {
 	type BoardMemberFormValues,
 	boardMemberSchema,
-} from "@/constants/schemas/boardmember-form-schema";
+} from "@/constants/schemas/board-member-form-schema";
 import { EntryForm } from "../entry-form";
 import type { Member } from "../internals/members";
-import { NameField } from "../internals/name-choice";
+import { NameField } from "../internals/name-editor";
 
 const EMPTY: Omit<BoardMemberFormValues, "termEndsOn"> = {
 	userId: "",

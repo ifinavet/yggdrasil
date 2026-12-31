@@ -1,6 +1,6 @@
 "use client";
 
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { buildOfferPath } from "@workspace/shared/semester/application";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";

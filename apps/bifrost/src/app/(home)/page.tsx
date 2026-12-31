@@ -1,7 +1,7 @@
 import { auth } from "@workspace/auth/server";
 import { api } from "@workspace/backend/convex/api";
 import { preloadQuery } from "convex/nextjs";
-import FavoriteResources from "@/components/home/favorited-resources";
+import FavoriteResources from "@/components/home/favorite-resources";
 import { HomeLayout } from "@/components/home/home-layout";
 import UpcomingEventsOverview from "@/components/home/upcomming-events-overview";
 import { WELCOME_MESSAGES } from "@/constants/welcome-messages";

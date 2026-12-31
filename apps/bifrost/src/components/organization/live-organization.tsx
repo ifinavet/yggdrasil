@@ -6,7 +6,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { useRetainedQueries } from "@/hooks/use-lingering-queries";
+import { useRetainedQueries } from "@/hooks/use-retained-queries";
 import { OrganizationSkeleton } from "./organization-skeleton";
 
 const MEMBER_QUERIES = [

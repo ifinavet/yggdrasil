@@ -1,6 +1,6 @@
 "use client";
 
-import { SegmentBar } from "@workspace/ui/components/segment-strip";
+import { SegmentBar } from "@workspace/ui/components/segment-bar";
 import type { ReportRowContent } from "@workspace/ui/lib/report-rows";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronRight, type LucideIcon } from "lucide-react";

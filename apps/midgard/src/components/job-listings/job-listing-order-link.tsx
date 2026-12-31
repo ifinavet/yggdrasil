@@ -1,6 +1,6 @@
 "use client";
 
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { buildJobListingOrderUrl } from "@workspace/shared/job-listing-orders";
 import type { ComponentProps } from "react";
 

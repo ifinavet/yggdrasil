@@ -44,7 +44,7 @@ import {
 	type Overview,
 	watchInterviewStarts,
 } from "../model";
-import { ClosePeriodPanel } from "./close-period-box";
+import { ClosePeriodPanel } from "./close-period-panel";
 
 export function SettingsDialog({
 	open,

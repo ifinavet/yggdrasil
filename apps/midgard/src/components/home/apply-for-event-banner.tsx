@@ -1,6 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "@workspace/shared/constants";
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { getOsloDay } from "@workspace/shared/time";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
