@@ -21,7 +21,7 @@ import type { loadCaller } from "./caller";
 import { loadEventTasks } from "./eventTasks";
 import { listAreaDocuments } from "./library";
 
-type Situation = Awaited<ReturnType<typeof loadCaller>> & { now: number; today: string };
+export type Situation = Awaited<ReturnType<typeof loadCaller>> & { now: number; today: string };
 type Suggestion = { question: string; isTimely?: boolean };
 
 type Topic = Readonly<{
@@ -176,14 +176,17 @@ const minutes: Topic = {
 	},
 };
 
+export const listUpcomingEvents = (ctx: QueryCtx, now: number, limit: number) =>
+	ctx.db
+		.query("events")
+		.withIndex("by_eventStart", (q) => q.gte("eventStart", now))
+		.filter((q) => q.eq(q.field("published"), true))
+		.take(limit);
+
 const upcomingEvents: Topic = {
 	tools: ["get_events"],
 	suggest: async (ctx, { now }) => {
-		const event = await ctx.db
-			.query("events")
-			.withIndex("by_eventStart", (q) => q.gte("eventStart", now))
-			.filter((q) => q.eq(q.field("published"), true))
-			.first();
+		const [event] = await listUpcomingEvents(ctx, now, 1);
 		return event ? [{ question: "Hvilke arrangementer har vi fremover?" }] : [];
 	},
 };
