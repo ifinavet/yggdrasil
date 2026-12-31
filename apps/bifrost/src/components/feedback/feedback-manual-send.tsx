@@ -4,10 +4,9 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { SearchSelect } from "@workspace/ui/components/search-select";
 import { useAction, useQuery } from "convex/react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
@@ -15,7 +14,6 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 	const send = useAction(api.feedback.manualSend.send.send);
 	const [selectedUserId, setSelectedUserId] = useState<Id<"users">>();
 	const [sending, setSending] = useState(false);
-	const titleId = useId();
 	const sendSelectedFeedback = async () => {
 		if (!selectedUserId) return;
 		setSending(true);
@@ -30,29 +28,24 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 		}
 	};
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle id={titleId}>Send skjema</CardTitle>
-			</CardHeader>
-			<CardContent className="flex flex-col items-start gap-3">
-				<SearchSelect
-					aria-labelledby={titleId}
-					className="w-full max-w-sm"
-					items={registrants?.map(({ userId, name, email }) => ({
-						id: userId,
-						label: name,
-						description: email,
-					}))}
-					value={selectedUserId ?? null}
-					onChange={(userId) => setSelectedUserId(userId ? (userId as Id<"users">) : undefined)}
-					placeholder="Velg en deltaker..."
-					searchPlaceholder="Søk etter deltaker"
-					emptyText="Fant ingen deltakere."
-				/>
-				<Button disabled={!selectedUserId || sending} onClick={() => void sendSelectedFeedback()}>
-					Send skjema
-				</Button>
-			</CardContent>
-		</Card>
+		<div className="flex flex-col items-start gap-3">
+			<SearchSelect
+				aria-label="Deltaker"
+				className="w-full"
+				items={registrants?.map(({ userId, name, email }) => ({
+					id: userId,
+					label: name,
+					description: email,
+				}))}
+				value={selectedUserId ?? null}
+				onChange={(userId) => setSelectedUserId(userId ? (userId as Id<"users">) : undefined)}
+				placeholder="Velg en deltaker..."
+				searchPlaceholder="Søk etter deltaker"
+				emptyText="Fant ingen deltakere."
+			/>
+			<Button disabled={!selectedUserId || sending} onClick={() => void sendSelectedFeedback()}>
+				Send skjema
+			</Button>
+		</div>
 	);
 }

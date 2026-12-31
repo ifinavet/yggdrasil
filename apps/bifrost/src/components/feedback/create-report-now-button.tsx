@@ -9,7 +9,10 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-export function CreateReportNowButton({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
+export function CreateReportNowButton({
+	eventId,
+	onClosed,
+}: Readonly<{ eventId: Id<"events">; onClosed: () => void }>) {
 	const close = useMutation(api.feedback.events.closeEventFeedback);
 	const [pending, setPending] = useState(false);
 
@@ -18,6 +21,7 @@ export function CreateReportNowButton({ eventId }: Readonly<{ eventId: Id<"event
 		try {
 			await close({ eventId });
 			toast.success("Rapporten lages nå.");
+			onClosed();
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Kunne ikke lage rapporten."));
 		} finally {
@@ -27,9 +31,9 @@ export function CreateReportNowButton({ eventId }: Readonly<{ eventId: Id<"event
 
 	return (
 		<ConfirmButton
-			align="start"
+			align="end"
 			trigger={
-				<Button size="sm" variant="outline" className="self-start" disabled={pending}>
+				<Button variant="outline" disabled={pending}>
 					Lag rapport nå
 				</Button>
 			}

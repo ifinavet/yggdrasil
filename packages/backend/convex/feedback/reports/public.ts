@@ -1,12 +1,14 @@
 import { feedbackTokenSchema } from "@workspace/shared/feedback";
-import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import {
+	type FeedbackReport,
+	isCompanyQuestion,
+	type ReportTextAnswer,
+} from "@workspace/shared/feedback/report";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { action, internalQuery } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
-
-const internalQuestionKey = "word_of_mouth";
 
 export const readPage = internalQuery({
 	args: { token: v.string(), now: v.number(), paginationOpts: paginationOptsValidator },
@@ -40,11 +42,11 @@ export const readPage = internalQuery({
 					? await ctx.storage.getUrl(report.companyLogoId)
 					: null,
 				totalResponses: report.totalResponses,
-				questions: report.questions.filter((question) => question.key !== internalQuestionKey),
+				questions: report.questions.filter(({ key }) => isCompanyQuestion(key)),
 				registrants: report.registrants,
 			},
 			answers: answers.page
-				.filter((answer) => answer.fieldKey !== internalQuestionKey)
+				.filter(({ fieldKey }) => isCompanyQuestion(fieldKey))
 				.map((answer) => ({
 					id: answer._id,
 					fieldKey: answer.fieldKey,
