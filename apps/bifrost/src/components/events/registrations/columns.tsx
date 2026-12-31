@@ -9,7 +9,7 @@ import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { Trash } from "lucide-react";
 import Link from "next/link";
-import type { DataTableFeatures } from "@/components/common/tables/data-table";
+import { type DataTableFeatures, rowNumberColumn } from "@/components/common/tables/data-table";
 import { RegistrationStatusBadge } from "./registration-status-badge";
 
 export type Registration = {
@@ -26,13 +26,7 @@ export const createColumns = (
 	onDelete: (registration: Registration) => void,
 	onRegister: (registrationId: Id<"registrations">, newStatus: string) => void,
 ): ColumnDef<DataTableFeatures, Registration>[] => [
-	{
-		id: "index",
-		header: "#",
-		cell: ({ row }) => {
-			return <span>{row.index + 1}</span>;
-		},
-	},
+	rowNumberColumn,
 	{
 		accessorKey: "userName",
 		header: "Navn",

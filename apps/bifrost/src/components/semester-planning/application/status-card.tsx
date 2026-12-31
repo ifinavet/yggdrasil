@@ -9,7 +9,7 @@ import {
 	type RejectionReason,
 } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
-import { capitalize } from "@workspace/shared/utils";
+import { capitalize, pluralize } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmBox } from "@workspace/ui/components/confirm-box";
@@ -408,11 +408,10 @@ function StatusMessage({
 			const free = collectFreeDates(context);
 			const checked = application.availableDates.length;
 			const open = application.availableDates.filter((date) => free.has(date)).length;
-			const dates = checked === 1 ? "dato" : "datoer";
 			return (
 				<>
-					Ingen dato er valgt ennå. {companyName} krysset av {checked} {dates}, og {open} av dem er
-					ledige.
+					Ingen dato er valgt ennå. {companyName} krysset av {pluralize(checked, "dato", "datoer")},
+					og {open} av dem er ledige.
 				</>
 			);
 		}

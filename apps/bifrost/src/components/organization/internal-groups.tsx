@@ -4,7 +4,7 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { type GroupValues, groupSchema } from "@workspace/shared/organization/group";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage, pluralize } from "@workspace/shared/utils";
 import { TextareaField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -25,7 +25,7 @@ const TEXTS = {
 
 function countMembers(members: readonly Member[], { name }: Group) {
 	const count = members.filter(({ group }) => group === name).length;
-	return count === 1 ? "1 medlem" : `${count} medlemmer`;
+	return pluralize(count, "medlem", "medlemmer");
 }
 
 export function InternalGroups({

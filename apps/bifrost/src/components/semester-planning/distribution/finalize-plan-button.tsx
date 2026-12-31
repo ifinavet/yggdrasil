@@ -3,7 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage, pluralize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
@@ -32,17 +32,8 @@ type FinalizeResult = FunctionReturnType<
 	typeof api.semesterPlanning.semesters.mutations.finalizePlan
 >;
 
-function formatEventCount(count: number): string {
-	return count === 1 ? "1 arrangement" : `${count} arrangementer`;
-}
-
-function formatUnpublishedCount(count: number): string {
-	return count === 1 ? "1 upublisert arrangement" : `${count} upubliserte arrangementer`;
-}
-
-function formatPendingCount(count: number): string {
-	return count === 1 ? "1 søknad er ikke avklart" : `${count} søknader er ikke avklart`;
-}
+const formatUnpublishedCount = (count: number) =>
+	pluralize(count, "upublisert arrangement", "upubliserte arrangementer");
 
 function WaitingApplicationsButton({
 	applications,
@@ -50,7 +41,7 @@ function WaitingApplicationsButton({
 	return (
 		<TitledPopover
 			trigger={<Button variant="outline">{applications.length} venter på svar</Button>}
-			title={formatPendingCount(applications.length)}
+			title={pluralize(applications.length, "søknad er ikke avklart", "søknader er ikke avklart")}
 			description="Planen ferdigstilles når alle søknadene under har fått dato og svart på tilbudet."
 		>
 			<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
@@ -117,7 +108,11 @@ export function FinalizePlanButton({
 							? `Hver bedrift under får et upublisert arrangement på datoen sin. Mangler den kontaktperson eller medhjelpere fra Navet, foreslås de. Nye bedrifter får profil i Bifrost med informasjonen fra søknaden. Mangler den, hoppes bedriften over, og du får se hvilke etterpå. Fakturaene legges klar til å sendes etter arrangementet. Arrangementene publiseres ikke, og ingenting sendes nå. ${planConsequence}`
 							: "Alle bekreftede søknader har allerede et arrangement. Planen markeres som ferdigstilt, og den kan gjenåpnes senere."
 					}
-					confirmLabel={count > 0 ? `Lag ${formatEventCount(count)}` : "Ferdigstill plan"}
+					confirmLabel={
+						count > 0
+							? `Lag ${pluralize(count, "arrangement", "arrangementer")}`
+							: "Ferdigstill plan"
+					}
 					error={error}
 					onConfirm={() =>
 						run(
@@ -138,8 +133,7 @@ export function FinalizePlanButton({
 
 function formatCreatedSummary(created: number): string {
 	if (created === 0) return "Ingen nye arrangementer trengtes.";
-	if (created === 1) return "1 upublisert arrangement er laget.";
-	return `${created} upubliserte arrangementer er laget.`;
+	return `${formatUnpublishedCount(created)} er laget.`;
 }
 
 function FinalizeResultDialog({

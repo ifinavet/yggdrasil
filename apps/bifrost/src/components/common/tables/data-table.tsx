@@ -28,6 +28,12 @@ const NO_ROWS: never[] = [];
 
 export type DataTableFeatures = typeof features;
 
+export const rowNumberColumn = {
+	id: "index",
+	header: "#",
+	cell: ({ row }: { row: { index: number } }) => <span>{row.index + 1}</span>,
+};
+
 export type DataTableStyles = {
 	readonly container?: string;
 	readonly table?: string;

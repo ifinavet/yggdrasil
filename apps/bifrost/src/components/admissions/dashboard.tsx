@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Doc, Id } from "@workspace/backend/convex/dataModel";
 import { type AdmissionsGuideStep, makeSchedulingDays } from "@workspace/shared/admissions";
 import { getLocalDateMinute } from "@workspace/shared/time";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage, pluralize } from "@workspace/shared/utils";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Note } from "@workspace/ui/components/note";
 import { Switch } from "@workspace/ui/components/switch";
@@ -120,7 +120,7 @@ export function AdmissionsDashboard() {
 				? `${rejected} får avslag i denne runden.`
 				: "Forrige utvalg gjenopprettes.";
 		return {
-			description: `Dette gjelder alle ${candidates.length} kandidater, også ${hidden} ${hidden === 1 ? "skjult kandidat" : "skjulte kandidater"}. ${consequence} Ingen e-post sendes.`,
+			description: `Dette gjelder alle ${candidates.length} kandidater, også ${pluralize(hidden, "skjult kandidat", "skjulte kandidater")}. ${consequence} Ingen e-post sendes.`,
 			submit,
 		};
 	};

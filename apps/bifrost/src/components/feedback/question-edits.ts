@@ -3,6 +3,7 @@ import {
 	MAX_FEEDBACK_OPTIONS,
 	MAX_FEEDBACK_QUESTIONS,
 } from "@workspace/shared/feedback";
+import { moveItem } from "@/lib/move-item";
 
 export type QuestionType = FeedbackField["type"];
 
@@ -31,10 +32,8 @@ export function duplicateQuestion(fields: FeedbackField[], index: number): Feedb
 }
 
 export function moveQuestion(fields: FeedbackField[], from: number, to: number): FeedbackField[] {
-	const moved = fields[from];
-	if (!moved || from === to || to < 0 || to >= fields.length) return fields;
-	const remaining = fields.filter((_, position) => position !== from);
-	return [...remaining.slice(0, to), moved, ...remaining.slice(to)];
+	if (!fields[from] || from === to || to < 0 || to >= fields.length) return fields;
+	return moveItem(fields, from, to - from);
 }
 
 export function changeQuestionType(question: FeedbackField, type: QuestionType): FeedbackField {

@@ -7,7 +7,7 @@ import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { Trash } from "lucide-react";
 import Link from "next/link";
-import type { DataTableFeatures } from "@/components/common/tables/data-table";
+import { type DataTableFeatures, rowNumberColumn } from "@/components/common/tables/data-table";
 
 export type Point = {
 	pointId: Id<"points">;
@@ -20,13 +20,7 @@ export type Point = {
 export const createColumns = (
 	onDelete: (pointId: Id<"points">) => void,
 ): ColumnDef<DataTableFeatures, Point>[] => [
-	{
-		id: "index",
-		header: "#",
-		cell: ({ row }) => {
-			return <span>{row.index + 1}</span>;
-		},
-	},
+	rowNumberColumn,
 	{
 		accessorKey: "awardedTime",
 		header: "Tildelt tidspunkt",

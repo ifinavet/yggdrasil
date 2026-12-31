@@ -7,6 +7,7 @@ import {
 	type VolumeTier,
 } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { pluralize } from "@workspace/shared/utils";
 
 type ProductChange = Doc<"productChanges">;
 type ProductChangeAction = ProductChange["action"];
@@ -97,7 +98,7 @@ export function buildProductChangeEntries(
 			return [
 				{
 					key: action,
-					description: `merket ${count} ${count === 1 ? "arrangement" : "arrangementer"} med produktet`,
+					description: `merket ${pluralize(count, "arrangement", "arrangementer")} med produktet`,
 				},
 			];
 		}

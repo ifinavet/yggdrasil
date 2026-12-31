@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { formatList, getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Note } from "@workspace/ui/components/note";
@@ -62,11 +62,6 @@ const ACTION_LABELS: Record<AccessAction, string> = {
 	cancel: "Avbryt",
 	slackDeactivated: "Slack er deaktivert",
 };
-
-function formatList(items: readonly string[]) {
-	if (items.length <= 1) return items.join("");
-	return `${items.slice(0, -1).join(", ")} og ${items.at(-1)}`;
-}
 
 function formatRefusal(error: unknown) {
 	return getConvexErrorMessage(error, "Prøv igjen om litt.");
