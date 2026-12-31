@@ -129,6 +129,14 @@ describe("groups", () => {
 		expect(await listGroups()).toHaveLength(1);
 	});
 
+	it("can lose a description that says the same as an empty one", async () => {
+		const { leader, listGroups } = await setupOrganization();
+		await leader.runAction("organization.createGroup", { name: "Drift", description: "Ingen" });
+		await leader.runAction("organization.updateGroup", { group: "Drift", description: "" });
+		const group = (await listGroups()).find(({ name }) => name === "Drift");
+		expect(group?.description || "").toBe("");
+	});
+
 	it.each([
 		["organization.setGroup", { person: "Kari" }],
 		["organization.createGroup", { name: "Ny" }],
