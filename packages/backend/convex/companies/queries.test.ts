@@ -72,6 +72,35 @@ describe("company list queries", () => {
 	});
 });
 
+describe("missing logo", () => {
+	it.each(["row", "file"] as const)(
+		"company and main sponsor without the logo %s",
+		async (part) => {
+			const { t, orphanId } = await setupWithOrphanedLogo();
+			await t.run(async (ctx) => {
+				await ctx.db.patch(orphanId, { mainSponsor: true });
+				if (part === "row") return;
+				const image = await ctx.storage.store(new Blob(["gone"]));
+				const logo = await ctx.db.insert("companyLogos", { name: "gone", image });
+				await ctx.storage.delete(image);
+				await ctx.db.patch(orphanId, { logo });
+			});
+
+			const expected = { _id: orphanId, name: "Uten logo", imageUrl: null };
+			expect(await t.query(api.companies.queries.getById, { id: orphanId })).toMatchObject(
+				expected,
+			);
+			expect(await t.query(api.companies.queries.getMainSponsor)).toMatchObject(expected);
+		},
+	);
+
+	it("logo picker", async () => {
+		const { t, orphanId } = await setupWithOrphanedLogo();
+		const { logo } = await t.query(api.companies.queries.getById, { id: orphanId });
+		expect(await t.query(api.companies.queries.getCompanyLogoById, { id: logo })).toBeNull();
+	});
+});
+
 const INTERNAL_COMPANY_FIELDS = ["excludedFromRevenue", "registryName"] as const;
 
 async function setupWithBilledSponsor() {

@@ -2,7 +2,7 @@ import type { OrderedQuery } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { DataModel, Doc, Id } from "../_generated/dataModel";
 import { hasCurrentUserRole, internalRoles } from "../auth/accessRights";
-import { requireLogoUrl } from "../companies/helper";
+import { resolveLogoUrl } from "../companies/helper";
 import { type QueryCtx, query } from "../functions";
 import { findListingContacts } from "./contacts";
 
@@ -151,7 +151,7 @@ async function loadCompany(ctx: QueryCtx, companyId: Id<"companies">) {
 
 	return {
 		companyName: company.name || "Ukjent bedrift",
-		companyLogo: await requireLogoUrl(ctx, company),
+		companyLogo: await resolveLogoUrl(ctx, company),
 		mainSponsor: company.mainSponsor,
 	};
 }

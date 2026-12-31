@@ -20,7 +20,7 @@ type JobPostingSource = {
 		publishedAt?: number;
 		_creationTime: number;
 	};
-	company: { name: string; imageUrl: string };
+	company: { name: string; imageUrl: string | null };
 };
 
 export function buildJobPostingJsonLd({ listing, company }: JobPostingSource) {
@@ -37,7 +37,7 @@ export function buildJobPostingJsonLd({ listing, company }: JobPostingSource) {
 		hiringOrganization: {
 			"@type": "Organization",
 			name: company.name,
-			logo: company.imageUrl,
+			logo: company.imageUrl ?? undefined,
 		},
 	};
 }

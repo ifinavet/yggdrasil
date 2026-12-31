@@ -15,7 +15,7 @@ export default function JobListingCard({
 }: Readonly<{
 	listingId: Id<"jobListings">;
 	type: string;
-	image: string;
+	image: string | null;
 	companyName: string;
 	title: string;
 	teaser: string;
@@ -30,8 +30,14 @@ export default function JobListingCard({
 			>
 				{type}
 			</div>
-			<div className="dark:bg-logo relative h-32 min-h-32 px-10 pt-4">
-				<Image src={image} alt={companyName} fill className="object-contain px-4 py-2" />
+			<div className="dark:bg-logo relative h-32 min-h-32 px-10 pt-4 text-black">
+				{image ? (
+					<Image src={image} alt={companyName} fill className="object-contain px-4 py-2" />
+				) : (
+					<p className="grid h-full place-content-center text-center text-lg font-semibold wrap-anywhere">
+						{companyName}
+					</p>
+				)}
 			</div>
 			<div className="flex flex-1 flex-col justify-between gap-6 px-8 pb-6">
 				<div className="pt-4">
