@@ -236,11 +236,12 @@ function buildLocationStep(source: StepSource): EventStep & { at: number } {
 	};
 }
 
-function buildReminderStep({ event, reminder, now }: StepSource): EventStep & { at: number } {
+function buildReminderStep(source: StepSource): EventStep & { at: number } {
+	const { event, reminder, now } = source;
 	const dueAt = getEventPlanningTime(event.eventStart, EVENT_PLANNING.reminderReviewDaysBefore);
 	const step = { id: "reminder", at: dueAt } as const;
 	const { approvedAt, approvedBy, delivered, sendable } = reminder;
-	const isHeld = now >= event.eventStart;
+	const isHeld = isEventHeld(source);
 	if (approvedAt !== null) {
 		const approver = approvedBy ? ` av ${approvedBy}` : "";
 		const edit: StepAction = { id: "reminder", label: "Endre informasjonen" };

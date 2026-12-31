@@ -6,7 +6,6 @@ import { AGE_CHOICES, DELIVERY_LABELS } from "@workspace/shared/events/planning"
 import { splitPlanningEmail } from "@workspace/shared/events/planning-email";
 import { matchRowProduct } from "@workspace/shared/products";
 import { convertOsloDateTime, DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -24,6 +23,7 @@ import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { Heading } from "@workspace/ui/components/title";
+import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -203,20 +203,14 @@ function ActionButton({
 	disabled?: boolean;
 	variant?: "default" | "outline";
 }>) {
-	const [pending, setPending] = useState(false);
-	const perform = async () => {
-		setPending(true);
-		try {
-			await action();
-		} catch (error) {
-			toast.error(getConvexErrorMessage(error, "Handlingen feilet. Prøv igjen."));
-		} finally {
-			setPending(false);
-		}
-	};
+	const { pending, run } = useAsyncAction(toast.error);
 
 	return (
-		<Button variant={variant} disabled={disabled || pending} onClick={() => void perform()}>
+		<Button
+			variant={variant}
+			disabled={disabled || pending}
+			onClick={() => void run(action, undefined, "Handlingen feilet. Prøv igjen.")}
+		>
 			{pending ? "Arbeider …" : children}
 		</Button>
 	);

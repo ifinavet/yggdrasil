@@ -1,8 +1,9 @@
-import { DEGREE_TYPES, refineStudentProfile, STUDY_PROGRAMS } from "@workspace/shared/constants";
+import { refineStudentProfile } from "@workspace/shared/constants";
 import { z } from "zod";
+import { studySchema } from "@/components/profile/study-fields";
 
-export const signUpFormSchema = z
-	.object({
+export const signUpFormSchema = studySchema
+	.extend({
 		firstName: z.string().min(1, "Fornavn er påkrevd").trim(),
 		lastName: z.string().min(1, "Etternavn er påkrevd").trim(),
 		email: z
@@ -14,9 +15,6 @@ export const signUpFormSchema = z
 			.trim(),
 		password: z.string().min(8, "Passord må være minst 8 tegn"),
 		confirmPassword: z.string().min(8, "Bekreft passord må være minst 8 tegn"),
-		studyProgram: z.enum(STUDY_PROGRAMS),
-		degree: z.enum(DEGREE_TYPES),
-		year: z.number().int().min(1).max(5),
 	})
 	.superRefine(refineStudentProfile)
 	.refine((data) => data.password === data.confirmPassword, {

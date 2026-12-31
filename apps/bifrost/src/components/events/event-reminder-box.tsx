@@ -4,12 +4,12 @@ import { EditorContent } from "@tiptap/react";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { REMINDER_INFO_MAX_LENGTH } from "@workspace/shared/events/reminder";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { CharacterCount } from "@workspace/ui/components/character-count";
 import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/field";
 import { Heading } from "@workspace/ui/components/title";
+import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useInlineRegion } from "@workspace/ui/hooks/use-inline-region";
 import { cn } from "@workspace/ui/lib/utils";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -57,7 +57,7 @@ function ReminderForm({
 		onContentChange: setInfo,
 		markdown: true,
 	});
-	const [busy, setBusy] = useState(false);
+	const { pending, run } = useAsyncAction(toast.error);
 	const [preview, setPreview] = useState<Preview | null>(null);
 	const saveInfo = useMutation(api.events.reminders.mutations.saveReminderInfo);
 	const approve = useMutation(api.events.reminders.mutations.approveEventReminder);
@@ -68,37 +68,35 @@ function ReminderForm({
 	};
 	const isInfoOversized = info.length > REMINDER_INFO_MAX_LENGTH;
 
-	const run = async (task: () => Promise<void>, failure: string) => {
-		setBusy(true);
-		try {
-			await task();
-		} catch (error) {
-			toast.error(getConvexErrorMessage(error, failure));
-		} finally {
-			setBusy(false);
-		}
-	};
-
 	const onSave = () =>
-		run(async () => {
-			await saveInfo({ eventId, text: info });
-			toast.success("Informasjonen er lagret.");
-			onClose();
-		}, "Kunne ikke lagre informasjonen. Prøv igjen.");
+		run(
+			() => saveInfo({ eventId, text: info }),
+			() => {
+				toast.success("Informasjonen er lagret.");
+				onClose();
+			},
+			"Kunne ikke lagre informasjonen. Prøv igjen.",
+		);
 
 	const onReview = () =>
-		run(async () => {
-			const result = await loadPreview({ eventId, info });
-			if (result) showPreview(result);
-			else toast.error("Påminnelsen kan ikke sendes for dette arrangementet.");
-		}, "Kunne ikke lage forhåndsvisning. Prøv igjen.");
+		run(
+			() => loadPreview({ eventId, info }),
+			(result) => {
+				if (result) showPreview(result);
+				else toast.error("Påminnelsen kan ikke sendes for dette arrangementet.");
+			},
+			"Kunne ikke lage forhåndsvisning. Prøv igjen.",
+		);
 
 	const onSend = () =>
-		run(async () => {
-			await approve({ eventId, text: info });
-			toast.success("Påminnelsen sendes nå.");
-			onClose();
-		}, "Kunne ikke sende påminnelsen. Prøv igjen.");
+		run(
+			() => approve({ eventId, text: info }),
+			() => {
+				toast.success("Påminnelsen sendes nå.");
+				onClose();
+			},
+			"Kunne ikke sende påminnelsen. Prøv igjen.",
+		);
 
 	return (
 		<Box
@@ -127,14 +125,14 @@ function ReminderForm({
 						<Button
 							type="button"
 							variant="outline"
-							disabled={busy}
+							disabled={pending}
 							onClick={() => showPreview(null)}
 						>
 							Tilbake
 						</Button>
 						<Button
 							type="button"
-							disabled={busy || preview.recipients === 0}
+							disabled={pending || preview.recipients === 0}
 							onClick={() => void onSend()}
 						>
 							Send til {preview.recipients} påmeldte
@@ -168,13 +166,13 @@ function ReminderForm({
 						/>
 					</Field>
 					<div className="flex flex-wrap justify-end gap-2">
-						<Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+						<Button type="button" variant="outline" disabled={pending} onClick={onClose}>
 							Avbryt
 						</Button>
 						<Button
 							type="button"
 							variant={sent ? "default" : "outline"}
-							disabled={busy || isInfoOversized || info.trim() === savedInfo}
+							disabled={pending || isInfoOversized || info.trim() === savedInfo}
 							onClick={() => void onSave()}
 						>
 							Lagre
@@ -182,7 +180,7 @@ function ReminderForm({
 						{sent ? null : (
 							<Button
 								type="button"
-								disabled={busy || isInfoOversized}
+								disabled={pending || isInfoOversized}
 								onClick={() => void onReview()}
 							>
 								Se over og send
