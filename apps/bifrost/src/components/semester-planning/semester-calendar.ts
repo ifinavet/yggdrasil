@@ -9,11 +9,11 @@ export const CALENDAR_BUTTON = `${CALENDAR_CELL} relative max-sm:before:absolute
 
 export const MONTH_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4";
 
-export function buildCalendarProps(first: string, last: string) {
-	const firstDay = parseISO(first);
+export function buildCalendarProps(firstDate: string, lastDate: string) {
+	const firstDay = parseISO(firstDate);
 	return {
 		month: firstDay,
-		numberOfMonths: differenceInCalendarMonths(parseISO(last), firstDay) + 1,
+		numberOfMonths: differenceInCalendarMonths(parseISO(lastDate), firstDay) + 1,
 		hideNavigation: true,
 		disableNavigation: true,
 		showOutsideDays: false,

@@ -3,7 +3,7 @@ import type { Corner } from "./corner";
 import { getRootFontSize, measureArea, resizeSize, type Size } from "./size";
 
 export type Edge = "width" | "height" | "corner";
-type Start = { x: number; y: number; area: Size };
+type ResizeStart = { x: number; y: number; area: Size };
 
 export function useResize(
 	panel: RefObject<HTMLElement | null>,
@@ -11,7 +11,7 @@ export function useResize(
 	savedSize: Size,
 	onResize: (size: Size) => void,
 ) {
-	const start = useRef<Start>(null);
+	const start = useRef<ResizeStart>(null);
 	const [draft, setDraft] = useState<Size>();
 	const directionX = corner.endsWith("left") ? 1 : -1;
 	const directionY = corner.startsWith("top") ? 1 : -1;

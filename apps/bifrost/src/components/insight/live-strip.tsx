@@ -14,7 +14,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import { useRef, useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { PACE_STEPS, samplePacePoints } from "@/components/common/pace-points";
+import { SIGNUP_CURVE_STEPS, sampleSignupPoints } from "@/components/common/pace-points";
 import { useStableQuery } from "@/hooks/use-stable-query";
 import {
 	type EngagementAlert,
@@ -33,26 +33,26 @@ const CURVE_WIDTH = 150;
 const CURVE_HEIGHT = 34;
 const CURVE_PAD = 4;
 
-function PaceCurve({
+function UpcomingSignupCurve({
 	event,
 	now,
-	hoverable = true,
-}: Readonly<{ event: UpcomingEvent; now: number; hoverable?: boolean }>) {
+	isHoverable = true,
+}: Readonly<{ event: UpcomingEvent; now: number; isHoverable?: boolean }>) {
 	const curve = useQuery(api.engagement.queries.paceCurve, { eventId: event._id, now });
 	const tip = useTip();
 	if (!curve || event.status.kind === "notOpen") return <div className="h-8.5 w-37.5" />;
 	const typicalPoints = curve.points.flatMap((point) =>
 		point.expected === null ? [] : [{ x: point.progress, y: point.expected }],
 	);
-	const registered = samplePacePoints(curve);
-	const typical = sampleEvenPoints(typicalPoints, 0, 1, PACE_STEPS);
+	const registeredPoints = sampleSignupPoints(curve);
+	const typical = sampleEvenPoints(typicalPoints, 0, 1, SIGNUP_CURVE_STEPS);
 	const top = Math.max(1, curve.limit, curve.registered, ...typical.map((point) => point.y));
 	const x = (progress: number) => CURVE_PAD + progress * (CURVE_WIDTH - 2 * CURVE_PAD);
 	const y = (count: number) =>
 		CURVE_HEIGHT - CURVE_PAD - (count / top) * (CURVE_HEIGHT - 2 * CURVE_PAD);
 	const scalePoints = (points: readonly { x: number; y: number }[]) =>
 		points.map((point) => ({ x: x(point.x), y: y(point.y) }));
-	const tipProps = hoverable
+	const tipProps = isHoverable
 		? tip(
 				<div>
 					<b className="font-semibold">Påmeldte nå: {curve.registered}</b>
@@ -90,7 +90,7 @@ function PaceCurve({
 				/>
 			)}
 			<path
-				d={buildMonotonePath(scalePoints(registered))}
+				d={buildMonotonePath(scalePoints(registeredPoints))}
 				fill="none"
 				stroke={PRIMARY_SERIES_COLOR}
 				strokeWidth="2"
@@ -188,11 +188,11 @@ function groupAlerts(alerts: readonly EngagementAlert[]) {
 type UpcomingEventsProps = Readonly<{
 	data: UpcomingData;
 	now: number;
-	actions: boolean;
+	hasActions: boolean;
 	onShowLog?: ShowLog;
 }>;
 
-export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps, "now">) {
+export function EventList({ data, hasActions, onShowLog }: Omit<UpcomingEventsProps, "now">) {
 	const alertsByEvent = groupAlerts(data.alerts);
 	return (
 		<ul>
@@ -213,7 +213,7 @@ export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps
 							className="flex flex-wrap items-center justify-between gap-x-3 text-caption text-warning-surface-foreground"
 						>
 							{getAlertLabel(alert)}
-							{actions && (
+							{hasActions && (
 								<>
 									<AlertActions alert={alert} event={event} onShowLog={onShowLog} />
 									<span className="w-full">{getAlertDetail(alert, event)}</span>
@@ -227,7 +227,7 @@ export function EventList({ data, actions, onShowLog }: Omit<UpcomingEventsProps
 	);
 }
 
-function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
+function EventTable({ data, now, hasActions, onShowLog }: UpcomingEventsProps) {
 	const tip = useTip();
 	const alertsByEvent = groupAlerts(data.alerts);
 	return (
@@ -242,17 +242,17 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 							</td>
 							<td className="px-4 py-2">{formatCompanyTitle(event)}</td>
 							<td className="w-42.5 px-4 py-2">
-								<PaceCurve event={event} now={now} hoverable={actions} />
+								<UpcomingSignupCurve event={event} now={now} isHoverable={hasActions} />
 							</td>
 							<td className="w-24 px-4 py-2 text-right whitespace-nowrap tabular-nums">
 								<Seats event={event} />
 							</td>
-							<td className={cn("px-4 py-2", actions && "w-82.5")}>
+							<td className={cn("px-4 py-2", hasActions && "w-82.5")}>
 								{eventAlerts.map((alert) => (
 									<span key={alert._id} className="flex items-center gap-3">
 										<span
 											className="text-warning-surface-foreground outline-none"
-											{...(actions
+											{...(hasActions
 												? tip(
 														<div>
 															<b className="font-semibold">{getAlertLabel(alert)}</b>
@@ -263,7 +263,7 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 										>
 											{getAlertLabel(alert)}
 										</span>
-										{actions && (
+										{hasActions && (
 											<AlertActions
 												alert={alert}
 												event={event}
@@ -285,19 +285,19 @@ function EventTable({ data, now, actions, onShowLog }: UpcomingEventsProps) {
 const OPEN_DELAY_MS = 300;
 const CLOSE_DELAY_MS = 150;
 
-function CollapsedStrip({
+function CollapsedUpcomingEvents({
 	data,
 	now,
-	phone,
-	narrow,
-	showReveal,
+	isPhone,
+	isNarrow,
+	canReveal,
 	onReveal,
 }: Readonly<{
 	data: UpcomingData;
 	now: number;
-	phone: boolean;
-	narrow: boolean;
-	showReveal: boolean;
+	isPhone: boolean;
+	isNarrow: boolean;
+	canReveal: boolean;
 	onReveal: () => void;
 }>) {
 	const [open, setOpen] = useState(false);
@@ -334,13 +334,13 @@ function CollapsedStrip({
 						onPointerEnter={(event) => event.pointerType === "mouse" && scheduleOpen()}
 						onPointerLeave={(event) => event.pointerType === "mouse" && scheduleClose()}
 						onFocus={(event) =>
-							!phone && event.currentTarget.matches(":focus-visible") && openPopover()
+							!isPhone && event.currentTarget.matches(":focus-visible") && openPopover()
 						}
-						onBlur={() => !phone && scheduleClose()}
+						onBlur={() => !isPhone && scheduleClose()}
 						onClick={(event) => {
 							event.preventDefault();
 							cancelTimer();
-							setOpen((value) => (phone ? !value : true));
+							setOpen((value) => (isPhone ? !value : true));
 						}}
 					>
 						<h2 className="text-sm font-semibold">Kommende arrangementer</h2>
@@ -350,7 +350,7 @@ function CollapsedStrip({
 						)}
 					</button>
 				</PopoverTrigger>
-				{showReveal && (
+				{canReveal && (
 					<Button type="button" variant="link" size="inline" className="ml-auto" onClick={onReveal}>
 						Vis
 					</Button>
@@ -365,23 +365,23 @@ function CollapsedStrip({
 				onPointerEnter={openPopover}
 				onPointerLeave={scheduleClose}
 			>
-				{narrow ? (
-					<EventList data={data} actions={false} />
+				{isNarrow ? (
+					<EventList data={data} hasActions={false} />
 				) : (
-					<EventTable data={data} now={now} actions={false} />
+					<EventTable data={data} now={now} hasActions={false} />
 				)}
 			</PopoverContent>
 		</Popover>
 	);
 }
 
-export function LiveStrip({
-	expanded,
-	collapsible,
-}: Readonly<{ expanded: boolean; collapsible: boolean }>) {
+export function UpcomingEventsPanel({
+	isExpanded,
+	isCollapsible,
+}: Readonly<{ isExpanded: boolean; isCollapsible: boolean }>) {
 	const { minute: now, params } = useInsight();
-	const phone = useIsPhone();
-	const narrow = useMediaQuery(NARROW_QUERY);
+	const isPhone = useIsPhone();
+	const isNarrow = useMediaQuery(NARROW_QUERY);
 	const data = useStableQuery(api.engagement.queries.upcoming, { now });
 	const [logTarget, setLogTarget] = useState<{ eventId: Id<"events">; title: string } | null>(null);
 
@@ -396,14 +396,14 @@ export function LiveStrip({
 	}
 	if (data.events.length === 0) return null;
 
-	if (!expanded) {
+	if (!isExpanded) {
 		return (
-			<CollapsedStrip
+			<CollapsedUpcomingEvents
 				data={data}
 				now={now}
-				phone={phone}
-				narrow={narrow}
-				showReveal={collapsible}
+				isPhone={isPhone}
+				isNarrow={isNarrow}
+				canReveal={isCollapsible}
 				onReveal={() => params.update({ live: "1" })}
 			/>
 		);
@@ -415,7 +415,7 @@ export function LiveStrip({
 				title="Kommende arrangementer"
 				alwaysShowControls
 				legend={
-					narrow
+					isNarrow
 						? undefined
 						: [
 								{ name: "Påmeldte", color: PRIMARY_SERIES_COLOR, mark: "line" },
@@ -433,10 +433,10 @@ export function LiveStrip({
 					</Button>
 				}
 			>
-				{narrow ? (
-					<EventList data={data} actions onShowLog={setLogTarget} />
+				{isNarrow ? (
+					<EventList data={data} hasActions onShowLog={setLogTarget} />
 				) : (
-					<EventTable data={data} now={now} actions onShowLog={setLogTarget} />
+					<EventTable data={data} now={now} hasActions onShowLog={setLogTarget} />
 				)}
 			</InsightPanel>
 			{logTarget && (

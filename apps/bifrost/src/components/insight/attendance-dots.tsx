@@ -22,13 +22,13 @@ function pickLayout(rows: readonly AttendanceRow[]) {
 	return rows.length > MAX_TALL_ROWS ? LAYOUTS.compact : LAYOUTS.tall;
 }
 
-export function calculateDotStep(biggest: number, maxDots: number) {
-	let power = 1;
+export function calculateDotStep(maxSeats: number, maxDots: number) {
+	let magnitude = 1;
 	while (true) {
 		for (const base of [1, 2, 5]) {
-			if (biggest <= base * power * maxDots) return base * power;
+			if (maxSeats <= base * magnitude * maxDots) return base * magnitude;
 		}
-		power *= 10;
+		magnitude *= 10;
 	}
 }
 
@@ -185,13 +185,13 @@ function DotTable({ label, rows }: Readonly<{ label: string; rows: readonly Atte
 	const hasCancelled = rows.some((row) => row.cancelled !== undefined);
 	return (
 		<InsightTable
-			head={[
+			headings={[
 				{ label },
-				{ label: "Kom ikke, andel", right: true },
-				{ label: "Kom ikke", right: true },
-				...(hasCancelled ? [{ label: "Meldte seg av", right: true }] : []),
-				{ label: "Påmeldte", right: true },
-				{ label: "Arrangementer", right: true },
+				{ label: "Kom ikke, andel", isRightAligned: true },
+				{ label: "Kom ikke", isRightAligned: true },
+				...(hasCancelled ? [{ label: "Meldte seg av", isRightAligned: true }] : []),
+				{ label: "Påmeldte", isRightAligned: true },
+				{ label: "Arrangementer", isRightAligned: true },
 			]}
 			rows={rows.map((row) => [
 				row.label,

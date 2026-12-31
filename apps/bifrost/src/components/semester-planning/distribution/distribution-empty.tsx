@@ -19,13 +19,13 @@ function formatFormStatus(
 	if (semester.status === "draft") {
 		return "Skjemaet på Hugin er ikke åpnet ennå. Sett datoer og frist under Innstillinger.";
 	}
-	const closed = dates.filter((date) => date.closedLabel !== undefined).length;
+	const closedCount = dates.filter((date) => date.closedLabel !== undefined).length;
 	const details = [
 		...(semester.applicationDeadline
 			? [`Søknadsfrist ${formatDay(semester.applicationDeadline, "long")}`]
 			: []),
-		`${dates.length - closed} åpne datoer`,
-		`${closed} stengt`,
+		`${dates.length - closedCount} åpne datoer`,
+		`${closedCount} stengt`,
 	];
 	return `Skjemaet på Hugin er åpent. ${details.join(" · ")}.`;
 }

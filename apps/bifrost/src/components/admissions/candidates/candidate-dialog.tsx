@@ -45,9 +45,9 @@ export function CandidateDialog({
 	settings,
 	onClose,
 	onDecisionChange,
-	team,
+	interviewers,
 	error,
-	busy,
+	isBusy,
 	onSaveRoom,
 	onSendReply,
 	delivery,
@@ -56,9 +56,9 @@ export function CandidateDialog({
 	settings: Settings;
 	onClose: () => void;
 	onDecisionChange: (decision: Decision) => void;
-	team: Interviewer[];
+	interviewers: Interviewer[];
 	error: string;
-	busy: boolean;
+	isBusy: boolean;
 	onSaveRoom: (room: string) => void;
 	onSendReply: () => void;
 	delivery: ReturnType<typeof getDecisionDeliveryState>;
@@ -79,17 +79,17 @@ export function CandidateDialog({
 	const noteDraft = noteEdit?.text ?? savedNote;
 	const hasNoteConflict = noteEdit !== undefined && noteEdit.original !== savedNote;
 	const isNoteOversized = noteDraft.length > MAX_NOTE_LENGTH;
-	const overlap = noteEdit?.overlap === savedNote;
+	const hasOverlap = noteEdit?.overlap === savedNote;
 	const [roomEdit, setRoomEdit] = useState<string>();
-	const [manualInterview, setManualInterview] = useState(false);
+	const [isManualInterview, setIsManualInterview] = useState(false);
 	const [suggestion, setSuggestion] = useState<TimeSuggestion>();
-	const [moveInterview, setMoveInterview] = useState(false);
+	const [isMovingInterview, setIsMovingInterview] = useState(false);
 	const addNote = useMutation(api.admissions.mutations.addNote);
 	const { isPending: isSavingNotes, error: noteError, run: saveNotes } = useAsyncAction();
 	const interview = candidate.interview;
-	const [, refreshTime] = useReducer((count: number) => count + 1, 0);
+	const [, forceUpdate] = useReducer((count: number) => count + 1, 0);
 	useEffect(
-		() => (interview ? watchInterviewStarts([interview], refreshTime) : undefined),
+		() => (interview ? watchInterviewStarts([interview], forceUpdate) : undefined),
 		[interview],
 	);
 	const roomDraft = roomEdit ?? interview?.room ?? settings.room;
@@ -114,7 +114,7 @@ export function CandidateDialog({
 											ref={reviewButton}
 											className="h-auto max-w-full whitespace-normal"
 											hint="Forhåndsvis tilbudet til denne søkeren og bekreft før utsending."
-											disabled={busy || isSavingNotes}
+											disabled={isBusy || isSavingNotes}
 											onClick={onSendReply}
 										>
 											<Mail />
@@ -186,7 +186,7 @@ export function CandidateDialog({
 									En annen intervjuer har lagret endringer. Utkastet ditt står over. Siste lagrede
 									notat:
 									<p className="whitespace-pre-wrap">{savedNote || "Notatet er slettet."}</p>
-									{overlap && (
+									{hasOverlap && (
 										<p>
 											Endringene overlapper. Rediger utkastet over, og velg hvilken versjon du vil
 											beholde.
@@ -194,13 +194,13 @@ export function CandidateDialog({
 									)}
 									<ActionButton
 										hint={
-											overlap
+											hasOverlap
 												? "Bruk teksten i feltet i stedet for det siste lagrede notatet. Les gjennom før du lagrer."
 												: "Slå sammen endringer på ulike linjer. Les gjennom før du lagrer."
 										}
 										variant="outline"
 										onClick={() => {
-											const text = overlap
+											const text = hasOverlap
 												? noteDraft
 												: mergeNotes(noteEdit.original, savedNote, noteDraft);
 											setNoteEdit(
@@ -210,7 +210,7 @@ export function CandidateDialog({
 											);
 										}}
 									>
-										{overlap ? "Bruk mitt utkast" : "Slå sammen og rediger"}
+										{hasOverlap ? "Bruk mitt utkast" : "Slå sammen og rediger"}
 									</ActionButton>
 									<ActionButton
 										hint="Behold siste lagrede notat og fjern dine ulagrede endringer."
@@ -227,7 +227,9 @@ export function CandidateDialog({
 							{noteError && <Note tone="bad">{noteError}</Note>}
 							<ActionButton
 								hint="Lagre for styret. Søkeren får verken varsel eller innsyn."
-								disabled={busy || isSavingNotes || hasNoteConflict || isNoteOversized || !noteEdit}
+								disabled={
+									isBusy || isSavingNotes || hasNoteConflict || isNoteOversized || !noteEdit
+								}
 								onClick={() =>
 									void saveNotes(
 										() =>
@@ -254,7 +256,7 @@ export function CandidateDialog({
 								</p>
 								<DecisionSelect
 									candidate={candidate}
-									disabled={busy || isSavingNotes}
+									disabled={isBusy || isSavingNotes}
 									onChange={onDecisionChange}
 									id="candidate-decision"
 									aria-describedby="candidate-decision-help"
@@ -296,7 +298,7 @@ export function CandidateDialog({
 										</a>
 										<p>
 											{interview.interviewerIds
-												.map((id) => team.find((p) => p.id === id)?.name)
+												.map((id) => interviewers.find((p) => p.id === id)?.name)
 												.join(" og ")}
 										</p>
 									</>
@@ -306,7 +308,7 @@ export function CandidateDialog({
 										<TimeSuggestions
 											applicationId={candidate._id}
 											periodId={settings._id}
-											team={team}
+											team={interviewers}
 											onPick={setSuggestion}
 										/>
 									</div>
@@ -322,7 +324,7 @@ export function CandidateDialog({
 									<ActionButton
 										hint="Velg tid, rom og to intervjuere manuelt."
 										variant="outline"
-										onClick={() => setManualInterview(true)}
+										onClick={() => setIsManualInterview(true)}
 									>
 										Sett intervjutid
 									</ActionButton>
@@ -331,7 +333,7 @@ export function CandidateDialog({
 									<ActionButton
 										hint="Velg nytt tidspunkt og se over endringen før lagring."
 										variant="outline"
-										onClick={() => setMoveInterview(true)}
+										onClick={() => setIsMovingInterview(true)}
 									>
 										Flytt intervju
 									</ActionButton>
@@ -347,7 +349,7 @@ export function CandidateDialog({
 												? "Se gjennom e-posten om nytt rom før utsending."
 												: "Endre rommet i utkastet uten å varsle søkeren."
 										}
-										disabled={busy || isSavingNotes || !roomDraft.trim()}
+										disabled={isBusy || isSavingNotes || !roomDraft.trim()}
 										onClick={() => onSaveRoom(roomDraft)}
 									>
 										Lagre rom
@@ -370,25 +372,25 @@ export function CandidateDialog({
 					</div>
 				</DialogContent>
 			</Dialog>
-			{(manualInterview || suggestion) && (
+			{(isManualInterview || suggestion) && (
 				<InterviewDialog
 					period={settings}
 					candidate={candidate}
-					people={team}
+					people={interviewers}
 					initial={suggestion}
 					onClose={() => {
-						setManualInterview(false);
+						setIsManualInterview(false);
 						setSuggestion(undefined);
 					}}
 				/>
 			)}
-			{moveInterview && interview && (
+			{isMovingInterview && interview && (
 				<InterviewDialog
 					period={settings}
 					candidate={candidate}
-					people={team}
+					people={interviewers}
 					existing={interview}
-					onClose={() => setMoveInterview(false)}
+					onClose={() => setIsMovingInterview(false)}
 				/>
 			)}
 		</Fragment>

@@ -4,8 +4,8 @@ import { useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
-export function getLatestResult<T>(stored: T | undefined, next: T | undefined) {
-	return next === undefined ? stored : next;
+export function getLatestResult<T>(previousResult: T | undefined, currentResult: T | undefined) {
+	return currentResult === undefined ? previousResult : currentResult;
 }
 
 export function useStableQuery<Query extends FunctionReference<"query">>(
@@ -13,7 +13,9 @@ export function useStableQuery<Query extends FunctionReference<"query">>(
 	args: FunctionArgs<Query>,
 ): FunctionReturnType<Query> | undefined {
 	const result = useQuery(query, args);
-	const [stored, setStored] = useState<FunctionReturnType<Query> | undefined>(result);
-	if (result !== undefined && result !== stored) setStored(result);
-	return getLatestResult(stored, result);
+	const [previousResult, setPreviousResult] = useState<FunctionReturnType<Query> | undefined>(
+		result,
+	);
+	if (result !== undefined && result !== previousResult) setPreviousResult(result);
+	return getLatestResult(previousResult, result);
 }

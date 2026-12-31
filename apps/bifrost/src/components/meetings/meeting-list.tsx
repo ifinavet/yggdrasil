@@ -114,7 +114,7 @@ export function NextMeeting({ meeting, board }: MeetingProps) {
 function MeetingItem({ meeting, board }: MeetingProps) {
 	const [open, setOpen] = useState(false);
 	const { _id, date, status } = meeting;
-	const cancelled = status === "cancelled";
+	const isCancelled = status === "cancelled";
 	const toggle = () => setOpen(!open);
 
 	return (
@@ -123,10 +123,10 @@ function MeetingItem({ meeting, board }: MeetingProps) {
 				<div
 					className={cn(
 						"grid flex-1 gap-x-4 gap-y-0.5 lg:grid-cols-[10.5rem_3.5rem_6rem_13rem_1fr] lg:items-center",
-						cancelled && "text-muted-foreground",
+						isCancelled && "text-muted-foreground",
 					)}
 				>
-					<p className={cn("font-medium tabular-nums", cancelled && "line-through")}>
+					<p className={cn("font-medium tabular-nums", isCancelled && "line-through")}>
 						<Link href={`/meetings/${_id}`} className="outline-none after:absolute after:inset-0">
 							{capitalize(formatDay(date, "longNoYear"))}
 						</Link>

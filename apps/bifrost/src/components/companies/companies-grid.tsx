@@ -38,18 +38,18 @@ export default function CompaniesGrid() {
 			initialNumItems: 25,
 		},
 	);
-	const matchingSource = useQuery(
+	const searchedCompanies = useQuery(
 		api.companies.queries.getAllWithLogoUrl,
 		search.trim() ? {} : "skip",
 	);
-	const source = search.trim() ? (matchingSource ?? []) : companies;
-	const isLoadingCompanies = search.trim() ? !matchingSource : status === "LoadingFirstPage";
+	const companyRows = search.trim() ? (searchedCompanies ?? []) : companies;
+	const isLoadingCompanies = search.trim() ? !searchedCompanies : status === "LoadingFirstPage";
 	const visibleCompanies = useMemo(
 		() =>
-			source.filter((company) =>
+			companyRows.filter((company) =>
 				matchesSearchText([company.name, String(company.orgNumber)], search),
 			),
-		[source, search],
+		[companyRows, search],
 	);
 
 	return (
@@ -99,7 +99,7 @@ export default function CompaniesGrid() {
 				</div>
 			)}
 
-			{search.trim() && matchingSource && visibleCompanies.length === 0 ? (
+			{search.trim() && searchedCompanies && visibleCompanies.length === 0 ? (
 				<p className="text-muted-foreground">Ingen bedrifter samsvarer med søket.</p>
 			) : null}
 			{!search.trim() && (status === "CanLoadMore" || status === "LoadingMore") ? (

@@ -1,7 +1,7 @@
 import { buildSemesterKey } from "@workspace/shared/products";
 import { describe, expect, it } from "vitest";
 import {
-	groupPending,
+	groupPendingInvoices,
 	type InvoiceSummary,
 	isInvoiceSendable,
 	listInvoiceSemesters,
@@ -19,7 +19,7 @@ const listNames = (invoices: InvoiceSummary[]) => invoices.map((invoice) => invo
 
 describe("groupPending", () => {
 	it("puts delivered and incomplete invoices up for work and the rest under upcoming", () => {
-		const groups = groupPending(
+		const groups = groupPendingInvoices(
 			[
 				buildInvoice("earlier"),
 				buildInvoice("today", { serviceAt: 20 }),

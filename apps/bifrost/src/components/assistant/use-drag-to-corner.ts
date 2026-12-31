@@ -5,9 +5,9 @@ import type { Corner } from "./corner";
 const CLICK_DISTANCE = 5;
 
 type Drag = { x: number; y: number; target: Corner };
-type Start = { x: number; y: number; panel: DOMRect; area: DOMRect };
+type DragStart = { x: number; y: number; panel: DOMRect; area: DOMRect };
 
-function getNearestCorner({ panel, area }: Start, x: number, y: number): Corner {
+function getNearestCorner({ panel, area }: DragStart, x: number, y: number): Corner {
 	const isLeft = panel.x + panel.width / 2 + x < area.x + area.width / 2;
 	const isTop = panel.y + panel.height / 2 + y < area.y + area.height / 2;
 	return `${isTop ? "top" : "bottom"}-${isLeft ? "left" : "right"}`;
@@ -17,11 +17,11 @@ export function useDragToCorner(
 	panel: RefObject<HTMLElement | null>,
 	onMove: (corner: Corner) => void,
 ) {
-	const start = useRef<Start>(null);
+	const start = useRef<DragStart>(null);
 	const hasMoved = useRef(false);
 	const [drag, setDrag] = useState<Drag>();
 
-	function stop() {
+	function stopDrag() {
 		start.current = null;
 		setDrag(undefined);
 	}
@@ -56,11 +56,11 @@ export function useDragToCorner(
 		},
 		onPointerUp() {
 			if (drag) onMove(drag.target);
-			stop();
+			stopDrag();
 		},
 		onPointerCancel() {
 			hasMoved.current = false;
-			stop();
+			stopDrag();
 		},
 		onClickCapture(event: MouseEvent) {
 			if (hasMoved.current) event.stopPropagation();

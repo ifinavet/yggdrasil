@@ -38,7 +38,7 @@ export function InterviewDialog({
 	onClose: () => void;
 }>) {
 	const [review, setReview] = useState<Review>();
-	const preset = existing ?? initial;
+	const interview = existing ?? initial;
 	const published = existing?.publishedAt !== undefined;
 	const schedule = useMutation(api.admissions.mutations.scheduleInterview);
 	const { error, run } = useAsyncAction();
@@ -59,9 +59,9 @@ export function InterviewDialog({
 	}
 	const form = useForm({
 		defaultValues: {
-			start: preset ? formatOsloDate(preset.startAt, DATE_PATTERNS.inputDateTime) : "",
-			room: preset?.room ?? period.room,
-			interviewerIds: preset ? [...preset.interviewerIds] : ([] as Id<"users">[]),
+			start: interview ? formatOsloDate(interview.startAt, DATE_PATTERNS.inputDateTime) : "",
+			room: interview?.room ?? period.room,
+			interviewerIds: interview ? [...interview.interviewerIds] : ([] as Id<"users">[]),
 			confirmed: false,
 		},
 		onSubmit: ({ value }) => {

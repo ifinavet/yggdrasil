@@ -271,11 +271,11 @@ function buildReminderStep(source: StepSource): EventStep & { at: number } {
 }
 
 function buildPreparationsStep({ event }: StepSource): EventStep & { at: number } {
-	const completed = getCompletedSteps(event);
+	const completedTasks = getCompletedSteps(event);
 	const tasks: ChecklistStep[] = ["food", "practical", "supplies"];
 	return {
 		id: "preparations",
-		kind: tasks.every((task) => completed.has(task)) ? "done" : "advice",
+		kind: tasks.every((task) => completedTasks.has(task)) ? "done" : "advice",
 		title: "Siste avklaringer",
 		at: getPhaseDueDates(event).preparation,
 		tasks,

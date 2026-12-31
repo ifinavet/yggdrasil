@@ -35,8 +35,8 @@ import {
 	prefillFromDrift,
 } from "./access-status";
 
-const SHOWN_ROWS = 3;
-const SHOWN_ROWS_ON_MOBILE = 1;
+const VISIBLE_ROWS = 3;
+const VISIBLE_ROWS_MOBILE = 1;
 const TONES_BY_URGENCY: readonly AccessTone[] = ["failed", "todo", "waiting", "working"];
 
 const getUrgencyRank = (account: AccessAccount) =>
@@ -67,7 +67,7 @@ function formatRefusal(error: unknown) {
 	return getConvexErrorMessage(error, "Prøv igjen om litt.");
 }
 
-function Row({
+function AccessRow({
 	title,
 	detail,
 	status,
@@ -102,34 +102,39 @@ function Status({
 	);
 }
 
-function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guided: boolean }>) {
+function AccountRow({
+	account,
+	isGuided,
+}: Readonly<{ account: AccessAccount; isGuided: boolean }>) {
 	const status = getAccountStatus(account);
-	const [pending, setPending] = useState<AccessAction>();
+	const [pendingAction, setPendingAction] = useState<AccessAction>();
 	const retry = useMutation(api.iam.mutations.retry);
 	const cancel = useMutation(api.iam.mutations.cancelOnboarding);
 	const markSlackDeactivated = useMutation(api.iam.mutations.markSlackDeactivated);
 	const confirmGoogle = useMutation(api.iam.mutations.confirmGoogleAccount);
-	const run: Record<AccessAction, (args: { accountId: Id<"memberAccounts"> }) => Promise<unknown>> =
-		{
-			retry,
-			confirmGoogle,
-			cancel,
-			slackDeactivated: markSlackDeactivated,
-		};
+	const actionMutations: Record<
+		AccessAction,
+		(args: { accountId: Id<"memberAccounts"> }) => Promise<unknown>
+	> = {
+		retry,
+		confirmGoogle,
+		cancel,
+		slackDeactivated: markSlackDeactivated,
+	};
 
-	const act = (action: AccessAction) => {
-		setPending(action);
-		run[action]({ accountId: account._id })
+	const runAction = (action: AccessAction) => {
+		setPendingAction(action);
+		actionMutations[action]({ accountId: account._id })
 			.catch((error) =>
 				toast.error(`Kunne ikke ${ACTION_LABELS[action].toLowerCase()}`, {
 					description: formatRefusal(error),
 				}),
 			)
-			.finally(() => setPending(undefined));
+			.finally(() => setPendingAction(undefined));
 	};
 
 	return (
-		<Row
+		<AccessRow
 			title={account.name}
 			detail={account.workspaceEmail}
 			status={<Status tone={status.tone} text={status.text} />}
@@ -140,13 +145,13 @@ function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guid
 						key={action}
 						size="sm"
 						variant={action === "cancel" ? "ghost" : "outline"}
-						disabled={pending !== undefined}
-						onClick={() => act(action)}
+						disabled={pendingAction !== undefined}
+						onClick={() => runAction(action)}
 					>
 						{ACTION_LABELS[action]}
 					</Button>
 				);
-				return guided && action === "slackDeactivated" ? (
+				return isGuided && action === "slackDeactivated" ? (
 					<GuideHint key={action} step="slack">
 						{button}
 					</GuideHint>
@@ -154,13 +159,13 @@ function AccountRow({ account, guided }: Readonly<{ account: AccessAccount; guid
 					button
 				);
 			})}
-		</Row>
+		</AccessRow>
 	);
 }
 
 function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: string | null }>) {
 	const ignore = useMutation(api.iam.mutations.ignoreDrift);
-	const [ignoring, setIgnoring] = useState(false);
+	const [isIgnoring, setIsIgnoring] = useState(false);
 	const [adding, setAdding] = useState(false);
 	const prefill = prefillFromDrift(drift);
 
@@ -173,7 +178,7 @@ function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: stri
 	}
 
 	return (
-		<Row
+		<AccessRow
 			title={drift.name || drift.email}
 			detail={drift.name ? drift.email : undefined}
 			status={<Status tone="todo" icon={UserRoundSearch} text={formatDriftText(drift)} />}
@@ -191,33 +196,33 @@ function DriftRow({ drift, domain }: Readonly<{ drift: AccessDrift; domain: stri
 			<Button
 				size="sm"
 				variant="ghost"
-				disabled={ignoring}
+				disabled={isIgnoring}
 				aria-label={`Ignorer ${drift.email}`}
 				onClick={() => {
-					setIgnoring(true);
+					setIsIgnoring(true);
 					ignore({ email: drift.email }).catch((error) => {
 						toast.error("Kunne ikke ignorere", { description: formatRefusal(error) });
-						setIgnoring(false);
+						setIsIgnoring(false);
 					});
 				}}
 			>
 				Ignorer
 			</Button>
-		</Row>
+		</AccessRow>
 	);
 }
 
 export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
-	const accessCheckMutation = useMutation(api.iam.mutations.requestReconciliation);
-	const [checking, setChecking] = useState(false);
+	const requestReconciliation = useMutation(api.iam.mutations.requestReconciliation);
+	const [isChecking, setIsChecking] = useState(false);
 
 	return (
 		<Button
 			variant="outline"
-			disabled={disabled || checking}
+			disabled={disabled || isChecking}
 			onClick={() => {
-				setChecking(true);
-				accessCheckMutation({})
+				setIsChecking(true);
+				requestReconciliation({})
 					.then(() =>
 						toast.success("Sjekker Google og Slack", {
 							description: "Koblingene oppdateres om noen sekunder.",
@@ -226,30 +231,34 @@ export function CheckNowButton({ disabled }: Readonly<{ disabled: boolean }>) {
 					.catch((error) =>
 						toast.error("Kunne ikke starte sjekken", { description: formatRefusal(error) }),
 					)
-					.finally(() => setChecking(false));
+					.finally(() => setIsChecking(false));
 			}}
 		>
-			<RefreshCw aria-hidden className={cn("size-4", checking && "motion-safe:animate-spin")} />
+			<RefreshCw aria-hidden className={cn("size-4", isChecking && "motion-safe:animate-spin")} />
 			Sjekk Google og Slack nå
 		</Button>
 	);
 }
 
 export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>) {
-	const missing = listMissingIntegrations(overview);
+	const missingIntegrations = listMissingIntegrations(overview);
 	const [expanded, setExpanded] = useState(false);
 	const guidedAccountId = overview.accounts.find((account) =>
 		getAccountStatus(account).actions.includes("slackDeactivated"),
 	)?._id;
 	const isMobile = useIsMobile();
-	const shown = isMobile ? SHOWN_ROWS_ON_MOBILE : SHOWN_ROWS;
+	const shown = isMobile ? VISIBLE_ROWS_MOBILE : VISIBLE_ROWS;
 	const accounts = overview.accounts
 		.slice()
 		.sort((a, b) => getUrgencyRank(a) - getUrgencyRank(b))
 		.map((account) => ({
 			urgent: getUrgencyRank(account) < TONES_BY_URGENCY.indexOf("waiting"),
 			row: (
-				<AccountRow key={account._id} account={account} guided={account._id === guidedAccountId} />
+				<AccountRow
+					key={account._id}
+					account={account}
+					isGuided={account._id === guidedAccountId}
+				/>
 			),
 		}));
 	const rows = [
@@ -276,10 +285,10 @@ export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>)
 					</details>
 				</Note>
 			)}
-			{missing.length > 0 && (
+			{missingIntegrations.length > 0 && (
 				<Note tone="warn">
-					{formatList(missing)} er ikke koblet til ennå. Bifrost legger fortsatt til personen, men
-					kontoene der må du opprette og fjerne selv.
+					{formatList(missingIntegrations)} er ikke koblet til ennå. Bifrost legger fortsatt til
+					personen, men kontoene der må du opprette og fjerne selv.
 				</Note>
 			)}
 			{rows.length > 0 && (

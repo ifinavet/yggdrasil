@@ -26,10 +26,10 @@ export default function SelectedEvents() {
 	const clearSelectedEvents = useSelectedEventsStore((state) => state.clearEvents);
 
 	const updateSelectedEvents = useMutation(api.events.mutations.updatePublishedStatus);
-	const setPublished = (published: boolean, done: string, action: string) =>
+	const setPublished = (published: boolean, doneVerb: string, actionNoun: string) =>
 		updateSelectedEvents({ ids: selectedEvents, newPublishedStatus: published })
 			.then(() => {
-				toast.success(`${done} ${selectedEvents.length} arrangementer!`, {
+				toast.success(`${doneVerb} ${selectedEvents.length} arrangementer!`, {
 					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
 				});
 
@@ -37,7 +37,7 @@ export default function SelectedEvents() {
 				router.refresh();
 			})
 			.catch((error) => {
-				toast.error(`Noe gikk galt med ${action}!`, {
+				toast.error(`Noe gikk galt med ${actionNoun}!`, {
 					description: getConvexErrorMessage(error),
 				});
 

@@ -4,7 +4,7 @@ import { ActionButton } from "@workspace/ui/components/action-button";
 import { Note } from "@workspace/ui/components/note";
 import type { FunctionReturnType } from "convex/server";
 
-type Job = NonNullable<
+type DeliveryJob = NonNullable<
 	FunctionReturnType<typeof api.admissions.queries.adminOverview>
 >["jobs"][number];
 
@@ -12,7 +12,7 @@ import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useMutation } from "convex/react";
 import type { Candidate } from "./model";
 
-const jobLabels: Record<Job["kind"], string> = {
+const jobLabels: Record<DeliveryJob["kind"], string> = {
 	publish: "Intervjuinvitasjon",
 	send_decision: "Svar på søknad",
 	cancel_interview: "Avlysning",
@@ -27,14 +27,14 @@ const jobLabels: Record<Job["kind"], string> = {
 export function DeliveryStatus({
 	candidates,
 	jobs,
-	closing,
+	isClosing,
 }: Readonly<{
 	candidates: Candidate[];
-	jobs: Job[];
-	closing: boolean;
+	jobs: DeliveryJob[];
+	isClosing: boolean;
 }>) {
 	const retry = useMutation(api.admissions.delivery.workflow.retry);
-	const { isPending: retrying, error, run } = useAsyncAction();
+	const { isPending: isRetrying, error, run } = useAsyncAction();
 	const failures = jobs
 		.filter((job) => job.state === "failed")
 		.map((job) => ({
@@ -50,13 +50,13 @@ export function DeliveryStatus({
 					<Note tone="bad">{error}</Note>
 				</div>
 			)}
-			{closing && (
+			{isClosing && (
 				<Note>
 					Opptaket avsluttes. Kalenderavtaler ryddes, Slack-kanalen arkiveres og søknadsdata
 					slettes.
 				</Note>
 			)}
-			{!closing && active.length > 0 && <Note>{active.length} utsendinger behandles.</Note>}
+			{!isClosing && active.length > 0 && <Note>{active.length} utsendinger behandles.</Note>}
 			{failures.map(({ job, candidate }) => (
 				<Note
 					key={job._id}
@@ -65,7 +65,7 @@ export function DeliveryStatus({
 						<ActionButton
 							hint="Prøv den mislykkede oppgaven på nytt."
 							variant="outline"
-							disabled={retrying}
+							disabled={isRetrying}
 							onClick={() =>
 								void run(
 									() => retry({ idempotencyKey: job.idempotencyKey }),

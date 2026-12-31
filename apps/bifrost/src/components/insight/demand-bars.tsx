@@ -94,11 +94,11 @@ export function buildDemandBreakdown(
 		body: <DemandRows rows={rows} />,
 		table: (
 			<InsightTable
-				head={[
+				headings={[
 					{ label: column },
-					{ label: "Ville ha plass", right: true },
-					{ label: "Plasser", right: true },
-					{ label: "Arrangementer", right: true },
+					{ label: "Ville ha plass", isRightAligned: true },
+					{ label: "Plasser", isRightAligned: true },
+					{ label: "Arrangementer", isRightAligned: true },
 				]}
 				rows={rows.map((row) => [
 					row.label,

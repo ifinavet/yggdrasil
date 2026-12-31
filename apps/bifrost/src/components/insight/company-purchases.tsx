@@ -54,13 +54,13 @@ export function CompanyOffers({
 	const waits = offers.map((entry) =>
 		entry?.medianAnswerMs == null ? null : entry.medianAnswerMs / HOUR_MS,
 	);
-	const shared = { selectedCode: getScopeCode(scope), season, half: true } as const;
+	const shared = { selectedCode: getScopeCode(scope), season, isHalfWidth: true } as const;
 	return (
 		<div className="grid gap-4 max-md:gap-3 md:grid-cols-2">
 			<TrendPanel
 				title="Hva svarer bedriftene på tilbud?"
 				kind="bar"
-				stacked
+				isStacked
 				data={{
 					columns,
 					series: answers.map(({ key, name, color }) => ({
@@ -69,7 +69,7 @@ export function CompanyOffers({
 						color,
 						values: offers.map((entry) => entry?.[key] ?? null),
 					})),
-					bases: offers.map((entry) =>
+					basisLabels: offers.map((entry) =>
 						entry
 							? `${formatShare(entry.accepted / countOffers(entry))} av ${countOffers(entry)} tilbud ga ja`
 							: null,
@@ -95,7 +95,7 @@ export function CompanyOffers({
 							values: waits,
 						},
 					],
-					bases: offers.map((entry) =>
+					basisLabels: offers.map((entry) =>
 						entry ? `${countOffers(entry) - entry.pending} svar` : null,
 					),
 				}}
@@ -128,14 +128,14 @@ export function TopCompanies({
 						values: shares.map(({ share }) => (share === null ? null : share * 100)),
 					},
 				],
-				bases: shares.map(({ paying }) => formatPayingLabel(paying)),
+				basisLabels: shares.map(({ paying }) => formatPayingLabel(paying)),
 			}}
 			min={0}
 			max={100}
 			format={formatWholePercent}
 			selectedCode={getScopeCode(scope)}
 			season={season}
-			half
+			isHalfWidth
 		/>
 	);
 }
@@ -151,11 +151,11 @@ export function FirstProductReturns({
 			title="Hvilket første kjøp får bedriftene til å komme tilbake de neste to semestrene?"
 			table={
 				<InsightTable
-					head={[
+					headings={[
 						{ label: "Første kjøp" },
-						{ label: "Kom tilbake", right: true },
-						{ label: "Bedrifter", right: true },
-						{ label: "Andel", right: true },
+						{ label: "Kom tilbake", isRightAligned: true },
+						{ label: "Bedrifter", isRightAligned: true },
+						{ label: "Andel", isRightAligned: true },
 					]}
 					rows={rows.map((row) => [
 						row.product,

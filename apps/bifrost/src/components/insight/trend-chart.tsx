@@ -22,28 +22,28 @@ type TrendSeries = {
 	values: readonly (number | null)[];
 };
 
-type AheadLayer = TrendSeries & { outlined?: boolean };
+type ForecastSeries = TrendSeries & { outlined?: boolean };
 
 type TrendData = {
 	columns: readonly TrendColumn[];
 	series: readonly TrendSeries[];
-	bases?: readonly (string | null)[];
+	basisLabels?: readonly (string | null)[];
 	topLabels?: readonly (string | null)[];
 	compactTopLabels?: { unit: string; labels: readonly (string | null)[] };
 	lastYear?: { value: number; name: string } | null;
-	ahead?: readonly AheadLayer[];
+	forecast?: readonly ForecastSeries[];
 };
 
 type TrendOptions = {
 	kind?: "line" | "bar";
-	stacked?: boolean;
+	isStacked?: boolean;
 	min?: number;
 	max: number;
 	format: (value: number) => string;
 	tickFormat?: (value: number) => string;
 	selectedCode?: string | null;
 	height?: number;
-	half?: boolean;
+	isHalfWidth?: boolean;
 	season: SeasonFilter;
 };
 
@@ -66,7 +66,7 @@ export const getTrackedIndex = (codes: readonly string[]) =>
 	Math.max(0, codes.indexOf(formatSemesterCode(FIRST_TRACKED_SEMESTER)));
 
 function listMeasuredColumns(data: TrendData, season: SeasonFilter) {
-	const layers = [...data.series, ...(data.ahead ?? [])];
+	const layers = [...data.series, ...(data.forecast ?? [])];
 	const columns = data.columns.map((column, index) => ({ column, index }));
 	const tracked = getTrackedIndex(data.columns.map(({ code }) => code));
 	const measured = columns.findIndex(({ index }) => layers.some(({ values }) => values[index]));
@@ -80,12 +80,13 @@ function isLabelVisible(
 	{
 		count,
 		slot,
-		selected,
+		selectedPosition,
 		labelWidth = LABEL_WIDTH,
-	}: { count: number; slot: number; selected: number; labelWidth?: number },
+	}: { count: number; slot: number; selectedPosition: number; labelWidth?: number },
 ) {
 	const step = Math.ceil(labelWidth / slot);
-	if (selected >= 0 && Math.abs(position - selected) < step) return position === selected;
+	if (selectedPosition >= 0 && Math.abs(position - selectedPosition) < step)
+		return position === selectedPosition;
 	return (count - 1 - position) % step === 0;
 }
 
@@ -98,51 +99,51 @@ function selectTopLabels({ topLabels, compactTopLabels }: TrendData, slot: numbe
 		: { topLabels };
 }
 
-function getDotRadius(hovered: boolean, emphasized: boolean) {
-	if (hovered) return 6;
-	return emphasized ? 5 : 3.5;
+function getDotRadius(isHovered: boolean, isEmphasized: boolean) {
+	if (isHovered) return 6;
+	return isEmphasized ? 5 : 3.5;
 }
 
 export function TrendSvg({
 	data,
 	kind = "line",
-	stacked = false,
+	isStacked = false,
 	min = 0,
 	max,
 	format,
 	tickFormat = format,
 	selectedCode = null,
 	height = 220,
-	half = false,
+	isHalfWidth = false,
 	season,
 }: TrendOptions & { data: TrendData }) {
-	const phone = useIsPhone();
+	const isPhone = useIsPhone();
 	const tip = useTip();
-	const top = data.topLabels && !phone ? LABELLED_TOP_MARGIN : TOP;
+	const top = data.topLabels && !isPhone ? LABELLED_TOP_MARGIN : TOP;
 	const patternId = useId().replaceAll(":", "");
-	const [hovered, setHovered] = useState<number | null>(null);
+	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
 	const visible = listMeasuredColumns(data, season);
-	const wideWidth = half ? 540 : 1000;
-	const width = phone ? PHONE_WIDTH : wideWidth;
-	const h = phone ? PHONE_HEIGHT : height;
-	const ticks = phone ? [min, max] : [min, (min + max) / 2, max];
+	const wideWidth = isHalfWidth ? 540 : 1000;
+	const width = isPhone ? PHONE_WIDTH : wideWidth;
+	const h = isPhone ? PHONE_HEIGHT : height;
+	const ticks = isPhone ? [min, max] : [min, (min + max) / 2, max];
 	const labelWidth =
 		14 + TICK_CHAR_WIDTH * Math.max(...ticks.map((tick) => tickFormat(tick).length));
-	const left = Math.max(phone ? PHONE_LEFT : LEFT, labelWidth);
-	const right = phone ? PHONE_RIGHT : RIGHT;
+	const left = Math.max(isPhone ? PHONE_LEFT : LEFT, labelWidth);
+	const right = isPhone ? PHONE_RIGHT : RIGHT;
 	const slot = (width - left - right) / Math.max(1, visible.length);
 	const x = (position: number) => left + (position + 0.5) * slot;
 	const y = (value: number) => top + (1 - (value - min) / (max - min)) * (h - top - BOTTOM);
 	const openPosition = visible.findIndex(({ column }) => column.open);
 	const selectedPosition = visible.findIndex(({ column }) => column.code === selectedCode);
-	const labelLayout = { count: visible.length, slot, selected: selectedPosition };
-	const { topLabels, topLabelUnit } = phone ? {} : selectTopLabels(data, slot);
+	const labelLayout = { count: visible.length, slot, selectedPosition };
+	const { topLabels, topLabelUnit } = isPhone ? {} : selectTopLabels(data, slot);
 	const topLabelLayout = { ...labelLayout, labelWidth: measureTopLabels(topLabels) };
 	const latestPosition = visible.findIndex(({ index }) => index === data.columns.length - 1);
 	const fallbackPosition = openPosition >= 0 ? openPosition : latestPosition;
 	const focusPosition = selectedPosition >= 0 ? selectedPosition : fallbackPosition;
-	const barWidth = slot * (data.series.length > 1 && !stacked ? 0.3 : 0.46);
+	const barWidth = slot * (data.series.length > 1 && !isStacked ? 0.3 : 0.46);
 
 	return (
 		<div className="px-3 pt-1 pb-2 max-md:px-1">
@@ -218,7 +219,7 @@ export function TrendSvg({
 					})}
 				{visible.map(({ column, index }, position) => {
 					const open = column.open;
-					const dim = hovered !== null && hovered !== position;
+					const isDimmed = hoveredIndex !== null && hoveredIndex !== position;
 					let base = min;
 					const marks =
 						kind === "bar" ? (
@@ -226,29 +227,29 @@ export function TrendSvg({
 								const value = series.values[index];
 								if (value === null || value === undefined) return null;
 								const barLeft =
-									stacked || data.series.length === 1
+									isStacked || data.series.length === 1
 										? x(position) - barWidth / 2
 										: x(position) - barWidth - 1 + seriesIndex * (barWidth + 2);
-								const barTop = stacked ? y(base + value) : y(value);
-								const bottom = stacked ? y(base) : y(min);
-								if (stacked) base += value;
+								const barTop = isStacked ? y(base + value) : y(value);
+								const bottom = isStacked ? y(base) : y(min);
+								if (isStacked) base += value;
 								return (
 									<rect
 										key={series.key}
 										x={barLeft}
 										y={barTop}
 										width={barWidth}
-										height={Math.max(0, bottom - barTop - (stacked ? 2 : 0))}
+										height={Math.max(0, bottom - barTop - (isStacked ? 2 : 0))}
 										rx="2"
 										fill={open ? `url(#${patternId}-${seriesIndex})` : series.color}
 										stroke={open ? series.color : "none"}
-										opacity={dim ? 0.4 : 1}
+										opacity={isDimmed ? 0.4 : 1}
 									/>
 								);
 							})
 						) : (
 							<>
-								{hovered === position && (
+								{hoveredIndex === position && (
 									<line
 										x1={x(position)}
 										x2={x(position)}
@@ -265,17 +266,20 @@ export function TrendSvg({
 											key={series.key}
 											cx={x(position)}
 											cy={y(value)}
-											r={getDotRadius(hovered === position, open || position === focusPosition)}
+											r={getDotRadius(
+												hoveredIndex === position,
+												open || position === focusPosition,
+											)}
 											fill={open ? "var(--card)" : series.color}
 											stroke={open ? series.color : "var(--card)"}
 											strokeWidth="2"
-											opacity={dim ? 0.4 : 1}
+											opacity={isDimmed ? 0.4 : 1}
 										/>
 									);
 								})}
 							</>
 						);
-					const aheadMarks = (data.ahead ?? []).map((layer) => {
+					const forecastMarks = (data.forecast ?? []).map((layer) => {
 						const value = layer.values[index];
 						if (!value) return null;
 						const layerTop = y(base + value);
@@ -292,7 +296,7 @@ export function TrendSvg({
 								fill={layer.outlined ? "var(--card)" : layer.color}
 								stroke={layer.outlined ? layer.color : "none"}
 								strokeDasharray={layer.outlined ? "4 3" : undefined}
-								opacity={dim ? 0.4 : 1}
+								opacity={isDimmed ? 0.4 : 1}
 							/>
 						);
 					});
@@ -312,7 +316,7 @@ export function TrendSvg({
 									</div>
 								);
 							})}
-							{(data.ahead ?? []).map((layer) => {
+							{(data.forecast ?? []).map((layer) => {
 								const value = layer.values[index];
 								if (value === null || value === undefined) return null;
 								return (
@@ -322,7 +326,7 @@ export function TrendSvg({
 									</div>
 								);
 							})}
-							{data.bases?.[index] && <TipMuted>{data.bases[index]}</TipMuted>}
+							{data.basisLabels?.[index] && <TipMuted>{data.basisLabels[index]}</TipMuted>}
 							{open && data.lastYear && (
 								<div>
 									<TipMuted>Samme dato i fjor: {format(data.lastYear.value)}</TipMuted>
@@ -331,15 +335,15 @@ export function TrendSvg({
 						</div>
 					);
 					const buildHoverHandlers = (index: number) => ({
-						onMouseEnter: () => setHovered(index),
-						onMouseLeave: () => setHovered(null),
-						onFocus: () => setHovered(index),
-						onBlur: () => setHovered(null),
+						onMouseEnter: () => setHoveredIndex(index),
+						onMouseLeave: () => setHoveredIndex(null),
+						onFocus: () => setHoveredIndex(index),
+						onBlur: () => setHoveredIndex(null),
 					});
 					return (
 						<g key={column.code} {...buildHoverHandlers(position)}>
 							{marks}
-							{aheadMarks}
+							{forecastMarks}
 							<rect
 								x={x(position) - slot / 2}
 								y={top - 8}
@@ -391,7 +395,7 @@ export function TrendSvg({
 					<FocusValue
 						data={data}
 						kind={kind}
-						stacked={stacked}
+						isStacked={isStacked}
 						index={visible[focusPosition]?.index ?? 0}
 						position={focusPosition}
 						x={x}
@@ -426,7 +430,7 @@ export function TrendSvg({
 function FocusValue({
 	data,
 	kind,
-	stacked,
+	isStacked,
 	index,
 	position,
 	x,
@@ -435,7 +439,7 @@ function FocusValue({
 }: Readonly<{
 	data: TrendData;
 	kind: "line" | "bar";
-	stacked: boolean;
+	isStacked: boolean;
 	index: number;
 	position: number;
 	x: (position: number) => number;
@@ -443,11 +447,11 @@ function FocusValue({
 	format: (value: number) => string;
 }>) {
 	const value = data.series[0]?.values[index];
-	if (value === null || value === undefined || stacked) return null;
-	const below = data.lastYear && data.columns[index]?.open && value < data.lastYear.value;
+	if (value === null || value === undefined || isStacked) return null;
+	const isBelowLastYear = data.lastYear && data.columns[index]?.open && value < data.lastYear.value;
 	const lastYearTop =
 		data.columns[index]?.open && data.lastYear ? y(data.lastYear.value) : Number.POSITIVE_INFINITY;
-	const lineOffset = below || y(value) < LINE_LABEL_ROOM ? 22 : -12;
+	const lineOffset = isBelowLastYear || y(value) < LINE_LABEL_ROOM ? 22 : -12;
 	const top = kind === "bar" ? Math.min(y(value), lastYearTop) - 8 : y(value) + lineOffset;
 	return (
 		<text
@@ -462,8 +466,8 @@ function FocusValue({
 	);
 }
 
-function listAheadLayers(data: TrendData, season: SeasonFilter) {
-	return (data.ahead ?? []).filter((layer) =>
+function listForecastSeries(data: TrendData, season: SeasonFilter) {
+	return (data.forecast ?? []).filter((layer) =>
 		data.columns.some(
 			(column, index) =>
 				(season === "all" || column.season === season) && Boolean(layer.values[index]),
@@ -482,13 +486,13 @@ export function TrendTable({
 	season: SeasonFilter;
 	lastYearLabel?: string;
 }>) {
-	const hasBases = (data.bases ?? []).some(Boolean);
-	const ahead = listAheadLayers(data, season);
+	const hasBasisLabels = (data.basisLabels ?? []).some(Boolean);
+	const forecastSeries = listForecastSeries(data, season);
 	const head = [
 		{ label: "Semester" },
-		...data.series.map((series) => ({ label: series.name, right: true })),
-		...ahead.map((layer) => ({ label: layer.name, right: true })),
-		...(hasBases ? [{ label: "Grunnlag" }] : []),
+		...data.series.map((series) => ({ label: series.name, isRightAligned: true })),
+		...forecastSeries.map((layer) => ({ label: layer.name, isRightAligned: true })),
+		...(hasBasisLabels ? [{ label: "Grunnlag" }] : []),
 	];
 	const rows = listMeasuredColumns(data, season).map(({ column, index }) => [
 		`${column.name}${column.open ? " hittil" : ""}`,
@@ -496,26 +500,26 @@ export function TrendTable({
 			const value = series.values[index];
 			return value === null || value === undefined ? "Ikke målt" : format(value);
 		}),
-		...ahead.map((layer) => {
+		...forecastSeries.map((layer) => {
 			const value = layer.values[index];
 			return value === null || value === undefined ? "" : format(value);
 		}),
-		...(hasBases ? [data.bases?.[index] ?? ""] : []),
+		...(hasBasisLabels ? [data.basisLabels?.[index] ?? ""] : []),
 	]);
 	if (data.lastYear && lastYearLabel && data.columns.some((column) => column.open)) {
 		const value = format(data.lastYear.value);
 		rows.push(
 			data.series.length === 1
-				? [lastYearLabel, value, ...ahead.map(() => ""), ...(hasBases ? [""] : [])]
+				? [lastYearLabel, value, ...forecastSeries.map(() => ""), ...(hasBasisLabels ? [""] : [])]
 				: [
 						`${lastYearLabel}: ${value}`,
 						...data.series.map(() => ""),
-						...ahead.map(() => ""),
-						...(hasBases ? [""] : []),
+						...forecastSeries.map(() => ""),
+						...(hasBasisLabels ? [""] : []),
 					],
 		);
 	}
-	return <InsightTable head={head} rows={rows} />;
+	return <InsightTable headings={head} rows={rows} />;
 }
 
 export function buildTrendLegend(
@@ -551,7 +555,7 @@ export function buildTrendLegend(
 		if (data.lastYear) items.push({ name: "Samme dato i fjor", mark: "dashed" });
 	}
 	items.push(
-		...listAheadLayers(data, season).map(
+		...listForecastSeries(data, season).map(
 			(layer): Legend => ({
 				name: layer.name,
 				color: layer.color,

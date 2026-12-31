@@ -34,9 +34,9 @@ const AdmissionsDashboard = dynamic(
 	{ loading: () => <PageSkeleton label="Laster opptaket" /> },
 );
 
-type Entry = "member" | "boardMember" | "position" | "group";
+type EntryKind = "member" | "boardMember" | "position" | "group";
 
-const ENTRY_TABS: Record<Entry, string> = {
+const ENTRY_TABS: Record<EntryKind, string> = {
 	member: "members",
 	boardMember: "members",
 	position: "positions",
@@ -57,15 +57,15 @@ export function OrganizationAdmin({
 	const access = usePreloadedQuery(preloadedAccess);
 	const members = useMembers(preloadedMembers);
 	const search = useSearchState();
-	const [entry, setEntry] = useState<Entry>();
-	const pendingEntry = useRef<Entry>(undefined);
+	const [entry, setEntry] = useState<EntryKind>();
+	const pendingEntry = useRef<EntryKind>(undefined);
 	const addButton = useRef<HTMLButtonElement>(null);
 	const setTab = (value: string) => search.replace({ tab: value === "members" ? null : value });
-	const add = (next: Entry) => {
+	const openEntry = (next: EntryKind) => {
 		setTab(ENTRY_TABS[next]);
 		setEntry(next);
 	};
-	const choose = (next: Entry) => {
+	const markPendingEntry = (next: EntryKind) => {
 		pendingEntry.current = next;
 	};
 	const closeEntry = () => {
@@ -112,27 +112,27 @@ export function OrganizationAdmin({
 							onCloseAutoFocus={(event) => {
 								if (!pendingEntry.current) return;
 								event.preventDefault();
-								add(pendingEntry.current);
+								openEntry(pendingEntry.current);
 								pendingEntry.current = undefined;
 							}}
 						>
-							<DropdownMenuItem onSelect={() => choose("member")}>
+							<DropdownMenuItem onSelect={() => markPendingEntry("member")}>
 								<UserPlus aria-hidden />
 								Nytt medlem
 							</DropdownMenuItem>
 							{isSuperAdmin && (
 								<>
-									<DropdownMenuItem onSelect={() => choose("boardMember")}>
+									<DropdownMenuItem onSelect={() => markPendingEntry("boardMember")}>
 										<Award aria-hidden />
 										Nytt styremedlem
 									</DropdownMenuItem>
-									<DropdownMenuItem onSelect={() => choose("position")}>
+									<DropdownMenuItem onSelect={() => markPendingEntry("position")}>
 										<BadgeCheck aria-hidden />
 										Nytt verv
 									</DropdownMenuItem>
 								</>
 							)}
-							<DropdownMenuItem onSelect={() => choose("group")}>
+							<DropdownMenuItem onSelect={() => markPendingEntry("group")}>
 								<Users aria-hidden />
 								Ny arbeidsgruppe
 							</DropdownMenuItem>
@@ -172,8 +172,8 @@ export function OrganizationAdmin({
 					<TabsContent value="positions">
 						<BoardPositions
 							members={members}
-							adding={entry === "position"}
-							onAddingChange={(adding) => (adding ? add("position") : closeEntry())}
+							isAdding={entry === "position"}
+							onAddingChange={(adding) => (adding ? openEntry("position") : closeEntry())}
 						/>
 					</TabsContent>
 				)}
@@ -184,7 +184,7 @@ export function OrganizationAdmin({
 					<InternalGroups
 						members={members}
 						adding={entry === "group"}
-						onAddingChange={(adding) => (adding ? add("group") : closeEntry())}
+						onAddingChange={(adding) => (adding ? openEntry("group") : closeEntry())}
 					/>
 				</TabsContent>
 				<TabsContent value="sponsor" className="grid gap-4">

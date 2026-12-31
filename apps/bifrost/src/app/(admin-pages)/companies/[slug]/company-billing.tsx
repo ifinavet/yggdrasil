@@ -15,13 +15,13 @@ import { CompanyEntries, ENTRY_LINK } from "./company-entries";
 type BillingAddress = FunctionReturnType<typeof api.companies.billingAddresses.list>[number];
 
 export function CompanyBilling({ companyId }: Readonly<{ companyId: Id<"companies"> }>) {
-	const addresses = useQuery(api.companies.billingAddresses.list, { companyId });
+	const billingAddresses = useQuery(api.companies.billingAddresses.list, { companyId });
 	const removeAddress = useMutation(api.companies.billingAddresses.remove);
 
 	return (
 		<CompanyEntries
 			title="Fakturaadresser"
-			entries={addresses}
+			entries={billingAddresses}
 			getName={({ address }) => address}
 			renderEntry={({ address, email }) => (
 				<>

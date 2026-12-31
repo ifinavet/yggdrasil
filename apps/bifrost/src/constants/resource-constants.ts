@@ -124,9 +124,9 @@ export function getFolderDetails(name: string): FolderDetails {
 export const folderNames = Object.keys(FOLDERS);
 
 export function compareFolders(a: string, b: string) {
-	const getPlace = (name: string) =>
+	const getFolderRank = (name: string) =>
 		folderNames.includes(name) ? folderNames.indexOf(name) : folderNames.length;
-	return getPlace(a) - getPlace(b) || a.localeCompare(b, "nb");
+	return getFolderRank(a) - getFolderRank(b) || a.localeCompare(b, "nb");
 }
 
 export const getFolderPath = (name: string) => `/resources?mappe=${encodeURIComponent(name)}`;

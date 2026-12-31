@@ -39,16 +39,16 @@ export function DocButton({ docUrl }: Readonly<{ docUrl: string }>) {
 }
 
 function Details({ meeting, chair, board, straffepils }: Readonly<MeetingDetails>) {
-	const [moving, setMoving] = useState(false);
+	const [isMoving, setIsMoving] = useState(false);
 	const { date, status, docUrl } = meeting;
-	const toggle = () => setMoving(!moving);
+	const toggle = () => setIsMoving(!isMoving);
 
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<Heading>{capitalize(formatDay(date, "longNoYear"))}</Heading>
 				<div className="flex gap-2">
-					<MoveButton meeting={meeting} open={moving} onToggle={toggle} />
+					<MoveButton meeting={meeting} open={isMoving} onToggle={toggle} />
 					{docUrl && <DocButton docUrl={docUrl} />}
 				</div>
 			</div>
@@ -77,7 +77,7 @@ function Details({ meeting, chair, board, straffepils }: Readonly<MeetingDetails
 						</Fact>
 					)}
 				</dl>
-				{moving && <MovePanel meeting={meeting} onClose={toggle} />}
+				{isMoving && <MovePanel meeting={meeting} onClose={toggle} />}
 			</Box>
 			<Minutes id={meeting._id} docUrl={docUrl} status={status} />
 		</>

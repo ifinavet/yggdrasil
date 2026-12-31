@@ -22,7 +22,7 @@ import { formatShortDayTitle } from "../format";
 import { buildOfferEmail, buildOfferUrl, OfferLink } from "../offer-link";
 import { ApplicationDates } from "./application-dates";
 
-type MadeOffer = {
+type CreatedOffer = {
 	application: Doc<"companyApplications">;
 	date: string;
 	url: string;
@@ -33,17 +33,17 @@ export function SendOffersButton({
 }: Readonly<{ applications: readonly Doc<"companyApplications">[] }>) {
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
 	const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-	const [made, setMade] = useState<MadeOffer[]>([]);
+	const [createdOffers, setCreatedOffers] = useState<CreatedOffer[]>([]);
 
 	const createAllOffers = async () => {
-		const batch = applications.flatMap((application) =>
+		const assignedApplications = applications.flatMap((application) =>
 			application.assignedDate ? [{ application, date: application.assignedDate }] : [],
 		);
-		const total = batch.length;
+		const total = assignedApplications.length;
 		setProgress({ done: 0, total });
 
-		const results: MadeOffer[] = [];
-		for (const [index, { application, date }] of batch.entries()) {
+		const results: CreatedOffer[] = [];
+		for (const [index, { application, date }] of assignedApplications.entries()) {
 			try {
 				const { linkToken } = await sendOffer({ applicationId: application._id });
 				results.push({ application, date, url: buildOfferUrl(linkToken) });
@@ -56,11 +56,11 @@ export function SendOffersButton({
 		}
 
 		setProgress(null);
-		setMade(results);
+		setCreatedOffers(results);
 	};
 
 	const count = applications.length;
-	if (count === 0 && made.length === 0 && progress === null) return null;
+	if (count === 0 && createdOffers.length === 0 && progress === null) return null;
 	return (
 		<>
 			<ConfirmButton
@@ -80,11 +80,14 @@ export function SendOffersButton({
 				<ApplicationDates applications={applications} />
 			</ConfirmButton>
 
-			<Dialog open={made.length > 0} onOpenChange={(open) => !open && setMade([])}>
+			<Dialog
+				open={createdOffers.length > 0}
+				onOpenChange={(open) => !open && setCreatedOffers([])}
+			>
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>
-							{pluralize(made.length, "tilbud er klart", "tilbud er klare")}
+							{pluralize(createdOffers.length, "tilbud er klart", "tilbud er klare")}
 						</DialogTitle>
 						<DialogDescription>
 							Bifrost sender ikke tilbudene. Send lenkene til bedriftene fra e-posten din. Du finner
@@ -92,7 +95,7 @@ export function SendOffersButton({
 						</DialogDescription>
 					</DialogHeader>
 					<Box as="ul" tone="plain" isDivided className="max-h-[60vh] overflow-y-auto">
-						{made.map(({ application, date, url }) => (
+						{createdOffers.map(({ application, date, url }) => (
 							<li key={application._id} className="grid gap-2 px-3 py-3 text-sm">
 								<div className="flex justify-between gap-3">
 									<span className="truncate font-medium">{application.registry.name}</span>
@@ -116,7 +119,7 @@ export function SendOffersButton({
 						))}
 					</Box>
 					<DialogFooter>
-						<Button variant="outline" onClick={() => setMade([])}>
+						<Button variant="outline" onClick={() => setCreatedOffers([])}>
 							Lukk
 						</Button>
 					</DialogFooter>

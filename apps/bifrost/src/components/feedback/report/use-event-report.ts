@@ -55,12 +55,12 @@ function useClosedState(data: EnabledReport | null): ReportState {
 
 export function useEventReport(eventId: Id<"events">): ReportState {
 	const data = useQuery(api.feedback.reports.queries.getEventReport, { eventId });
-	const enabled = data?.enabled ? data : null;
-	const isClosed = enabled?.campaignStatus === "closed";
-	const live = useLiveState(eventId, enabled !== null && !isClosed);
-	const closed = useClosedState(isClosed ? enabled : null);
+	const enabledReport = data?.enabled ? data : null;
+	const isClosed = enabledReport?.campaignStatus === "closed";
+	const live = useLiveState(eventId, enabledReport !== null && !isClosed);
+	const closedState = useClosedState(isClosed ? enabledReport : null);
 	if (data === undefined) return { kind: "loading" };
 	if (data === null) return { kind: "none" };
 	if (!data.enabled) return { kind: data.canView ? "none" : "denied" };
-	return isClosed ? closed : live;
+	return isClosed ? closedState : live;
 }

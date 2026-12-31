@@ -47,7 +47,7 @@ afterEach(() => {
 
 const render = (...ids: string[]) => {
 	getPoints.mockReturnValue(ids.map(buildPoint));
-	return act(async () => root.render(<StudentPoints student_id={"student" as Id<"students">} />));
+	return act(async () => root.render(<StudentPoints studentId={"student" as Id<"students">} />));
 };
 const openLast = () =>
 	act(async () =>

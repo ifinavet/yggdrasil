@@ -27,7 +27,9 @@ export type CompanyChangeRow = {
 
 const CHANGE_KEYS = Object.keys(CHANGE_LABELS) as ChangeKey[];
 
-export function approveBlocker(update: Pick<CompanyUpdate, "status"> | null): string | undefined {
+export function findApprovalBlocker(
+	update: Pick<CompanyUpdate, "status"> | null,
+): string | undefined {
 	return update?.status === "pending" ? APPROVE_BLOCKED_MESSAGE : undefined;
 }
 

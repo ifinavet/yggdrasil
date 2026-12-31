@@ -72,11 +72,11 @@ export type OnboardingPrefill = Readonly<{
 
 export function prefillFromDrift(drift: AccessDrift): OnboardingPrefill | null {
 	if (drift.kind === "member_google_suspended") return null;
-	const [firstName = "", ...rest] = (drift.name ?? "").trim().split(/\s+/);
+	const [firstName = "", ...lastNameParts] = (drift.name ?? "").trim().split(/\s+/);
 	const uio = isUioEmail(drift.email);
 	return {
 		firstName,
-		lastName: rest.join(" "),
+		lastName: lastNameParts.join(" "),
 		uioEmail: uio ? drift.email : "",
 		workspaceEmail: uio ? "" : drift.email,
 	};

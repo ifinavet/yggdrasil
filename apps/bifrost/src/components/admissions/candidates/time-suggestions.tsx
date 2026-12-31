@@ -29,7 +29,7 @@ export function TimeSuggestions({
 	const suggestTimes = useAction(api.admissions.interviews.calendar.suggestTimes);
 	const [suggestions, setSuggestions] = useState<TimeSuggestion[]>();
 	const { isPending, error, run } = useAsyncAction();
-	const load = () =>
+	const loadSuggestions = () =>
 		void run(
 			() => suggestTimes({ applicationId, periodId }),
 			setSuggestions,
@@ -43,7 +43,7 @@ export function TimeSuggestions({
 					hint="Finn tider med to ledige intervjuere. Ingenting lagres."
 					variant="outline"
 					disabled={isPending}
-					onClick={load}
+					onClick={loadSuggestions}
 				>
 					{isPending ? "Leter etter ledige tider" : "Foreslå tider"}
 				</ActionButton>

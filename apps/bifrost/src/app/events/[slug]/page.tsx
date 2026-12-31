@@ -10,10 +10,14 @@ export default async function EventPage({
 }: Readonly<{
 	params: Promise<{ slug: string }>;
 }>) {
-	const { slug: identifier } = await params;
+	const { slug } = await params;
 
 	const token = await getAuthToken();
-	const preloadedEvent = await preloadQuery(api.events.queries.getEvent, { identifier }, { token });
+	const preloadedEvent = await preloadQuery(
+		api.events.queries.getEvent,
+		{ identifier: slug },
+		{ token },
+	);
 	const event = preloadedQueryResult(preloadedEvent);
 
 	if (event.importedTurnout) return <ArchivedEventDetails event={event} />;

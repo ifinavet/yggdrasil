@@ -23,28 +23,31 @@ import type { Meeting } from "./meeting-overview";
 const RECENT_YEARS = 3;
 const columns = "grid grid-cols-[5.5rem_1.75rem_minmax(0,1fr)_minmax(0,1.8fr)] gap-x-2 px-4";
 
-function MeetingRow({ meeting, newMonth }: Readonly<{ meeting: MeetingEntry; newMonth: boolean }>) {
+function MeetingRow({
+	meeting,
+	isNewMonth,
+}: Readonly<{ meeting: MeetingEntry; isNewMonth: boolean }>) {
 	const { href, date, secretary, name } = meeting;
 	const label = formatDay(date, "longNoYear");
 	const [weekday, day, month] = label.split(" ");
-	const cancelled = name === "Avlyst";
+	const isCancelled = name === "Avlyst";
 	return (
 		<li
 			className={cn(
 				columns,
 				"relative items-baseline py-2.5 text-sm hover:bg-muted/60 has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring/50 has-[a:focus-visible]:ring-inset",
-				newMonth && "border-t",
+				isNewMonth && "border-t",
 			)}
 		>
 			<span aria-hidden className="text-muted-foreground">
-				{newMonth && capitalize(month ?? "")}
+				{isNewMonth && capitalize(month ?? "")}
 			</span>
 			<Link
 				href={href}
 				aria-label={`${capitalize(label)} ${getMeetingYear(date)}`}
 				className={cn(
 					"text-right font-medium tabular-nums outline-none after:absolute after:inset-0",
-					cancelled && "text-muted-foreground line-through",
+					isCancelled && "text-muted-foreground line-through",
 				)}
 			>
 				{day}
@@ -71,7 +74,7 @@ function Semester({
 					<MeetingRow
 						key={meeting.href}
 						meeting={meeting}
-						newMonth={meeting.date.slice(0, 7) !== meetings[index - 1]?.date.slice(0, 7)}
+						isNewMonth={meeting.date.slice(0, 7) !== meetings[index - 1]?.date.slice(0, 7)}
 					/>
 				))}
 			</ul>
@@ -88,20 +91,20 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 	const [search, setSearch] = useState(urlSearch);
 	const years = [...new Set(meetings.map(({ date }) => getMeetingYear(date)))];
 	const year = years.find((option) => option === params.get("year")) ?? years[0] ?? "";
-	const older = years.slice(RECENT_YEARS);
-	const searching = search.trim() !== "";
-	const selectedYear = searching ? "" : year;
-	const shown = useMemo(
+	const olderYears = years.slice(RECENT_YEARS);
+	const isSearching = search.trim() !== "";
+	const selectedYear = isSearching ? "" : year;
+	const visibleMeetings = useMemo(
 		() =>
-			searching
+			isSearching
 				? searchMeetings(meetings, search)
 				: meetings.filter(({ date }) => getMeetingYear(date) === year),
-		[meetings, search, searching, year],
+		[meetings, search, isSearching, year],
 	);
 
 	useEffect(() => {
-		const settled = urlSearch === readSearch(new URLSearchParams(window.location.search));
-		if (settled) setSearch(urlSearch);
+		const isSettled = urlSearch === readSearch(new URLSearchParams(window.location.search));
+		if (isSettled) setSearch(urlSearch);
 	}, [urlSearch]);
 
 	const show = (view: Readonly<{ year: string; search: string }>) => {
@@ -132,18 +135,18 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 							</SegmentedControlItem>
 						))}
 					</SegmentedControl>
-					{older.length > 0 && (
+					{olderYears.length > 0 && (
 						<OptionSelect
-							value={older.includes(selectedYear) ? selectedYear : ""}
+							value={olderYears.includes(selectedYear) ? selectedYear : ""}
 							onChange={pick}
-							options={older}
+							options={olderYears}
 							placeholder="Eldre"
 							optionClassName="tabular-nums"
 							size="sm"
 							aria-label="Eldre år"
 							className={cn(
 								"w-20 border-transparent px-3 text-xs font-medium shadow-none dark:bg-transparent",
-								older.includes(selectedYear) && "bg-card shadow-xs dark:bg-card",
+								olderYears.includes(selectedYear) && "bg-card shadow-xs dark:bg-card",
 							)}
 						/>
 					)}
@@ -155,9 +158,9 @@ function MeetingHistory({ meetings }: Readonly<{ meetings: readonly MeetingEntry
 					className="bg-card md:w-72"
 				/>
 			</div>
-			{shown.length > 0 ? (
+			{visibleMeetings.length > 0 ? (
 				<div className="grid gap-x-4 pb-2 lg:grid-cols-2">
-					{groupBySemester(shown).map(([title, group]) => (
+					{groupBySemester(visibleMeetings).map(([title, group]) => (
 						<Semester key={title} title={title} meetings={group} />
 					))}
 				</div>

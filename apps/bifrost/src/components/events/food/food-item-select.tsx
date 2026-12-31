@@ -15,16 +15,16 @@ export function useFoodItemOptions() {
 export function FoodItemSelect({
 	value,
 	onChange,
-	allowCreate = false,
+	canCreate = false,
 	id,
-	invalid,
+	isInvalid,
 	className,
 }: Readonly<{
 	value: Id<"foodItems"> | undefined;
 	onChange: (foodItem: Id<"foodItems">) => void;
-	allowCreate?: boolean;
+	canCreate?: boolean;
 	id?: string;
-	invalid?: boolean;
+	isInvalid?: boolean;
 	className?: string;
 }>) {
 	const items = useFoodItemOptions();
@@ -41,13 +41,13 @@ export function FoodItemSelect({
 	return (
 		<SearchSelect
 			id={id}
-			aria-invalid={invalid}
+			aria-invalid={isInvalid}
 			items={items}
 			value={value}
 			onChange={(next) => {
 				if (next) onChange(next as Id<"foodItems">);
 			}}
-			onCreate={allowCreate ? (name) => void create(name) : undefined}
+			onCreate={canCreate ? (name) => void create(name) : undefined}
 			placeholder="Velg mat"
 			searchPlaceholder="Søk etter mat..."
 			emptyText="Fant ingen mat."

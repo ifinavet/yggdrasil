@@ -13,7 +13,7 @@ export default function UpdateEventForm({
 }: Readonly<{ preloadedEvent: Preloaded<typeof api.events.queries.getEvent> }>) {
 	const event = usePreloadedQuery(preloadedEvent);
 	const router = useRouter();
-	const updateEventMutation = useMutation(api.events.mutations.update);
+	const updateEvent = useMutation(api.events.mutations.update);
 
 	const defaultValues: EventFormValues = {
 		title: event.title,
@@ -40,14 +40,11 @@ export default function UpdateEventForm({
 	};
 
 	const handleSubmit = (values: EventFormValues, published: boolean) => {
-		void notifySave(
-			updateEventMutation({ id: event._id, ...toEventMutationArgs(values, published) }),
-			{
-				title: "Arrangement oppdatert!",
-				description: "Arrangement oppdatert",
-				onSuccess: () => router.push("/events"),
-			},
-		);
+		void notifySave(updateEvent({ id: event._id, ...toEventMutationArgs(values, published) }), {
+			title: "Arrangement oppdatert!",
+			description: "Arrangement oppdatert",
+			onSuccess: () => router.push("/events"),
+		});
 	};
 
 	const onDefaultSubmit = (values: EventFormValues) => handleSubmit(values, true);

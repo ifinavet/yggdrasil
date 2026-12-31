@@ -11,8 +11,8 @@ import { toast } from "sonner";
 import BaseDataTable from "@/components/common/tables/data-table";
 import { createColumns } from "./columns";
 
-export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<"students"> }>) {
-	const points = useQuery(api.points.queries.getByStudentId, { id: student_id });
+export default function StudentPoints({ studentId }: Readonly<{ studentId: Id<"students"> }>) {
+	const points = useQuery(api.points.queries.getByStudentId, { id: studentId });
 	const deletePoint = useMutation(api.points.mutations.remove);
 
 	const undoableDelete = useUndoableDelete();
@@ -24,7 +24,7 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 				.then(() => {
 					posthog.capture("bifrost-point_deleted", {
 						point_id: pointId,
-						student_id: student_id,
+						student_id: studentId,
 					});
 				})
 				.catch((error) => {
@@ -32,7 +32,7 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 						description: getConvexErrorMessage(error),
 					});
 				}),
-		[deletePoint, undoableDelete, posthog, student_id],
+		[deletePoint, undoableDelete, posthog, studentId],
 	);
 	const columns = useMemo(() => createColumns(handleDeletePoint), [handleDeletePoint]);
 

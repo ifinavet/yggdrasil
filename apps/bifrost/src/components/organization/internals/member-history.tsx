@@ -37,12 +37,12 @@ function formatValue(field: MemberField, value: string | undefined) {
 	return field === "birthDate" || field === "termEndsOn" ? formatDay(value, "numeric") : value;
 }
 
-function groupActions(changes: readonly Change[]) {
-	const actions = new Map<number, Change[]>();
+function groupChangesByTime(changes: readonly Change[]) {
+	const changesByTime = new Map<number, Change[]>();
 	for (const change of changes) {
-		actions.set(change.changedAt, [...(actions.get(change.changedAt) ?? []), change]);
+		changesByTime.set(change.changedAt, [...(changesByTime.get(change.changedAt) ?? []), change]);
 	}
-	return [...actions].map(([changedAt, parts]) => ({
+	return [...changesByTime].map(([changedAt, parts]) => ({
 		changedAt,
 		changedBy: parts[0]?.changedBy,
 		parts: [...parts].sort(
@@ -112,7 +112,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 			return () => saveGroup({ id: member._id, group: before });
 	};
 
-	const restore = (field: MemberField, save: () => Promise<unknown>) =>
+	const restoreField = (field: MemberField, save: () => Promise<unknown>) =>
 		save().then(
 			() => toast.success(`${MEMBER_LABELS[field]} er hentet tilbake`),
 			(error) =>
@@ -123,7 +123,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 
 	return (
 		<ul className="divide-y">
-			{groupActions(changes).map(({ changedAt, changedBy, parts }) => {
+			{groupChangesByTime(changes).map(({ changedAt, changedBy, parts }) => {
 				const [change] = parts;
 				const save = parts.length === 1 && change ? buildRestoration(change) : undefined;
 				const date = formatOsloDate(changedAt, DATE_PATTERNS.shortDateWithYear);
@@ -144,7 +144,7 @@ function ChangeList({ member, canEditGroup }: HistoryProps) {
 								size="icon-lg"
 								className="text-muted-foreground"
 								aria-label={`Hent tilbake ${MEMBER_LABELS[change.field].toLowerCase()} ${formatValue(change.field, change.before)}`}
-								onClick={() => void restore(change.field, save)}
+								onClick={() => void restoreField(change.field, save)}
 							>
 								<Undo2 aria-hidden />
 							</ActionButton>

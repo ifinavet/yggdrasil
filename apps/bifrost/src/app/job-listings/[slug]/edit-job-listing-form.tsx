@@ -28,7 +28,7 @@ export default function EditJobListingForm({
 		jobListing ? { id: jobListing.company } : "skip",
 	);
 
-	const postHog = usePostHog();
+	const posthog = usePostHog();
 
 	const router = useRouter();
 
@@ -44,7 +44,7 @@ export default function EditJobListingForm({
 			.catch((error) => {
 				toast.error("Det har skjedd en feil!");
 
-				postHog.captureException(error, { site: "bifrost" });
+				posthog.captureException(error, { site: "bifrost" });
 			});
 
 	const deleteJobListing = useMutation(api.jobListings.mutations.remove);
@@ -57,7 +57,7 @@ export default function EditJobListingForm({
 			.catch((error) => {
 				toast.error("Det har skjedd en feil!");
 
-				postHog.captureException(error, { site: "bifrost" });
+				posthog.captureException(error, { site: "bifrost" });
 			});
 
 	if (!jobListing || !company) {

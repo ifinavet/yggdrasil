@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useLingeringQueries } from "@/hooks/use-lingering-queries";
+import { useRetainedQueries } from "@/hooks/use-lingering-queries";
 import { LiveOrganization } from "./live-organization";
 
 const auth = vi.hoisted(() => ({ isAuthenticated: true }));
@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => {
 	const router = { refresh };
 	return { useRouter: () => router };
 });
-vi.mock("@/hooks/use-lingering-queries", () => ({ useLingeringQueries: vi.fn() }));
+vi.mock("@/hooks/use-lingering-queries", () => ({ useRetainedQueries: vi.fn() }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -86,6 +86,6 @@ describe("LiveOrganization", () => {
 		["admin", true, 6],
 	] as const)("lingering queries: %s", async (_case, isAdmin, count) => {
 		await show("admin", "admin", isAdmin);
-		expect(vi.mocked(useLingeringQueries).mock.lastCall?.[0]).toHaveLength(count);
+		expect(vi.mocked(useRetainedQueries).mock.lastCall?.[0]).toHaveLength(count);
 	});
 });

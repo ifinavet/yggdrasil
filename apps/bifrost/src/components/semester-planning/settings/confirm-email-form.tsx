@@ -42,7 +42,7 @@ function getOverrideValue(value: string, fallback: string): string {
 export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const updateSettings = useMutation(api.semesterPlanning.semesters.mutations.updateSettings);
 	const [saveError, setSaveError] = useState<string>();
-	const locked = semester.status === "closed";
+	const isLocked = semester.status === "closed";
 	const custom = Boolean(semester.confirmEmailSubject || semester.confirmEmailText);
 
 	const form = useForm({
@@ -82,7 +82,7 @@ export function ConfirmEmailForm({ semester }: Readonly<{ semester: Doc<"semeste
 				void form.handleSubmit();
 			}}
 		>
-			<fieldset disabled={locked} className="grid min-w-0 content-start gap-3.5">
+			<fieldset disabled={isLocked} className="grid min-w-0 content-start gap-3.5">
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge variant="secondary">{custom ? "Egen tekst" : "Standardtekst"}</Badge>
 					<p className="text-xs text-muted-foreground">

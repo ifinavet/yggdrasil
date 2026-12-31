@@ -14,7 +14,7 @@ import {
 	useBulkSelection,
 } from "@/components/common/bulk-tagging";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
-import { notifyProductMutation } from "../notify-product-mutation";
+import { runProductMutation } from "../notify-product-mutation";
 import { getCurrentSemesterKey } from "../semester-select";
 
 export function EventTagging() {
@@ -36,7 +36,7 @@ export function EventTagging() {
 
 	const assignSelected = async () => {
 		if (!productId) return;
-		const assigned = await notifyProductMutation(
+		const assigned = await runProductMutation(
 			assign({ eventIds: [...selection.selected], productId }),
 			`Produktet er satt på ${selection.selected.size} arrangementer.`,
 			"Kunne ikke sette produkt.",
@@ -69,7 +69,7 @@ export function EventTagging() {
 				events={visible}
 				selection={selection}
 				columnCount={6}
-				heads={
+				headerCells={
 					<>
 						<TableHead className={LIST_HEAD}>Bedrift</TableHead>
 						<TableHead className={`${LIST_HEAD} text-right`}>Kapasitet</TableHead>
@@ -87,7 +87,7 @@ export function EventTagging() {
 						<TableCell className={`${LIST_CELL} text-right tabular-nums`}>
 							{event.participationLimit}
 						</TableCell>
-						<TaggedValueCell label={event.product?.name} guessed={event.productGuessed} />
+						<TaggedValueCell label={event.product?.name} isGuessed={event.productGuessed} />
 					</>
 				)}
 			/>

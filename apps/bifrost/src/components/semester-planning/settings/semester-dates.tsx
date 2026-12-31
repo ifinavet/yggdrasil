@@ -29,27 +29,27 @@ const CLOSED_DATE =
 
 const SemesterDatesContext = createContext<{
 	byDate: ReadonlyMap<string, SemesterDate>;
-	locked: boolean;
+	isLocked: boolean;
 	openDate: string | null;
 	setOpenDate: (date: string | null) => void;
-}>({ byDate: new Map(), locked: true, openDate: null, setOpenDate: () => {} });
+}>({ byDate: new Map(), isLocked: true, openDate: null, setOpenDate: () => {} });
 
 export function SemesterDates({
 	dates,
-	locked,
-}: Readonly<{ dates: SemesterDate[]; locked: boolean }>) {
+	isLocked,
+}: Readonly<{ dates: SemesterDate[]; isLocked: boolean }>) {
 	const [openDate, setOpenDate] = useState<string | null>(null);
 	const semesterDatesByDate = useMemo(
 		() => new Map(dates.map((date) => [date.date, date])),
 		[dates],
 	);
 	const context = useMemo(
-		() => ({ byDate: semesterDatesByDate, locked, openDate, setOpenDate }),
-		[semesterDatesByDate, locked, openDate],
+		() => ({ byDate: semesterDatesByDate, isLocked, openDate, setOpenDate }),
+		[semesterDatesByDate, isLocked, openDate],
 	);
-	const sorted = [...semesterDatesByDate.keys()].sort((a, b) => a.localeCompare(b));
-	const first = sorted[0];
-	const last = sorted.at(-1);
+	const sortedDates = [...semesterDatesByDate.keys()].sort((a, b) => a.localeCompare(b));
+	const first = sortedDates[0];
+	const last = sortedDates.at(-1);
 	if (first === undefined || last === undefined) return null;
 
 	return (
@@ -59,7 +59,7 @@ export function SemesterDates({
 				mode="single"
 				selected={openDate ? parseISO(openDate) : undefined}
 				onSelect={(day) => setOpenDate(day ? toIsoDay(day) : null)}
-				disabled={(day) => locked || !semesterDatesByDate.has(toIsoDay(day))}
+				disabled={(day) => isLocked || !semesterDatesByDate.has(toIsoDay(day))}
 				components={{ DayButton: DateButton, Month: DateMonth }}
 			/>
 		</SemesterDatesContext.Provider>
@@ -132,7 +132,7 @@ function DateCell({
 	day: SemesterDate;
 	buttonProps: Omit<DayButtonProps, "day" | "modifiers">;
 }>) {
-	const { locked, openDate, setOpenDate } = useContext(SemesterDatesContext);
+	const { isLocked, openDate, setOpenDate } = useContext(SemesterDatesContext);
 	const setDateClosed = useMutation(api.semesterPlanning.semesters.mutations.setDateClosed);
 	const [label, setLabel] = useState("");
 	const [error, setError] = useState<string>();
@@ -143,7 +143,7 @@ function DateCell({
 	const reasonText = day.closedLabel?.trim();
 	const state = formatDateState(isClosed, reasonText);
 
-	const setOpen = (next: boolean) => {
+	const changeOpen = (next: boolean) => {
 		if (next) setLabel(day.closedLabel ?? "");
 		setError(undefined);
 		setOpenDate(next ? day.date : null);
@@ -157,8 +157,8 @@ function DateCell({
 			await setDateClosed({ dateId: day._id, label: next });
 			toast.success(formatSavedMessage(dayName, next, isClosed));
 			setOpenDate(null);
-		} catch (error_) {
-			setError(getConvexErrorMessage(error_, "Kunne ikke endre datoen. Prøv igjen."));
+		} catch (saveError) {
+			setError(getConvexErrorMessage(saveError, "Kunne ikke endre datoen. Prøv igjen."));
 		} finally {
 			setSaving(undefined);
 		}
@@ -167,12 +167,12 @@ function DateCell({
 	const unchanged = isClosed && label.trim() === (day.closedLabel ?? "");
 
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover open={open} onOpenChange={changeOpen}>
 			<PopoverTrigger asChild>
 				<button
 					{...buttonProps}
 					type="button"
-					disabled={locked}
+					disabled={isLocked}
 					title={isClosed ? formatClosedLabel(day.closedLabel ?? "") : undefined}
 					aria-label={`${fullDay}, ${state}`}
 					className={cn(
@@ -227,7 +227,7 @@ function DateCell({
 						</div>
 					) : (
 						<div className="flex justify-end gap-2">
-							<Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+							<Button type="button" variant="outline" size="sm" onClick={() => changeOpen(false)}>
 								Avbryt
 							</Button>
 							<Button type="submit" size="sm" disabled={saving !== undefined}>

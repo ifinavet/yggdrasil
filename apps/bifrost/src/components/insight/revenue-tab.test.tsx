@@ -42,7 +42,7 @@ function render(
 		minute: now,
 		semesters: listInsightSemesters(now),
 		open: getLatestSemester(now),
-		running: isSemesterRunning(now),
+		isRunning: isSemesterRunning(now),
 		scope: "all",
 		season: "all",
 		params: { get: () => null, update: vi.fn(), buildHref: () => "/insight" },
@@ -190,6 +190,6 @@ describe("RevenueTab", () => {
 			isArchived,
 		};
 		const column = { code: "H16", name: "Høsten 2016", season: "høst" as const, open: false };
-		expect(buildRevenueTrend([row], [column], null, [], []).trend.bases).toEqual([basis]);
+		expect(buildRevenueTrend([row], [column], null, [], []).trend.basisLabels).toEqual([basis]);
 	});
 });

@@ -24,13 +24,13 @@ function collectRequestedStarts(
 	firstMinute: number,
 	starts: number[],
 ) {
-	const regular = makeSchedulingSlots({ ...period, additionalRooms: [] }, [day])
+	const regularStarts = makeSchedulingSlots({ ...period, additionalRooms: [] }, [day])
 		.map((slot) => slot.start)
 		.filter((start) => start >= firstMinute);
-	const result = new Set(regular);
+	const result = new Set(regularStarts);
 	for (const start of new Set(starts)) {
-		const extra = calculateInterviewStart(period, day, Math.max(firstMinute, start));
-		if (extra !== undefined) result.add(extra);
+		const extraStart = calculateInterviewStart(period, day, Math.max(firstMinute, start));
+		if (extraStart !== undefined) result.add(extraStart);
 	}
 	return [...result].sort((a, b) => a - b);
 }

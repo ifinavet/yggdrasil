@@ -22,7 +22,7 @@ export default function Organizers({
 	const internalMembers = useQuery(api.users.organization.queries.getAll);
 	const [pendingMemberId, setPendingMemberId] = useState<Id<"users"> | null>(null);
 
-	const [selectedOrganizerType, setSelectedOrganizerType] = useState<OrganizerRole>("medhjelper");
+	const [selectedOrganizerRole, setSelectedOrganizerRole] = useState<OrganizerRole>("medhjelper");
 
 	const selectedOrganizers = useMemo(() => {
 		if (!internalMembers && field.state.value.length > 0) return undefined;
@@ -64,8 +64,8 @@ export default function Organizers({
 							onChange={setPendingMemberId}
 						/>
 						<OptionSelect
-							value={selectedOrganizerType}
-							onChange={setSelectedOrganizerType}
+							value={selectedOrganizerRole}
+							onChange={setSelectedOrganizerRole}
 							options={Object.keys(ORGANIZER_ROLE_LABELS) as OrganizerRole[]}
 							optionLabel={(role) => ORGANIZER_ROLE_LABELS[role]}
 							aria-label="Ansvarlig type"
@@ -82,12 +82,12 @@ export default function Organizers({
 								if (!isAlreadyAdded) {
 									field.handleChange([
 										...field.state.value,
-										{ userId: pendingMemberId, role: selectedOrganizerType },
+										{ userId: pendingMemberId, role: selectedOrganizerRole },
 									]);
 								}
 
 								setPendingMemberId(null);
-								setSelectedOrganizerType("medhjelper");
+								setSelectedOrganizerRole("medhjelper");
 							}}
 						>
 							Legg til ansvarlig

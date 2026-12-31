@@ -15,7 +15,7 @@ import {
 	useBulkSelection,
 } from "@/components/common/bulk-tagging";
 import { LIST_CELL, LIST_HEAD } from "@/components/common/table-classes";
-import { notifyProductMutation } from "@/components/products/notify-product-mutation";
+import { runProductMutation } from "@/components/products/notify-product-mutation";
 import { getCurrentSemesterKey } from "@/components/products/semester-select";
 import { FoodItemSelect, useFoodItemOptions } from "./food-item-select";
 
@@ -33,17 +33,17 @@ export function FoodTagging() {
 
 	const assignSelected = async () => {
 		if (!foodItem) return;
-		const assigned = await notifyProductMutation(
+		const isAssigned = await runProductMutation(
 			assign({ eventIds: [...selection.selected], foodItem }),
 			`Maten er satt på ${selection.selected.size} arrangementer.`,
 			"Kunne ikke sette mat.",
 		);
-		if (assigned) selection.clear();
+		if (isAssigned) selection.clear();
 	};
 
-	const assignFoodItem = async (eventId: Id<"events">, next: Id<"foodItems">) => {
+	const assignFoodItem = async (eventId: Id<"events">, foodItemId: Id<"foodItems">) => {
 		try {
-			await assign({ eventIds: [eventId], foodItem: next });
+			await assign({ eventIds: [eventId], foodItem: foodItemId });
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Kunne ikke sette mat."));
 		}
@@ -75,7 +75,7 @@ export function FoodTagging() {
 				events={visible}
 				selection={selection}
 				columnCount={5}
-				heads={
+				headerCells={
 					<>
 						<TableHead className={LIST_HEAD}>Bedrift</TableHead>
 						<TableHead className={LIST_HEAD}>Mat</TableHead>
@@ -92,9 +92,9 @@ export function FoodTagging() {
 						<TableCell className={LIST_CELL}>{event.companyName ?? "Ukjent bedrift"}</TableCell>
 						<TableCell className={LIST_CELL}>
 							<FoodItemSelect
-								allowCreate
+								canCreate
 								value={event.foodItem ?? undefined}
-								onChange={(next) => void assignFoodItem(event._id, next)}
+								onChange={(foodItemId) => void assignFoodItem(event._id, foodItemId)}
 								className="w-56"
 							/>
 						</TableCell>
