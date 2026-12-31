@@ -17,23 +17,25 @@ import {
 import { convertEmptyToUndefined, isHttpUrl } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
-import type { Doc, Id } from "../../_generated/dataModel";
+import type { Id } from "../../_generated/dataModel";
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
-import { internalMutation, type MutationCtx, mutation } from "../../functions";
+import { internalMutation, mutation } from "../../functions";
 import { requireSemesterPlanner } from "../access";
 import { findActiveApplicationOnDate, requireEditorActor } from "../applicationLifecycle";
 import { listConfirmations } from "../applications/confirmation";
-import { findCompanyProfile, listApplicationsInSemester } from "../applications/helper";
+import { isProfileMissing, listApplicationsInSemester } from "../applications/helper";
 import { ensureDraftEvent, proposeNavetTeams } from "../events";
 import { isUnsettledApplicationStatus } from "../rules";
 import { applicationPeriodStatus, semesterTerm } from "../schema";
 import {
 	findSemester,
 	insertDraftSemester,
+	listPendingApplications,
 	listSemesterDates,
 	listSemesterEvents,
 	requireEditableSemester,
 	requireSemester,
+	takeAll,
 } from "./helper";
 
 function requireIsoDate(value: string, label: string): void {
@@ -44,11 +46,6 @@ function requireMaxLength(value: string | undefined, label: string, limit: numbe
 	if (value && value.trim().length > limit) {
 		throw new ConvexError(`${label} kan ha høyst ${limit} tegn.`);
 	}
-}
-
-async function isProfileMissing(ctx: MutationCtx, application: Doc<"companyApplications">) {
-	if (application.eventId || application.newCompany) return false;
-	return !(await findCompanyProfile(ctx, application));
 }
 
 export const create = mutation({
@@ -255,16 +252,6 @@ export const unfinalizePlan = mutation({
 	},
 });
 
-const DELETE_LIMIT = 500;
-
-async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<T[]> {
-	const semesterRows = await rows.take(DELETE_LIMIT + 1);
-	if (semesterRows.length > DELETE_LIMIT) {
-		throw new ConvexError("Semesteret er for stort til å slettes herfra.");
-	}
-	return semesterRows;
-}
-
 export const deleteSemester = mutation({
 	args: { semesterId: v.id("semesters") },
 	returns: deletionReceipt,
@@ -291,11 +278,7 @@ export const deleteSemester = mutation({
 			.first();
 		if (admission) throw new ConvexError("Semesteret har opptak og kan ikke slettes.");
 
-		const pending = await takeAll(
-			ctx.db
-				.query("pendingCompanyApplications")
-				.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId)),
-		);
+		const pending = await listPendingApplications(ctx, semesterId);
 		const confirmations = await Promise.all(
 			pending.map((row) => listConfirmations(ctx.db, row._id)),
 		);

@@ -62,6 +62,8 @@ export async function hasUserRole(
 	return assignedRole !== null && allowedRoles.includes(assignedRole);
 }
 
+export const isAdmin = (ctx: QueryCtx, userId: Id<"users">) => hasUserRole(ctx, userId, adminRoles);
+
 export async function hasCurrentUserRole(
 	ctx: QueryCtx | MutationCtx,
 	allowedRoles: readonly AccessRole[],

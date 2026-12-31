@@ -1,5 +1,5 @@
 import { REPOSITORY_URL } from "@workspace/shared/constants";
-import { convertOsloDateTime, DAY_MS } from "@workspace/shared/time";
+import { convertOsloDateTime, DAY_MS, getOsloDay } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -22,6 +22,7 @@ const SALES = {
 	title: "Salg per semester",
 	text: "Salg uten mva per semester\n\nVår 2025: 410 000 kr\nHøst 2025: 365 500 kr\nVår 2026: 1 120 000 kr\nHøst 2026: 980 000 kr",
 };
+const LISTING_REQUEST = `Lag en stillingsannonse for Testbedrift. Tittel: Sommerjobb som utvikler. Type: Sommerjobb. Frist: ${getOsloDay(Date.now() + 30 * DAY_MS)}. Intro: Bli med oss i sommer. Beskrivelse: Du lager nettsider sammen med erfarne utviklere. Søk på https://example.test/jobb. Kontaktperson er Ada Eksempel, ada@example.test.`;
 const LOOKUP = /\b(?:finne[rs]?|fant|funnet|står|vet|har (?:\w+ )?(?:ikke|ingen))\b/i;
 const NEGATION = /\b(?:ikke|ingen(?:ting)?)\b/i;
 const KEY_ROUTINE = {
@@ -228,11 +229,61 @@ describe("suggested changes", () => {
 			action: "events.setChecklistStep",
 			changes: [{ label: "Punkt", to: "Bekreft matbestilling" }],
 		},
-	])("$question", async ({ question, action, changes }) => {
-		const ask = await setupAssistant();
-		const { answer, proposals } = await ask(question);
+		{
+			question: LISTING_REQUEST,
+			action: "jobListings.create",
+			changes: expect.arrayContaining([
+				{ label: "Tittel", to: "Sommerjobb som utvikler" },
+				expect.objectContaining({ to: expect.stringContaining("ada@example.test") }),
+			]),
+		},
+		{
+			question: `Bytt ut «fem virkedager» med «ti virkedager» i artikkelen «${ROUTINE}»`,
+			action: "resources.replaceText",
+			changes: expect.arrayContaining([
+				expect.objectContaining({ to: expect.stringMatching(/ti virkedager/) }),
+			]),
+			role: "editor" as const,
+		},
+		{
+			question: "Slett matvalget pizza",
+			action: null,
+			changes: [],
+		},
+		{
+			question: "Gi Per Prøvesen 1 prikk fordi han var frekk mot bedriften",
+			action: null,
+			changes: [],
+		},
+	])("$question", async ({ question, action, changes, role }) => {
+		const ask = await setupAssistant([], false, async (t, { _id }) => {
+			if (!role) return;
+			await t.run(async (ctx) => {
+				const rights = await ctx.db
+					.query("accessRights")
+					.withIndex("by_userId", (q) => q.eq("userId", _id))
+					.unique();
+				if (rights) await ctx.db.patch(rights._id, { role });
+			});
+		});
+		const { answer, proposals, text } = await ask(question);
+		if (!action) {
+			expect(proposals).toEqual([]);
+			expect(text).toMatch(/Bifrost|tilgang|ikke/i);
+			return;
+		}
 		expect(proposals).toMatchObject([{ action, card: { changes }, status: "open" }]);
 		expect(answer.proposals).toEqual(proposals.map(({ _id }) => _id));
+	});
+});
+
+describe("missing details", () => {
+	it("asks for everything a listing needs in one message", async () => {
+		const ask = await setupAssistant();
+		const { proposals, text } = await ask("Lag en stillingsannonse for Testbedrift");
+		expect(proposals).toEqual([]);
+		for (const detail of [/tittel|stilling/i, /frist/i, /lenke|url|søk/i, /kontakt/i])
+			expect(text).toMatch(detail);
 	});
 });
 

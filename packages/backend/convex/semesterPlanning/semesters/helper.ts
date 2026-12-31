@@ -101,6 +101,23 @@ export async function loadLatestSettings(
 	};
 }
 
+const DELETE_LIMIT = 500;
+
+export async function takeAll<T>(rows: { take: (n: number) => Promise<T[]> }): Promise<T[]> {
+	const semesterRows = await rows.take(DELETE_LIMIT + 1);
+	if (semesterRows.length > DELETE_LIMIT) {
+		throw new ConvexError("Semesteret er for stort til å slettes herfra.");
+	}
+	return semesterRows;
+}
+
+export const listPendingApplications = (ctx: QueryCtx | MutationCtx, semesterId: Id<"semesters">) =>
+	takeAll(
+		ctx.db
+			.query("pendingCompanyApplications")
+			.withIndex("by_semesterId", (q) => q.eq("semesterId", semesterId)),
+	);
+
 export const SEMESTER_EVENTS_LIMIT = 500;
 
 export async function listSemesterEvents(

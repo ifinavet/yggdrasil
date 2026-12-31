@@ -195,22 +195,7 @@ async function insertInvite(
 	campaign: Doc<"feedbackCampaigns">,
 	registration: Doc<"registrations">,
 ) {
-	if (!isAttendedRegistration(registration)) return null;
-	const organizer = await ctx.db
-		.query("eventOrganizers")
-		.withIndex("by_eventId_and_userId", (index) =>
-			index.eq("eventId", campaign.eventId).eq("userId", registration.userId),
-		)
-		.first();
-	const participant = await ctx.db.get(registration.userId);
-	if (organizer || !participant || participant.deleted) return null;
-	const existing = await ctx.db
-		.query("feedbackInvites")
-		.withIndex("by_campaignId_and_userId", (index) =>
-			index.eq("campaignId", campaign._id).eq("userId", registration.userId),
-		)
-		.unique();
-	if (existing) return null;
+	if (!(await canInviteAttendee(ctx, campaign, registration))) return null;
 	return await ctx.db.insert("feedbackInvites", {
 		campaignId: campaign._id,
 		userId: registration.userId,
@@ -232,10 +217,38 @@ async function startInvitation<F extends FunctionReference<"mutation", "internal
 	await ctx.db.patch(inviteId, { workflowId });
 }
 
+export async function findOpenCampaign(ctx: QueryCtx, eventId: Id<"events">) {
+	const campaign = await findLatestCampaign(ctx, eventId);
+	return campaign?.status === "open" && Date.now() < campaign.closesAt ? campaign : null;
+}
+
+export async function canInviteAttendee(
+	ctx: QueryCtx,
+	campaign: Doc<"feedbackCampaigns">,
+	registration: Doc<"registrations">,
+) {
+	if (!isAttendedRegistration(registration)) return false;
+	const organizer = await ctx.db
+		.query("eventOrganizers")
+		.withIndex("by_eventId_and_userId", (index) =>
+			index.eq("eventId", campaign.eventId).eq("userId", registration.userId),
+		)
+		.first();
+	const participant = await ctx.db.get(registration.userId);
+	if (organizer || !participant || participant.deleted) return false;
+	const invite = await ctx.db
+		.query("feedbackInvites")
+		.withIndex("by_campaignId_and_userId", (index) =>
+			index.eq("campaignId", campaign._id).eq("userId", registration.userId),
+		)
+		.unique();
+	return invite === null;
+}
+
 export async function inviteLateAttendee(ctx: MutationCtx, registration: Doc<"registrations">) {
-	const campaign = await findLatestCampaign(ctx, registration.eventId);
+	const campaign = await findOpenCampaign(ctx, registration.eventId);
+	if (!campaign) return;
 	const now = Date.now();
-	if (campaign?.status !== "open" || now >= campaign.closesAt) return;
 	const inviteId = await insertInvite(ctx, campaign, registration);
 	if (!inviteId) return;
 	await startInvitation(ctx, inviteId, internal.feedback.delivery.workflows.lateInvitationV1, {

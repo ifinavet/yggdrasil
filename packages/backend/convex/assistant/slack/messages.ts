@@ -10,12 +10,17 @@ import { formatButtonValue, type ProposalResponse } from "./requests";
 
 const MAX_MARKDOWN_LENGTH = 11_000;
 const MAX_TEXT_LENGTH = 3000;
+const MAX_SUMMARY_BLOCKS = 40;
 const MAX_CONFIRM_LENGTH = 300;
 const CODE_FENCE = "```";
 const CODE_OR_CITATION = /```[\s\S]*?(?:```|$)|\[(\d+)\](?!\()/g;
 const SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
-type Proposal = ObjectType<typeof proposalState> & { isStraffepils: boolean };
+type Proposal = ObjectType<typeof proposalState> & {
+	isStraffepils: boolean;
+	destructiveLabel?: string;
+	undoDeadline?: number;
+};
 
 const truncateText = (text: string, limit: number) =>
 	text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
@@ -106,10 +111,13 @@ const createButtonBuilder =
 	});
 
 function buildConfirmButton(proposal: Proposal, proposalId: string) {
-	const { card, isStraffepils } = proposal;
+	const { card, isStraffepils, destructiveLabel } = proposal;
 	const buildButton = createButtonBuilder(proposal, proposalId);
 	if (!isStraffepils)
-		return { ...buildButton("confirm", PROPOSAL_TEXTS.confirm), style: "primary" };
+		return {
+			...buildButton("confirm", destructiveLabel ?? PROPOSAL_TEXTS.confirm),
+			style: destructiveLabel ? "danger" : "primary",
+		};
 	return {
 		...buildButton("confirm", "Gi straffepils"),
 		style: "danger",
@@ -124,7 +132,7 @@ function buildConfirmButton(proposal: Proposal, proposalId: string) {
 }
 
 function buildStatusBlocks(proposal: Proposal, proposalId: string) {
-	const { card, status, isOutdated, isStraffepils } = proposal;
+	const { card, status, isOutdated, isStraffepils, undoDeadline = 0 } = proposal;
 	const buildButton = createButtonBuilder(proposal, proposalId);
 	if (status === "open")
 		return [
@@ -143,8 +151,8 @@ function buildStatusBlocks(proposal: Proposal, proposalId: string) {
 		buildContext(
 			`✅ ${isStraffepils ? PROPOSAL_TEXTS.straffepilsGiven : PROPOSAL_TEXTS.saved}  ${link}`,
 		),
-		...(isStraffepils
-			? [{ type: "actions", elements: [buildButton("undoStraffepils", PROPOSAL_TEXTS.undo)] }]
+		...(isStraffepils || Date.now() < undoDeadline
+			? [{ type: "actions", elements: [buildButton("undo", `↩️ ${PROPOSAL_TEXTS.undo}`)] }]
 			: []),
 	];
 }
@@ -160,13 +168,17 @@ export function buildProposalMessage(
 		return `*${escapeSlack(label)}:* ${escapeSlack(change)}`;
 	});
 	const summary = [`*${escapeSlack(title)}*`, ...lines].join("\n");
+	const summaryParts = splitText(summary, MAX_TEXT_LENGTH);
 	return {
 		text: escapeSlack(title),
 		blocks: [
-			...splitText(summary, MAX_TEXT_LENGTH).map((text) => ({
+			...summaryParts.slice(0, MAX_SUMMARY_BLOCKS).map((text) => ({
 				type: "section",
 				text: { type: "mrkdwn", text },
 			})),
+			...(summaryParts.length > MAX_SUMMARY_BLOCKS
+				? [buildContext("⚠️ Teksten er for lang for Slack. Les resten i Spør Odin i Bifrost.")]
+				: []),
 			...(problem ? [buildContext(`⚠️ ${escapeSlack(problem)}`)] : []),
 			...buildStatusBlocks(proposal, proposalId),
 		],

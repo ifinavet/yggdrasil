@@ -9,10 +9,14 @@ import {
 	insertEvent,
 	insertFoodItem,
 	insertInternal,
+	insertRegistration,
+	insertStudent,
 	insertUser,
 	present,
 } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
+import type { Id } from "../../_generated/dataModel";
+import { buildProposalMessage } from "./messages";
 
 const NO_ACCESS = "Jeg finner ingen med tilgang til Bifrost på e-posten du har i Slack.";
 const EVENT = "Bedpres med Eksempel AS";
@@ -476,7 +480,7 @@ describe("Slack proposal cards", () => {
 		await slack.click("confirm", slack.card);
 		expect(await slack.getSeats()).toBe(60);
 		const [card] = slack.getMessages();
-		expect(JSON.stringify(card?.blocks)).toContain("✅ Lagret");
+		expect(JSON.stringify(card?.blocks)).toContain("✅ Utført");
 		expect(JSON.stringify(card?.blocks)).toContain(`/events/${slack.eventId}|Åpne i Bifrost`);
 		expect(JSON.stringify(card?.blocks)).not.toContain("button");
 	});
@@ -565,6 +569,63 @@ describe("Slack proposal cards", () => {
 		expect(JSON.stringify(later?.blocks)).toContain("70 plasser");
 	});
 
+	it.each([
+		["channel", CHANNEL, 0],
+		["direct message", "D1", 1],
+	])("shows a student's name in a %s only when it is private", async (_, channel, cards) => {
+		const slack = await setupSlack(
+			[
+				{
+					name: "propose_action",
+					args: {
+						action: "attendance.setAttendance",
+						input: { event: EVENT, student: "Per Prøvesen", status: "confirmed" },
+					},
+				},
+			],
+			"Skriv til meg direkte.",
+		);
+		const internalChannel = present(slack.directory.slackChannels.get(CHANNEL));
+		slack.directory.slackChannels.set("D1", { ...internalChannel, id: "D1", messages: [] });
+		const eventId = await insertEvent(slack.t, slack.companyId, {
+			title: EVENT,
+			eventStart: Date.now() - DAY_MS / 24,
+		});
+		const student = await insertUser(slack.t, "per@uio.example", {
+			firstName: "Per",
+			lastName: "Prøvesen",
+		});
+		await insertStudent(slack.t, student._id);
+		await insertRegistration(slack.t, eventId, student._id, "registered");
+		await slack.ask(
+			channel === CHANNEL
+				? { text: "<@UBOT> Per møtte" }
+				: { type: "message", channel_type: "im", channel, text: "Per møtte" },
+		);
+		const posts = slack
+			.getCalls("chat.postMessage")
+			.filter(({ body }) => JSON.stringify(body).includes("Prøvesen"));
+		expect(posts).toHaveLength(cards);
+	});
+
+	it("stays within the number of blocks Slack accepts", () => {
+		const { blocks = [] } = buildProposalMessage(
+			{
+				card: {
+					title: "Ny side",
+					changes: [{ label: "Innhold", to: "ord ".repeat(60_000) }],
+					path: "/resources",
+				},
+				status: "open",
+				isStraffepils: false,
+			},
+			"p1" as Id<"assistantProposals">,
+		);
+		expect(blocks.length).toBeLessThanOrEqual(50);
+		expect(JSON.stringify(blocks)).toContain("for lang for Slack");
+		expect(JSON.stringify(blocks)).toContain("Bekreft");
+	});
+
 	it("gives and undoes a straffepils", async () => {
 		const slack = await setupSlack(
 			[
@@ -592,7 +653,7 @@ describe("Slack proposal cards", () => {
 		await slack.click("confirm", present(card));
 		expect(await countStraffepils()).toBe(1);
 		const [given] = slack.getMessages();
-		await slack.click("undoStraffepils", present(given));
+		await slack.click("undo", present(given));
 		expect(await countStraffepils()).toBe(0);
 	});
 });

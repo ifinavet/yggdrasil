@@ -159,9 +159,10 @@ export const createAnswerTools = (
 	sources: SourceList,
 	proposals: Id<"assistantProposals">[],
 	charts: Chart[],
+	isChannel: boolean,
 ) => ({
 	...createTools(ctx, sources),
-	...createActionTools(ctx, proposals),
+	...createActionTools(ctx, proposals, isChannel),
 	...createChartTools(charts),
 });
 
@@ -171,11 +172,12 @@ async function findAnswer(
 	messages: ModelMessage[],
 	report: (progress: ObjectType<typeof progressFields>) => Promise<unknown>,
 	abortSignal: AbortSignal,
+	isChannel: boolean,
 ) {
 	const sources = new SourceList();
 	const proposals: Id<"assistantProposals">[] = [];
 	const charts: Chart[] = [];
-	const tools = createAnswerTools(ctx, sources, proposals, charts);
+	const tools = createAnswerTools(ctx, sources, proposals, charts, isChannel);
 	const calls = new ToolCallLog(sources);
 	let nextDraftAt = 0;
 
@@ -239,6 +241,7 @@ export const ask = action({
 		conversationId: v.optional(v.id("assistantConversations")),
 		question: v.string(),
 		questionId: v.string(),
+		isChannel: v.optional(v.boolean()),
 		thread: v.optional(v.array(threadMessage)),
 	},
 	returns: v.object({
@@ -248,7 +251,7 @@ export const ask = action({
 	}),
 	handler: async (
 		ctx,
-		{ conversationId, questionId, thread = [], ...args },
+		{ conversationId, questionId, isChannel = false, thread = [], ...args },
 	): Promise<{
 		conversationId: Id<"assistantConversations">;
 		turnId: Id<"assistantTurns">;
@@ -286,6 +289,7 @@ export const ask = action({
 				(progress) =>
 					ctx.runMutation(internal.assistant.progress.report, { ...progressKey, ...progress }),
 				stopping.signal,
+				isChannel,
 			);
 			const saved = await ctx.runMutation(internal.assistant.conversations.save, {
 				conversationId,
