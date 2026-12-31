@@ -257,9 +257,7 @@ export function EventReport({
 							onClosed={() => track("report_closed_early")}
 						/>
 					)}
-					{state.kind === "review" && (
-						<SendReportButton report={state.report} answers={state.answers} track={track} />
-					)}
+					{state.kind === "review" && <SendReportButton report={state.report} track={track} />}
 				</div>
 			</header>
 			{delivery && <FeedbackDeliveryNotes delivery={delivery} />}

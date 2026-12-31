@@ -28,6 +28,15 @@ export interface ReportTextAnswer {
 	fieldKey: string;
 	text: string;
 	visible: boolean;
+	filterValues?: FilterValues;
+}
+export const ANSWER_FILTER_IDS = ["rating", "yesNo"] as const;
+export type AnswerFilterId = (typeof ANSWER_FILTER_IDS)[number];
+export type FilterValues = Partial<Record<AnswerFilterId, string>>;
+export interface AnswerFilter {
+	id: AnswerFilterId;
+	questionKey: string;
+	options: { value: string; label: string }[];
 }
 export type RegistrantStatistics = Record<string, Record<string, Record<string, number>>>;
 
@@ -56,6 +65,11 @@ export interface FeedbackReport {
 	companyLogoUrl: string | null;
 	totalResponses: number;
 	questions: ReportQuestion[];
+}
+export interface CompanyReportData {
+	report: FeedbackReport;
+	answers: ReportTextAnswer[];
+	filters: AnswerFilter[];
 }
 
 function buildReportBuckets(field: FeedbackField): ReportBucket[] {

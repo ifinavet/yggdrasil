@@ -10,7 +10,7 @@ import { useAllPages } from "@/hooks/use-all-pages";
 type EventReport = FunctionReturnType<typeof api.feedback.reports.queries.getEventReport>;
 type EnabledReport = Extract<NonNullable<EventReport>, { enabled: true }>;
 export type PreparedReport = NonNullable<EnabledReport["report"]>;
-export type ReportAnswers = FunctionReturnType<
+type ReportAnswers = FunctionReturnType<
 	typeof api.feedback.reports.queries.getReportAnswers
 >["page"];
 type LiveReport = NonNullable<FunctionReturnType<typeof api.feedback.reports.live.getLiveReport>>;

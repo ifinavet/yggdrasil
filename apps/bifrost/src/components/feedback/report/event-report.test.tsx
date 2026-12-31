@@ -39,6 +39,7 @@ const REPORT = "feedback/reports/queries:getEventReport";
 const LIVE = "feedback/reports/live:getLiveReport";
 const DELIVERY = "feedback/delivery/status:getEventFeedbackDelivery";
 const ANSWERS = "feedback/reports/queries:getReportAnswers";
+const COMPANY_REPORT = "feedback/reports/queries:getCompanyReport";
 const EVENT = "events/queries:getEvent";
 
 const QUESTIONS: ReportQuestion[] = [
@@ -292,6 +293,11 @@ describe("EventReport", () => {
 	])("shows the company report $name", async ({ report, control }) => {
 		data.results[REPORT] = buildReport({ ...report, questions: [...QUESTIONS, CHANNEL_QUESTION] });
 		data.results[ANSWERS] = [...ANSWER_LIST, CHANNEL_ANSWER];
+		data.results[COMPANY_REPORT] = {
+			report: PREPARED,
+			answers: ANSWER_LIST.filter(({ visible }) => visible),
+			filters: [],
+		};
 		await render();
 		expect(findRow("Via venner")).toBeDefined();
 		await click(control);

@@ -1,12 +1,12 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import type { CompanyReportData } from "@workspace/shared/feedback/report";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
 import { Heading } from "@workspace/ui/components/title";
-import { parseReportTopic, type ReportTopic } from "@workspace/ui/lib/report-topics";
+import { formatReportView, parseReportView, type ReportView } from "@workspace/ui/lib/report-view";
 import { useAction } from "convex/react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -31,26 +31,24 @@ export function CompanyReportPage() {
 		/>
 	);
 }
-function useReportTopic() {
+function useReportView() {
 	const pathname = usePathname();
-	const topic = parseReportTopic(useSearchParams().get("topic"));
-	const setTopic = (nextTopic: ReportTopic | null) => {
-		const search = nextTopic ? `?topic=${nextTopic}` : "";
-		window.history.pushState(null, "", `${pathname}${search}${window.location.hash}`);
+	const view = parseReportView(useSearchParams());
+	const setView = (nextView: ReportView) => {
+		const url = `${pathname}${formatReportView(nextView)}${window.location.hash}`;
+		if (nextView.topic === view.topic) window.history.replaceState(null, "", url);
+		else window.history.pushState(null, "", url);
 	};
-	return [topic, setTopic] as const;
+	return [view, setView] as const;
 }
 
 function CompanyReport({
 	token,
 	onRetry,
 }: Readonly<{ token: string | null; onRetry: () => void }>) {
-	const [topic, setTopic] = useReportTopic();
+	const [view, setView] = useReportView();
 	const resolve = useAction(api.feedback.reports.public.resolveReport);
-	const [result, setResult] = useState<{
-		report: FeedbackReport;
-		answers: ReportTextAnswer[];
-	} | null>(null);
+	const [result, setResult] = useState<CompanyReportData | null>(null);
 	const [state, setState] = useState<"loading" | "ready" | "invalid" | "error">("loading");
 	useEffect(() => {
 		let active = true;
@@ -64,25 +62,11 @@ function CompanyReport({
 				return;
 			}
 			try {
-				const answers: ReportTextAnswer[] = [];
-				let cursor: string | null = null;
-				while (active) {
-					const page = await resolve({ token, paginationOpts: { cursor, numItems: 100 } });
-					if (!active) return;
-					if (!page) {
-						setResult(null);
-						setState("invalid");
-						return;
-					}
-					answers.push(...page.answers);
-					if (page.isDone) {
-						setResult({ report: page.report, answers });
-						setState("ready");
-						loaded = true;
-						return;
-					}
-					cursor = page.continueCursor;
-				}
+				const companyReport = await resolve({ token });
+				if (!active) return;
+				setResult(companyReport);
+				setState(companyReport ? "ready" : "invalid");
+				loaded = true;
 			} catch {
 				if (active && !loaded) {
 					setResult(null);
@@ -111,12 +95,7 @@ function CompanyReport({
 					<p className="border-b bg-muted/40 px-[22px] py-3 text-sm text-muted-foreground min-[521px]:px-[34px]">
 						Du kan videresende lenken til andre som skal se rapporten.
 					</p>
-					<FeedbackReportView
-						report={result.report}
-						answers={result.answers}
-						topic={topic}
-						onTopicChange={setTopic}
-					/>
+					<FeedbackReportView {...result} view={view} onViewChange={setView} />
 				</>
 			) : (
 				<div className="space-y-4 p-8">

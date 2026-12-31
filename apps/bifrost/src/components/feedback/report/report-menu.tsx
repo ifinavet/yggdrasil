@@ -47,7 +47,7 @@ function listTools(eventId: Id<"events">, state: ReportState, delivery: Feedback
 			icon: Building2,
 			label: COMPANY_PREVIEW_TITLE,
 			isWide: true,
-			content: <CompanyReportPreview report={state.report} answers={state.answers} />,
+			content: <CompanyReportPreview reportId={state.report._id} />,
 		});
 	tools.push({
 		id: "single",

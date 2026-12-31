@@ -1,23 +1,24 @@
-import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import type {
 	RegistrantStatistics,
 	ReportQuestion,
 } from "@workspace/shared/feedback/report";
+import { QUOTE_BOX } from "@workspace/ui/components/feedback/answer-list";
 import { DegreeDonut } from "@workspace/ui/components/feedback/degree-donut";
 import { SegmentStrip } from "@workspace/ui/components/segment-strip";
 import { Heading } from "@workspace/ui/components/title";
 import {
 	type AnswerGroup,
 	buildQuestionRow,
+	isDefaultLabel,
+	type ReportFilter,
 	type ReportRowContent,
 	summarizeStudies,
 } from "@workspace/ui/lib/report-rows";
-import { REPORT_TOPICS, type ReportTopic } from "@workspace/ui/lib/report-topics";
+import { REPORT_TOPICS, type ReportTopic } from "@workspace/ui/lib/report-view";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-const WORK_LABEL = defaultFeedbackFields.find(({ key }) => key === "want_to_work")?.label;
 const MAX_DOTS = 100;
 const QUOTED_GROUPS = 2;
 const SHORT_NAMES = new Map([
@@ -88,7 +89,7 @@ function WorkInterest({ question }: Readonly<{ question: ReportQuestion }>) {
 		<section className="grid content-start gap-4">
 			<div className="flex min-h-11 items-center justify-between gap-4">
 				<Heading as="h3" size="lg" className="min-w-0 wrap-anywhere">
-					{question.label === WORK_LABEL ? "Vil de jobbe hos dere?" : question.label}
+					{isDefaultLabel(question) ? "Vil de jobbe hos dere?" : question.label}
 				</Heading>
 				<RowValue value={value} unit={unit} />
 			</div>
@@ -118,6 +119,7 @@ export type ReportContent = Readonly<{
 	workInterest?: ReportQuestion;
 	choices: readonly ReportQuestion[];
 	comments: readonly AnswerGroup[];
+	filters: readonly ReportFilter[];
 }>;
 
 export function ReportOverview({
@@ -140,12 +142,15 @@ export function ReportOverview({
 			{workInterest && <WorkInterest question={workInterest} />}
 			{comments.length > 0 && (
 				<TopicSection topic="comments" onOpen={onOpen}>
-					<ul className="grid gap-3">
-						{comments.slice(0, QUOTED_GROUPS).map(({ key, answers: [first] }) => (
-							<li key={key}>
-								<blockquote className="line-clamp-3 leading-relaxed wrap-anywhere">
-									{first?.text}
-								</blockquote>
+					<ul className="grid gap-5">
+						{comments.slice(0, QUOTED_GROUPS).map(({ key, label, answers: [answer] }) => (
+							<li key={key} className="grid gap-1.5">
+								<h4 className="text-sm font-semibold wrap-anywhere">{label}</h4>
+								<div className={QUOTE_BOX}>
+									<blockquote className="line-clamp-3 text-sm leading-relaxed wrap-anywhere">
+										{answer?.text}
+									</blockquote>
+								</div>
 							</li>
 						))}
 					</ul>

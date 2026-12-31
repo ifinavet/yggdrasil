@@ -3,7 +3,7 @@
 import { getDegreeName, type StudyProgram } from "@workspace/shared/constants";
 import type { RegistrantStatistics } from "@workspace/shared/feedback/report";
 import { buildStudyTable, LATE_YEAR } from "@workspace/shared/feedback/studies";
-import { SegmentedControl, SegmentedControlItem } from "@workspace/ui/components/segmented-control";
+import { FilterSegments } from "@workspace/ui/components/filter-segments";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
 
@@ -23,31 +23,24 @@ const SHADES = [
 	"bg-primary-text/80 text-background",
 	"bg-primary-text text-background",
 ];
-const ALL_DEGREES = "all";
 
 const getShade = (count: number, largest: number) =>
 	count === 0 ? "bg-muted" : SHADES[Math.ceil((count / largest) * SHADES.length) - 1];
 
 export function StudyTable({ registrants }: Readonly<{ registrants: RegistrantStatistics }>) {
-	const [degree, setDegree] = useState(ALL_DEGREES);
+	const [degree, setDegree] = useState<string>();
 	const degrees = Object.keys(registrants);
-	const { years, rows } = buildStudyTable(registrants, degree === ALL_DEGREES ? undefined : degree);
+	const { years, rows } = buildStudyTable(registrants, degree);
 	const largest = Math.max(1, ...rows.flatMap(({ counts }) => counts));
 	return (
 		<div className="grid gap-4">
 			{degrees.length > 1 && (
-				<SegmentedControl
-					value={degree}
-					onValueChange={setDegree}
+				<FilterSegments
 					aria-label="Grad"
-					className="flex w-fit flex-wrap"
-				>
-					{[ALL_DEGREES, ...degrees].map((name) => (
-						<SegmentedControlItem key={name} value={name} className="max-sm:px-2">
-							{name === ALL_DEGREES ? "Alle" : getDegreeName(name)}
-						</SegmentedControlItem>
-					))}
-				</SegmentedControl>
+					options={degrees.map((name) => ({ value: name, label: getDegreeName(name) }))}
+					value={degree}
+					onChange={setDegree}
+				/>
 			)}
 			<table className="w-full table-fixed border-separate border-spacing-1 text-sm tabular-nums @max-[640px]:border-spacing-0.5 @max-[640px]:text-xs">
 				<thead className="text-muted-foreground">
