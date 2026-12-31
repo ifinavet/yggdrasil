@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 const FIELDS =
 	"input:not([type=hidden], [aria-hidden=true]), textarea, [role=combobox], [contenteditable=true]";
+const ACTIONS = "button:not(:disabled), a[href]";
 const FLOATING_BUTTON_CLEARANCE = "6rem";
 
 export function useInlineRegion<Region extends HTMLElement>(onClose: () => void) {
@@ -14,6 +15,7 @@ export function useInlineRegion<Region extends HTMLElement>(onClose: () => void)
 
 	useEffect(() => {
 		opener.current ??= document.activeElement;
+		const openerRow = opener.current?.parentElement;
 		const element = region.current;
 		const focusRegion = () => element?.focus({ preventScroll: true });
 		if (element) {
@@ -29,7 +31,10 @@ export function useInlineRegion<Region extends HTMLElement>(onClose: () => void)
 		return () => {
 			element?.removeEventListener("submit", focusRegion);
 			if (document.activeElement !== document.body) return;
-			if (opener.current instanceof HTMLElement) opener.current.focus();
+			const nextFocus = opener.current?.isConnected
+				? opener.current
+				: openerRow?.querySelector(ACTIONS);
+			if (nextFocus instanceof HTMLElement) nextFocus.focus();
 		};
 	}, []);
 
