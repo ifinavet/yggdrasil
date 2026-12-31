@@ -9,7 +9,7 @@ vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }));
 const context = {
 	semester: { status: "open" },
 	dates: [],
-	takenBy: new Map(),
+	companyByDate: new Map(),
 } as unknown as SemesterContext;
 
 type Status = Doc<"companyApplications">["status"];

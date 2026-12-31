@@ -35,7 +35,7 @@ const application = {
 
 const context = {
 	dates,
-	takenBy: new Map([["2027-03-09", "Fjordkraft AS"]]),
+	companyByDate: new Map([["2027-03-09", "Fjordkraft AS"]]),
 } as unknown as SemesterContext;
 
 const renderSemesterDates = (locked: boolean) =>

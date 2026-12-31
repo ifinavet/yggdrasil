@@ -118,7 +118,7 @@ export function AssignDateDialog({
 			date: day.date,
 			checked: checked.has(day.date),
 			requested: requested.has(day.date),
-			blocked: getBlockedReason(day.closedLabel, context.takenBy.get(day.date)),
+			blocked: getBlockedReason(day.closedLabel, context.companyByDate.get(day.date)),
 		}));
 	const pickedOption = options.find((option) => option.date === picked);
 
