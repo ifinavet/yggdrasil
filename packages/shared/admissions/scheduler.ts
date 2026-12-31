@@ -177,7 +177,7 @@ export function matchInterviews(
 	return assignments;
 }
 
-export const MAX_SLOT_SUGGESTIONS = 5;
+const MAX_SLOT_SUGGESTIONS = 5;
 
 export type SlotSuggestion<Slot extends SchedulingSlot> = Readonly<{
 	slot: Slot;
@@ -204,7 +204,6 @@ export function suggestSlots<Slot extends SchedulingSlot>(
 	slots: readonly Slot[],
 	team: readonly SchedulingInterviewer[],
 	taken: readonly AvailabilityWindow[],
-	limit = MAX_SLOT_SUGGESTIONS,
 ): SlotSuggestion<Slot>[] {
 	const times = new Set<string>();
 	return slots
@@ -224,7 +223,7 @@ export function suggestSlots<Slot extends SchedulingSlot>(
 		}))
 		.filter(({ interviewers }) => interviewers.length >= 2)
 		.sort((a, b) => a.distance - b.distance || a.slot.id.localeCompare(b.slot.id))
-		.slice(0, limit)
+		.slice(0, MAX_SLOT_SUGGESTIONS)
 		.map(({ slot, interviewers, distance }) => ({
 			slot,
 			interviewers,

@@ -66,8 +66,6 @@ export type SearchSelectProps = Source &
 		placeholder?: string;
 		searchPlaceholder?: string;
 		emptyText?: string;
-		loadingText?: string;
-		errorText?: string;
 		clearLabel?: string;
 		valueLabel?: string;
 		disabled?: boolean;
@@ -117,11 +115,11 @@ function useDebouncedSearch(
 function formatStatusText(
 	state: SearchState,
 	shownCount: number,
-	texts: { loadingText: string; errorText: string; emptyText: string },
+	emptyText: string,
 ): string | null {
-	if (state.status === "loading") return texts.loadingText;
-	if (state.status === "error") return texts.errorText;
-	if (state.status === "done" && shownCount === 0) return texts.emptyText;
+	if (state.status === "loading") return "Laster...";
+	if (state.status === "error") return "Søket feilet. Prøv igjen.";
+	if (state.status === "done" && shownCount === 0) return emptyText;
 	return null;
 }
 
@@ -131,8 +129,6 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 		placeholder = "Velg...",
 		searchPlaceholder = "Søk...",
 		emptyText = "Fant ingen treff.",
-		loadingText = "Laster...",
-		errorText = "Søket feilet. Prøv igjen.",
 		clearLabel,
 		valueLabel,
 		disabled,
@@ -193,11 +189,7 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 		toggleOpen(false);
 	};
 
-	const message = formatStatusText(state, shown.length + (createName ? 1 : 0), {
-		loadingText,
-		errorText,
-		emptyText,
-	});
+	const message = formatStatusText(state, shown.length + (createName ? 1 : 0), emptyText);
 
 	return (
 		<Popover open={open} onOpenChange={toggleOpen}>

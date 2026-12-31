@@ -1,12 +1,10 @@
 "use client";
 
-import Placeholder from "@tiptap/extension-placeholder";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
-import { cn } from "@workspace/ui/lib/utils";
 import {
 	Bold,
 	Heading2,
@@ -24,26 +22,10 @@ type RichTextEditorProps = Readonly<{
 	value: string;
 	onChange: (html: string) => void;
 	onBlur?: () => void;
-	placeholder?: string;
 	invalid?: boolean;
-	labels?: Partial<ToolbarLabels>;
-	className?: string;
 }>;
 
-type ToolbarLabels = {
-	bold: string;
-	italic: string;
-	underline: string;
-	heading: string;
-	bulletList: string;
-	orderedList: string;
-	link: string;
-	linkUrl: string;
-	linkSave: string;
-	linkRemove: string;
-};
-
-const DEFAULT_LABELS: ToolbarLabels = {
+const LABELS = {
 	bold: "Fet",
 	italic: "Kursiv",
 	underline: "Understreket",
@@ -67,10 +49,7 @@ export function RichTextEditor({
 	value,
 	onChange,
 	onBlur,
-	placeholder,
 	invalid,
-	labels,
-	className,
 }: RichTextEditorProps) {
 	const editor = useEditor({
 		immediatelyRender: false,
@@ -87,11 +66,6 @@ export function RichTextEditor({
 					defaultProtocol: "https",
 					protocols: ["https", "mailto"],
 				},
-			}),
-			Placeholder.configure({
-				placeholder: placeholder ?? "",
-				emptyEditorClass:
-					"before:pointer-events-none before:float-left before:h-0 before:text-muted-foreground before:content-[attr(data-placeholder)]",
 			}),
 		],
 		content: value,
@@ -116,18 +90,15 @@ export function RichTextEditor({
 	return (
 		<div
 			data-invalid={invalid}
-			className={cn(
-				"rounded-md border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-[invalid=true]:border-destructive",
-				className,
-			)}
+			className="rounded-md border border-input bg-background shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-[invalid=true]:border-destructive"
 		>
-			{editor && <Toolbar editor={editor} labels={{ ...DEFAULT_LABELS, ...labels }} />}
+			{editor && <Toolbar editor={editor} />}
 			<EditorContent editor={editor} />
 		</div>
 	);
 }
 
-function Toolbar({ editor, labels }: Readonly<{ editor: Editor; labels: ToolbarLabels }>) {
+function Toolbar({ editor }: Readonly<{ editor: Editor }>) {
 	const active = useEditorState({
 		editor,
 		selector: ({ editor: current }) => ({
@@ -161,11 +132,11 @@ function Toolbar({ editor, labels }: Readonly<{ editor: Editor; labels: ToolbarL
 	return (
 		<div className="flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1">
 			{tools.map(({ key, icon: Icon, run }) => (
-				<ToolButton key={key} label={labels[key]} pressed={active[key]} onClick={run}>
+				<ToolButton key={key} label={LABELS[key]} pressed={active[key]} onClick={run}>
 					<Icon className="size-4" />
 				</ToolButton>
 			))}
-			<LinkTool editor={editor} labels={labels} pressed={active.link} />
+			<LinkTool editor={editor} pressed={active.link} />
 		</div>
 	);
 }
@@ -193,11 +164,7 @@ function ToolButton({
 	);
 }
 
-function LinkTool({
-	editor,
-	labels,
-	pressed,
-}: Readonly<{ editor: Editor; labels: ToolbarLabels; pressed: boolean }>) {
+function LinkTool({ editor, pressed }: Readonly<{ editor: Editor; pressed: boolean }>) {
 	const [open, setOpen] = useState(false);
 	const [url, setUrl] = useState("");
 
@@ -226,8 +193,8 @@ function LinkTool({
 					type="button"
 					variant="ghost"
 					size="icon"
-					aria-label={labels.link}
-					title={labels.link}
+					aria-label={LABELS.link}
+					title={LABELS.link}
 					aria-pressed={pressed}
 					className="size-8 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
 				>
@@ -239,7 +206,7 @@ function LinkTool({
 					<Input
 						type="url"
 						inputMode="url"
-						aria-label={labels.linkUrl}
+						aria-label={LABELS.linkUrl}
 						placeholder="https://"
 						value={url}
 						onChange={(event) => setUrl(event.target.value)}
@@ -247,11 +214,11 @@ function LinkTool({
 					<div className="flex justify-end gap-2">
 						{pressed && (
 							<Button type="button" variant="ghost" size="sm" onClick={remove}>
-								{labels.linkRemove}
+								{LABELS.linkRemove}
 							</Button>
 						)}
 						<Button type="submit" size="sm">
-							{labels.linkSave}
+							{LABELS.linkSave}
 						</Button>
 					</div>
 				</form>

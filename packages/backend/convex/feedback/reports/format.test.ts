@@ -1,13 +1,15 @@
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
 	addResponseToReport,
-	buildReportHighlights,
+	calculateHighlightTotals,
 	createReportQuestions,
 	type FeedbackReport,
 	reportRecipientSchema,
 } from "@workspace/shared/feedback/report";
 import { buildFeedbackReportCsv } from "@workspace/shared/feedback/report-csv";
 import { describe, expect, it } from "vitest";
+
+const NO_HIGHLIGHTS = { ratingSum: 0, ratings: 0, workInterest: 0, employmentAnswers: 0 };
 
 function buildEmptyReport(): FeedbackReport {
 	return {
@@ -43,7 +45,12 @@ describe("report aggregation and CSV", () => {
 			{ value: "Instagram", label: "Instagram", count: 1 },
 			{ value: "", label: "Annet", count: 1 },
 		]);
-		expect(buildReportHighlights(report)).toEqual({ rating: 5, employment: 1 });
+		expect(calculateHighlightTotals(report.questions)).toEqual({
+			ratingSum: 5,
+			ratings: 1,
+			workInterest: 1,
+			employmentAnswers: 1,
+		});
 	});
 	it("omits missing, inherited and blank optional answers without fabricating statistics", () => {
 		const report = buildEmptyReport();
@@ -52,12 +59,12 @@ describe("report aggregation and CSV", () => {
 		data.other = "";
 		expect(addResponseToReport(report.questions, data)).toEqual([]);
 		expect(report.questions.every((q) => q.answered === 0)).toBe(true);
-		expect(buildReportHighlights(report)).toEqual({ rating: null, employment: null });
+		expect(calculateHighlightTotals(report.questions)).toEqual(NO_HIGHLIGHTS);
 		report.questions = createReportQuestions([
 			{ key: "custom", label: "Custom", type: "options", required: false },
 		]);
 		expect(addResponseToReport(report.questions, { custom: ["unexpected"] })).toEqual([]);
-		expect(buildReportHighlights(report)).toEqual({ rating: null, employment: null });
+		expect(calculateHighlightTotals(report.questions)).toEqual(NO_HIGHLIGHTS);
 	});
 	it("exports only visible values and protects formulas while preserving semicolons, quotes and newlines", () => {
 		const report = buildEmptyReport();

@@ -148,15 +148,3 @@ export function calculateHighlightTotals(questions: readonly ReportQuestion[]) {
 		employmentAnswers: employment?.answered ?? 0,
 	};
 }
-
-export type HighlightTotals = ReturnType<typeof calculateHighlightTotals>;
-
-export function buildReportHighlights(report: FeedbackReport) {
-	const { ratingSum, ratings, workInterest, employmentAnswers } = calculateHighlightTotals(
-		report.questions,
-	);
-	return {
-		rating: ratings ? ratingSum / ratings : null,
-		employment: employmentAnswers ? workInterest / employmentAnswers : null,
-	};
-}

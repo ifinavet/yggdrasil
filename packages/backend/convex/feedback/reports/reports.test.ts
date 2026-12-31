@@ -3,7 +3,7 @@ import { NAVET_LOGO_URL } from "@workspace/emails/constants";
 import { BIFROST_LOCAL_URL, DEGREES, HUGIN_LOCAL_URL } from "@workspace/shared/constants";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
-	buildReportHighlights,
+	calculateHighlightTotals,
 	reportAccessDeniedMessage,
 } from "@workspace/shared/feedback/report";
 import { buildFeedbackReportCsv } from "@workspace/shared/feedback/report-csv";
@@ -180,7 +180,12 @@ describe("company feedback reports", () => {
 		expect(result.report.questions.map((q) => q.label)).toEqual(
 			defaultFeedbackFields.map((q) => q.label),
 		);
-		expect(buildReportHighlights(result.report)).toEqual({ rating: 4, employment: 0.5 });
+		expect(calculateHighlightTotals(result.report.questions)).toEqual({
+			ratingSum: 112,
+			ratings: 28,
+			workInterest: 14,
+			employmentAnswers: 28,
+		});
 		const answers = await f.client.query(reports.queries.getReportAnswers, {
 			reportId,
 			paginationOpts,
@@ -571,9 +576,10 @@ describe("live internal report", () => {
 		const updatedReport = await f.client.query(reports.live.getLiveReport, { eventId: f.eventId });
 		expect(updatedReport?.report.totalResponses).toBe(3);
 		expect(updatedReport?.answers.length).toBe(initialReport.answers.length + 3);
-		expect(buildReportHighlights(updatedReport?.report ?? initialReport.report).rating).toBeCloseTo(
-			13 / 3,
-		);
+		expect(calculateHighlightTotals(updatedReport?.report.questions ?? [])).toMatchObject({
+			ratingSum: 13,
+			ratings: 3,
+		});
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackReports").collect())).toEqual([]);
 	});
 	it("is null without an internal role or a campaign", async () => {

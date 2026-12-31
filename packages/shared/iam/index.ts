@@ -44,5 +44,3 @@ export function buildOnboardingSchema(domain: string | null) {
 		group: z.string().trim().min(1, "Velg en gruppe."),
 	});
 }
-
-export type OnboardingInput = z.input<ReturnType<typeof buildOnboardingSchema>>;

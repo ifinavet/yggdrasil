@@ -1,13 +1,6 @@
 "use client";
 
 import { matchesSearch } from "@workspace/shared/utils";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@workspace/ui/components/dialog";
 import { cn } from "@workspace/ui/lib/utils";
 import { Command as CommandPrimitive } from "cmdk";
 import { SearchIcon } from "lucide-react";
@@ -31,52 +24,16 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
 	);
 }
 
-function CommandDialog({
-	title = "Command Palette",
-	description = "Search for a command to run...",
-	children,
-	className,
-	showCloseButton = true,
-	...props
-}: React.ComponentProps<typeof Dialog> & {
-	title?: string;
-	description?: string;
-	className?: string;
-	showCloseButton?: boolean;
-}) {
-	return (
-		<Dialog {...props}>
-			<DialogHeader className='sr-only'>
-				<DialogTitle>{title}</DialogTitle>
-				<DialogDescription>{description}</DialogDescription>
-			</DialogHeader>
-			<DialogContent
-				className={cn("overflow-hidden p-0", className)}
-				showCloseButton={showCloseButton}
-			>
-				<Command className='**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5'>
-					{children}
-				</Command>
-			</DialogContent>
-		</Dialog>
-	);
-}
-
 function CommandInput({
 	className,
-	wrapperClassName,
-	icon,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.Input> & {
-	wrapperClassName?: string;
-	icon?: React.ReactNode;
-}) {
+}: React.ComponentProps<typeof CommandPrimitive.Input>) {
 	return (
 		<div
 			data-slot='command-input-wrapper'
-			className={cn("flex h-9 max-sm:min-h-11 items-center gap-2 border-b px-3", wrapperClassName)}
+			className='flex h-9 max-sm:min-h-11 items-center gap-2 border-b px-3'
 		>
-			{icon ?? <SearchIcon className='size-4 shrink-0 opacity-50' />}
+			<SearchIcon className='size-4 shrink-0 opacity-50' />
 			<CommandPrimitive.Input
 				data-slot='command-input'
 				className={cn(
@@ -126,19 +83,6 @@ function CommandGroup({
 	);
 }
 
-function CommandSeparator({
-	className,
-	...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
-	return (
-		<CommandPrimitive.Separator
-			data-slot='command-separator'
-			className={cn("-mx-1 h-px bg-border", className)}
-			{...props}
-		/>
-	);
-}
-
 function CommandItem({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
 	return (
 		<CommandPrimitive.Item
@@ -152,24 +96,11 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
 	);
 }
 
-function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
-	return (
-		<span
-			data-slot='command-shortcut'
-			className={cn("ml-auto text-muted-foreground text-xs tracking-widest", className)}
-			{...props}
-		/>
-	);
-}
-
 export {
 	Command,
-	CommandDialog,
 	CommandInput,
 	CommandList,
 	CommandEmpty,
 	CommandGroup,
 	CommandItem,
-	CommandShortcut,
-	CommandSeparator,
 };

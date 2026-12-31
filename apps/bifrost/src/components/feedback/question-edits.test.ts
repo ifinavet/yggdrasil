@@ -1,8 +1,8 @@
 import {
 	type FeedbackField,
+	feedbackFieldsSchema,
 	MAX_FEEDBACK_OPTIONS,
 	MAX_FEEDBACK_QUESTIONS,
-	validateFeedbackFields,
 } from "@workspace/shared/feedback";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,18 +21,21 @@ function createField(key: string, change: Partial<FeedbackField> = {}): Feedback
 
 const buildNumberedKeys = (length: number) => Array.from({ length }, (_, index) => `q${index}`);
 
+const findFieldsProblem = (fields: FeedbackField[]) =>
+	feedbackFieldsSchema.safeParse(fields).error?.issues[0]?.message ?? null;
+
 it("stops adding questions and options where the shared validation does", () => {
 	const fields = buildNumberedKeys(40).map((key) => createField(key));
-	expect(validateFeedbackFields(fields)).toBeNull();
+	expect(findFieldsProblem(fields)).toBeNull();
 	expect(duplicateQuestion(fields, 0)).toHaveLength(40);
-	expect(validateFeedbackFields([...fields, createField("extra")])).toBe(
+	expect(findFieldsProblem([...fields, createField("extra")])).toBe(
 		"Skjemaet må ha mellom 1 og 40 spørsmål.",
 	);
 
 	const choice = createField("choice", { type: "options", options: buildNumberedKeys(30) });
-	expect(validateFeedbackFields([choice])).toBeNull();
+	expect(findFieldsProblem([choice])).toBeNull();
 	expect(addOption(choice).options).toHaveLength(30);
-	expect(validateFeedbackFields([{ ...choice, options: buildNumberedKeys(31) }])).toBe(
+	expect(findFieldsProblem([{ ...choice, options: buildNumberedKeys(31) }])).toBe(
 		"Flervalgsspørsmål må ha 1 til 30 forskjellige, utfylte alternativer på maks 200 tegn.",
 	);
 });
@@ -133,6 +136,9 @@ describe("options", () => {
 	it("adds a numbered option", () => {
 		expect(addOption(options).options).toEqual(["x", "y", "z", "Alternativ 4"]);
 	});
+
+	const findFieldsProblem = (fields: FeedbackField[]) =>
+		feedbackFieldsSchema.safeParse(fields).error?.issues[0]?.message ?? null;
 
 	it("stops adding at the option limit", () => {
 		const full = createField("a", {

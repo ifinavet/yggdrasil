@@ -1,10 +1,9 @@
 import {
 	buildEmptyFeedbackAnswers,
 	buildFeedbackAnswersSchema,
-	buildPrefilledAnswers,
 	collectFeedbackErrors,
 	type FeedbackField,
-	validateFeedbackFields,
+	feedbackFieldsSchema,
 } from "@workspace/shared/feedback";
 import { calculateFeedbackRetention, getFeedbackOpening } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
@@ -73,7 +72,7 @@ describe("feedback contracts", () => {
 		).toHaveProperty("choice");
 	});
 	it("validates published definitions", () => {
-		expect(validateFeedbackFields([field])).toBeNull();
+		expect(feedbackFieldsSchema.safeParse([field]).success).toBe(true);
 		for (const fields of [
 			[],
 			Array(41).fill(field),
@@ -85,11 +84,11 @@ describe("feedback contracts", () => {
 			[{ ...field, type: "options" as const }],
 			[{ ...field, type: "options" as const, options: ["A", "A"] }],
 		])
-			expect(validateFeedbackFields(fields)).toBeTruthy();
+			expect(feedbackFieldsSchema.safeParse(fields).success).toBe(false);
 	});
 	it.each([null, {}, [null], [{ ...field, type: "unknown" }], [{ ...field, required: "yes" }]])(
 		"rejects malformed definitions without throwing: %j",
-		(fields) => expect(validateFeedbackFields(fields)).toBeTruthy(),
+		(fields) => expect(feedbackFieldsSchema.safeParse(fields).success).toBe(false),
 	);
 	it.each([null, [], "answer", { score: null }, { score: true }, { score: {} }])(
 		"rejects malformed answer payloads without throwing: %j",
@@ -116,11 +115,7 @@ describe("feedback contracts", () => {
 			collectFeedbackErrors([{ ...choice, allowOther: true }], { score: ["C", "D"] }),
 		).toHaveProperty("score");
 	});
-	it("only prefills a valid rating", () => {
-		expect(buildPrefilledAnswers([field], "score", "5")).toEqual({ score: 5 });
-		for (const answer of [undefined, "0", "6", "05", "1.5", "abc"])
-			expect(buildPrefilledAnswers([field], "score", answer)).toEqual({ score: "" });
-		expect(buildPrefilledAnswers([field], "other", "5")).toEqual({ score: "" });
+	it("starts option questions with an empty list", () => {
 		expect(buildEmptyFeedbackAnswers([{ ...field, type: "options" }])).toEqual({ score: [] });
 	});
 });

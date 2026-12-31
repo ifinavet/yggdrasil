@@ -50,18 +50,16 @@ export function ApplyForEventCardContent({
 	semester,
 	today,
 	href = `${getHuginUrl()}/bestill-bedpres`,
-	className,
 }: Readonly<{
 	semester: SemesterRef & { applicationDeadline: string };
 	today: string;
 	href?: string;
-	className?: string;
 }>) {
 	const deadline = formatDay(semester.applicationDeadline, "long");
 	const deadlinePassed = semester.applicationDeadline < today;
 
 	return (
-		<ContainerCard className={cn(CARD, className)}>
+		<ContainerCard className={CARD}>
 			<Heading className="text-primary">
 				Søk om bedriftsarrangement{" "}
 				{formatSemesterName(semester.term, semester.year, { inSentence: true })}

@@ -17,12 +17,10 @@ export function OnboardMemberForm({
 	prefill,
 	domain,
 	onClose,
-	className,
 }: Readonly<{
 	prefill?: OnboardingPrefill;
 	domain: string | null;
 	onClose: () => void;
-	className?: string;
 }>) {
 	const startOnboarding = useMutation(api.iam.mutations.startOnboarding);
 	const schema = useMemo(() => buildOnboardingSchema(domain), [domain]);
@@ -79,7 +77,6 @@ export function OnboardMemberForm({
 			isSubmitting={isSubmitting}
 			onSubmit={form.handleSubmit}
 			onClose={onClose}
-			className={className}
 		>
 			<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				<form.Field name="uioEmail">

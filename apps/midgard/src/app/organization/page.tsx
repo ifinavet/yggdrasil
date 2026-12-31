@@ -168,15 +168,11 @@ export default async function OrganizationPage() {
 function FlowyLine({
 	className = "text-highlight stroke-6",
 	curveHeight = 160,
-	baseHeight = 160,
 }: Readonly<{
 	className?: string;
 	curveHeight?: number;
-	baseHeight?: number;
 }>) {
-	const pathData = `M0,${baseHeight} C360,${baseHeight + curveHeight} 1080,${
-		baseHeight - curveHeight
-	} 1440,${baseHeight}`;
+	const pathData = `M0,160 C360,${160 + curveHeight} 1080,${160 - curveHeight} 1440,160`;
 
 	return (
 		<div className="flex h-32 w-full items-center justify-center">
@@ -193,17 +189,9 @@ function FlowyLine({
 	);
 }
 
-function InternGroup({
-	name,
-	className,
-	children,
-}: Readonly<{
-	name: string;
-	className?: string;
-	children: React.ReactNode;
-}>) {
+function InternGroup({ name, children }: Readonly<{ name: string; children: React.ReactNode }>) {
 	return (
-		<div className={cn("flex min-w-48 flex-col", className)}>
+		<div className="flex min-w-48 flex-col">
 			<Heading
 				as="h4"
 				className="border-b-2 border-primary text-primary dark:border-primary-foreground"
