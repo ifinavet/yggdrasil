@@ -416,7 +416,7 @@ export const purgeUnconfirmed = internalMutation({
 		const confirmations = await ctx.db
 			.query("jobListingOrderConfirmations")
 			.withIndex("by_orderId", (q) => q.eq("orderId", orderId))
-			.take(20);
+			.collect();
 		const now = Date.now();
 		if (confirmations.some((confirmation) => confirmation.expiresAt > now)) return;
 

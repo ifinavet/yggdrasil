@@ -725,6 +725,31 @@ describe("email log", () => {
 		expect(await countEmails()).toBe(4);
 	});
 
+	it.each([
+		["all links expired", DAY_IN_MS + 1, 0],
+		["the last link still open", DAY_IN_MS - 500, 22],
+	])("cleans up after more than twenty links: %s", async (_name, wait, count) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const f = await createOrderFixture();
+		const { submissionId } = await submitOrder(f.t, buildExistingCompanyForm(f));
+		mockEmailSending();
+		const { addConfirmationToken, purgeUnconfirmed, sendConfirmation } =
+			internal.jobListingOrders.orders;
+		for (let index = 0; index < 21; index++) {
+			if (index === 20) vi.advanceTimersByTime(1000);
+			const token = String(index).padStart(43, "x");
+			await f.t.mutation(addConfirmationToken, { submissionId, token });
+			await f.t.mutation(sendConfirmation, { token, subject: "Emne", html: "Tekst" });
+		}
+		const { _id: orderId } = await loadSingleOrder(f.t);
+
+		vi.advanceTimersByTime(wait);
+		await f.t.mutation(purgeUnconfirmed, { orderId });
+		expect(await listAll(f.t, "emails")).toHaveLength(count);
+		expect(await listAll(f.t, "emailRecipients")).toHaveLength(count);
+		expect(await loadOrders(f.t)).toHaveLength(count ? 1 : 0);
+	});
+
 	it("sends nothing for an unknown token", async () => {
 		const { t } = await createOrderFixture();
 		const spy = mockEmailSending();
