@@ -47,7 +47,7 @@ export function formatEventMessage(
 		scold ? `Ey! ${names}` : `Halla ${names}!`,
 		`*${escapeSlack(event.title)}*, ${formatOsloDate(event.eventStart, DATE_PATTERNS.shortDateWithYear)}.`,
 		text,
-		`<${buildEventUrl(event)}|Åpne arrangementet og sjekklisten i Bifrost>`,
+		`<${buildEventUrl(event)}|Åpne arrangementet i Bifrost>`,
 	].join("\n");
 }
 

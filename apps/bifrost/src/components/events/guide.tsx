@@ -36,7 +36,7 @@ export const {
 	storageKey: EVENT_GUIDE_STORAGE_KEY,
 	hints: {
 		checklist:
-			"Sjekklisten har fem faser fra planlegging til etterarbeid. Huk av oppgaver når de er gjort, så ser de andre arrangørene hva som gjenstår.",
+			"Her er stegene fra planlegging til etterarbeid. Åpne et steg for å se oppgavene, og huk av det som er gjort, så ser de andre arrangørene hva som gjenstår.",
 		registrations:
 			"Åpne Påmeldte for å se påmeldte og venteliste, og for å registrere oppmøte per person eller med QR-skanner.",
 		email:

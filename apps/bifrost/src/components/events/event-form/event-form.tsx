@@ -2,7 +2,7 @@
 
 import { useForm } from "@tanstack/react-form";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { FieldGroup, FieldSeparator, FieldSet } from "@workspace/ui/components/field";
+import { FieldGroup, FieldSet } from "@workspace/ui/components/field";
 import {
 	LabeledField,
 	SelectField,
@@ -64,8 +64,6 @@ export default function EventForm({
 						)}
 					</form.Field>
 				</FieldGroup>
-
-				<FieldSeparator />
 
 				<FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<form.Field name="foodItem">
@@ -129,8 +127,6 @@ export default function EventForm({
 					</form.Field>
 				</FieldGroup>
 
-				<FieldSeparator />
-
 				<FieldGroup className="grid gap-4 sm:grid-cols-2">
 					<form.Field name="eventDate">
 						{(field) => <DateTimePicker field={field} label="Arrangementet starter" />}
@@ -140,8 +136,6 @@ export default function EventForm({
 						{(field) => <DateTimePicker field={field} label="Påmeldingen åpner" />}
 					</form.Field>
 				</FieldGroup>
-
-				<FieldSeparator />
 
 				<form.Field name="teaser">
 					{(field) => (
@@ -158,11 +152,7 @@ export default function EventForm({
 					{(field) => <DescriptionEditor field={field} title="Beskrivelse" />}
 				</form.Field>
 
-				<FieldSeparator />
-
 				<form.Field name="organizers">{(field) => <Organizers field={field} />}</form.Field>
-
-				<FieldSeparator />
 
 				<form.Field name="productId">
 					{(field) => <ProductSelectField field={field} currentProduct={currentProduct} />}

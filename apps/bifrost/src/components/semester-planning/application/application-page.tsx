@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { DETAIL_COLUMNS } from "@/components/common/layout-classes";
-import { EventChecklistById } from "@/components/events/event-checklist-panel";
+import { EventStepsById } from "@/components/events/steps/event-steps-panel";
 import { formatMoment } from "../format";
 import { SemesterPlanBreadcrumb } from "../semester-plan-breadcrumb";
 import { AssignDateBox } from "./assign-date";
@@ -123,7 +123,7 @@ export function ApplicationPage({
 				<div className={DETAIL_COLUMNS}>
 					<div className="flex min-w-0 flex-col gap-4">
 						{application.status === "confirmed" && application.eventId ? (
-							<EventChecklistById eventId={application.eventId} />
+							<EventStepsById eventId={application.eventId} />
 						) : (
 							<StatusCard details={details} context={context} companyName={companyName} />
 						)}

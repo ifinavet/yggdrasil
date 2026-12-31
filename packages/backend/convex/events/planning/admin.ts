@@ -95,6 +95,7 @@ export const get = query({
 				q.and(q.eq(q.field("status"), "pending"), q.neq(q.field("lastError"), undefined)),
 			)
 			.take(20);
+		const previous = await findPreviousReport(ctx, event);
 		return {
 			planning,
 			initial,
@@ -105,7 +106,7 @@ export const get = query({
 			submission,
 			event,
 			snapshot: serializeEventSnapshot(event),
-			previousReport: await findPreviousReport(ctx, event, event.eventStart),
+			previousReport: previous ? `/events/${previous.event._id}/report` : null,
 			preview: planning ? await buildInvitationPreview(ctx, planning, event) : null,
 			company: await buildCompanyView(ctx, { ...initial, companyId: event.hostingCompany }),
 			capacityLimit: await getCapacityLimit(ctx, initial),

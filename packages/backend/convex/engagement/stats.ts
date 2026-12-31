@@ -80,6 +80,10 @@ export function isCurrentStats(
 	);
 }
 
+export function isFullyRecorded(stats: EventNumbers): boolean {
+	return stats.registered > 0 && stats.showedUp + stats.noShows === stats.registered;
+}
+
 export async function findStatsRow(ctx: QueryCtx, eventId: Id<"events">) {
 	return await ctx.db
 		.query("eventStats")

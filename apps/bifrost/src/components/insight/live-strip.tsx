@@ -14,6 +14,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import { useRef, useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
+import { PACE_STEPS, samplePacePoints } from "@/components/common/pace-points";
 import { useStableQuery } from "@/hooks/use-stable-query";
 import {
 	type EngagementAlert,
@@ -31,7 +32,6 @@ const NARROW_QUERY = "(max-width: 1099px)";
 const CURVE_WIDTH = 150;
 const CURVE_HEIGHT = 34;
 const CURVE_PAD = 4;
-const CURVE_STEPS = 48;
 
 function PaceCurve({
 	event,
@@ -41,19 +41,11 @@ function PaceCurve({
 	const curve = useQuery(api.engagement.queries.paceCurve, { eventId: event._id, now });
 	const tip = useTip();
 	if (!curve || event.status.kind === "notOpen") return <div className="h-8.5 w-37.5" />;
-	const observedPoints = curve.points.filter(
-		(point): point is typeof point & { actual: number } =>
-			point.actual !== null && point.progress < curve.progress,
-	);
-	const registeredPoints = [
-		...observedPoints.map((point) => ({ x: point.progress, y: point.actual })),
-		{ x: curve.progress, y: curve.registered },
-	];
 	const typicalPoints = curve.points.flatMap((point) =>
 		point.expected === null ? [] : [{ x: point.progress, y: point.expected }],
 	);
-	const registered = sampleEvenPoints(registeredPoints, 0, curve.progress, CURVE_STEPS);
-	const typical = sampleEvenPoints(typicalPoints, 0, 1, CURVE_STEPS);
+	const registered = samplePacePoints(curve);
+	const typical = sampleEvenPoints(typicalPoints, 0, 1, PACE_STEPS);
 	const top = Math.max(1, curve.limit, curve.registered, ...typical.map((point) => point.y));
 	const x = (progress: number) => CURVE_PAD + progress * (CURVE_WIDTH - 2 * CURVE_PAD);
 	const y = (count: number) =>

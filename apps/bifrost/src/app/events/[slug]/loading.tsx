@@ -1,5 +1,5 @@
-import { EventFormSkeleton } from "@/components/events/event-form/event-form-skeleton";
+import { EventPageSkeleton } from "@/components/events/event-page-skeleton";
 
 export default function EventLoading() {
-	return <EventFormSkeleton />;
+	return <EventPageSkeleton />;
 }

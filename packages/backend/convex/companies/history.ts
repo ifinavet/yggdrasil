@@ -5,6 +5,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
 import { isArchivedEvent, isArchivedListing } from "../events/archive/helper";
+import { findLatestCampaign } from "../feedback/delivery/campaigns";
 import { findCampaignReport } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
@@ -294,18 +295,17 @@ export const getHistory = query({
 	},
 });
 
-export async function findPreviousReport(ctx: QueryCtx, event: Doc<"events">, now: number) {
-	const events = await ctx.db
+export async function findPreviousReport(ctx: QueryCtx, event: Doc<"events">) {
+	const events = ctx.db
 		.query("events")
 		.withIndex("by_hostingCompany_and_eventStart", (q) =>
-			q
-				.eq("hostingCompany", event.hostingCompany)
-				.lt("eventStart", Math.min(now, event.eventStart)),
+			q.eq("hostingCompany", event.hostingCompany).lt("eventStart", event.eventStart),
 		)
-		.order("desc")
-		.take(LIMIT);
-	return (
-		(await loadEventHistory(ctx, events)).find((item) => item.id.startsWith("report-"))?.href ??
-		null
-	);
+		.order("desc");
+	for (const previousEvent of await events.take(LIMIT)) {
+		const campaign = await findLatestCampaign(ctx, previousEvent._id);
+		const report = campaign && (await findCampaignReport(ctx, campaign._id));
+		if (report?.status === "approved") return { event: previousEvent, report };
+	}
+	return null;
 }

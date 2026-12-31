@@ -30,6 +30,7 @@ export const EVENT_CHECKLIST = [
 		steps: [
 			{ id: "food", label: "Bekreft matbestilling" },
 			{ id: "practical", label: "Avklar praktisk informasjon med bedriften" },
+			{ id: "supplies", label: "Merch, vann og kaffe" },
 		],
 	},
 	{

@@ -1,9 +1,9 @@
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
-import { EventFormSkeleton } from "@/components/events/event-form/event-form-skeleton";
 import { EventPageGuide } from "@/components/events/event-guide-provider";
-import { EventNav } from "@/components/events/event-nav";
+import { EventLinks, EventNav } from "@/components/events/event-nav";
+import { EventPageSkeleton } from "@/components/events/event-page-skeleton";
 import { EventGuideReplay } from "@/components/events/guide";
 
 const EVENT_TRAIL = [
@@ -19,7 +19,7 @@ export default function Layout({ children }: LayoutProps) {
 			fallback={
 				<>
 					<PageBreadcrumb trail={EVENT_TRAIL} />
-					<EventFormSkeleton />
+					<EventPageSkeleton />
 				</>
 			}
 		>
@@ -41,13 +41,17 @@ async function EventLayout({ children }: LayoutProps) {
 
 	return (
 		<EventPageGuide identifier={event_id}>
-			<div className="flex flex-wrap items-center justify-between gap-y-2">
-				<div className="flex items-center gap-1">
+			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+				<div className="flex flex-wrap items-center gap-1 max-sm:w-full">
 					<PageBreadcrumb trail={EVENT_TRAIL} />
 					<EventGuideReplay />
+					<EventLinks identifier={event_id} className="ml-auto sm:hidden" />
 				</div>
 
-				<EventNav identifier={event_id} />
+				<div className="flex max-w-full min-w-0 items-center gap-1">
+					<EventNav identifier={event_id} />
+					<EventLinks identifier={event_id} className="max-sm:hidden" />
+				</div>
 			</div>
 
 			{children}

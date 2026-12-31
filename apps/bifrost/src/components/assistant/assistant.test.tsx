@@ -9,7 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Answer, renderAnswerText } from "./answer";
 import { AssistantPage } from "./assistant-page";
-import { AssistantProvider } from "./assistant-provider";
+import { AssistantProvider, useAssistant } from "./assistant-provider";
 import { BUTTON_HIDDEN_KEY } from "./button-visibility";
 import { CORNER_KEY } from "./corner";
 import { AssistantLauncher } from "./launcher";
@@ -1387,4 +1387,41 @@ describe("answer text", () => {
 		await show("Send:\n\n```\nEmne: Hei\n\nKjære");
 		expect(container.querySelector("[aria-label=Mail]")?.textContent).toContain("Kjære");
 	});
+});
+
+describe("question from another page", () => {
+	const AskButton = () => {
+		const { ask: askAssistant } = useAssistant();
+		return (
+			<button type="button" onClick={() => askAssistant("Hva sa studentene?")}>
+				Spør
+			</button>
+		);
+	};
+	const showButton = () =>
+		act(async () =>
+			root.render(
+				<AssistantProvider isAdmin={false}>
+					<AssistantLauncher />
+					<AskButton />
+				</AssistantProvider>,
+			),
+		);
+
+	it.each([{ isHidden: false }, { isHidden: true }])(
+		"opens Odin in a new conversation, hidden $isHidden",
+		async ({ isHidden }) => {
+			localStorage.setItem(BUTTON_HIDDEN_KEY, String(isHidden));
+			await showButton();
+			await click("Spør");
+			await click("Spør");
+			expect(findDialog()?.textContent).toContain("Hva sa studentene?");
+			expect(ask).toHaveBeenCalledTimes(2);
+			for (const [request] of ask.mock.calls)
+				expect(request).toEqual({
+					questionId: expect.any(String),
+					question: "Hva sa studentene?",
+				});
+		},
+	);
 });
