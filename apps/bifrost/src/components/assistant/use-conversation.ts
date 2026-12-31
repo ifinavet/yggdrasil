@@ -4,6 +4,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { getConvexErrorMessage, retry } from "@workspace/shared/utils";
 import { useAction, useConvex, useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { AssistantAnswer } from "./answer";
@@ -15,20 +16,28 @@ import {
 } from "./pending-question";
 
 export type ConversationId = Id<"assistantConversations">;
+export type TurnId = Id<"assistantTurns">;
+type Request = Omit<PendingQuestion, "lastTurnId">;
 
 type Turn = {
 	questionId: string;
-	turnId?: Id<"assistantTurns">;
+	turnId?: TurnId;
 	question: string;
 	answer?: AssistantAnswer;
 	error?: string;
+	isLost?: boolean;
 	stopped?: boolean;
 };
 type ConversationState = { id?: ConversationId; turns: Turn[] };
 
 const EMPTY: ConversationState = { turns: [] };
 const MAX_ASK_TRIES = 6;
+const MAX_LOAD_TRIES = 3;
 const CONNECTION_ERROR = "Fikk ikke kontakt med Bifrost. Sjekk at du er på nett, og prøv igjen.";
+const OTHER_USER = "Du har byttet bruker. Still spørsmålet på nytt.";
+const LOAD_ERROR = "Fikk ikke hentet samtalen. Last inn siden på nytt.";
+
+const isConnectionError = (error: unknown) => !(error instanceof ConvexError);
 
 export function useConversation() {
 	const convex = useConvex();
@@ -38,38 +47,51 @@ export function useConversation() {
 	const stopAnswer = useMutation(api.assistant.progress.stop);
 	const [{ id, turns }, setConversation] = useState(EMPTY);
 	const latestAction = useRef(0);
+	const currentUserId = useRef(userId);
+	useEffect(() => {
+		currentUserId.current = userId;
+	}, [userId]);
 	const latest = turns.at(-1);
 	const pending = latest !== undefined && !latest.answer && !latest.error && !latest.stopped;
 
-	async function requestAnswer(request: PendingQuestion, answered: Turn[]) {
+	async function askAsUser(request: Request) {
+		if (currentUserId.current !== userId) throw new ConvexError(OTHER_USER);
+		return await ask(request);
+	}
+
+	async function requestAnswer(request: Request, answered: Turn[]) {
 		const { conversationId, ...turn } = request;
 		const finish = (result: Partial<Turn>, savedId = conversationId) => {
 			if (readPendingQuestion(userId)?.questionId === turn.questionId) clearPendingQuestion();
 			setConversation((current) => {
 				const lastTurn = current.turns.at(-1);
 				if (lastTurn?.questionId !== turn.questionId) return current;
-				const earlier = answered.filter(({ turnId }) => !turnId || turnId !== result.turnId);
-				return { id: savedId, turns: [...earlier, { ...lastTurn, ...result }] };
+				return { id: savedId, turns: [...answered, { ...lastTurn, ...result }] };
 			});
 		};
 		latestAction.current++;
-		savePendingQuestion(userId, request);
+		savePendingQuestion(userId, { ...request, lastTurnId: answered.at(-1)?.turnId });
 		setConversation({ id: conversationId, turns: [...answered, turn] });
 		try {
-			const { conversationId: savedId, ...result } = await retry(() => ask(request), {
+			const { conversationId: savedId, ...result } = await retry(() => askAsUser(request), {
 				maxTries: MAX_ASK_TRIES,
 			});
 			finish(result, savedId);
 		} catch (error) {
-			finish({ error: getConvexErrorMessage(error, CONNECTION_ERROR) });
+			finish({
+				error: getConvexErrorMessage(error, CONNECTION_ERROR),
+				isLost: isConnectionError(error),
+			});
 		}
 	}
 
-	const send = (question: string) =>
-		requestAnswer(
-			{ conversationId: id, questionId: crypto.randomUUID(), question },
+	function send(question: string) {
+		const lostId = latest?.isLost && latest.question === question && latest.questionId;
+		return requestAnswer(
+			{ conversationId: id, questionId: lostId || crypto.randomUUID(), question },
 			turns.filter(({ answer }) => answer),
 		);
+	}
 
 	async function loadTurns(conversationId?: ConversationId): Promise<Turn[]> {
 		if (!conversationId) return [];
@@ -78,11 +100,24 @@ export function useConversation() {
 	}
 
 	const resume = useEffectEvent(async () => {
-		const request = readPendingQuestion(userId);
-		if (!request || turns.length > 0) return;
+		const pendingQuestion = readPendingQuestion(userId);
+		if (!pendingQuestion || turns.length > 0) return;
+		const { lastTurnId, ...request } = pendingQuestion;
+		const { conversationId, question } = request;
 		const action = ++latestAction.current;
-		const answered = await loadTurns(request.conversationId).catch(() => []);
-		if (action === latestAction.current) await requestAnswer(request, answered);
+		const answered = await retry(() => loadTurns(conversationId), {
+			maxTries: MAX_LOAD_TRIES,
+		}).catch((error: unknown) => (isConnectionError(error) ? null : []));
+		if (action !== latestAction.current) return;
+		if (!answered) {
+			toast.error(LOAD_ERROR);
+			return;
+		}
+		const lastTurn = answered.at(-1);
+		if (lastTurn?.question !== question || lastTurn.turnId === lastTurnId)
+			return await requestAnswer(request, answered);
+		clearPendingQuestion();
+		setConversation({ id: conversationId, turns: answered });
 	});
 	useEffect(() => {
 		if (isAuthenticated) void resume();

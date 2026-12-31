@@ -1,6 +1,6 @@
 import { MINUTE_MS } from "@workspace/shared/time";
 import { z } from "zod";
-import type { ConversationId } from "./use-conversation";
+import type { ConversationId, TurnId } from "./use-conversation";
 
 export const PENDING_KEY = "assistant-pending-question";
 const MAX_AGE_MS = 10 * MINUTE_MS;
@@ -9,6 +9,7 @@ const pendingQuestion = z.object({
 	questionId: z.string(),
 	question: z.string(),
 	conversationId: z.custom<ConversationId>((id) => typeof id === "string").optional(),
+	lastTurnId: z.custom<TurnId>((id) => typeof id === "string").optional(),
 	askedAt: z.number(),
 	userId: z.string(),
 });

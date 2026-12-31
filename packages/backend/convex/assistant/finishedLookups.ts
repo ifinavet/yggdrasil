@@ -17,7 +17,11 @@ export class FinishedLookups {
 
 	finishRound(messages: readonly ModelMessage[]) {
 		this.messages.push(...messages);
-		this.interrupted = [];
+		const results = messages.flatMap(({ role, content }) => (role === "tool" ? content : []));
+		const finishedIds = new Set(
+			results.map((result) => result.type === "tool-result" && result.toolCallId),
+		);
+		this.interrupted = this.interrupted.filter(({ call }) => !finishedIds.has(call.toolCallId));
 		this.roundCount++;
 	}
 

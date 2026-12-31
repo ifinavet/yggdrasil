@@ -28,13 +28,14 @@ const { ask, open, mutate, data } = vi.hoisted(() => ({
 		reads: 0,
 		isAdmin: false,
 		isAuthenticated: true,
+		userId: "user-1",
 		suggestions: { status: "pending" } as object,
 	},
 }));
 vi.mock("@workspace/auth/convex", () => ({
 	useConvexAuth: () => ({ isAuthenticated: data.isAuthenticated }),
 }));
-vi.mock("@workspace/auth/client", () => ({ useAuth: () => ({ userId: "user-1" }) }));
+vi.mock("@workspace/auth/client", () => ({ useAuth: () => ({ userId: data.userId }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => data.path }));
 vi.mock("convex/react", () => ({
 	useAction: () => ask,
@@ -134,6 +135,7 @@ beforeEach(() => {
 	data.reports = [];
 	data.isAdmin = false;
 	data.isAuthenticated = true;
+	data.userId = "user-1";
 	data.suggestions = { status: "success", data: [question, "Hva gjenstår før «Bedpres»?"] };
 	data.path = "/events";
 	localStorage.clear();
@@ -506,16 +508,19 @@ describe("lost connection", () => {
 		expect(ask).toHaveBeenCalledTimes(6);
 		expect(findAlert()?.textContent).toContain("Sjekk at du er på nett");
 		expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+		ask.mockResolvedValue(reply());
+		await click("Prøv igjen");
+		expect(container.textContent).toContain("Straffepils");
+		expect(new Set(ask.mock.calls.map(([{ questionId }]) => questionId)).size).toBe(1);
 	});
 
 	it("reload while the answer is made", async () => {
 		let finish: (value: ReturnType<typeof reply>) => void = () => undefined;
 		ask.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 		open.mockResolvedValue([
-			{ turnId: "t0", question: "Første", answer: { text: "Gammelt.", sources: [] } },
-			{ turnId: "t1", question: "Hva er FIF?", answer },
+			{ turnId: "t0", question: "Hva er FIF?", answer: { text: "Gammelt.", sources: [] } },
 		]);
-		store({ conversationId });
+		store({ conversationId, lastTurnId: "t0" });
 		data.isAuthenticated = false;
 		await render();
 		expect(ask).not.toHaveBeenCalled();
@@ -527,6 +532,51 @@ describe("lost connection", () => {
 		expect(container.querySelectorAll("strong")).toHaveLength(1);
 		expect(container.textContent).toContain("Gammelt.");
 		expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+	});
+
+	it("reload after the answer is saved", async () => {
+		open.mockResolvedValue([{ turnId: "t1", question: "Hva er FIF?", answer }]);
+		ask.mockRejectedValue(LOST);
+		store({ conversationId });
+		await show();
+		await click(`${ASSISTANT_TITLE}Svaret er klart`);
+		expect(ask).not.toHaveBeenCalled();
+		expect(container.querySelectorAll("strong")).toHaveLength(1);
+		expect(findAlert()).toBeNull();
+		expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+	});
+
+	it("reload when the history fails", async () => {
+		const turns = [{ turnId: "t0", question: "Første", answer: { text: "Gammelt.", sources: [] } }];
+		open.mockRejectedValueOnce(LOST).mockResolvedValue(turns);
+		store({ conversationId, lastTurnId: "t0" });
+		vi.useFakeTimers();
+		await show();
+		await wait(1000);
+		await click(`${ASSISTANT_TITLE}Svaret er klart`);
+		expect(container.textContent).toContain("Gammelt.");
+		expect(container.textContent).toContain("Straffepils");
+	});
+
+	it("reload when the history fails every time", async () => {
+		open.mockRejectedValue(LOST);
+		store({ conversationId });
+		vi.useFakeTimers();
+		await render();
+		await wait(5000);
+		expect(open).toHaveBeenCalledTimes(3);
+		expect(ask).not.toHaveBeenCalled();
+		expect(container.textContent).toContain("Hva lurer du på?");
+		expect(sessionStorage.getItem(PENDING_KEY)).toContain("q1");
+	});
+
+	it("other user before the next try", async () => {
+		ask.mockRejectedValue(LOST);
+		await askQuestion();
+		data.userId = "user-2";
+		await show();
+		await wait(15_000);
+		expect(ask).toHaveBeenCalledTimes(1);
 	});
 
 	it("reload when the conversation cannot be loaded", async () => {
