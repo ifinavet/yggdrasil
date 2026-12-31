@@ -10,6 +10,10 @@ export const reportRecipientSchema = z.object({
 
 import { type FeedbackAnswers, type FeedbackField, feedbackYesNoSchema } from "./validation";
 
+export const channelQuestionKey = "word_of_mouth";
+
+export const isCompanyQuestion = (key: string) => key !== channelQuestionKey;
+
 export interface ReportBucket {
 	value: string;
 	label: string;
@@ -27,24 +31,33 @@ export interface ReportTextAnswer {
 }
 export type RegistrantStatistics = Record<string, Record<string, Record<string, number>>>;
 
-export function calculateRegistrantTotals(registrants: RegistrantStatistics) {
+export function countRegistrants(registrants: RegistrantStatistics) {
 	const programCounts = new Map<string, number>();
-	const degreeTotals = Object.entries(registrants).map(([name, programs]) => {
-		const degree = name.toLowerCase();
-		let num = 0;
+	const degrees = Object.entries(registrants).map(([degree, programs]) => {
+		let count = 0;
 		for (const [program, years] of Object.entries(programs)) {
-			const count = sum(Object.values(years));
-			num += count;
-			programCounts.set(program, (programCounts.get(program) ?? 0) + count);
+			const students = sum(Object.values(years));
+			count += students;
+			programCounts.set(program, (programCounts.get(program) ?? 0) + students);
 		}
-		return { degree, num, fill: `var(--color-${degree})` };
+		return { degree, count };
 	});
-	const programTotals = [...programCounts]
-		.map(([encodedProgram, num]) => {
-			const program = toVariableName(fromBase64(encodedProgram));
-			return { program, num, fill: `var(--color-${program})` };
-		})
-		.sort((a, b) => b.num - a.num);
+	const programs = [...programCounts]
+		.map(([program, count]) => ({ program: fromBase64(program), count }))
+		.sort((a, b) => b.count - a.count);
+	return { degrees, programs };
+}
+
+export function calculateRegistrantTotals(registrants: RegistrantStatistics) {
+	const { degrees, programs } = countRegistrants(registrants);
+	const degreeTotals = degrees.map(({ degree: name, count }) => {
+		const degree = name.toLowerCase();
+		return { degree, num: count, fill: `var(--color-${degree})` };
+	});
+	const programTotals = programs.map(({ program: name, count }) => {
+		const program = toVariableName(name);
+		return { program, num: count, fill: `var(--color-${program})` };
+	});
 	return { degreeTotals, programTotals };
 }
 

@@ -111,7 +111,7 @@ export function FeedbackReportView({
 	);
 }
 
-export function FeedbackReportResponses({
+function FeedbackReportResponses({
 	report,
 	answers,
 }: Readonly<{ report: FeedbackReport; answers: ReportTextAnswer[] }>) {

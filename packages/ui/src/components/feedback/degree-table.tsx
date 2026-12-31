@@ -2,7 +2,6 @@
 
 import { getDegreeName } from "@workspace/shared/constants";
 import { fromBase64 } from "@workspace/shared/utils";
-import { Button } from "@workspace/ui/components/button";
 import {
 	Table,
 	TableBody,
@@ -16,29 +15,21 @@ import React, { useState } from "react";
 
 type DegreeTablesProps = {
 	data: Record<string, Record<string, Record<number, number>>>;
-	onExport?: () => void;
 };
 
-export default function DegreeTables({ data, onExport }: Readonly<DegreeTablesProps>) {
+export default function DegreeTables({ data }: Readonly<DegreeTablesProps>) {
 	const [selectedDegree, setSelectedDegree] = useState<string>(Object.keys(data)[0] || "Bachelor");
 
 	return (
 		<div className="my-2">
 			<Tabs defaultValue={selectedDegree} onValueChange={setSelectedDegree}>
-				<div className="flex w-full justify-between">
-					<TabsList>
-						{Object.keys(data).map((degree) => (
-							<TabsTrigger value={degree} key={degree}>
-								{getDegreeName(degree)}
-							</TabsTrigger>
-						))}
-					</TabsList>
-					{onExport ? (
-						<Button type="button" onClick={onExport}>
-							Last ned CSV
-						</Button>
-					) : null}
-				</div>
+				<TabsList>
+					{Object.keys(data).map((degree) => (
+						<TabsTrigger value={degree} key={degree}>
+							{getDegreeName(degree)}
+						</TabsTrigger>
+					))}
+				</TabsList>
 				<TabsContent value={selectedDegree}>
 					<Table>
 						<TableHeader>

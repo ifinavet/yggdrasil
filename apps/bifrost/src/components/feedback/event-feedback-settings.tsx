@@ -5,7 +5,6 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
 	Field,
@@ -73,98 +72,87 @@ function SettingsForm({
 		},
 	});
 	return (
-		<Card className="max-w-3xl">
-			<CardHeader>
-				<CardTitle>Tilbakemeldinger</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<form
-					className="space-y-6"
-					onSubmit={(event) => {
-						event.preventDefault();
-						void form.handleSubmit();
-					}}
-				>
-					<form.Field name="enabled">
-						{(field) => (
-							<Field orientation="horizontal">
-								<Checkbox
-									id="feedback-enabled"
-									checked={field.state.value}
-									disabled={settings.locked}
-									onCheckedChange={(checked) => field.handleChange(checked === true)}
-								/>
-								<FieldContent>
-									<FieldLabel htmlFor="feedback-enabled">
-										Tilbakemeldingsmail sendes etter arrangementet. Fjern haken for å slå den av.
-									</FieldLabel>
-									{settings.locked && (
-										<FieldDescription>
-											Skjemaet er allerede sendt ut. Tilbakemeldinger kan ikke slås av og skjemaet
-											kan ikke byttes, selv om arrangementet avpubliseres eller gjøres eksternt.
-										</FieldDescription>
-									)}
-								</FieldContent>
-							</Field>
-						)}
-					</form.Field>
-					<form.Field name="formId">
-						{(field) => (
-							<Field>
-								<FieldLabel htmlFor="feedback-form">Tilbakemeldingsskjema</FieldLabel>
-								<Select
-									value={field.state.value || "default"}
-									disabled={settings.locked}
-									onValueChange={(value) => field.handleChange(value === "default" ? "" : value)}
-								>
-									<SelectTrigger id="feedback-form" className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="default">
-											{defaultForm?.publishedVersion
-												? `Standard: ${defaultForm.publishedVersion.name}`
-												: "Standardskjema er ikke valgt"}
+		<form
+			className="space-y-6"
+			onSubmit={(event) => {
+				event.preventDefault();
+				void form.handleSubmit();
+			}}
+		>
+			<form.Field name="enabled">
+				{(field) => (
+					<Field orientation="horizontal">
+						<Checkbox
+							id="feedback-enabled"
+							checked={field.state.value}
+							disabled={settings.locked}
+							onCheckedChange={(checked) => field.handleChange(checked === true)}
+						/>
+						<FieldContent>
+							<FieldLabel htmlFor="feedback-enabled">Send skjemaet etter arrangementet</FieldLabel>
+							{settings.locked && (
+								<FieldDescription>
+									Skjemaet er allerede sendt ut. Tilbakemeldinger kan ikke slås av og skjemaet kan
+									ikke byttes, selv om arrangementet avpubliseres eller gjøres eksternt.
+								</FieldDescription>
+							)}
+						</FieldContent>
+					</Field>
+				)}
+			</form.Field>
+			<form.Field name="formId">
+				{(field) => (
+					<Field>
+						<FieldLabel htmlFor="feedback-form">Tilbakemeldingsskjema</FieldLabel>
+						<Select
+							value={field.state.value || "default"}
+							disabled={settings.locked}
+							onValueChange={(value) => field.handleChange(value === "default" ? "" : value)}
+						>
+							<SelectTrigger id="feedback-form" className="w-full">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="default">
+									{defaultForm?.publishedVersion
+										? `Standard: ${defaultForm.publishedVersion.name}`
+										: "Standardskjema er ikke valgt"}
+								</SelectItem>
+								{settings.formId &&
+									!feedbackForms.some((feedbackForm) => feedbackForm._id === settings.formId) && (
+										<SelectItem value={settings.formId}>
+											{settings.selectedFormName ?? "Valgt skjema"}
 										</SelectItem>
-										{settings.formId &&
-											!feedbackForms.some(
-												(feedbackForm) => feedbackForm._id === settings.formId,
-											) && (
-												<SelectItem value={settings.formId}>
-													{settings.selectedFormName ?? "Valgt skjema"}
-												</SelectItem>
-											)}
-										{feedbackForms
-											.filter(
-												(feedbackForm) =>
-													feedbackForm.publishedVersion &&
-													(!feedbackForm.isHidden || feedbackForm._id === settings.formId),
-											)
-											.map((feedbackForm) => (
-												<SelectItem key={feedbackForm._id} value={feedbackForm._id}>
-													{feedbackForm.name}
-												</SelectItem>
-											))}
-									</SelectContent>
-								</Select>
-							</Field>
-						)}
-					</form.Field>
-					{status === "CanLoadMore" && (
-						<Button type="button" variant="outline" onClick={() => loadMore(20)}>
-							Hent flere skjemaer
-						</Button>
-					)}
-					<FieldError>{saveError}</FieldError>
-					<form.Subscribe selector={(state) => state.isSubmitting}>
-						{(isSubmitting) => (
-							<Button type="submit" disabled={isSubmitting}>
-								{isSubmitting ? "Lagrer …" : "Lagre innstillinger"}
-							</Button>
-						)}
-					</form.Subscribe>
-				</form>
-			</CardContent>
-		</Card>
+									)}
+								{feedbackForms
+									.filter(
+										(feedbackForm) =>
+											feedbackForm.publishedVersion &&
+											(!feedbackForm.isHidden || feedbackForm._id === settings.formId),
+									)
+									.map((feedbackForm) => (
+										<SelectItem key={feedbackForm._id} value={feedbackForm._id}>
+											{feedbackForm.name}
+										</SelectItem>
+									))}
+							</SelectContent>
+						</Select>
+					</Field>
+				)}
+			</form.Field>
+			{status === "CanLoadMore" && (
+				<Button type="button" variant="outline" onClick={() => loadMore(20)}>
+					Hent flere skjemaer
+				</Button>
+			)}
+			<FieldError>{saveError}</FieldError>
+			<form.Subscribe selector={(state) => state.isSubmitting}>
+				{(isSubmitting) => (
+					<Button type="submit" disabled={isSubmitting}>
+						{isSubmitting ? "Lagrer …" : "Lagre innstillinger"}
+					</Button>
+				)}
+			</form.Subscribe>
+		</form>
 	);
 }

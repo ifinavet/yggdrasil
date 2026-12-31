@@ -18,6 +18,7 @@ import type { ComponentProps } from "react";
 import { useAssistant } from "@/components/assistant/assistant-provider";
 import { MUTED_SERIES_COLOR } from "@/components/common/chart-colors";
 import { IconLink } from "@/components/common/icon-link";
+import { type Result, ResultBars } from "@/components/common/result-bars";
 import { useMinute } from "@/hooks/use-minute";
 import { SignupCurve } from "./signup-curve";
 import type { EventData } from "./steps/event-steps-panel";
@@ -137,7 +138,6 @@ function EventSignups({
 	);
 }
 
-type Result = { label: string; value: string; share: number; previousShare?: number };
 type Turnout = { registered: number; attended: number | null };
 
 const calculateTurnout = (event: Turnout | null) =>
@@ -196,22 +196,6 @@ function listPreviousResults({
 	if (employmentAnswers > 0)
 		results.push(buildCountResult("Vil jobbe der", workInterest, employmentAnswers));
 	return results;
-}
-
-function ResultBars({ results, color }: Readonly<{ results: readonly Result[]; color?: string }>) {
-	return (
-		<dl className="grid gap-4">
-			{results.map(({ label, value, share, previousShare }) => (
-				<div key={label} className="grid gap-2">
-					<div className="flex items-baseline justify-between gap-2 text-sm">
-						<dt className="text-muted-foreground">{label}</dt>
-						<dd className="font-semibold tabular-nums">{value}</dd>
-					</div>
-					<BarTrack width={share} height={BAR_HEIGHT} marker={previousShare} color={color} />
-				</div>
-			))}
-		</dl>
-	);
 }
 
 function EventResults({

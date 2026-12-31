@@ -1,0 +1,132 @@
+import { getDegreeName } from "@workspace/shared/constants";
+import {
+	channelQuestionKey,
+	countRegistrants,
+	type RegistrantStatistics,
+	type ReportBucket,
+	type ReportQuestion,
+	type ReportTextAnswer,
+} from "@workspace/shared/feedback/report";
+import { formatRating } from "@workspace/shared/insight";
+import { sum } from "@workspace/shared/utils";
+import type { Result } from "@/components/common/result-bars";
+
+const MIN_SHADE = 0.15;
+const SHADE_STEP = 0.65;
+
+const SHORT_NAMES = new Map([
+	["satisfaction", "Arrangementet"],
+	["impression", "Bedriften"],
+	["expectation", "Som forventet"],
+	["want_to_work", "Vil jobbe der"],
+]);
+
+export type Segment = { id: string; label: string; count: number; shade: number };
+export type ReportRowContent = {
+	name: string;
+	value: string;
+	unit?: string;
+	segments: Segment[];
+};
+export type AnswerGroup = { key: string; label: string; answers: ReportTextAnswer[] };
+
+const getShade = (rank: number) => Math.max(MIN_SHADE, SHADE_STEP ** rank);
+
+const shadeByRank = (buckets: readonly ReportBucket[]): Segment[] =>
+	buckets.map(({ value, label, count }, rank) => ({
+		id: value,
+		label,
+		count,
+		shade: getShade(rank),
+	}));
+
+function buildRatingRow({ buckets, answered }: ReportQuestion) {
+	const total = sum(buckets, ({ value, count }) => Number(value) * count);
+	return {
+		...(answered > 0 ? { value: formatRating(total / answered) } : { value: "0", unit: "svar" }),
+		segments: shadeByRank(buckets).reverse(),
+	};
+}
+
+function buildYesNoRow({ buckets, answered }: ReportQuestion) {
+	const [yes, no] = buckets;
+	return {
+		value: String(yes?.count ?? 0),
+		unit: `av ${answered}`,
+		segments: [
+			{ id: "yes", label: yes?.label ?? "", count: yes?.count ?? 0, shade: 1 },
+			{ id: "no", label: no?.label ?? "", count: no?.count ?? 0, shade: MIN_SHADE },
+		],
+	};
+}
+
+function formatChannel(channel: string) {
+	const isProperNoun = !/^(Venner|Stand|Annet)/.test(channel);
+	return `Via ${isProperNoun ? channel : channel.charAt(0).toLowerCase() + channel.slice(1)}`;
+}
+
+function buildOptionsRow({ key, label, buckets, answered }: ReportQuestion) {
+	const ranked = [...buckets].sort((a, b) => b.count - a.count);
+	const [top] = ranked;
+	const isChannel = key === channelQuestionKey && top !== undefined && top.count > 0;
+	return {
+		name: isChannel ? formatChannel(top.label) : label,
+		value: String(top?.count ?? 0),
+		unit: `av ${answered}`,
+		segments: shadeByRank(ranked),
+	};
+}
+
+export function buildQuestionRow(question: ReportQuestion): ReportRowContent {
+	const name = SHORT_NAMES.get(question.key) ?? question.label;
+	if (question.type === "rating") return { name, ...buildRatingRow(question) };
+	if (question.type === "yesNo") return { name, ...buildYesNoRow(question) };
+	return buildOptionsRow(question);
+}
+
+export function buildQuestionResults({ buckets, answered }: ReportQuestion): Result[] {
+	return buckets.map(({ value, label, count }) => ({
+		id: value,
+		label,
+		value: String(count),
+		share: count / Math.max(answered, 1),
+	}));
+}
+
+const buildCountResults = (rows: readonly { label: string; count: number }[]): Result[] => {
+	const largest = Math.max(1, ...rows.map(({ count }) => count));
+	return rows.map(({ label, count }) => ({ label, value: String(count), share: count / largest }));
+};
+
+export function summarizeStudies(registrants: RegistrantStatistics) {
+	const { degrees, programs } = countRegistrants(registrants);
+	const ranked = degrees
+		.map(({ degree, count }) => ({ value: degree, label: getDegreeName(degree), count }))
+		.sort((a, b) => b.count - a.count);
+	const [top] = ranked;
+	if (!top) return null;
+	return {
+		row: {
+			name: top.label,
+			value: String(top.count),
+			unit: `av ${sum(ranked, ({ count }) => count)}`,
+			segments: shadeByRank(ranked),
+		} satisfies ReportRowContent,
+		degrees: buildCountResults(ranked),
+		programs: buildCountResults(programs.map(({ program, count }) => ({ label: program, count }))),
+	};
+}
+
+export function groupAnswers(
+	questions: readonly ReportQuestion[],
+	answers: readonly ReportTextAnswer[],
+): AnswerGroup[] {
+	return questions
+		.filter(({ type, allowOther }) => type === "text" || allowOther)
+		.map(({ key, label, type }) => ({
+			key,
+			label: type === "text" ? label : `${label} Annet`,
+			answers: answers.filter(({ fieldKey }) => fieldKey === key),
+		}))
+		.filter((group) => group.answers.length > 0);
+}
