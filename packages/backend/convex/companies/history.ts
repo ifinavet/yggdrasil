@@ -3,7 +3,7 @@ import { STATUS_LABELS } from "@workspace/shared/semester/labels";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
-import { isArchivedEvent } from "../events/archive/helper";
+import { isArchivedEvent, isArchivedListing } from "../events/archive/helper";
 import { findCampaignReport } from "../feedback/reports/helpers";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
@@ -144,6 +144,33 @@ function buildOrderHistory(orders: Doc<"jobListingOrders">[]): TimelineItem[] {
 	}));
 }
 
+function describeListing(listing: Doc<"jobListings">) {
+	if (isArchivedListing(listing)) return "Fra Navets arkiv";
+	return listing.published ? "Publisert" : "Ikke publisert";
+}
+
+function getListingDateLabel(listing: Doc<"jobListings">) {
+	if (isArchivedListing(listing)) return "Sendt inn";
+	return listing.publishedAt === undefined ? "Opprettet" : "Publisert";
+}
+
+async function loadListings(ctx: QueryCtx, companyId: Id<"companies">) {
+	const queryListings = () =>
+		ctx.db
+			.query("jobListings")
+			.withIndex("by_company", (q) => q.eq("company", companyId))
+			.order("desc");
+	const listings = await Promise.all([
+		queryListings()
+			.filter((q) => q.eq(q.field("importKey"), undefined))
+			.take(LIMIT),
+		queryListings()
+			.filter((q) => q.neq(q.field("importKey"), undefined))
+			.take(LIMIT),
+	]);
+	return listings.flat();
+}
+
 async function loadListingHistory(
 	ctx: QueryCtx,
 	listings: Doc<"jobListings">[],
@@ -161,9 +188,9 @@ async function loadListingHistory(
 					id: `listing-${listing._id}`,
 					at: listing.publishedAt ?? listing._creationTime,
 					label: `Stillingsannonse: ${listing.title}`,
-					detail: listing.published ? "Publisert" : "Ikke publisert",
+					detail: describeListing(listing),
 					href: `/job-listings/${listing._id}`,
-					dateLabel: listing.publishedAt === undefined ? "Opprettet" : "Publisert",
+					dateLabel: getListingDateLabel(listing),
 				},
 			];
 		}),
@@ -230,11 +257,7 @@ export const getHistory = query({
 				.withIndex("by_companyId", (q) => q.eq("companyId", companyId))
 				.order("desc")
 				.take(LIMIT),
-			ctx.db
-				.query("jobListings")
-				.withIndex("by_company", (q) => q.eq("company", companyId))
-				.order("desc")
-				.take(LIMIT),
+			loadListings(ctx, companyId),
 			...(["pending", "approved", "rejected"] as const).map((status) =>
 				ctx.db
 					.query("companyUpdateRequests")

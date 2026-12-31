@@ -34,6 +34,7 @@ import {
 	type Found,
 	INSIGHT_PATH,
 	INSIGHT_START_LABEL,
+	LISTING_ARCHIVE_NOTE,
 	type Lookup,
 	noInput,
 } from "./define";
@@ -77,6 +78,10 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 	const admissions = sumAdmissions(students.admissions.filter(isInSemester));
 	const declines = revenue.declines.semesters.find(isInSemester);
 	const sales = revenue.rows.filter(isInSemester);
+	const archivedListings = sum(
+		revenue.archivedListings.filter(isInSemester),
+		({ quantity }) => quantity,
+	);
 	return {
 		eventsHeld: heldEvents.length,
 		...(!isArchived && {
@@ -99,12 +104,13 @@ function getSemesterFigures(semester: InsightSemester, { events, students, reven
 			name,
 			...pick(sold, ["ore", "quantity"]),
 		})),
+		archivedListings: archivedListings || undefined,
 		declinedOffers: declines && pick(declines, ["reasons", "withoutReason"]),
 	};
 }
 
 export const statistics: Lookup = defineLookup({
-	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held). ${ARCHIVE_NOTE}`,
+	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er avtalt for neste semester. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held). ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE}`,
 	input: noInput,
 	find: async (ctx) => {
 		const now = getHourStart(Date.now());
@@ -175,7 +181,7 @@ export const studyPrograms: Lookup = defineLookup({
 
 const getCompanyFigures = (stats: CompanyStats, outreachReasons?: readonly string[]) => ({
 	...pick(stats.company, ["name", "mainSponsor"]),
-	...pick(stats, ["events", "lastEvent", "listings", "revenueOre"]),
+	...pick(stats, ["events", "lastEvent", "listings", "archivedListings", "revenueOre"]),
 	applicationState: formatCompanyStatus(stats.company),
 	outreachReasons,
 	wantedShare: stats.demand === null ? undefined : formatShare(stats.demand),
@@ -242,7 +248,7 @@ async function getCompany(ctx: ActionCtx, name: string) {
 }
 
 export const companies: Lookup = defineLookup({
-	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
+	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE} archivedListings er allerede talt med i listings for bedriften. applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),

@@ -7,7 +7,7 @@ export default function EditJobListingLayout({ children }: Readonly<{ children: 
 			<PageBreadcrumb
 				trail={[
 					{ label: "Stillingsannonser", href: "/job-listings" },
-					{ label: "Rediger stillingsannonse" },
+					{ label: "Stillingsannonse" },
 				]}
 			/>
 			{children}

@@ -1,6 +1,6 @@
 import type { OrderedQuery } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { DataModel, Doc } from "../_generated/dataModel";
+import type { DataModel, Doc, Id } from "../_generated/dataModel";
 import { hasCurrentUserRole, internalRoles } from "../auth/accessRights";
 import { type QueryCtx, query } from "../functions";
 import { findListingContacts } from "./contacts";
@@ -132,31 +132,37 @@ async function addCompanyToListings<Listing extends Pick<Doc<"jobListings">, "co
 	ctx: QueryCtx,
 	listings: Listing[],
 ) {
-	const listingsWithCompany = await Promise.all(
-		listings.map(async (listing) => {
-			const company = await ctx.db.get(listing.company);
-			if (!company) return null;
-
-			const logo = await ctx.db.get(company.logo);
-			if (!logo) {
-				throw new Error(`Company logo with ID ${company.logo} not found`);
-			}
-
-			const imageUrl = await ctx.storage.getUrl(logo.image);
-			if (!imageUrl) {
-				throw new Error(`Image URL for logo with ID ${logo.image} not found`);
-			}
-
-			return {
-				...listing,
-				companyName: company.name || "Ukjent bedrift",
-				companyLogo: imageUrl,
-				mainSponsor: company.mainSponsor,
-			};
-		}),
+	const companyIds = [...new Set(listings.map((listing) => listing.company))];
+	const companies = new Map(
+		await Promise.all(
+			companyIds.map(async (companyId) => [companyId, await loadCompany(ctx, companyId)] as const),
+		),
 	);
+	return listings.flatMap((listing) => {
+		const company = companies.get(listing.company);
+		return company ? [{ ...listing, ...company }] : [];
+	});
+}
 
-	return listingsWithCompany.filter((listing) => listing !== null);
+async function loadCompany(ctx: QueryCtx, companyId: Id<"companies">) {
+	const company = await ctx.db.get(companyId);
+	if (!company) return null;
+
+	const logo = await ctx.db.get(company.logo);
+	if (!logo) {
+		throw new Error(`Company logo with ID ${company.logo} not found`);
+	}
+
+	const imageUrl = await ctx.storage.getUrl(logo.image);
+	if (!imageUrl) {
+		throw new Error(`Image URL for logo with ID ${logo.image} not found`);
+	}
+
+	return {
+		companyName: company.name || "Ukjent bedrift",
+		companyLogo: imageUrl,
+		mainSponsor: company.mainSponsor,
+	};
 }
 
 export const getById = query({

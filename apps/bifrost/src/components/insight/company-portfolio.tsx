@@ -4,6 +4,7 @@ import {
 	type CompanyStats,
 	formatShare,
 	getTenureBucket,
+	hasRegisteredListings,
 	type OutboundTarget,
 	TENURE_LABELS,
 } from "@workspace/shared/insight";
@@ -393,9 +394,11 @@ export function appendListingCount(text: string, count: ListingCount) {
 	return isListingCountUnknown(count) ? text : `${text}, ${formatCount(count.listings)} annonser`;
 }
 
-function isRevenueUnknown(stats: CompanyStats) {
+export function isRevenueUnknown(stats: CompanyStats) {
 	return (
-		isListingCountUnknown(stats) && !stats.revenueOre && stats.own.every(({ product }) => !product)
+		stats.own.every(({ isArchived, product }) => isArchived && !product) &&
+		!stats.revenueOre &&
+		!hasRegisteredListings(stats)
 	);
 }
 
