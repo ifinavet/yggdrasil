@@ -4,7 +4,7 @@ import {
 	getRefusalMessage,
 	insertMember,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -106,8 +106,8 @@ describe("job listings of a deleted company", () => {
 		const user = await insertMember(t, "admin", "admin@example.com");
 		const admin = asUser(t, user);
 		const otherId = await t.run(async (ctx) => {
-			const { _id, _creationTime, ...listing } = present(await ctx.db.get(listingId));
-			const company = present(await ctx.db.get(listing.company));
+			const { _id, _creationTime, ...listing } = requireValue(await ctx.db.get(listingId));
+			const company = requireValue(await ctx.db.get(listing.company));
 			const otherCompany = await ctx.db.insert("companies", {
 				orgNumber: 987654321,
 				name: "Nordlys AS",

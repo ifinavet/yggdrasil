@@ -76,30 +76,30 @@ async function requireDeservedPoint(ctx: MutationCtx, deletion: Deletion) {
 
 export const DELETION_RULES: Record<DeletionKind, KindRules> = {
 	billingAddress: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: createCompanyGuard("billingAddresses", "fakturaadressen"),
 	},
 	boardPosition: boardPositionRules,
 	company: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireOneMainSponsor,
 		requireRestorableLate: requireFreeOrgNumber,
 	},
 	companyApplication: companyApplicationRules,
 	companyContact: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: createCompanyGuard("companyContacts", "kontaktpersonen"),
 	},
 	draftEvent: draftEventRules,
 	internalGroup: internalGroupRules,
 	internalMember: internalMemberRules,
 	jobListing: {
-		requireRightToUndo: (ctx) => requireRole(ctx, internalRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, internalRoles),
 		requireRestorable: requireListingCompany,
 	},
 	planEvent: planEventRules,
 	point: {
-		requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+		requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 		requireRestorable: requireDeservedPoint,
 		restoredFields: { removedAt: undefined, removedBy: undefined, removalReason: undefined },
 	},

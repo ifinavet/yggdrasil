@@ -51,7 +51,7 @@ async function deliverNotifications(
 	messages: Context["messages"],
 	progress: Progress,
 ) {
-	let failed = false;
+	let hasFailed = false;
 	for await (const queued of messages) {
 		if (!isLifecycleEnabled()) return;
 		try {
@@ -67,14 +67,15 @@ async function deliverNotifications(
 				await slack.postMessage(slackChannelId, message.text, key, true);
 			await progress({ notificationId: message.id });
 		} catch (error) {
-			failed = true;
+			hasFailed = true;
 			await progress({
 				notificationId: queued.id,
 				notificationError: error instanceof Error ? error.message : "Slack message failed",
 			});
 		}
 	}
-	if (failed) throw new Error("Some Slack messages failed; other messages were still attempted.");
+	if (hasFailed)
+		throw new Error("Some Slack messages failed; other messages were still attempted.");
 }
 
 async function archiveFinishedChannel(

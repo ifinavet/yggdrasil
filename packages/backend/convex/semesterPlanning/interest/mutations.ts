@@ -22,8 +22,8 @@ export const register = mutation({
 		const emailLimit = await rateLimiter.limit(ctx, "registerInterest", {
 			key: interest.email.toLowerCase(),
 		});
-		const overall = await rateLimiter.limit(ctx, "registerInterestGlobal");
-		if (!emailLimit.ok || !overall.ok) {
+		const globalLimit = await rateLimiter.limit(ctx, "registerInterestGlobal");
+		if (!emailLimit.ok || !globalLimit.ok) {
 			throw new ConvexError(
 				"Det har kommet mange henvendelser på kort tid. Vent litt, og prøv igjen om en stund.",
 			);

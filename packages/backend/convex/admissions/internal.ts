@@ -21,85 +21,92 @@ import { notifyApplicationDeadline } from "./notices";
 import { findCurrentInterview, findCurrentPeriod } from "./queries";
 import { operationValidator } from "./schema";
 
-async function loadCurrentResources(ctx: Parameters<typeof requireRole>[0], job: Operation) {
-	const period = await ctx.db.get(job.periodId);
+async function loadOperationContext(ctx: Parameters<typeof requireRole>[0], operation: Operation) {
+	const period = await ctx.db.get(operation.periodId);
 	if (!period || period.deletedAt !== undefined) return null;
 	if (
 		period.status === "closing" &&
-		!["archive_channel", "cancel_interview", "offer_declined"].includes(job.kind)
+		!["archive_channel", "cancel_interview", "offer_declined"].includes(operation.kind)
 	)
 		return null;
-	const application = job.applicationId ? await ctx.db.get(job.applicationId) : null;
-	const interview = job.interviewId ? await ctx.db.get(job.interviewId) : null;
-	const delivery = job.deliveryId ? await ctx.db.get(job.deliveryId) : null;
-	const scheduled = interview?.status === "scheduled" && interview.revision === job.revision;
-	const reminder =
-		scheduled &&
+	const application = operation.applicationId ? await ctx.db.get(operation.applicationId) : null;
+	const interview = operation.interviewId ? await ctx.db.get(operation.interviewId) : null;
+	const delivery = operation.deliveryId ? await ctx.db.get(operation.deliveryId) : null;
+	const isScheduled =
+		interview?.status === "scheduled" && interview.revision === operation.revision;
+	const isReminderDue =
+		isScheduled &&
 		interview?.publishedAt !== undefined &&
 		application?.status === "submitted" &&
 		application.decisionSentAt === undefined;
-	const isDecisionCurrent = application?.decisionRevision === job.revision;
-	const current = {
+	const isDecisionCurrent = application?.decisionRevision === operation.revision;
+	const isCurrentByKind = {
 		archive_channel: period.status === "closing",
 		sync_channel: period.status !== "closing",
-		cancel_interview: interview?.status === "cancelled" && interview.revision === job.revision,
+		cancel_interview:
+			interview?.status === "cancelled" && interview.revision === operation.revision,
 		delivery_failure:
-			delivery?.periodId === job.periodId &&
+			delivery?.periodId === operation.periodId &&
 			isEmailDeliveryFailure(delivery.status) &&
-			job.idempotencyKey === `delivery-failure:${delivery._id}:${delivery.status}`,
+			operation.idempotencyKey === `delivery-failure:${delivery._id}:${delivery.status}`,
 		publish:
-			scheduled &&
+			isScheduled &&
 			application?.status === "submitted" &&
 			application.decisionSentAt === undefined &&
-			(job.rescheduled === true || isAwaitingInterview(application)),
-		remind_3d: reminder,
-		remind_1d: reminder,
+			(operation.rescheduled === true || isAwaitingInterview(application)),
+		remind_3d: isReminderDue,
+		remind_1d: isReminderDue,
 		send_decision: isDecisionCurrent && application?.decisionQueuedAt !== undefined,
 		offer_declined: isDecisionCurrent && application?.offerStatus === "declined",
-	}[job.kind];
-	return current ? { period, application, interview, delivery } : null;
+	}[operation.kind];
+	return isCurrentByKind ? { period, application, interview, delivery } : null;
 }
 
 function describeExhaustedResource(
-	job: Operation,
+	operation: Operation,
 	period: Doc<"admissionPeriods"> | null,
 	interview: Doc<"admissionInterviews"> | null,
 ) {
-	if (job.kind === "cancel_interview" || job.kind === "publish") {
+	if (operation.kind === "cancel_interview" || operation.kind === "publish") {
 		if (interview?.calendarEventId)
 			return `Hendelse i Google Kalender ${interview.calendarEventId}`;
-		return `Intervju i Google Kalender ${job.interviewId ?? "ukjent"}. Søk i delte metadata etter navetAdmissionsInterviewId=${job.interviewId ?? "ukjent"} og navetAdmissionsPeriodId=${job.periodId}`;
+		return `Intervju i Google Kalender ${operation.interviewId ?? "ukjent"}. Søk i delte metadata etter navetAdmissionsInterviewId=${operation.interviewId ?? "ukjent"} og navetAdmissionsPeriodId=${operation.periodId}`;
 	}
-	if (job.kind === "send_decision" || job.kind === "remind_3d" || job.kind === "remind_1d")
-		return `E-post ${job.idempotencyKey}`;
-	if (!period) return `Slack-kanal eid av admissions:${job.periodId}`;
+	if (
+		operation.kind === "send_decision" ||
+		operation.kind === "remind_3d" ||
+		operation.kind === "remind_1d"
+	)
+		return `E-post ${operation.idempotencyKey}`;
+	if (!period) return `Slack-kanal eid av admissions:${operation.periodId}`;
 	const names = listAdmissionsChannelAliases(period.applicationStartAt, period._id);
 	return `Slack-kanal ${names.join(" eller ")}, eier admissions:${period._id}`;
 }
 
-function matchesRecipient(user: Doc<"users"> | null, recipient: string | undefined) {
+function isRecipientMatch(user: Doc<"users"> | null, recipient: string | undefined) {
 	return Boolean(user?.email) && !user?.deleted && user?.email === recipient;
 }
 
 export function requireRecipient(user: Doc<"users"> | null, recipient: string | undefined) {
-	if (!matchesRecipient(user, recipient))
+	if (!isRecipientMatch(user, recipient))
 		throw new ConvexError("Mottakeren er endret. Kontroller e-postadressen før utsending.");
 }
 
-function checkRecipient(job: Operation, user: Doc<"users"> | null) {
-	if (job.recipient && job.kind === "publish") requireRecipient(user, job.recipient);
+function checkRecipient(operation: Operation, user: Doc<"users"> | null) {
+	if (operation.recipient && operation.kind === "publish")
+		requireRecipient(user, operation.recipient);
 }
 
 export const deliveryContext = internalQuery({
 	args: { operation: operationValidator },
-	handler: async (ctx, { operation: job }) => {
-		const resources = await loadCurrentResources(ctx, job);
-		if (!resources) return null;
-		const { period, application, interview, delivery } = resources;
+	handler: async (ctx, { operation }) => {
+		const operationContext = await loadOperationContext(ctx, operation);
+		if (!operationContext) return null;
+		const { period, application, interview, delivery } = operationContext;
 		const applicantUser = application ? await ctx.db.get(application.userId) : null;
-		checkRecipient(job, applicantUser);
+		checkRecipient(operation, applicantUser);
 		const interviewerIds =
-			job.kind === "sync_channel"
+			operation.kind === "sync_channel"
 				? period.interviewers.map(({ userId }) => userId)
 				: (interview?.interviewerIds ?? []);
 		const selectedIds = period.interviewers.map(({ userId }) => userId);
@@ -119,7 +126,7 @@ export const deliveryContext = internalQuery({
 			)
 		).filter((user) => user !== null);
 		return {
-			job,
+			job: operation,
 			period,
 			application: application && {
 				...application,
@@ -145,10 +152,10 @@ export const deliveryContext = internalQuery({
 export const isOperationCurrent = internalQuery({
 	args: { operation: operationValidator },
 	handler: async (ctx, { operation }) => {
-		const resources = await loadCurrentResources(ctx, operation);
-		if (operation.recipient && resources?.application)
-			checkRecipient(operation, await ctx.db.get(resources.application.userId));
-		return resources !== null;
+		const operationContext = await loadOperationContext(ctx, operation);
+		if (operation.recipient && operationContext?.application)
+			checkRecipient(operation, await ctx.db.get(operationContext.application.userId));
+		return operationContext !== null;
 	},
 });
 
@@ -156,24 +163,24 @@ export const holdChangedRecipient = internalMutation({
 	args: { operation: operationValidator, emailKey: v.string() },
 	handler: async (ctx, { operation, emailKey }) => {
 		if (!operation.recipient && operation.kind !== "cancel_interview") return false;
-		const resources = await loadCurrentResources(ctx, operation);
-		if (!resources?.application) return false;
-		const { application, period } = resources;
-		if (matchesRecipient(await ctx.db.get(application.userId), operation.recipient)) return false;
+		const operationContext = await loadOperationContext(ctx, operation);
+		if (!operationContext?.application) return false;
+		const { application, period } = operationContext;
+		if (isRecipientMatch(await ctx.db.get(application.userId), operation.recipient)) return false;
 		const queued = await ctx.db
 			.query("admissionDeliveries")
 			.withIndex("by_idempotencyKey", (q) => q.eq("idempotencyKey", emailKey))
 			.unique();
 		if (queued) return false;
-		const decision = operation.kind === "send_decision";
-		if (decision)
+		const isDecision = operation.kind === "send_decision";
+		if (isDecision)
 			await ctx.db.patch(application._id, {
 				decisionQueuedAt: undefined,
 				decisionRevision: application.decisionRevision + 1,
 				revision: application.revision + 1,
 			});
-		const message = decision ? "Et svar" : "En avlysning av et intervju";
-		const followUp = decision
+		const message = isDecision ? "Et svar" : "En avlysning av et intervju";
+		const followUp = isDecision
 			? "Kontroller mottakeren og send svaret på nytt"
 			: "Kontroller mottakeren og gi søkeren beskjed";
 		await enqueueSystemMessage(ctx, {
@@ -189,9 +196,9 @@ export const reserveCalendarEvent = internalMutation({
 	args: { operation: operationValidator, eventId: v.string(), ownerId: v.id("users") },
 	handler: async (ctx, { operation, eventId, ownerId }) => {
 		if (operation.kind !== "publish") return false;
-		const resources = await loadCurrentResources(ctx, operation);
-		if (!resources?.interview) return false;
-		await ctx.db.patch(resources.interview._id, {
+		const operationContext = await loadOperationContext(ctx, operation);
+		if (!operationContext?.interview) return false;
+		await ctx.db.patch(operationContext.interview._id, {
 			calendarEventId: eventId,
 			calendarOwnerId: ownerId,
 		});
@@ -205,33 +212,33 @@ export const completeDelivery = internalMutation({
 		calendarEventId: v.optional(v.string()),
 		calendarOwnerId: v.optional(v.id("users")),
 	},
-	handler: async (ctx, { operation: job, calendarEventId, calendarOwnerId }) => {
-		const resources = await loadCurrentResources(ctx, job);
-		if (!resources) return { stale: true };
-		if (job.kind === "publish" && resources.interview)
-			await completePublication(ctx, resources.interview, calendarEventId, calendarOwnerId);
-		if (job.kind === "cancel_interview" && job.withdrawal && resources.interview)
-			await ctx.db.patch(resources.interview._id, {
+	handler: async (ctx, { operation, calendarEventId, calendarOwnerId }) => {
+		const operationContext = await loadOperationContext(ctx, operation);
+		if (!operationContext) return { stale: true };
+		if (operation.kind === "publish" && operationContext.interview)
+			await completePublication(ctx, operationContext.interview, calendarEventId, calendarOwnerId);
+		if (operation.kind === "cancel_interview" && operation.withdrawal && operationContext.interview)
+			await ctx.db.patch(operationContext.interview._id, {
 				status: "discarded",
 				calendarEventId: undefined,
 				calendarOwnerId: undefined,
 			});
-		if (job.kind === "send_decision" && resources.application)
-			await completeDecision(ctx, resources.application, resources.period);
+		if (operation.kind === "send_decision" && operationContext.application)
+			await completeDecision(ctx, operationContext.application, operationContext.period);
 		return { stale: false };
 	},
 });
 
 export const reportFailure = internalMutation({
 	args: { operation: operationValidator },
-	handler: async (ctx, { operation: job }) => {
-		const resources = await loadCurrentResources(ctx, job);
-		if (!resources) return;
-		const { period, interview } = resources;
+	handler: async (ctx, { operation }) => {
+		const operationContext = await loadOperationContext(ctx, operation);
+		if (!operationContext) return;
+		const { period, interview } = operationContext;
 		await enqueueSystemMessage(ctx, {
 			channel: SYSTEM_ALERTS_CHANNEL,
-			text: `Opptaket trenger oppfølging. Alle forsøk er brukt opp for ${period?.title ?? job.periodId} (${job.periodId}). ${describeExhaustedResource(job, period, interview)}. Sjekk status i Bifrost og fullfør oppryddingen manuelt ved behov.`,
-			clientMsgId: `admissions-integration-exhausted:${job.idempotencyKey}`,
+			text: `Opptaket trenger oppfølging. Alle forsøk er brukt opp for ${period?.title ?? operation.periodId} (${operation.periodId}). ${describeExhaustedResource(operation, period, interview)}. Sjekk status i Bifrost og fullfør oppryddingen manuelt ved behov.`,
+			clientMsgId: `admissions-integration-exhausted:${operation.idempotencyKey}`,
 		});
 	},
 });

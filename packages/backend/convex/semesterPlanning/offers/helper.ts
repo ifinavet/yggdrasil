@@ -76,14 +76,16 @@ export async function listRequestableDates(
 	ctx: QueryCtx | MutationCtx,
 	application: Doc<"companyApplications">,
 ): Promise<string[]> {
-	const confirmed = await ctx.db
+	const confirmedApplications = await ctx.db
 		.query("companyApplications")
 		.withIndex("by_semesterId_and_status", (q) =>
 			q.eq("semesterId", application.semesterId).eq("status", "confirmed"),
 		)
 		.take(MAX_CONFIRMED);
 	const confirmedDates = new Set(
-		confirmed.filter((other) => other._id !== application._id).map((other) => other.assignedDate),
+		confirmedApplications
+			.filter((other) => other._id !== application._id)
+			.map((other) => other.assignedDate),
 	);
 	return (await listSemesterDates(ctx, application.semesterId))
 		.filter((date) => date.closedLabel === undefined && !confirmedDates.has(date.date))

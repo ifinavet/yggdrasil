@@ -31,8 +31,8 @@ export function parseEventRequest(body: string) {
 	if (!request) return null;
 	if (request.type === "url_verification") return { challenge: request.challenge };
 	const { type, channel_type, subtype, bot_id, user, channel, ts, thread_ts, text } = request.event;
-	const isForBot = type === "app_mention" || (type === "message" && channel_type === "im");
-	if (!isForBot || bot_id || !READABLE_SUBTYPES.has(subtype)) return null;
+	const isBotRequest = type === "app_mention" || (type === "message" && channel_type === "im");
+	if (!isBotRequest || bot_id || !READABLE_SUBTYPES.has(subtype)) return null;
 	if (!user || !channel || !ts) return null;
 	return {
 		isExternal: request.is_ext_shared_channel === true,

@@ -71,12 +71,12 @@ export function anonymizeAnswers(
 	const choices = new Set(
 		questions.flatMap(({ buckets }) => buckets.map(({ value }) => value).filter(Boolean)),
 	);
-	const cleanValue = (value: unknown) =>
+	const anonymizeValue = (value: unknown) =>
 		typeof value === "string" && !choices.has(value) ? anonymize(value) : value;
 	return Object.fromEntries(
 		Object.entries(answers).map(([key, value]) => [
 			key,
-			Array.isArray(value) ? value.map(cleanValue) : cleanValue(value),
+			Array.isArray(value) ? value.map(anonymizeValue) : anonymizeValue(value),
 		]),
 	);
 }
@@ -136,13 +136,13 @@ async function removeNameFromCampaign(
 			.collect(),
 	]);
 	for (const { _id, text } of answers) {
-		const cleanText = removeName(text);
-		if (cleanText !== text) await ctx.db.patch(_id, { text: cleanText });
+		const anonymizedText = removeName(text);
+		if (anonymizedText !== text) await ctx.db.patch(_id, { text: anonymizedText });
 	}
 	for (const { _id, data } of responses) {
-		const cleanData = anonymizeAnswers(data, report?.questions ?? [], removeName);
-		if (JSON.stringify(cleanData) !== JSON.stringify(data))
-			await ctx.db.patch(_id, { data: cleanData });
+		const anonymizedData = anonymizeAnswers(data, report?.questions ?? [], removeName);
+		if (JSON.stringify(anonymizedData) !== JSON.stringify(data))
+			await ctx.db.patch(_id, { data: anonymizedData });
 	}
 }
 

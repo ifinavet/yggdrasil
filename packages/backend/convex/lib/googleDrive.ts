@@ -34,7 +34,7 @@ export class DriveError extends ConvexError<string> {
 	}
 }
 
-export function quote(value: string) {
+export function quoteQueryValue(value: string) {
 	const escaped = value.replaceAll(/[\\']/g, String.raw`\$&`);
 	return `'${escaped}'`;
 }

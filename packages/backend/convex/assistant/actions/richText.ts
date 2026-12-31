@@ -14,7 +14,7 @@ const HEADING = /^<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/;
 type Article = { title: string; content: string };
 
 type ArticleSource<Row extends Article> = {
-	place: string;
+	areaName: string;
 	advice: string;
 	isAllowed: Parameters<typeof defineAction>[0]["isAllowed"];
 	findArticle: (ctx: MutationCtx, title: string) => Promise<Row>;
@@ -24,8 +24,8 @@ type ArticleSource<Row extends Article> = {
 
 export const textInput = buildTextInput(10_000).describe("Teksten i markdown.");
 
-export const buildArticleInput = (place: string) =>
-	buildTextInput(200).describe(`Tittelen på artikkelen i ${place}.`);
+export const buildArticleInput = (areaName: string) =>
+	buildTextInput(200).describe(`Tittelen på artikkelen i ${areaName}.`);
 
 const getHeadingText = (section: string) =>
 	unescapeHtml(
@@ -90,17 +90,17 @@ function insertSectionText(html: string, addedHtml: string, heading?: string) {
 }
 
 export function createTextActions<Row extends Article>({
-	place,
+	areaName,
 	advice,
 	isAllowed,
 	findArticle,
 	getPath,
 	saveContent,
 }: ArticleSource<Row>): Record<"replaceText" | "addText", Action> {
-	const articleInput = buildArticleInput(place);
+	const articleInput = buildArticleInput(areaName);
 	return {
 		replaceText: defineAction({
-			description: `Rett eller bytt ut tekst i en artikkel i ${place}. ${advice}`,
+			description: `Rett eller bytt ut tekst i en artikkel i ${areaName}. ${advice}`,
 			input: z.object({
 				article: articleInput,
 				oldText: buildTextInput(2000).describe("Teksten som står der nå, tegn for tegn."),
@@ -119,7 +119,7 @@ export function createTextActions<Row extends Article>({
 			},
 		}),
 		addText: defineAction({
-			description: `Legg til tekst i en artikkel i ${place}, til slutt eller under en overskrift. ${advice}`,
+			description: `Legg til tekst i en artikkel i ${areaName}, til slutt eller under en overskrift. ${advice}`,
 			input: z.object({
 				article: articleInput,
 				text: textInput,

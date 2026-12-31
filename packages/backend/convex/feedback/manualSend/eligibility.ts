@@ -12,7 +12,7 @@ import {
 import { loadFeedbackEmailContext } from "../delivery/emailContext";
 import { queueFeedbackEmail } from "../delivery/queue";
 
-const maxRegistrants = 500;
+const MAX_REGISTRANTS = 500;
 const invitationRound = 0;
 const recipientArgs = { eventId: v.id("events"), userId: v.id("users") };
 
@@ -70,7 +70,7 @@ export const listRegistrants = query({
 			.withIndex("by_eventIdStatusAndRegistrationTime", (index) =>
 				index.eq("eventId", eventId).eq("status", "registered"),
 			)
-			.take(maxRegistrants);
+			.take(MAX_REGISTRANTS);
 		const users = await Promise.all(registrations.map(({ userId }) => ctx.db.get(userId)));
 		return users
 			.filter((user): user is Doc<"users"> => user !== null && !user.deleted)

@@ -70,7 +70,7 @@ export async function offboardRemovedMember(ctx: MutationCtx, userId: Id<"users"
 }
 
 export const internalMemberRules: KindRules = {
-	requireRightToUndo: requireRightToGrantRole,
+	requireUndoAccess: requireRightToGrantRole,
 	requireRestorable: requireRoomForMember,
 	consequences: async (ctx, deletion) => {
 		const [internal] = await loadDeletedRows(ctx, deletion, "internals");
@@ -79,7 +79,7 @@ export const internalMemberRules: KindRules = {
 };
 
 export const internalGroupRules: KindRules = {
-	requireRightToUndo: (ctx) => requireRole(ctx, adminRoles),
+	requireUndoAccess: (ctx) => requireRole(ctx, adminRoles),
 	requireRestorable: async (ctx, deletion) => {
 		const { name } = await requireDeletedRow(ctx, deletion, "internalGroups");
 		await requireUniqueName(ctx, name);
@@ -87,7 +87,7 @@ export const internalGroupRules: KindRules = {
 };
 
 export const boardPositionRules: KindRules = {
-	requireRightToUndo: (ctx) => requireRole(ctx, superAdminRoles),
+	requireUndoAccess: (ctx) => requireRole(ctx, superAdminRoles),
 	requireRestorable: async (ctx, deletion) => {
 		const { name } = await requireDeletedRow(ctx, deletion, "boardPositions");
 		await requireUniquePosition(ctx, name);

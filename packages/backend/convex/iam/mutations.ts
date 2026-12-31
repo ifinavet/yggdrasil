@@ -13,7 +13,7 @@ import { parseOrThrow } from "../lib/validators";
 import { formatFullName } from "../users/names";
 import { findInternalByUser } from "../users/organization/helper";
 import { recordChange } from "../users/organization/history";
-import { chooseGroup } from "../users/organization/membership";
+import { requireGroupByName } from "../users/organization/membership";
 import {
 	buildActiveAccountFields,
 	findAccountByEmail,
@@ -38,25 +38,26 @@ function isProvisioning(account: Doc<"memberAccounts">) {
 
 async function refuseDuplicates(ctx: MutationCtx, emails: readonly string[]) {
 	const accounts = await Promise.all(emails.map((email) => findAccountByEmail(ctx, email)));
-	const current = accounts.find((account) => account && isCurrentStage(account.stage));
-	if (current?.stage === "offboarding") {
-		const { firstName } = await findAccountName(ctx, current);
+	const currentAccount = accounts.find((account) => account && isCurrentStage(account.stage));
+	if (currentAccount?.stage === "offboarding") {
+		const { firstName } = await findAccountName(ctx, currentAccount);
 		throw new ConvexError(`${firstName} blir fjernet akkurat nå. Prøv igjen om litt.`);
 	}
-	if (current) throw new ConvexError(`${current.workspaceEmail} er allerede lagt til.`);
+	if (currentAccount)
+		throw new ConvexError(`${currentAccount.workspaceEmail} er allerede lagt til.`);
 
 	for (const user of await findUsersByEmail(ctx, emails)) {
 		const internalMember = await findInternalByUser(ctx, user._id);
 		if (internalMember) throw new ConvexError(`${user.email} er allerede internt medlem.`);
 	}
 
-	const [byWorkspace, byUio] = accounts;
-	if (byWorkspace && byUio && byWorkspace._id !== byUio._id) {
+	const [workspaceAccount, uioAccount] = accounts;
+	if (workspaceAccount && uioAccount && workspaceAccount._id !== uioAccount._id) {
 		throw new ConvexError(
-			`${byWorkspace.workspaceEmail} og ${byUio.uioEmail} hører til to forskjellige tidligere medlemmer. Sjekk adressene.`,
+			`${workspaceAccount.workspaceEmail} og ${uioAccount.uioEmail} hører til to forskjellige tidligere medlemmer. Sjekk adressene.`,
 		);
 	}
-	return byWorkspace ?? byUio ?? null;
+	return workspaceAccount ?? uioAccount ?? null;
 }
 
 async function startOnboardingForCaller(
@@ -71,7 +72,7 @@ async function startOnboardingForCaller(
 	},
 ) {
 	const { group, ...details } = input;
-	const membership = await chooseGroup(ctx, group);
+	const membership = await requireGroupByName(ctx, group);
 	const emails = [input.workspaceEmail, input.uioEmail];
 	const previous = await refuseDuplicates(ctx, emails);
 	const [existingUser] = await findUsersByEmail(ctx, emails);
@@ -241,13 +242,14 @@ export const retry = mutation({
 	handler: async (ctx, { accountId }) => {
 		await requireRole(ctx, adminRoles);
 		const account = await requireAccount(ctx, accountId);
-		const provisioning = isProvisioning(account);
-		const offboarding = account.stage === "offboarding" || account.stage === "cancelled";
-		if (!provisioning && !offboarding) throw new ConvexError("Det er ingenting å prøve på nytt.");
+		const isProvisionPending = isProvisioning(account);
+		const isOffboardPending = account.stage === "offboarding" || account.stage === "cancelled";
+		if (!isProvisionPending && !isOffboardPending)
+			throw new ConvexError("Det er ingenting å prøve på nytt.");
 		if (!account.lastError) throw new ConvexError("Dette kjører allerede. Vent litt.");
 
 		await ctx.db.patch(accountId, { lastError: undefined, updatedAt: Date.now() });
-		await runJob(ctx, provisioning ? "provision" : "offboard", accountId);
+		await runJob(ctx, isProvisionPending ? "provision" : "offboard", accountId);
 	},
 });
 

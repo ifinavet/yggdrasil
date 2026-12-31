@@ -69,11 +69,12 @@ async function storeText(
 	const hasText = text !== "";
 	await ctx.db.patch(id, { ...file, hasText });
 	if (!hasText) return await removeText(ctx, id);
-	const cut = text.length > MAX_TEXT_LENGTH ? text.slice(0, MAX_TEXT_LENGTH) + CUT_NOTICE : text;
+	const truncatedText =
+		text.length > MAX_TEXT_LENGTH ? text.slice(0, MAX_TEXT_LENGTH) + CUT_NOTICE : text;
 	const fields = {
 		documentId: id,
 		area: file.area,
-		content: `${file.title}\n${file.path}\n\n${cut}`,
+		content: `${file.title}\n${file.path}\n\n${truncatedText}`,
 	};
 	const previous = await getText(ctx, id);
 	if (previous?.content === fields.content && previous.area === fields.area) return;

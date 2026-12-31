@@ -51,9 +51,14 @@ function isTerminalFailure(status: string) {
 	return status !== "delayed" && isEmailDeliveryFailure(status);
 }
 
-export function canUpdateEmailDeliveryStatus(current: string, next: EmailDeliveryStatus) {
+export function canUpdateEmailDeliveryStatus(
+	storedStatus: string,
+	incomingStatus: EmailDeliveryStatus,
+) {
 	return (
-		!isTerminalFailure(current) &&
-		(current !== "delivered" || next === "delivered" || isTerminalFailure(next))
+		!isTerminalFailure(storedStatus) &&
+		(storedStatus !== "delivered" ||
+			incomingStatus === "delivered" ||
+			isTerminalFailure(incomingStatus))
 	);
 }

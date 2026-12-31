@@ -41,14 +41,14 @@ export const overview = query({
 			loadLatestAccounts("cancelled"),
 		]);
 
-		const shown = [
+		const listedAccounts = [
 			...onboarding,
 			...active.filter((account) => !account.welcomeSentAt && account.lastError),
 			...offboarding,
 			...offboarded.filter((account) => account.slackUserId && !account.slackDeactivatedAt),
 			...cancelled.filter((account) => account.lastError),
 		];
-		const accounts = await asyncMap(shown, async (account) => ({
+		const accounts = await asyncMap(listedAccounts, async (account) => ({
 			_id: account._id,
 			name: formatFullName(await findAccountName(ctx, account)) || account.workspaceEmail,
 			workspaceEmail: account.workspaceEmail,
@@ -63,8 +63,8 @@ export const overview = query({
 			updatedAt: account.updatedAt,
 		}));
 
-		const detected = await ctx.db.query("accessDrift").take(MAX_ROWS);
-		const resolved = await asyncMap(detected, async (row) => {
+		const driftRows = await ctx.db.query("accessDrift").take(MAX_ROWS);
+		const resolved = await asyncMap(driftRows, async (row) => {
 			if (row.kind === "member_google_suspended") return false;
 			const owners = await ctx.db
 				.query("memberAccounts")
@@ -72,7 +72,7 @@ export const overview = query({
 				.take(10);
 			return owners.some((account) => isCurrentStage(account.stage));
 		});
-		const drift = detected.filter((_, index) => !resolved[index]);
+		const openDrift = driftRows.filter((_, index) => !resolved[index]);
 
 		const connection = await ctx.db.query("iamGoogleConnection").unique();
 		const legacyError = [...onboarding, ...active, ...offboarding, ...cancelled]
@@ -85,7 +85,7 @@ export const overview = query({
 			slack: readSlackConfig() !== null,
 			slackInvite: readSlackInviteLink() !== undefined,
 			accounts,
-			drift: drift.map(({ _id, kind, email, name }) => ({ _id, kind, email, name })),
+			drift: openDrift.map(({ _id, kind, email, name }) => ({ _id, kind, email, name })),
 		};
 	},
 });

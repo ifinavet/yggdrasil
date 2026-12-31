@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { present } from "../../test/fixtures";
+import { requireValue } from "../../test/fixtures";
 import { buildWorld, NOW } from "../../test/insightWorld";
 import type { Doc } from "../_generated/dataModel";
 import { createOrganizerRoleLoader } from "../events/helper";
@@ -10,9 +10,9 @@ import { loadStatsRows, refreshEventStats } from "./stats";
 describe("loadStudentDirectory", () => {
 	it("looks up students that are missing from the preloaded directory", async () => {
 		const world = await buildWorld();
-		const foundStudents = await world.t.run(async (ctx) => {
+		const students = await world.t.run(async (ctx) => {
 			const directory = await loadStudentDirectory(ctx, NOW);
-			const userId = present(world.u.u13);
+			const userId = requireValue(world.u.u13);
 			expect(directory.population.some((student) => student.userId === userId)).toBe(false);
 			await ctx.db.insert("students", {
 				userId,
@@ -22,8 +22,8 @@ describe("loadStudentDirectory", () => {
 			});
 			return await directory.findStudents([{ userId }, { userId }]);
 		});
-		const userId = present(world.u.u13);
-		expect(foundStudents.map((student) => student.userId)).toEqual([userId, userId]);
+		const userId = requireValue(world.u.u13);
+		expect(students.map((student) => student.userId)).toEqual([userId, userId]);
 	});
 });
 
@@ -51,7 +51,7 @@ describe("loadStudentDirectory population", () => {
 	it("keeps current students when old alumni exceed the former cap", async () => {
 		const world = await buildWorld();
 		const result = await world.t.run(async (ctx) => {
-			const userId = present(world.u.u13);
+			const userId = requireValue(world.u.u13);
 			for (let i = 0; i < 5001; i++) {
 				await ctx.db.insert("students", {
 					userId,
@@ -62,7 +62,7 @@ describe("loadStudentDirectory population", () => {
 				});
 			}
 			const newerId = await ctx.db.insert("students", {
-				userId: present(world.u.u1),
+				userId: requireValue(world.u.u1),
 				studyProgram: "Informatikk",
 				year: 2,
 				degree: "Bachelor",
@@ -98,7 +98,7 @@ describe("createOrganizerRoleLoader", () => {
 	it("resolves the leading role per event and null where the user does not organize", async () => {
 		const world = await buildWorld();
 		const roles = await world.t.run(async (ctx) => {
-			const userId = present(world.u.u1);
+			const userId = requireValue(world.u.u1);
 			await ctx.db.insert("eventOrganizers", {
 				eventId: world.events.a1,
 				userId,

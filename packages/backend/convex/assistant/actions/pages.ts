@@ -46,7 +46,7 @@ const savePage = (
 	});
 
 export const { replaceText, addText } = createTextActions({
-	place: PLACE,
+	areaName: PLACE,
 	advice: "Finner du ikke teksten, får du hele siden tilbake og kan prøve igjen.",
 	isAllowed: isEditor,
 	findArticle: findPage,

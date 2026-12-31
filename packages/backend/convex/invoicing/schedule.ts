@@ -37,10 +37,10 @@ export async function scheduleInvoice(
 		return;
 	}
 	if (existing.status === "sent") return;
-	const keepCancelled =
+	const isCancelledKept =
 		options?.keepCancelled === "all" ||
 		(options?.keepCancelled === "manual" && !existing.cancelledForSponsor);
-	if (existing.status === "cancelled" && keepCancelled) {
+	if (existing.status === "cancelled" && isCancelledKept) {
 		await ctx.db.patch(existing._id, { serviceAt });
 		return;
 	}
@@ -64,9 +64,9 @@ export async function exemptInvoice(
 ): Promise<void> {
 	const existing = await findInvoice(ctx, source);
 	if (!existing || existing.status === "sent") return;
-	const exempts = existing.status === "pending" || options?.newEvent;
+	const canExempt = existing.status === "pending" || options?.newEvent;
 	await ctx.db.patch(existing._id, {
 		serviceAt,
-		...(exempts && { status: "cancelled", cancelledForSponsor: true }),
+		...(canExempt && { status: "cancelled", cancelledForSponsor: true }),
 	});
 }

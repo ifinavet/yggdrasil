@@ -15,8 +15,8 @@ import {
 import {
 	configureGoogle,
 	configureSlack,
-	fakeDirectories,
 	spyOnWelcomeEmails,
+	stubFakeDirectories,
 } from "../../../test/iamFakes";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
@@ -45,7 +45,7 @@ beforeEach(async () => {
 	memberId = await insertInternal(t, member._id, "Intern", { groupId, contact: CONTACT });
 	await configureGoogle();
 	configureSlack();
-	fakeDirectories().google.set(EMAIL, { name: "Per Hansen", suspended: false });
+	stubFakeDirectories().google.set(EMAIL, { name: "Per Hansen", suspended: false });
 	spyOnWelcomeEmails();
 });
 

@@ -61,9 +61,11 @@ export const searchCompanies = action({
 			const registered = await ctx.runQuery(internal.companies.queries.registeredOptions, {
 				orgNumbers: hits.map(({ orgNumber }) => orgNumber),
 			});
-			const companies = new Map(registered.map((company) => [String(company.orgNumber), company]));
+			const companyByOrgNumber = new Map(
+				registered.map((company) => [String(company.orgNumber), company]),
+			);
 			return hits.map((hit) => {
-				const company = companies.get(hit.orgNumber);
+				const company = companyByOrgNumber.get(hit.orgNumber);
 				return company ? { ...hit, company } : hit;
 			});
 		} catch (error) {

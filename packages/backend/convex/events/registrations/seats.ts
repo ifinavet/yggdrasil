@@ -15,26 +15,26 @@ export async function findRegistration(
 		.first();
 }
 
-export async function countHeldSeats(
+export async function countUndoSeats(
 	ctx: MutationCtx,
 	eventId: Id<"events">,
 	excludedUserId?: Id<"users">,
 ): Promise<number> {
-	const undoable = await withDeleted(ctx)
+	const deletedRegistrations = await withDeleted(ctx)
 		.query("registrations")
 		.withIndex("by_eventId_and_deletedAt", (q) =>
 			q.eq("eventId", eventId).gt("deletedAt", Date.now() - UNDO_WINDOW_MS),
 		)
 		.collect();
 	const userIds = new Set(
-		undoable
+		deletedRegistrations
 			.filter(({ status, userId }) => status !== "waitlist" && userId !== excludedUserId)
 			.map(({ userId }) => userId),
 	);
-	const returned = await Promise.all(
+	const currentRegistrations = await Promise.all(
 		[...userIds].map((userId) => findRegistration(ctx, eventId, userId)),
 	);
-	return returned.filter((registration) => registration === null).length;
+	return currentRegistrations.filter((registration) => registration === null).length;
 }
 
 export async function countTakenSeats(
@@ -45,7 +45,7 @@ export async function countTakenSeats(
 	const counts = await Promise.all([
 		countRegistrationsWithStatus(ctx, eventId, "registered"),
 		countRegistrationsWithStatus(ctx, eventId, "pending"),
-		countHeldSeats(ctx, eventId, excludedUserId),
+		countUndoSeats(ctx, eventId, excludedUserId),
 	]);
 	return counts.reduce((sum, count) => sum + count, 0);
 }

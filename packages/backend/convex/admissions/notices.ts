@@ -15,7 +15,7 @@ function buildReviewLink() {
 	return `<${getBifrostOrigin()}/organization#interne|Sjekk de nye medlemmene i Bifrost>`;
 }
 
-function notify(ctx: MutationCtx, periodId: Period["_id"], event: string, text: string) {
+function notifyBoard(ctx: MutationCtx, periodId: Period["_id"], event: string, text: string) {
 	return enqueueSystemMessage(ctx, {
 		channel: SYSTEM_ALERTS_CHANNEL,
 		clientMsgId: `admissions:${event}:${periodId}`,
@@ -23,10 +23,10 @@ function notify(ctx: MutationCtx, periodId: Period["_id"], event: string, text: 
 	});
 }
 export async function notifyApplicationDeadline(ctx: MutationCtx, period: Period) {
-	const reminder = findDueBoardReminder(period, Date.now());
-	if (!reminder) return;
-	if (reminder === "retention") {
-		await notify(
+	const reminderKind = findDueBoardReminder(period, Date.now());
+	if (!reminderKind) return;
+	if (reminderKind === "retention") {
+		await notifyBoard(
 			ctx,
 			period._id,
 			"retention",
@@ -35,7 +35,7 @@ export async function notifyApplicationDeadline(ctx: MutationCtx, period: Period
 		return;
 	}
 
-	await notify(
+	await notifyBoard(
 		ctx,
 		period._id,
 		"deadline",
@@ -48,21 +48,25 @@ export async function summarizeOffers(
 	periodId: Period["_id"],
 	applications: Doc<"admissionApplications">[],
 ): Promise<Summary> {
-	const accepted = applications.filter((app) => app.offerStatus === "accepted");
-	const unanswered = applications.filter(isOfferUnanswered).length;
-	const results = await Promise.all(
-		accepted.map(async (app) => {
+	const accepted = applications.filter((application) => application.offerStatus === "accepted");
+	const unansweredCount = applications.filter(isOfferUnanswered).length;
+	const readyFlags = await Promise.all(
+		accepted.map(async (application) => {
 			const account = await ctx.db
 				.query("memberAccounts")
-				.withIndex("by_userId", (q) => q.eq("userId", app.userId))
+				.withIndex("by_userId", (q) => q.eq("userId", application.userId))
 				.first();
-			if (!account || !app.onboardingStartedAt || account.stage !== "active") return false;
+			if (!account || !application.onboardingStartedAt || account.stage !== "active") return false;
 			if (isProvisioned(account)) return true;
 			await ctx.db.patch(account._id, { pendingAdmissionNotice: periodId });
 			return false;
 		}),
 	);
-	return { accepted: accepted.length, ready: results.filter(Boolean).length, unanswered };
+	return {
+		accepted: accepted.length,
+		ready: readyFlags.filter(Boolean).length,
+		unanswered: unansweredCount,
+	};
 }
 
 function isProvisioned(account: Doc<"memberAccounts">) {
@@ -73,7 +77,7 @@ function isProvisioned(account: Doc<"memberAccounts">) {
 	);
 }
 function notifyProvisioned(ctx: MutationCtx, id: Period["_id"], total: number) {
-	return notify(
+	return notifyBoard(
 		ctx,
 		id,
 		"ready",
@@ -86,14 +90,14 @@ export async function notifyClosed(ctx: MutationCtx, period: Period) {
 		ready: 0,
 		unanswered: 0,
 	};
-	const reminder = unanswered
+	const unansweredNote = unanswered
 		? ` ${unanswered} tilbud uten svar. Bekreft at søkerne ønsker plass før dere eventuelt <${getBifrostOrigin()}/organization#interne|oppretter konto manuelt i Bifrost>.`
 		: "";
-	await notify(
+	await notifyBoard(
 		ctx,
 		period._id,
 		"closed",
-		`Opptaket er avsluttet. Søknader og notater er slettet.${reminder}`,
+		`Opptaket er avsluttet. Søknader og notater er slettet.${unansweredNote}`,
 	);
 	if (!accepted) return;
 	if (accepted === ready) await notifyProvisioned(ctx, period._id, accepted);
@@ -102,7 +106,7 @@ export async function notifyClosed(ctx: MutationCtx, period: Period) {
 			accepted === 1
 				? "Én konto må følges opp i Bifrost."
 				: `Minst én av ${accepted} kontoer må følges opp i Bifrost.`;
-		await notify(ctx, period._id, "incomplete", `${status} ${buildReviewLink()}.`);
+		await notifyBoard(ctx, period._id, "incomplete", `${status} ${buildReviewLink()}.`);
 	}
 }
 

@@ -171,7 +171,7 @@ async function loadManagementDetails(
 export const getAllInternals = query({
 	handler: async (ctx) => {
 		const caller = await requireRole(ctx, internalRoles);
-		const [isAdmin, own, internals] = await Promise.all([
+		const [isAdmin, callerInternal, internals] = await Promise.all([
 			hasUserRole(ctx, caller._id, adminRoles),
 			findCallerInternal(ctx, caller._id),
 			ctx.db.query("internals").collect(),
@@ -205,7 +205,7 @@ export const getAllInternals = query({
 					uioEmail: account?.uioEmail,
 					studyProgram: await getStudyProgram(ctx, userId, account?.uioEmail),
 					image: user?.image,
-					isSelf: _id === own?._id,
+					isSelf: _id === callerInternal?._id,
 					...(isAdmin ? await loadManagementDetails(ctx, userId, account) : {}),
 				};
 			}),

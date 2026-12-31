@@ -11,7 +11,7 @@ export async function findStudentByUser(ctx: QueryCtx, userId: Id<"users">) {
 const MAX_MATCHES = 100;
 
 export async function searchStudents(ctx: QueryCtx, name: string): Promise<Doc<"students">[]> {
-	const [first, last] = await Promise.all([
+	const [firstNameMatches, lastNameMatches] = await Promise.all([
 		ctx.db
 			.query("users")
 			.withSearchIndex("search_firstName", (q) => q.search("firstName", name))
@@ -21,9 +21,11 @@ export async function searchStudents(ctx: QueryCtx, name: string): Promise<Doc<"
 			.withSearchIndex("search_lastName", (q) => q.search("lastName", name))
 			.take(MAX_MATCHES),
 	]);
-	const lastNameIds = new Set(last.map(({ _id }) => _id));
-	const fullMatches = first.filter(({ _id }) => lastNameIds.has(_id));
-	const userIds = new Set([...fullMatches, ...first, ...last].map(({ _id }) => _id));
+	const lastNameIds = new Set(lastNameMatches.map(({ _id }) => _id));
+	const fullMatches = firstNameMatches.filter(({ _id }) => lastNameIds.has(_id));
+	const userIds = new Set(
+		[...fullMatches, ...firstNameMatches, ...lastNameMatches].map(({ _id }) => _id),
+	);
 	const students = await Promise.all([...userIds].map((userId) => findStudentByUser(ctx, userId)));
 	return students.filter((student) => student !== null);
 }

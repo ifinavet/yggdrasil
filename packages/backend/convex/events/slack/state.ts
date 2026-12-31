@@ -13,12 +13,12 @@ import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { findLatestCampaign } from "../../feedback/delivery/campaigns";
-import { findFollowupEnd } from "../../feedback/reports/lifecycle";
+import { findFollowUpEnd } from "../../feedback/reports/lifecycle";
 import { internalMutation, internalQuery, type MutationCtx } from "../../functions";
 import { calculateSlackRetryDelayMs } from "../../lib/slackRetry";
 import { isArchivedEvent } from "../archive/helper";
 import { countRegistrationsWithStatus } from "../helper";
-import { getPlanningFollowupTime, isStalePlanningNotice } from "../planning/lifecycle";
+import { getPlanningFollowUpTime, isStalePlanningNotice } from "../planning/lifecycle";
 import { getOrganizers } from "../queries";
 import { isLifecycleEnabled } from "./config";
 import {
@@ -79,8 +79,8 @@ export async function queueEventNotification(
 }
 
 async function findFinishTimes(ctx: MutationCtx, event: Doc<"events">) {
-	const reportFinishedAt = await findFollowupEnd(ctx, event);
-	const planFinishedAt = await getPlanningFollowupTime(ctx, event);
+	const reportFinishedAt = await findFollowUpEnd(ctx, event);
+	const planFinishedAt = await getPlanningFollowUpTime(ctx, event);
 	return {
 		planFinishedAt,
 		finishedAt:
@@ -443,7 +443,7 @@ async function renderNotification(
 	now: number,
 	reminder: Reminder | null,
 ) {
-	let tag = reminder !== null || isActionNotice(notice.key);
+	let hasMention = reminder !== null || isActionNotice(notice.key);
 	if (notice.key.startsWith("welcome:")) {
 		const campaign = await findLatestCampaign(ctx, event._id);
 		const active = campaign?.status === "scheduled" || campaign?.status === "open";
@@ -456,7 +456,7 @@ async function renderNotification(
 			return null;
 		}
 		text = report.text;
-		tag = report.tag;
+		hasMention = report.tag;
 	}
 
 	const organizers = await getOrganizers(ctx, event._id);
@@ -474,7 +474,7 @@ async function renderNotification(
 	return {
 		id: notice._id,
 		createdAt: notice._creationTime,
-		text: formatEventMessage(event, recipients, text, tag, reminder?.scold),
+		text: formatEventMessage(event, recipients, text, hasMention, reminder?.isScolding),
 	};
 }
 
@@ -514,12 +514,12 @@ export const notification = internalMutation({
 			return null;
 		}
 
-		const conditional = notice.condition
+		const conditionReminder = notice.condition
 			? (await listDueOrganizerReminders(ctx, event, now)).find(
 					(reminder) => reminder.key === notice.condition,
 				)
 			: null;
-		if (notice.condition && !conditional) {
+		if (notice.condition && !conditionReminder) {
 			await ctx.db.patch(notice._id, { cancelledAt: now });
 			return null;
 		}
@@ -527,9 +527,9 @@ export const notification = internalMutation({
 			ctx,
 			event,
 			notice,
-			conditional?.text ?? notice.text,
+			conditionReminder?.text ?? notice.text,
 			now,
-			conditional ?? null,
+			conditionReminder ?? null,
 		);
 	},
 });

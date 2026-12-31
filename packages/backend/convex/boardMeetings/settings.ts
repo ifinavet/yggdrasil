@@ -51,23 +51,23 @@ export const secretaries = query({
 async function rebuildSeries(
 	ctx: MutationCtx,
 	settings: MeetingSettings,
-	replaced: MeetingSettings | null,
+	previousSettings: MeetingSettings | null,
 ) {
 	const now = Date.now();
 	const today = getOsloDay(now);
 	const upcoming = await findUpcomingMeetings(ctx, today);
-	const replaceable = upcoming.filter(
+	const replaceableMeetings = upcoming.filter(
 		(meeting) =>
-			replaced &&
-			isUntouched(meeting, replaced) &&
+			previousSettings &&
+			isUntouched(meeting, previousSettings) &&
 			!meeting.announced &&
 			(meeting.leaseUntil ?? 0) <= now,
 	);
-	const retainedMeetings = upcoming.filter((meeting) => !replaceable.includes(meeting));
+	const retainedMeetings = upcoming.filter((meeting) => !replaceableMeetings.includes(meeting));
 	const occupied = new Set(retainedMeetings.flatMap(({ slot, date }) => [slot, date]));
 	const { time, room } = settings;
 
-	await Promise.all(replaceable.map(({ _id }) => ctx.db.delete(_id)));
+	await Promise.all(replaceableMeetings.map(({ _id }) => ctx.db.delete(_id)));
 	await Promise.all(
 		buildMeetingDates(settings)
 			.filter((date) => date > today && !occupied.has(date))
@@ -85,10 +85,10 @@ export const save = mutation({
 			...settings,
 			secretaryOverrides: buildSecretaryOverrides(await listBoardMembers(ctx), secretaries),
 		};
-		const current = await findSettings(ctx);
-		if (current) await ctx.db.replace(current._id, stored);
+		const savedSettings = await findSettings(ctx);
+		if (savedSettings) await ctx.db.replace(savedSettings._id, stored);
 		else await ctx.db.insert("boardMeetingSettings", stored);
-		await rebuildSeries(ctx, settings, current);
+		await rebuildSeries(ctx, settings, savedSettings);
 		return null;
 	},
 });

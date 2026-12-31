@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getRefusalMessage, present, setupAdminAndEditor } from "../../test/fixtures";
+import { getRefusalMessage, requireValue, setupAdminAndEditor } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 const pageMutations = api.pages.mutations;
@@ -56,7 +56,7 @@ describe("an address that is taken", () => {
 			editor.mutation(pageMutations.createExternalPage, { ...page, title: "Om  oss" }),
 			editor.mutation(pageMutations.updateExternalPage, {
 				...page,
-				id: present(secondPage)._id,
+				id: requireValue(secondPage)._id,
 				title: "om oss",
 			}),
 		];
@@ -64,7 +64,7 @@ describe("an address that is taken", () => {
 			expect(await getRefusalMessage(refusal)).toContain("allerede en side");
 		await editor.mutation(pageMutations.updateExternalPage, {
 			...page,
-			id: present(firstPage)._id,
+			id: requireValue(firstPage)._id,
 			title: "Om oss",
 			content: "<p>Ny</p>",
 		});
@@ -88,7 +88,7 @@ describe("the owner and review of a resource", () => {
 	it("only moves the review date when someone has reviewed the text", async () => {
 		const { t, editor } = await setupAdminAndEditor();
 		const loadResource = async () =>
-			present(await t.run((ctx) => ctx.db.query("resources").unique()));
+			requireValue(await t.run((ctx) => ctx.db.query("resources").unique()));
 		await editor.mutation(pageMutations.createResource, {
 			...resource,
 			owner: "Bedriftskontakt",
@@ -108,7 +108,7 @@ describe("the owner and review of a resource", () => {
 	it("keeps the shared favorite until an editor changes it", async () => {
 		const { t, editor } = await setupAdminAndEditor();
 		const loadResource = async () =>
-			present(await t.run((ctx) => ctx.db.query("resources").unique()));
+			requireValue(await t.run((ctx) => ctx.db.query("resources").unique()));
 		await editor.mutation(pageMutations.createResource, { ...resource, favorite: true });
 		const { _id: id } = await loadResource();
 		await editor.mutation(pageMutations.updateResource, { ...resource, id });

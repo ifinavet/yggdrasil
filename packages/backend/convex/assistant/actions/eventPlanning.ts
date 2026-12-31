@@ -10,7 +10,7 @@ import {
 	buildInvitationPreview,
 	ensurePlanning,
 	findEventPlanning,
-	loadPreparation,
+	loadEventPlanning,
 	parseAnswers,
 	serializeEventSnapshot,
 } from "../../events/planning/helpers";
@@ -45,7 +45,7 @@ const { planning } = api.events;
 async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const savedPlanning = await findEventPlanning(ctx, event._id);
 	return {
-		...(await loadPreparation(ctx, event)),
+		...(await loadEventPlanning(ctx, event)),
 		companyId: event.hostingCompany,
 		revision: savedPlanning?.revision ?? 0,
 		isCompanyReplaced: savedPlanning !== null && savedPlanning.companyId !== event.hostingCompany,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asUser, DAY_IN_MS, insertMember, present, setup } from "../../test/fixtures";
+import { asUser, DAY_IN_MS, insertMember, requireValue, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
@@ -42,7 +42,7 @@ describe("contacts on a listing", () => {
 		const [contact] = (await admin.query(queries.getById, { id })).contacts;
 		await admin.mutation(api.companies.contacts.save, {
 			companyId,
-			contactId: present(contact).id as Id<"companyContacts">,
+			contactId: requireValue(contact).id as Id<"companyContacts">,
 			...KARI,
 			phone: "42222222",
 		});
@@ -57,7 +57,7 @@ describe("contacts on a listing", () => {
 		await admin.mutation(mutations.update, {
 			...buildListing(companyId),
 			id,
-			contacts: [{ ...KARI, contactId: present(contact).id, phone: "49999999" }],
+			contacts: [{ ...KARI, contactId: requireValue(contact).id, phone: "49999999" }],
 		});
 		expect(await loadListingContacts(id)).toEqual([KARI]);
 		expect(await loadCompanyContacts()).toEqual([KARI]);
@@ -68,7 +68,7 @@ describe("contacts on a listing", () => {
 		const id = await create([KARI, OLA]);
 		const [contact] = (await admin.query(queries.getById, { id })).contacts;
 		const { deletionId } = await admin.mutation(api.companies.contacts.remove, {
-			contactId: present(contact).id as Id<"companyContacts">,
+			contactId: requireValue(contact).id as Id<"companyContacts">,
 		});
 		expect(await loadListingContacts(id)).toEqual([OLA]);
 		await admin.mutation(api.deletions.mutations.undo, { deletionId });
@@ -81,13 +81,13 @@ describe("contacts on a listing", () => {
 		const id = await create([KARI]);
 		const [contact] = (await admin.query(queries.getById, { id })).contacts;
 		const secondCompanyId = await t.run(async (ctx) => {
-			const { _id, _creationTime, ...company } = present(await ctx.db.get(companyId));
+			const { _id, _creationTime, ...company } = requireValue(await ctx.db.get(companyId));
 			return await ctx.db.insert("companies", { ...company, name: "Annen bedrift" });
 		});
 		await admin.mutation(mutations.update, {
 			...buildListing(secondCompanyId),
 			id,
-			contacts: [{ ...KARI, contactId: present(contact).id }],
+			contacts: [{ ...KARI, contactId: requireValue(contact).id }],
 		});
 		expect(await loadListingContacts(id)).toEqual([KARI]);
 		expect(await loadCompanyContacts()).toEqual([KARI]);

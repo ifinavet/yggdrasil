@@ -13,12 +13,12 @@ import { findOrInsertSemester } from "../semesterPlanning/semesters/helper";
 
 export const semesterChoice = v.object({ year: v.number(), term: semesterTerm });
 
-export async function buildSemesterFields(ctx: MutationCtx, choice: SemesterRef) {
-	const choices = getTermPair(getOsloDay(Date.now()));
-	if (!choices.some((term) => isSameSemester(term, choice)))
+export async function buildSemesterFields(ctx: MutationCtx, semesterRef: SemesterRef) {
+	const allowedSemesters = getTermPair(getOsloDay(Date.now()));
+	if (!allowedSemesters.some((term) => isSameSemester(term, semesterRef)))
 		throw new ConvexError("Velg dette eller neste semester.");
 	return {
-		semesterId: await findOrInsertSemester(ctx, choice),
-		title: `Opptak - ${formatSemesterLabel({ semester: SEMESTER_BY_TERM[choice.term], year: choice.year })}`,
+		semesterId: await findOrInsertSemester(ctx, semesterRef),
+		title: `Opptak - ${formatSemesterLabel({ semester: SEMESTER_BY_TERM[semesterRef.term], year: semesterRef.year })}`,
 	};
 }

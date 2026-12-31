@@ -12,9 +12,12 @@ export async function getPlanRights(ctx: QueryCtx | MutationCtx, userId: Id<"use
 		return { canPlan: true, canManageAccess: true };
 	if (!(await hasUserRole(ctx, userId, internalRoles)))
 		return { canPlan: false, canManageAccess: false };
-	const internal = await findCallerInternal(ctx, userId);
-	const onBoard = internal !== null && isOnBoard(internal);
-	return { canPlan: onBoard || internal?.semesterPlanAccess === true, canManageAccess: onBoard };
+	const internalMember = await findCallerInternal(ctx, userId);
+	const isBoardMember = internalMember !== null && isOnBoard(internalMember);
+	return {
+		canPlan: isBoardMember || internalMember?.semesterPlanAccess === true,
+		canManageAccess: isBoardMember,
+	};
 }
 
 export async function requireSemesterPlanner(
@@ -43,13 +46,13 @@ export const setPlanners = mutation({
 	returns: v.null(),
 	handler: async (ctx, { internalIds }) => {
 		const caller = await requireSemesterPlanner(ctx, "canManageAccess");
-		for (const internal of await ctx.db.query("internals").take(1000)) {
-			const granted = internalIds.includes(internal._id);
-			if ((internal.semesterPlanAccess === true) !== granted) {
+		for (const internalMember of await ctx.db.query("internals").take(1000)) {
+			const hasAccess = internalIds.includes(internalMember._id);
+			if ((internalMember.semesterPlanAccess === true) !== hasAccess) {
 				await updateMember(
 					ctx,
-					internal._id,
-					{ semesterPlanAccess: granted || undefined },
+					internalMember._id,
+					{ semesterPlanAccess: hasAccess || undefined },
 					caller._id,
 				);
 			}

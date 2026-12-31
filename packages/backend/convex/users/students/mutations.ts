@@ -124,11 +124,11 @@ export const updateYear = internalMutation({
 		const now = Date.now();
 		for await (const student of ctx.db.query("students")) {
 			if (student.graduatedAt !== undefined) continue;
-			const { last } = DEGREE_YEARS[student.degree];
-			const graduates = student.degree !== DEGREES.phd && student.year >= last;
+			const { last: lastYear } = DEGREE_YEARS[student.degree];
+			const isGraduating = student.degree !== DEGREES.phd && student.year >= lastYear;
 			await ctx.db.patch(
 				student._id,
-				graduates ? { graduatedAt: now } : { year: Math.min(student.year + 1, last) },
+				isGraduating ? { graduatedAt: now } : { year: Math.min(student.year + 1, lastYear) },
 			);
 		}
 	},

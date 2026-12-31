@@ -17,7 +17,7 @@ import {
 export async function beginClose(
 	ctx: MutationCtx,
 	period: Doc<"admissionPeriods">,
-	force: boolean,
+	isForced: boolean,
 	key: string,
 	expectedCounts?: ReturnType<typeof closeCounts>,
 	expectedReview?: string,
@@ -27,9 +27,9 @@ export async function beginClose(
 	const now = Date.now();
 	const counts = closeCounts(applications, interviews, now);
 	const { undecided, futureInterviews, unsentDecisions } = counts;
-	const pendingOffers = applications.filter((app) => app.offerStatus === "pending");
+	const pendingOffers = applications.filter((application) => application.offerStatus === "pending");
 	if (
-		!force &&
+		!isForced &&
 		(undecided || pendingOffers.length || futureInterviews || unsentDecisions) &&
 		now < period.retentionAt
 	)
@@ -52,8 +52,8 @@ export async function beginClose(
 		throw new ConvexError("Opptaket er endret. Kontroller kandidatene og bekreft på nytt.");
 	const publishing = await listActivePublishInterviewIds(ctx, period._id, true);
 	await Promise.all(
-		pendingOffers.map((app) =>
-			ctx.db.patch(app._id, { offerStatus: "expired", revision: app.revision + 1 }),
+		pendingOffers.map((application) =>
+			ctx.db.patch(application._id, { offerStatus: "expired", revision: application.revision + 1 }),
 		),
 	);
 	await Promise.all(
@@ -137,15 +137,24 @@ export async function purgeBatch(ctx: MutationCtx, periodId: Id<"admissionPeriod
 
 export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriods">) {
 	if (period.deletedAt !== undefined) return true;
-	const jobs = await listActiveOperations(ctx, period._id);
-	const expired = Date.now() >= period.retentionAt;
-	const cleanup = new Set(["cancel_interview", "publish", "offer_declined", "archive_channel"]);
-	const required = new Set(["cancel_interview", "archive_channel"]);
-	if (!expired && jobs.some((job) => required.has(job.kind) && job.state !== "success"))
+	const operations = await listActiveOperations(ctx, period._id);
+	const isExpired = Date.now() >= period.retentionAt;
+	const cleanupKinds = new Set([
+		"cancel_interview",
+		"publish",
+		"offer_declined",
+		"archive_channel",
+	]);
+	const requiredKinds = new Set(["cancel_interview", "archive_channel"]);
+	if (
+		!isExpired &&
+		operations.some((job) => requiredKinds.has(job.kind) && job.state !== "success")
+	)
 		return false;
 	if (
-		jobs.some(
-			(job) => job.state === "inProgress" && (cleanup.has(job.kind) || job.dueAt <= Date.now()),
+		operations.some(
+			(job) =>
+				job.state === "inProgress" && (cleanupKinds.has(job.kind) || job.dueAt <= Date.now()),
 		)
 	)
 		return false;
@@ -166,7 +175,7 @@ export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriod
 		});
 		return false;
 	}
-	if (!expired && (await readOperation(ctx, archive)).state !== "success") return false;
+	if (!isExpired && (await readOperation(ctx, archive)).state !== "success") return false;
 	await purgeBatch(ctx, period._id);
 	return true;
 }
@@ -174,15 +183,15 @@ export async function finishClose(ctx: MutationCtx, period: Doc<"admissionPeriod
 export async function listActivePublishInterviewIds(
 	ctx: MutationCtx,
 	periodId: Id<"admissionPeriods">,
-	includeFailed = false,
+	isFailedIncluded = false,
 ) {
-	const jobs = await listActiveOperations(ctx, periodId);
+	const operations = await listActiveOperations(ctx, periodId);
 	return new Set(
-		jobs
+		operations
 			.filter(
 				(job) =>
 					job.kind === "publish" &&
-					(job.state === "inProgress" || (includeFailed && job.state === "failed")),
+					(job.state === "inProgress" || (isFailedIncluded && job.state === "failed")),
 			)
 			.flatMap((job) => (job.interviewId ? [job.interviewId] : [])),
 	);

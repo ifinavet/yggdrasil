@@ -244,7 +244,7 @@ function PreviousDetails({
 			<div className="w-full">
 				<ResultBars results={listPreviousResults(previous)} color={MUTED_SERIES_COLOR} />
 			</div>
-			{previous.hasWrittenAnswers && (
+			{previous.hasTextAnswers && (
 				<AskButton
 					eventId={eventId}
 					question={buildQuestion(previous, "denne gangen")}
@@ -259,7 +259,7 @@ export function EventFeedback({ event, isHeld }: EventStatusProps) {
 	const eventId = event._id;
 	const summary = useQuery(api.events.summary.get, { eventId });
 	if (isHeld)
-		return summary?.report?.hasWrittenAnswers ? (
+		return summary?.report?.hasTextAnswers ? (
 			<div>
 				<AskButton eventId={eventId} question={buildQuestion(event, "neste gang")} isHeld />
 			</div>

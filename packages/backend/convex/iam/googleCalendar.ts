@@ -104,28 +104,28 @@ export async function readExternalBusy(
 				);
 			if (!busy.length) return [];
 			const events = await client.listEvents(calendarId, timeMin, timeMax);
-			const external = findExternalBusyIntervals(events, ownedEvents);
-			const externalIntervals = findExternalBusyIntervals(events);
+			const externalBusy = findExternalBusyIntervals(events, ownedEvents);
+			const eventIntervals = findExternalBusyIntervals(events);
 			if (
-				busy.some((entry) => {
-					const interval = { start: Date.parse(entry.start), end: Date.parse(entry.end) };
+				busy.some((busyRange) => {
+					const interval = { start: Date.parse(busyRange.start), end: Date.parse(busyRange.end) };
 					return (
 						!Number.isFinite(interval.start) ||
 						!Number.isFinite(interval.end) ||
 						interval.end <= interval.start ||
-						!isIntervalCovered(externalIntervals, interval)
+						!isIntervalCovered(eventIntervals, interval)
 					);
 				})
 			)
 				throw new GoogleCalendarError(
 					"En valgt Google-kalender har opptattstatus som ikke kan kontrolleres.",
 				);
-			return external;
+			return externalBusy;
 		}),
 	);
 }
 
-export function overlapsBusy(interval: BusyInterval, start: number, end: number) {
+export function isOverlappingBusy(interval: BusyInterval, start: number, end: number) {
 	return interval.start < end && start < interval.end;
 }
 

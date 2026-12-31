@@ -14,7 +14,7 @@ const RESOURCES = "Ressurser i Bifrost";
 const MAX_SEARCH_WORDS = 16;
 const HITS_PER_QUERY = 8;
 const MAX_HITS = 12;
-const MAX_LISTED = 150;
+const MAX_LISTED_DOCUMENTS = 150;
 const SNIPPET_LENGTH = 600;
 const RANK_OFFSET = 10;
 const RESOURCE_WEIGHT = 1.5;
@@ -77,13 +77,13 @@ async function searchDocuments(
 	ctx: QueryCtx,
 	field: (typeof DOCUMENT_FIELDS)[number]["field"],
 	query: string,
-	only?: Doc<"assistantTexts">["area"],
+	areaFilter?: Doc<"assistantTexts">["area"],
 ) {
 	const texts = await ctx.db
 		.query("assistantTexts")
 		.withSearchIndex(`search_${field}`, (q) => {
 			const search = q.search(field, query);
-			return only ? search.eq("area", only) : search;
+			return areaFilter ? search.eq("area", areaFilter) : search;
 		})
 		.take(HITS_PER_QUERY);
 	return await Promise.all(
@@ -105,15 +105,16 @@ async function searchResources(ctx: QueryCtx, query: string) {
 	}));
 }
 
-type Hit = { found: Entry; score: number };
+type Hit = { foundEntry: Entry; score: number };
 
-function selectBestHits(lists: readonly { found: (Entry | null)[]; weight: number }[]) {
+function selectBestHits(lists: readonly { entries: (Entry | null)[]; weight: number }[]) {
 	const hits = new Map<string, Hit>();
-	for (const { found: list, weight } of lists)
-		for (const [rank, found] of list.entries()) {
-			if (!found) continue;
+	for (const { entries, weight } of lists)
+		for (const [rank, foundEntry] of entries.entries()) {
+			if (!foundEntry) continue;
 			const score = weight / (RANK_OFFSET + rank);
-			if (score > (hits.get(found.key)?.score ?? 0)) hits.set(found.key, { found, score });
+			if (score > (hits.get(foundEntry.key)?.score ?? 0))
+				hits.set(foundEntry.key, { foundEntry, score });
 		}
 	return [...hits.values()];
 }
@@ -127,22 +128,22 @@ export const search = internalQuery({
 			queries.map((query) =>
 				Promise.all([
 					...DOCUMENT_FIELDS.map(async ({ field, weight }) => ({
-						found: await searchDocuments(ctx, field, query, args.area),
+						entries: await searchDocuments(ctx, field, query, args.area),
 						weight,
 					})),
-					searchResources(ctx, query).then((found) => ({ found, weight: RESOURCE_WEIGHT })),
+					searchResources(ctx, query).then((entries) => ({ entries, weight: RESOURCE_WEIGHT })),
 				]),
 			),
 		);
 		const hits = new Map<string, Hit>();
-		for (const { found, score } of results.flatMap(selectBestHits)) {
-			const hit = hits.get(found.key) ?? { found, score: 0 };
-			hits.set(found.key, { ...hit, score: hit.score + score });
+		for (const { foundEntry, score } of results.flatMap(selectBestHits)) {
+			const hit = hits.get(foundEntry.key) ?? { foundEntry, score: 0 };
+			hits.set(foundEntry.key, { ...hit, score: hit.score + score });
 		}
 		return [...hits.values()]
 			.sort((a, b) => b.score - a.score)
 			.slice(0, MAX_HITS)
-			.map(({ found }) => found);
+			.map(({ foundEntry }) => foundEntry);
 	},
 });
 
@@ -171,10 +172,10 @@ export const list = internalQuery({
 	handler: async (ctx, args) => {
 		if (!args.area) {
 			const resources = await listPublishedResources(ctx);
-			return resources.slice(0, MAX_LISTED).map(describeResource);
+			return resources.slice(0, MAX_LISTED_DOCUMENTS).map(describeResource);
 		}
 		const documents = await listAreaDocuments(ctx, args.area);
-		return documents.slice(0, MAX_LISTED).map(describeDocument);
+		return documents.slice(0, MAX_LISTED_DOCUMENTS).map(describeDocument);
 	},
 });
 

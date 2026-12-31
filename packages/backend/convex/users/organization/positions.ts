@@ -17,10 +17,10 @@ async function listRankedPositions(ctx: QueryCtx) {
 export async function requireUniquePosition(
 	ctx: MutationCtx,
 	name: string,
-	except?: Id<"boardPositions">,
+	excludedId?: Id<"boardPositions">,
 ) {
 	const existing = await findPositionByName(ctx, name);
-	if (existing && existing._id !== except)
+	if (existing && existing._id !== excludedId)
 		throw new ConvexError(`Vervet «${name}» finnes allerede.`);
 }
 

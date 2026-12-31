@@ -1,7 +1,7 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
 
-export const linkedItem = v.object({ id: v.string(), name: v.string() });
+export const externalResource = v.object({ id: v.string(), name: v.string() });
 
 export const settingsFields = {
 	firstDate: v.string(),
@@ -10,8 +10,8 @@ export const settingsFields = {
 	time: v.string(),
 	room: v.string(),
 	noticeDays: v.union(v.literal(3), v.literal(7), v.literal(14)),
-	channel: linkedItem,
-	template: linkedItem,
+	channel: externalResource,
+	template: externalResource,
 };
 
 const secretaryOverride = v.object({ userId: v.id("users"), included: v.boolean() });

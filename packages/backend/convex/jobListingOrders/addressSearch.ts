@@ -40,12 +40,12 @@ export const searchAddresses = action({
 		const session = addressSearchSessionSchema.safeParse(sessionId);
 		if (!session.success) throw new ConvexError("Ugyldig søk.");
 
-		const perSession = await orderRateLimiter.limit(ctx, "jobListingOrderAddressSearch", {
+		const sessionLimit = await orderRateLimiter.limit(ctx, "jobListingOrderAddressSearch", {
 			key: session.data,
 		});
-		if (!perSession.ok) return [];
-		const global = await orderRateLimiter.limit(ctx, "jobListingOrderAddressSearchGlobal");
-		if (!global.ok) return [];
+		if (!sessionLimit.ok) return [];
+		const globalLimit = await orderRateLimiter.limit(ctx, "jobListingOrderAddressSearchGlobal");
+		if (!globalLimit.ok) return [];
 
 		return fetchGeonorgeAddresses(parsed.data);
 	},

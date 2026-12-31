@@ -10,8 +10,8 @@ import {
 import {
 	configureGoogle,
 	configureSlack,
-	fakeDirectories,
 	spyOnWelcomeEmails,
+	stubFakeDirectories,
 } from "../../test/iamFakes";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -28,7 +28,7 @@ beforeEach(async () => {
 	await grantRole(t, admin._id, "admin");
 	await configureGoogle();
 	configureSlack();
-	fakeDirectories();
+	stubFakeDirectories();
 	emails = spyOnWelcomeEmails();
 });
 

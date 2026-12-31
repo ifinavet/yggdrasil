@@ -3,7 +3,7 @@ import type { MutationCtx } from "../../functions";
 import { findLatestCampaign } from "../delivery/campaigns";
 import { findCampaignReport } from "./helpers";
 
-export async function findFollowupEnd(
+export async function findFollowUpEnd(
 	ctx: MutationCtx,
 	event: Doc<"events">,
 ): Promise<number | null> {

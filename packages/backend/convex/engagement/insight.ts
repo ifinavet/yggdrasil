@@ -50,7 +50,7 @@ import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
 import { MAX_PRODUCTS } from "../products/helpers";
-import { buildEventSales, loadCompanyInfo, loadListingSales } from "../products/stats";
+import { buildEventSales, loadListingSales, loadSalesCompanies } from "../products/stats";
 import { findCompanyProfile } from "../semesterPlanning/applications/helper";
 import { findSemester } from "../semesterPlanning/semesters/helper";
 import { getCohortGroup, getCohortLabel } from "./audience";
@@ -100,15 +100,17 @@ async function loadSemesterRegistrants(
 		.withIndex("by_eventStart", (q) => q.gte("eventStart", start).lt("eventStart", end))
 		.take(MAX_EVENTS);
 	const stored = await loadStatsRows(ctx, start, end);
-	const opened = events.filter((event) => isComparable(event) && event.registrationOpens <= now);
-	const uncounted = await Promise.all(
-		opened.filter(({ _id }) => !stored.has(_id)).map(({ _id }) => hasRegistrations(ctx, _id)),
+	const openedEvents = events.filter(
+		(event) => isComparable(event) && event.registrationOpens <= now,
 	);
-	const eventRegistrants = opened.flatMap((event) => {
+	const uncounted = await Promise.all(
+		openedEvents.filter(({ _id }) => !stored.has(_id)).map(({ _id }) => hasRegistrations(ctx, _id)),
+	);
+	const eventRegistrants = openedEvents.flatMap((event) => {
 		const stats = stored.get(event._id);
 		if (!stats) return [];
-		const attended = isIdentified(stats) ? listAttendedUsers(stats) : null;
-		return [{ event, registrants: stats.registrants, attended }];
+		const attendedUserIds = hasNoShowUsers(stats) ? listAttendedUsers(stats) : null;
+		return [{ event, registrants: stats.registrants, attended: attendedUserIds }];
 	});
 	return { counted: eventRegistrants, complete: !uncounted.includes(true) };
 }
@@ -142,7 +144,7 @@ async function loadNamesById<T extends "companies" | "foodItems">(
 	return new Map(unique.map((id, index) => [id, docs[index]?.name ?? null]));
 }
 
-function isIdentified(
+function hasNoShowUsers(
 	stats: Doc<"eventStats">,
 ): stats is Doc<"eventStats"> & { noShowUsers: Id<"users">[] } {
 	return isFullyRecorded(stats) && stats.noShowUsers?.length === stats.noShows;
@@ -166,7 +168,7 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 	]);
 	const stored = new Map(statsRows.map((row) => [row.eventId, row]));
 	const recordedEvents = events.filter((event) => stored.has(event._id));
-	const [companies, foods, firstStarts] = await Promise.all([
+	const [companies, foodNames, firstStarts] = await Promise.all([
 		loadNamesById(
 			ctx,
 			recordedEvents.map((event) => event.hostingCompany),
@@ -205,7 +207,7 @@ export async function loadInsightEvents(ctx: QueryCtx, now: number) {
 			companyFirstStart:
 				(isArchivedEvent(event) ? archivedStarts : firstStarts).get(event.hostingCompany) ??
 				event.eventStart,
-			food: (event.foodItem && foods.get(event.foodItem)) ?? null,
+			food: (event.foodItem && foodNames.get(event.foodItem)) ?? null,
 			lead: stats.leadTimeBuckets ?? [],
 			gotSeat: stats.seatPathBuckets ?? [],
 			reminder: stats.reminderTally ?? null,
@@ -243,17 +245,17 @@ type NewcomerTally = {
 };
 
 function tallyNewcomers(
-	held: readonly Doc<"events">[],
+	heldEvents: readonly Doc<"events">[],
 	stored: Map<Id<"events">, Doc<"eventStats">>,
 	firstTimers: Map<string, Set<string>>,
 ) {
 	const newcomers = new Map<string, NewcomerTally>();
-	for (const event of held) {
+	for (const event of heldEvents) {
 		const stats = stored.get(event._id);
 		const semester = getInsightSemester(event.eventStart);
-		const first = firstTimers.get(event._id);
-		if (!stats || !isIdentified(stats) || !semester || !first) continue;
-		const attended = new Set<string>(listAttendedUsers(stats));
+		const firstTimerIds = firstTimers.get(event._id);
+		if (!stats || !hasNoShowUsers(stats) || !semester || !firstTimerIds) continue;
+		const attendedUserIds = new Set<string>(listAttendedUsers(stats));
 		const code = formatSemesterCode(semester);
 		const entry = newcomers.get(code) ?? {
 			firstSeats: 0,
@@ -264,9 +266,9 @@ function tallyNewcomers(
 		};
 		entry.events += 1;
 		for (const userId of stats.registrants) {
-			const isFirst = first.has(userId);
+			const isFirst = firstTimerIds.has(userId);
 			entry[isFirst ? "firstSeats" : "returningSeats"] += 1;
-			if (attended.has(userId)) entry[isFirst ? "firstAttended" : "returningAttended"] += 1;
+			if (attendedUserIds.has(userId)) entry[isFirst ? "firstAttended" : "returningAttended"] += 1;
 		}
 		newcomers.set(code, entry);
 	}
@@ -279,12 +281,12 @@ function addToGroup(
 	groups: Map<string, GroupTally>,
 	label: string,
 	rank: number,
-	attended: boolean,
+	hasAttended: boolean,
 	isFirstInEvent: boolean,
 ) {
 	const entry = groups.get(label) ?? { label, rank, seats: 0, attended: 0, events: 0 };
 	entry.seats += 1;
-	if (attended) entry.attended += 1;
+	if (hasAttended) entry.attended += 1;
 	if (isFirstInEvent) entry.events += 1;
 	groups.set(label, entry);
 }
@@ -305,13 +307,13 @@ function tallyAttendanceGroups(
 		for (const student of studentsByEvent[index] ?? []) {
 			const label = getCohortLabel(student);
 			const group = getCohortGroup(student);
-			const attended = event.attended.has(student.userId);
+			const hasAttended = event.attended.has(student.userId);
 			if (label && group) {
-				addToGroup(cohorts, label, group.rank, attended, !seenCohorts.has(label));
+				addToGroup(cohorts, label, group.rank, hasAttended, !seenCohorts.has(label));
 				seenCohorts.add(label);
 			}
 			const program = student.studyProgram;
-			addToGroup(programs, program, 0, attended, !seenPrograms.has(program));
+			addToGroup(programs, program, 0, hasAttended, !seenPrograms.has(program));
 			seenPrograms.add(program);
 		}
 	}
@@ -323,20 +325,20 @@ export const attendanceDetail = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
-		const [{ events: held, stored }, directory] = await Promise.all([
+		const [{ events: heldEvents, stored }, directory] = await Promise.all([
 			loadRegisteredEvents(ctx, now),
 			loadStudentDirectory(ctx, now),
 		]);
-		const open = getLatestSemester(now);
+		const openSemester = getLatestSemester(now);
 		const registrantsBySemester = new Map<
 			string,
 			{ start: number; registrants: string[]; noShowUsers: string[] }[]
 		>();
 		const eligibleEvents: { registrants: Id<"users">[]; attended: Set<Id<"users">> }[] = [];
-		for (const event of held) {
+		for (const event of heldEvents) {
 			const stats = stored.get(event._id);
 			const semester = getInsightSemester(event.eventStart);
-			if (!stats || !isIdentified(stats) || !semester) continue;
+			if (!stats || !hasNoShowUsers(stats) || !semester) continue;
 			const code = formatSemesterCode(semester);
 			registrantsBySemester.set(code, [
 				...(registrantsBySemester.get(code) ?? []),
@@ -346,27 +348,27 @@ export const attendanceDetail = query({
 					noShowUsers: stats.noShowUsers,
 				},
 			]);
-			if (semester.semester === open.semester && semester.year === open.year) {
+			if (semester.semester === openSemester.semester && semester.year === openSemester.year) {
 				eligibleEvents.push({
 					registrants: stats.registrants,
 					attended: new Set(listAttendedUsers(stats)),
 				});
 			}
 		}
-		const repeat = [...registrantsBySemester].map(([code, list]) => ({
+		const repeatNoShows = [...registrantsBySemester].map(([code, list]) => ({
 			code,
 			...countRepeatNoShows(list),
 		}));
 
 		const firstTimers = collectFirstTimers(
-			held.flatMap((event) => {
+			heldEvents.flatMap((event) => {
 				const stats = stored.get(event._id);
 				return stats
 					? [{ id: event._id, start: event.eventStart, registrants: stats.registrants }]
 					: [];
 			}),
 		);
-		const newcomers = tallyNewcomers(held, stored, firstTimers);
+		const newcomers = tallyNewcomers(heldEvents, stored, firstTimers);
 		const studentsByEvent = await Promise.all(
 			eligibleEvents.map((event) =>
 				directory.findStudents(event.registrants.map((userId) => ({ userId }))),
@@ -375,7 +377,7 @@ export const attendanceDetail = query({
 		const { cohorts, programs } = tallyAttendanceGroups(eligibleEvents, studentsByEvent);
 		const omitRank = ({ rank: _rank, ...entry }: GroupTally) => entry;
 		return {
-			repeat,
+			repeat: repeatNoShows,
 			newcomers: [...newcomers].map(([code, entry]) => ({ code, ...entry })),
 			kull: [...cohorts.values()].sort((a, b) => a.rank - b.rank).map(omitRank),
 			program: [...programs.values()]
@@ -421,20 +423,23 @@ export const MAX_PRIKKER = 5000;
 
 async function getPrikkerStart(ctx: QueryCtx, now: number) {
 	const earliest = await ctx.db.query("points").withIndex("by_creation_time").first();
-	const retained = now - POINT_LIFETIME_MS;
-	return Math.max(FIRST_INSIGHT_START, Math.min(earliest?._creationTime ?? retained, retained));
+	const retentionStart = now - POINT_LIFETIME_MS;
+	return Math.max(
+		FIRST_INSIGHT_START,
+		Math.min(earliest?._creationTime ?? retentionStart, retentionStart),
+	);
 }
 
 async function loadRecentPrikker(ctx: QueryCtx, now: number) {
-	const from = await getPrikkerStart(ctx, now);
+	const startTime = await getPrikkerStart(ctx, now);
 	const recent = await ctx.db
 		.query("points")
-		.withIndex("by_creation_time", (q) => q.gte("_creationTime", from))
+		.withIndex("by_creation_time", (q) => q.gte("_creationTime", startTime))
 		.order("desc")
 		.take(MAX_PRIKKER + 1);
-	const oldestKeptPrikk = recent.length > MAX_PRIKKER ? recent[MAX_PRIKKER - 1] : undefined;
+	const oldestPrikk = recent.length > MAX_PRIKKER ? recent[MAX_PRIKKER - 1] : undefined;
 	return {
-		measuredFrom: oldestKeptPrikk?._creationTime ?? from,
+		measuredFrom: oldestPrikk?._creationTime ?? startTime,
 		rows: await toPrikkRows(ctx, recent.slice(0, MAX_PRIKKER)),
 	};
 }
@@ -514,22 +519,22 @@ export const students = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
-		const open = getLatestSemester(now);
+		const openSemester = getLatestSemester(now);
 		const [{ events: insightEvents, stored }, openEvents, directory, prikker, reports, admissions] =
 			await Promise.all([
 				loadInsightEvents(ctx, now),
-				loadSemesterRegistrants(ctx, open, now),
+				loadSemesterRegistrants(ctx, openSemester, now),
 				loadStudentDirectory(ctx, now),
 				loadRecentPrikker(ctx, now),
 				loadReports(ctx, now),
 				loadAdmissionCounts(ctx, now),
 			]);
-		const held = insightEvents.filter((event) => !isArchivedEvent(event));
+		const heldEvents = insightEvents.filter((event) => !isArchivedEvent(event));
 		const archivedIds = new Set(insightEvents.filter(isArchivedEvent).map(({ _id }) => _id));
 		const lastYearCutoff = getSameDateLastYear(now);
 		const registrants = new Map<string, Id<"users">[][]>();
 		const lastYearRegistrants = new Map<string, Id<"users">[][]>();
-		for (const event of held) {
+		for (const event of heldEvents) {
 			const semester = getInsightSemester(event.eventStart);
 			if (!semester) continue;
 			const code = formatSemesterCode(semester);
@@ -546,7 +551,7 @@ export const students = query({
 		const lastYearSemester = getInsightSemester(lastYearCutoff);
 		const lastYearCode = lastYearSemester ? formatSemesterCode(lastYearSemester) : null;
 		const firstTimers = collectFirstTimers(
-			held.flatMap((event) => {
+			heldEvents.flatMap((event) => {
 				const stats = stored.get(event._id);
 				return stats
 					? [{ id: event._id, start: event.eventStart, registrants: stats.registrants }]
@@ -555,17 +560,17 @@ export const students = query({
 		);
 		const countFirstTimers = (code: string, until: number) => {
 			const firstTimerIds = new Set<string>();
-			let measured = false;
-			for (const event of held) {
+			let isMeasured = false;
+			for (const event of heldEvents) {
 				const semester = getInsightSemester(event.eventStart);
 				if (!semester || formatSemesterCode(semester) !== code || event.eventStart > until)
 					continue;
-				const first = firstTimers.get(event._id);
-				if (!first) continue;
-				measured = true;
-				for (const userId of first) firstTimerIds.add(userId);
+				const eventFirstTimerIds = firstTimers.get(event._id);
+				if (!eventFirstTimerIds) continue;
+				isMeasured = true;
+				for (const userId of eventFirstTimerIds) firstTimerIds.add(userId);
 			}
-			return measured ? firstTimerIds.size : null;
+			return isMeasured ? firstTimerIds.size : null;
 		};
 		const participation = [...registrants].map(([code, lists]) => ({
 			code,
@@ -585,7 +590,7 @@ export const students = query({
 			[...registrants].map(([code, lists]) => [code, new Set<string>(lists.flat())]),
 		);
 		const prikkBySemester = countSemesterPrikker(prikkRows, (code) => registrantSets.get(code));
-		const openCode = formatSemesterCode(open);
+		const openCode = formatSemesterCode(openSemester);
 		const isCodeMeasured = (code: string) => {
 			const parsed = parseSemesterCode(code);
 			return parsed !== null && isPrikkSemesterMeasured(parsed, measuredFrom);
@@ -604,19 +609,19 @@ export const students = query({
 			];
 		});
 		const openRegistrants = registrantSets.get(openCode) ?? new Set<string>();
-		const openRange = getEventSemesterRange(open.semester, open.year);
+		const openRange = getEventSemesterRange(openSemester.semester, openSemester.year);
 		const prikkUsers = new Set(
 			prikkRows
 				.filter((row) => row.at >= openRange.start && row.at < openRange.end)
 				.map((row) => row.userId),
 		);
 		const lastYearReports = reports.filter((report) => report.eventStart <= lastYearCutoff);
-		const summarizeFeedback = (list: readonly Doc<"feedbackReports">[]) => {
+		const summarizeFeedback = (semesterReports: readonly Doc<"feedbackReports">[]) => {
 			const channels = new Map<string, number>();
 			let answered = 0;
 			let workYes = 0;
 			let workAnswers = 0;
-			for (const report of list) {
+			for (const report of semesterReports) {
 				const question = toBuckets(report, "word_of_mouth");
 				answered += question.answered;
 				for (const bucket of question.buckets) {
@@ -627,17 +632,17 @@ export const students = query({
 				workYes += work.buckets.find((bucket) => bucket.value === "ja")?.count ?? 0;
 			}
 			return {
-				ratings: summarizeRatings(list),
-				events: list.length,
+				ratings: summarizeRatings(semesterReports),
+				events: semesterReports.length,
 				answered,
 				channels: [...channels],
 				workYes,
 				workAnswers,
 			};
 		};
-		const groupByCode = (list: readonly Doc<"feedbackReports">[]) => {
+		const groupByCode = (semesterReports: readonly Doc<"feedbackReports">[]) => {
 			const groups = new Map<string, Doc<"feedbackReports">[]>();
-			for (const report of list) {
+			for (const report of semesterReports) {
 				const semester = getInsightSemester(report.eventStart);
 				if (!semester) continue;
 				const code = formatSemesterCode(semester);
@@ -646,7 +651,7 @@ export const students = query({
 			return groups;
 		};
 		const productByEvent = new Map<Id<"events">, string | undefined>(
-			held.map((event) => [event._id, event.product?.name]),
+			heldEvents.map((event) => [event._id, event.product?.name]),
 		);
 		const ratingsByProduct = new Map<
 			string,
@@ -674,14 +679,14 @@ export const students = query({
 			prikker: {
 				semesters: prikkSemesters,
 				earlier: isCodeMeasured(openCode)
-					? { ...countRepeatPrikk(prikkRows, open, openRegistrants), measuredFrom }
+					? { ...countRepeatPrikk(prikkRows, openSemester, openRegistrants), measuredFrom }
 					: null,
 			},
 			satisfactionByProduct: [...ratingsByProduct.values()],
 			reach: buildReachGroups(directory.population, openEvents, prikkUsers),
-			feedback: [...groupByCode([...reports].reverse())].map(([code, list]) => ({
+			feedback: [...groupByCode([...reports].reverse())].map(([code, semesterReports]) => ({
 				code,
-				...summarizeFeedback(list),
+				...summarizeFeedback(semesterReports),
 			})),
 			feedbackLastYear: lastYearCode
 				? {
@@ -774,8 +779,8 @@ export const companies = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
-		const open = getLatestSemester(now);
-		const target = getNextSemester(open);
+		const openSemester = getLatestSemester(now);
+		const target = getNextSemester(openSemester);
 		const [
 			{ rows, events: held },
 			listings,
@@ -792,7 +797,7 @@ export const companies = query({
 			loadApplicationStatuses(ctx, target),
 			loadReports(ctx, now),
 			loadStudentDirectory(ctx, now),
-			loadSemesterRegistrants(ctx, open, now),
+			loadSemesterRegistrants(ctx, openSemester, now),
 			loadPlanDemand(ctx, now),
 		]);
 
@@ -816,7 +821,7 @@ export const companies = query({
 			]),
 		];
 		const [companyNames, firstStarts] = await Promise.all([
-			loadCompanyInfo(ctx, companyIds),
+			loadSalesCompanies(ctx, companyIds),
 			loadFirstStarts(ctx, companyIds),
 		]);
 		const purchases = new Map<string, Purchase[]>();
@@ -851,7 +856,7 @@ export const companies = query({
 			entry.archivedListings = (entry.archivedListings ?? 0) + 1;
 		}
 
-		const unfinished = isSemesterRunning(now) ? open : target;
+		const activeSemester = isSemesterRunning(now) ? openSemester : target;
 		const companies = companyIds.map((companyId) => {
 			const info = companyNames.get(companyId);
 			return {
@@ -864,7 +869,7 @@ export const companies = query({
 				firstPurchase: info?.sponsorship?.mainSponsor
 					? null
 					: getFirstPurchase(purchases.get(companyId) ?? [], {
-							unfinished,
+							unfinished: activeSemester,
 							firstStart: firstStarts.get(companyId),
 						}),
 				feedback: [...(feedback.get(companyId)?.values() ?? [])],
@@ -924,9 +929,10 @@ async function loadApplicationStatuses(ctx: QueryCtx, target: CalendarSemester) 
 	for (const [index, application] of applications.entries()) {
 		const company = companies[index];
 		if (!company) continue;
-		const next = toApplicationState(application.status);
-		const current = status.get(company._id) ?? "none";
-		if (APPLICATION_RANK[next] > APPLICATION_RANK[current]) status.set(company._id, next);
+		const applicationState = toApplicationState(application.status);
+		const companyState = status.get(company._id) ?? "none";
+		if (APPLICATION_RANK[applicationState] > APPLICATION_RANK[companyState])
+			status.set(company._id, applicationState);
 	}
 	return status;
 }
@@ -998,7 +1004,7 @@ export const revenue = query({
 				loadSemesterDeclines(ctx),
 				ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS),
 			]);
-		const companies = await loadCompanyInfo(ctx, [
+		const companies = await loadSalesCompanies(ctx, [
 			...events.map((event) => event.hostingCompany),
 			...listings.map((listing) => listing.company),
 			...archivedListings.map((listing) => listing.company),
@@ -1133,7 +1139,7 @@ async function loadBookedEvents(ctx: QueryCtx, target: CalendarSemester, now: nu
 			q.gte("eventStart", Math.max(start, now + 1)).lt("eventStart", end),
 		)
 		.take(MAX_EVENTS);
-	const companies = await loadCompanyInfo(
+	const companies = await loadSalesCompanies(
 		ctx,
 		events.map((event) => event.hostingCompany),
 	);
@@ -1193,10 +1199,10 @@ async function buildBudget(ctx: QueryCtx, target: CalendarSemester, now: number)
 				lookupCompany(application),
 				application.eventId ? ctx.db.get(application.eventId) : null,
 			]);
-			const passed = event
+			const hasPassed = event
 				? event.eventStart <= now
 				: application.assignedDate !== undefined && application.assignedDate < today;
-			if (event?.published || passed) return [];
+			if (event?.published || hasPassed) return [];
 			const heldAt =
 				event?.eventStart ??
 				(application.assignedDate ? convertOsloDateTime(application.assignedDate, "12:00") : now);

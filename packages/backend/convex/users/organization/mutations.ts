@@ -16,10 +16,10 @@ import {
 import { deletionReceipt, softDelete } from "../../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../../functions";
 import { parseOrThrow } from "../../lib/validators";
-import { choosePosition, isOnBoard, loadHeldPosition } from "./heldPosition";
+import { isOnBoard, loadHeldPosition, requirePositionByName } from "./heldPosition";
 import { findInternalByUser } from "./helper";
 import { updateMember } from "./history";
-import { chooseGroup } from "./membership";
+import { requireGroupByName } from "./membership";
 
 const MAX_ENDED_TERMS = 200;
 
@@ -67,42 +67,42 @@ export const upsertBoardMember = mutation({
 	handler: async (ctx, { id, userId, position, group, role, termEndsOn }) => {
 		const caller = await requireRole(ctx, superAdminRoles);
 
-		const currentBoardMember = await ctx.db.get(id);
-		if (!currentBoardMember) throw new ConvexError(`Fant ikke styremedlemmet med ID: ${id}.`);
+		const outgoingMember = await ctx.db.get(id);
+		if (!outgoingMember) throw new ConvexError(`Fant ikke styremedlemmet med ID: ${id}.`);
 
 		const assignment = {
-			...(await choosePosition(ctx, position)),
-			...(await chooseGroup(ctx, group, currentBoardMember)),
+			...(await requirePositionByName(ctx, position)),
+			...(await requireGroupByName(ctx, group, outgoingMember)),
 		};
 		const boardRole = adminRoles.includes(role) ? role : "admin";
 		await assignAccessRole(ctx, userId, boardRole, caller._id);
 
-		const isPositionKept = currentBoardMember.userId === userId && isOnBoard(currentBoardMember);
-		const start = isPositionKept ? currentBoardMember.termStartsOn : getOsloDay(Date.now());
-		const term =
+		const isPositionKept = outgoingMember.userId === userId && isOnBoard(outgoingMember);
+		const termStart = isPositionKept ? outgoingMember.termStartsOn : getOsloDay(Date.now());
+		const termEnd =
 			termEndsOn === undefined && isPositionKept
-				? currentBoardMember.termEndsOn
+				? outgoingMember.termEndsOn
 				: parseOrThrow(termEndSchema, termEndsOn ?? getBoardTermEnd(Date.now()), "Ugyldig dato.") ||
 					undefined;
 
-		if (currentBoardMember.userId === userId) {
+		if (outgoingMember.userId === userId) {
 			await updateMember(
 				ctx,
 				id,
-				{ ...assignment, termStartsOn: start, termEndsOn: term },
+				{ ...assignment, termStartsOn: termStart, termEndsOn: termEnd },
 				caller._id,
 			);
 		} else {
-			await resignPosition(ctx, caller, currentBoardMember);
+			await resignPosition(ctx, caller, outgoingMember);
 
-			const newBoardMember = await findInternalByUser(ctx, userId);
-			if (!newBoardMember)
+			const incomingMember = await findInternalByUser(ctx, userId);
+			if (!incomingMember)
 				throw new ConvexError(`Fant ikke det nye styremedlemmet for bruker-ID: ${userId}.`);
 
 			await updateMember(
 				ctx,
-				newBoardMember._id,
-				{ ...assignment, termStartsOn: start, termEndsOn: term },
+				incomingMember._id,
+				{ ...assignment, termStartsOn: termStart, termEndsOn: termEnd },
 				caller._id,
 			);
 		}
@@ -113,20 +113,20 @@ export const vacateEndedTerms = internalMutation({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
-		const ended = await ctx.db
+		const endedMembers = await ctx.db
 			.query("internals")
 			.withIndex("by_termEndsOn", (q) =>
 				q.gt("termEndsOn", "").lte("termEndsOn", getOsloDay(Date.now())),
 			)
 			.take(MAX_ENDED_TERMS);
-		const ranked = await Promise.all(
-			ended.map(async (member) => ({
+		const rankedMembers = await Promise.all(
+			endedMembers.map(async (member) => ({
 				member,
 				rank: (await loadHeldPosition(ctx, member)).rank ?? UNRANKED,
 			})),
 		);
-		ranked.sort((a, b) => b.rank - a.rank);
-		for (const { member } of ranked) {
+		rankedMembers.sort((a, b) => b.rank - a.rank);
+		for (const { member } of rankedMembers) {
 			await vacate(ctx, member);
 			if (!(await isLastSuperAdmin(ctx, member.userId)))
 				await assignAccessRole(ctx, member.userId, "internal", undefined);
@@ -143,22 +143,22 @@ export const removeInternal = mutation({
 	handler: async (ctx, { id }) => {
 		const caller = await requireRole(ctx, adminRoles);
 
-		const internalToRemove = await ctx.db.get(id);
-		if (!internalToRemove) {
+		const internalMember = await ctx.db.get(id);
+		if (!internalMember) {
 			throw new ConvexError(`Fant ikke det interne medlemmet med ID: ${id}.`);
 		}
 
-		if (internalToRemove.userId === caller._id) {
+		if (internalMember.userId === caller._id) {
 			throw new ConvexError("Unauthorized: Du kan ikke fjerne deg selv.");
 		}
 
-		await requireRightToManageRole(ctx, internalToRemove.userId);
+		await requireRightToManageRole(ctx, internalMember.userId);
 
-		const accessRight = await findRevocableAccessRight(ctx, internalToRemove.userId);
+		const accessRight = await findRevocableAccessRight(ctx, internalMember.userId);
 		return await softDelete(ctx, {
 			kind: "internalMember",
 			actor: caller._id,
-			rows: { internals: [internalToRemove], accessRights: accessRight ? [accessRight] : [] },
+			rows: { internals: [internalMember], accessRights: accessRight ? [accessRight] : [] },
 		});
 	},
 });
@@ -173,6 +173,6 @@ export const updateInternal = mutation({
 		const member = await ctx.db.get(id);
 		if (!member) throw new ConvexError(`Fant ikke det interne medlemmet med ID: ${id}.`);
 
-		await updateMember(ctx, id, await chooseGroup(ctx, group, member), caller._id);
+		await updateMember(ctx, id, await requireGroupByName(ctx, group, member), caller._id);
 	},
 });

@@ -26,11 +26,14 @@ function serialize(value: unknown): string | undefined {
 	return value === undefined ? undefined : JSON.stringify(value);
 }
 
-export function diffProduct(before: TrackedProduct, after: TrackedProduct): ProductFieldChange[] {
+export function diffProduct(
+	oldProduct: TrackedProduct,
+	newProduct: TrackedProduct,
+): ProductFieldChange[] {
 	return TRACKED_FIELDS.flatMap((field) => {
-		const previous = serialize(before[field]);
-		const next = serialize(after[field]);
-		return previous === next ? [] : [{ field, before: previous, after: next }];
+		const oldValue = serialize(oldProduct[field]);
+		const newValue = serialize(newProduct[field]);
+		return oldValue === newValue ? [] : [{ field, before: oldValue, after: newValue }];
 	});
 }
 
@@ -42,7 +45,7 @@ export function parseProductInput(input: unknown): ValidProductInput {
 	return result.data;
 }
 
-export async function getProductOrThrow(
+export async function requireProduct(
 	ctx: QueryCtx | MutationCtx,
 	productId: Id<"products">,
 ): Promise<Doc<"products">> {
@@ -61,13 +64,13 @@ export async function findProduct(
 export async function requireUniqueName(
 	ctx: MutationCtx,
 	name: string,
-	ownId?: Id<"products">,
+	productId?: Id<"products">,
 ): Promise<void> {
 	const existing = await ctx.db
 		.query("products")
 		.withIndex("by_name", (q) => q.eq("name", name))
 		.first();
-	if (existing && existing._id !== ownId) {
+	if (existing && existing._id !== productId) {
 		throw new ConvexError("Det finnes allerede et produkt med dette navnet.");
 	}
 }

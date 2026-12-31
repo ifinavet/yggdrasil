@@ -19,16 +19,16 @@ export const listForSemester = query({
 		await requireRole(ctx, internalRoles);
 
 		const semester = await requireSemester(ctx, semesterId);
-		const planEventIds = new Map(
+		const planEventIdByEvent = new Map(
 			(await listPlanEvents(ctx, semesterId)).map((row) => [row.eventId, row._id]),
 		);
 		const events = hasSemesterEnded(semester, Date.now())
 			? await listSemesterEvents(ctx, semesterId)
-			: await Promise.all([...planEventIds.keys()].map((eventId) => ctx.db.get(eventId)));
+			: await Promise.all([...planEventIdByEvent.keys()].map((eventId) => ctx.db.get(eventId)));
 		const rows = await Promise.all(
 			events
 				.filter((event) => event !== null)
-				.map((event) => toEventRow(ctx, event, planEventIds.get(event._id))),
+				.map((event) => toEventRow(ctx, event, planEventIdByEvent.get(event._id))),
 		);
 		return rows.sort((a, b) => a.eventStart - b.eventStart || a.title.localeCompare(b.title, "nb"));
 	},

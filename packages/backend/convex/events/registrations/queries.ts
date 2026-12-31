@@ -53,14 +53,14 @@ export const getByEventId = query({
 			}),
 		);
 
-		const registeredPending = registrationsWithUsers.filter(
+		const registeredOrPending = registrationsWithUsers.filter(
 			(reg) => reg.status === "pending" || reg.status === "registered",
 		);
 		const waitlist = registrationsWithUsers.filter((reg) => reg.status === "waitlist");
 
 		return {
-			registered: registeredPending,
-			waitlist: waitlist,
+			registered: registeredOrPending,
+			waitlist,
 		};
 	},
 });
@@ -239,15 +239,15 @@ export const listPendingOffers = query({
 			.take(20);
 		const offers = await Promise.all(
 			registrations.map(async (registration) => {
-				const answerBy = registration.registrationTime + OFFER_ANSWER_WINDOW_MS;
-				if (answerBy <= now) return null;
+				const answerDeadline = registration.registrationTime + OFFER_ANSWER_WINDOW_MS;
+				if (answerDeadline <= now) return null;
 				const event = await ctx.db.get(registration.eventId);
 				if (!event?.published || event.eventStart <= now) return null;
 				return {
 					registrationId: registration._id,
 					eventId: event._id,
 					title: event.title,
-					answerBy,
+					answerBy: answerDeadline,
 				};
 			}),
 		);

@@ -45,14 +45,14 @@ const formatSuperscript = (number: string) =>
 
 function splitText(text: string, limit: number) {
 	const parts: string[] = [];
-	let rest = text;
-	while (rest.length > limit) {
-		const breaks = ["\n", " "].map((separator) => rest.lastIndexOf(separator, limit));
+	let remainingText = text;
+	while (remainingText.length > limit) {
+		const breaks = ["\n", " "].map((separator) => remainingText.lastIndexOf(separator, limit));
 		const end = breaks.find((index) => index > 0) ?? limit;
-		parts.push(rest.slice(0, end));
-		rest = rest.slice(end).trimStart();
+		parts.push(remainingText.slice(0, end));
+		remainingText = remainingText.slice(end).trimStart();
 	}
-	return rest ? [...parts, rest] : parts;
+	return remainingText ? [...parts, remainingText] : parts;
 }
 
 function splitMarkdown(text: string) {

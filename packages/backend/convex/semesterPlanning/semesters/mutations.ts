@@ -196,7 +196,7 @@ export const finalizePlan = mutation({
 
 		const semester = await requireSemester(ctx, semesterId);
 		const applications = await listApplicationsInSemester(ctx, semesterId);
-		const waiting = applications.filter((application) =>
+		const unsettledCount = applications.filter((application) =>
 			isUnsettledApplicationStatus(application.status),
 		).length;
 		if (!semester.defaultEventStartTime) {
@@ -206,10 +206,10 @@ export const finalizePlan = mutation({
 		let created = 0;
 		const missingProfile: string[] = [];
 		const confirmed = applications.filter(({ status }) => status === "confirmed");
-		const staffed = await proposeNavetTeams(ctx, semester, confirmed);
+		const staffedApplications = await proposeNavetTeams(ctx, semester, confirmed);
 		const orderedApplications = [
-			...staffed.filter(({ newCompany }) => newCompany),
-			...staffed.filter(({ newCompany }) => !newCompany),
+			...staffedApplications.filter(({ newCompany }) => newCompany),
+			...staffedApplications.filter(({ newCompany }) => !newCompany),
 		];
 		for (const application of orderedApplications) {
 			const { name } = application.registry;
@@ -225,18 +225,18 @@ export const finalizePlan = mutation({
 			}
 		}
 
-		const finalized = semester.planFinalizedAt !== undefined;
-		if (waiting === 0 && !finalized) {
+		const isFinalized = semester.planFinalizedAt !== undefined;
+		if (unsettledCount === 0 && !isFinalized) {
 			await ctx.db.patch(semesterId, {
 				planFinalizedAt: Date.now(),
 				planFinalizedBy: actor.userId,
 			});
 		}
-		if (waiting > 0 && finalized) {
+		if (unsettledCount > 0 && isFinalized) {
 			await ctx.db.patch(semesterId, { planFinalizedAt: undefined, planFinalizedBy: undefined });
 		}
 
-		return { created, missingProfile, waiting };
+		return { created, missingProfile, waiting: unsettledCount };
 	},
 });
 
@@ -318,14 +318,18 @@ export const rolloverSemesters = internalMutation({
 			createdSemesterIds.push(await insertDraftSemester(ctx, { year, term }));
 		}
 
-		const open = await ctx.db
+		const openSemesters = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
 			.collect();
-		const finished = open.filter((semester) => getSemesterPeriod(semester).lastDate < today);
-		await Promise.all(finished.map((semester) => ctx.db.patch(semester._id, { status: "closed" })));
+		const endedSemesters = openSemesters.filter(
+			(semester) => getSemesterPeriod(semester).lastDate < today,
+		);
+		await Promise.all(
+			endedSemesters.map((semester) => ctx.db.patch(semester._id, { status: "closed" })),
+		);
 
-		return { createdSemesterIds, closedSemesters: finished.length };
+		return { createdSemesterIds, closedSemesters: endedSemesters.length };
 	},
 });
 

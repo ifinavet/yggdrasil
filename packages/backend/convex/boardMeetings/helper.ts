@@ -8,7 +8,7 @@ import { assignSecretaries, listBoardMembers } from "./secretaries";
 const MAX_UPCOMING = 120;
 const MAX_PAST = 500;
 
-export type Collision = (date: string) => string | undefined;
+export type CollisionLookup = (date: string) => string | undefined;
 
 export async function findSettings(ctx: QueryCtx) {
 	return await ctx.db.query("boardMeetingSettings").first();
@@ -21,7 +21,7 @@ export async function findUpcomingMeetings(ctx: QueryCtx, today: string) {
 		.take(MAX_UPCOMING);
 }
 
-export async function loadCollisions(ctx: QueryCtx, now: number): Promise<Collision> {
+export async function loadCollisions(ctx: QueryCtx, now: number): Promise<CollisionLookup> {
 	const semesters = await Promise.all(
 		getTermPair(getOsloDay(now)).map(({ year, term }) => findSemester(ctx, year, term)),
 	);

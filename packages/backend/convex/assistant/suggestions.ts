@@ -64,8 +64,8 @@ async function listStandardQuestions(
 			);
 			const suggestion = newSuggestions.find(({ isTimely }) => isTimely) ?? newSuggestions[0];
 			if (!suggestion) return [];
-			const isFamiliar = tools.some((name) => usedTools.has(name));
-			const weight = (suggestion.isTimely ? TIMELY_WEIGHT : 0) + (isFamiliar ? 1 : 0);
+			const hasUsedTools = tools.some((name) => usedTools.has(name));
+			const weight = (suggestion.isTimely ? TIMELY_WEIGHT : 0) + (hasUsedTools ? 1 : 0);
 			return [{ question: suggestion.question, weight }];
 		})
 		.sort((a, b) => b.weight - a.weight)

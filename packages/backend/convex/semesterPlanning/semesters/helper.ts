@@ -56,12 +56,12 @@ export async function findSemester(
 		.first();
 }
 
-export function acceptsApplications(semester: Doc<"semesters">, today: string): boolean {
-	const deadlinePassed =
+export function isAcceptingApplications(semester: Doc<"semesters">, today: string): boolean {
+	const isClosedByDeadline =
 		semester.hardDeadline === true &&
 		semester.applicationDeadline !== undefined &&
 		today > semester.applicationDeadline;
-	return semester.status === "open" && !deadlinePassed;
+	return semester.status === "open" && !isClosedByDeadline;
 }
 
 export async function loadLatestSettings(

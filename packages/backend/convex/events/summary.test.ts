@@ -146,12 +146,12 @@ describe("event summary", () => {
 	});
 
 	it.each([
-		{ status: "approved", totalResponses: 5, hasWrittenAnswers: true },
-		{ status: "approved", totalResponses: 4, hasWrittenAnswers: false },
-		{ status: "draft", totalResponses: 9, hasWrittenAnswers: false },
+		{ status: "approved", totalResponses: 5, hasTextAnswers: true },
+		{ status: "approved", totalResponses: 4, hasTextAnswers: false },
+		{ status: "draft", totalResponses: 9, hasTextAnswers: false },
 	] as const)(
 		"$status report with $totalResponses answers",
-		async ({ hasWrittenAnswers, ...report }) => {
+		async ({ hasTextAnswers, ...report }) => {
 			const { t, eventId, load } = await setupSummary();
 			await insertReport(t, eventId, report);
 			expect((await load()).report).toEqual({
@@ -160,7 +160,7 @@ describe("event summary", () => {
 				rating: 4.5,
 				workInterest: 2,
 				employmentAnswers: 3,
-				hasWrittenAnswers,
+				hasTextAnswers,
 			});
 		},
 	);
@@ -190,7 +190,7 @@ describe("event summary", () => {
 			workInterest: 0,
 			employmentAnswers: 0,
 			responses: 0,
-			hasWrittenAnswers: false,
+			hasTextAnswers: false,
 			registered: 2,
 			attended: 1,
 		});

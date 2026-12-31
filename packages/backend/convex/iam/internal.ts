@@ -81,11 +81,11 @@ export const recordGoogleUser = internalMutation({
 	handler: async (ctx, { accountId, googleUserId, workspaceEmail, reactivated }) => {
 		const account = await ctx.db.get(accountId);
 		if (!account) return;
-		const unchanged =
+		const isUnchanged =
 			account.googleUserId === googleUserId &&
 			account.workspaceEmail === workspaceEmail &&
 			(!reactivated || account.googleReactivated);
-		if (unchanged) return;
+		if (isUnchanged) return;
 		await ctx.db.patch(accountId, {
 			googleUserId,
 			workspaceEmail,
@@ -134,28 +134,28 @@ export const directory = internalQuery({
 	args: {},
 	handler: async (ctx) => {
 		const internals = await ctx.db.query("internals").take(MAX_DIRECTORY_ROWS);
-		const [users, held, positions] = await Promise.all([
+		const [users, heldPositions, positions] = await Promise.all([
 			Promise.all(internals.map((member) => ctx.db.get(member.userId))),
 			Promise.all(internals.map((member) => loadHeldPosition(ctx, member))),
 			ctx.db.query("boardPositions").take(MAX_DIRECTORY_ROWS),
 		]);
 		const accounts = await ctx.db.query("memberAccounts").take(MAX_DIRECTORY_ROWS);
-		const ignored = await ctx.db.query("accessDriftIgnores").take(MAX_DIRECTORY_ROWS);
+		const driftIgnores = await ctx.db.query("accessDriftIgnores").take(MAX_DIRECTORY_ROWS);
 
 		const internalEmails = users.flatMap((user) =>
 			user?.email ? [normalizeEmail(user.email)] : [],
 		);
-		const current = accounts.filter((a) => isCurrentStage(a.stage));
+		const currentAccounts = accounts.filter((a) => isCurrentStage(a.stage));
 		return {
 			internalEmails,
-			accountEmails: current.flatMap((a) => [
+			accountEmails: currentAccounts.flatMap((a) => [
 				a.workspaceEmail,
 				...(a.uioEmail ? [a.uioEmail] : []),
 			]),
-			positionEmails: [...held, ...positions].flatMap(({ email }) =>
+			positionEmails: [...heldPositions, ...positions].flatMap(({ email }) =>
 				email ? [normalizeEmail(email)] : [],
 			),
-			ignoredEmails: ignored.map((row) => row.email),
+			ignoredEmails: driftIgnores.map((row) => row.email),
 			googleCandidates: accounts
 				.filter((a) => a.stage !== "cancelled" && a.google !== "not_applicable")
 				.map((a) => ({
@@ -172,7 +172,7 @@ export const directory = internalQuery({
 					stage: a.stage,
 					email: a.workspaceEmail,
 					slackUserId: a.slackUserId,
-					markedDeactivated: a.slackDeactivatedAt !== undefined,
+					isMarkedDeactivated: a.slackDeactivatedAt !== undefined,
 				})),
 		};
 	},
@@ -198,9 +198,11 @@ export const applyReconcile = internalMutation({
 		{ drift, googleLinks, slackLinks, slackDeactivated, activeSlackAccountIds, checkedKinds },
 	) => {
 		const now = Date.now();
-		const stale = await ctx.db.query("accessDrift").take(MAX_DIRECTORY_ROWS);
+		const driftRows = await ctx.db.query("accessDrift").take(MAX_DIRECTORY_ROWS);
 		await Promise.all(
-			stale.filter((row) => checkedKinds.includes(row.kind)).map((row) => ctx.db.delete(row._id)),
+			driftRows
+				.filter((row) => checkedKinds.includes(row.kind))
+				.map((row) => ctx.db.delete(row._id)),
 		);
 		await Promise.all(
 			drift.map((row) => ctx.db.insert("accessDrift", { ...row, detectedAt: now })),
@@ -231,10 +233,10 @@ export const applyReconcile = internalMutation({
 export const recordGoogleConnection = internalMutation({
 	args: { message: v.optional(v.string()), startedAt: v.number() },
 	handler: async (ctx, { message, startedAt }) => {
-		const current = await ctx.db.query("iamGoogleConnection").unique();
-		if (current && current.checkedAt > startedAt) return;
+		const connection = await ctx.db.query("iamGoogleConnection").unique();
+		if (connection && connection.checkedAt > startedAt) return;
 		const fields = { message, checkedAt: startedAt };
-		if (current) await ctx.db.patch(current._id, fields);
+		if (connection) await ctx.db.patch(connection._id, fields);
 		else await ctx.db.insert("iamGoogleConnection", fields);
 	},
 });

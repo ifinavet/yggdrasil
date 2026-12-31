@@ -5,7 +5,7 @@ import { internalRoles, requireRole } from "../auth/accessRights";
 import { findOrganizerRole } from "../events/helper";
 import { createCompanyLoader, loadCompanyWithLogo } from "../events/queries";
 import {
-	isReminderPlanned,
+	isReviewedReminder,
 	REMINDER_KINDS,
 	REMINDER_LEAD_TIMES,
 	type ReminderKind,
@@ -157,13 +157,13 @@ async function findFollowUpEvent(ctx: QueryCtx, entry: Doc<"registrationLog">) {
 				.lte("at", entry.at + FOLLOW_UP_WINDOW_MS),
 		)
 		.take(10);
-	const next = laterEntries.find(
+	const followUpEntry = laterEntries.find(
 		(candidate) =>
 			candidate.eventId !== entry.eventId &&
 			(candidate.change === "registered" || candidate.change === "waitlisted"),
 	);
-	if (!next) return null;
-	const event = await ctx.db.get(next.eventId);
+	if (!followUpEntry) return null;
+	const event = await ctx.db.get(followUpEntry.eventId);
 	return event ? { eventId: event._id, title: event.title } : null;
 }
 
@@ -173,8 +173,8 @@ function findTopDestination(
 	const counts = new Map<Id<"events">, { title: string; count: number }>();
 	for (const { movedTo } of entries) {
 		if (!movedTo) continue;
-		const current = counts.get(movedTo.eventId) ?? { title: movedTo.title, count: 0 };
-		counts.set(movedTo.eventId, { ...current, count: current.count + 1 });
+		const destination = counts.get(movedTo.eventId) ?? { title: movedTo.title, count: 0 };
+		counts.set(movedTo.eventId, { ...destination, count: destination.count + 1 });
 	}
 	return [...counts.values()].sort((a, b) => b.count - a.count)[0] ?? null;
 }
@@ -212,7 +212,7 @@ async function loadReminderMarkers(ctx: QueryCtx, event: Doc<"events">, now: num
 			if (
 				sentAt === undefined &&
 				queuedAt === undefined &&
-				(!event.remindersEnabled || !isReminderPlanned(kind))
+				(!event.remindersEnabled || !isReviewedReminder(kind))
 			)
 				return null;
 			const markedAt = sentAt ?? queuedAt ?? scheduledAt;
@@ -246,12 +246,12 @@ export const paceCurve = query({
 			await loadPastCurves(ctx, Math.min(now, event.eventStart)),
 		);
 		const limit = event.participationLimit;
-		const projecting =
+		const isProjecting =
 			snapshot.progress > 0 &&
 			snapshot.progress < 1 &&
 			snapshot.registered > 0 &&
 			(snapshot.baseline?.size ?? 0) >= MIN_FORECAST_EVENTS;
-		const projected = projecting ? Math.round(snapshot.projectedFill * limit) : null;
+		const projected = isProjecting ? Math.round(snapshot.projectedFill * limit) : null;
 		const { entries } = await loadRegistrationHistory(ctx, eventId);
 		const span = event.eventStart - event.registrationOpens;
 		const countSignups = (progress: number) =>
@@ -310,7 +310,7 @@ export const paceCurve = query({
 });
 
 async function loadActivePopulation(ctx: QueryCtx, now: number) {
-	const [current, recentlyGraduated] = await Promise.all([
+	const [activeStudents, recentlyGraduated] = await Promise.all([
 		ctx.db
 			.query("students")
 			.withIndex("by_graduatedAt", (q) => q.eq("graduatedAt", undefined))
@@ -320,10 +320,10 @@ async function loadActivePopulation(ctx: QueryCtx, now: number) {
 			.withIndex("by_graduatedAt", (q) => q.gt("graduatedAt", now - GRADUATE_WINDOW_MS))
 			.take(MAX_STUDENTS + 1),
 	]);
-	if (current.length > MAX_STUDENTS || recentlyGraduated.length > MAX_STUDENTS) {
+	if (activeStudents.length > MAX_STUDENTS || recentlyGraduated.length > MAX_STUDENTS) {
 		throw new ConvexError("For mange aktive studenter til å beregne målgruppen.");
 	}
-	return [...current, ...recentlyGraduated];
+	return [...activeStudents, ...recentlyGraduated];
 }
 
 export function createStudentLookup(

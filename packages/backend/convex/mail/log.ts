@@ -73,8 +73,12 @@ export const recover = internalMutation({
 			)
 			.take(MAX_RECOVERED);
 		for (const email of queued) {
-			const provider = await trackedEmail.status(ctx, email.providerId as EmailId);
-			await updateStatus(ctx, email, provider ? PROVIDER_STATUSES[provider.status] : "failed");
+			const providerStatus = await trackedEmail.status(ctx, email.providerId as EmailId);
+			await updateStatus(
+				ctx,
+				email,
+				providerStatus ? PROVIDER_STATUSES[providerStatus.status] : "failed",
+			);
 		}
 		return null;
 	},
