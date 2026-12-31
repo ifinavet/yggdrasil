@@ -2,11 +2,10 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { formatCount } from "@workspace/shared/products";
-import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArchiveCard } from "./archive-card";
+import { ArchiveCard, ArchiveSkeleton, formatMissingEvents } from "./archive-card";
 
 type ImportResult = FunctionReturnType<typeof api.events.archive.import.importArchive>;
 
@@ -16,7 +15,7 @@ function ImportSummary({ result }: Readonly<{ result: ImportResult }>) {
 		<Note tone={missing.length > 0 ? "warn" : "ok"} role="status">
 			La til {formatCount(added)} arrangementer og {formatCount(attached)} tilbakemeldinger på
 			arrangementer som fantes fra før. {formatCount(kept)} var inne allerede.
-			{missing.length > 0 && ` Fant ikke arrangementet til: ${missing.join(", ")}.`}
+			{formatMissingEvents(missing)}
 		</Note>
 	);
 }
@@ -25,12 +24,7 @@ export function EventArchive() {
 	const status = useQuery(api.events.archive.helper.getStatus);
 	const importArchive = useAction(api.events.archive.import.importArchive);
 	const removeArchive = useMutation(api.events.archive.remove.removeArchive);
-	if (!status)
-		return (
-			<LoadingRegion label="Laster arkivet">
-				<CardSkeleton lines={2} />
-			</LoadingRegion>
-		);
+	if (!status) return <ArchiveSkeleton label="Laster arkivet" />;
 	const { events, companies, feedback } = status;
 	const isEmpty = events + companies + feedback === 0;
 

@@ -2,21 +2,15 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { formatCount } from "@workspace/shared/products";
-import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { ArchiveCard } from "./archive-card";
+import { ArchiveCard, ArchiveSkeleton } from "./archive-card";
 
 export function ListingArchive() {
 	const status = useQuery(api.events.archive.listings.getStatus);
 	const importListings = useAction(api.events.archive.listings.importListings);
 	const removeListings = useMutation(api.events.archive.remove.removeListings);
-	if (!status)
-		return (
-			<LoadingRegion label="Laster stillingsannonsene">
-				<CardSkeleton lines={2} />
-			</LoadingRegion>
-		);
+	if (!status) return <ArchiveSkeleton label="Laster stillingsannonsene" />;
 	const { listings, companies } = status;
 	const isEmpty = listings + companies === 0;
 

@@ -13,7 +13,13 @@ import { parseOrThrow } from "../../lib/validators";
 import { findSemester } from "../../semesterPlanning/semesters/helper";
 import { insertEventWithOrganizers } from "../helper";
 import { archivedAnswers, insertArchivedFeedback } from "./feedback";
-import { type ArchiveKind, buildCompanyKey, splitBatches } from "./helper";
+import {
+	type ArchiveKind,
+	buildCompanyKey,
+	countOutcomes,
+	listMissingKeys,
+	runBatches,
+} from "./helper";
 
 const UNRECORDED_TEXT = "Ikke registrert";
 export const ARCHIVE_TEXT = "Hentet fra Navets arkiv.";
@@ -270,27 +276,27 @@ export const importArchive = action({
 			archive.companies,
 			new Set(archive.events.map(({ company }) => company)),
 		);
-		const outcomes: (typeof importOutcome.type)[] = [];
-		for (const events of splitBatches(archive.events))
-			outcomes.push(
-				...(await ctx.runMutation(internal.events.archive.import.importEvents, {
+		const outcomes: (typeof importOutcome.type)[] = [
+			...(await runBatches(archive.events, (events) =>
+				ctx.runMutation(internal.events.archive.import.importEvents, {
 					events: events.map(({ company, ...event }) => ({
 						...event,
 						companyId: companyIds.get(company) as Id<"companies">,
 					})),
-				})),
-			);
-		for (const feedback of splitBatches(archive.feedback))
-			outcomes.push(
-				...(await ctx.runMutation(internal.events.archive.import.importFeedback, { feedback })),
-			);
-		const countOutcomes = (outcome: typeof importOutcome.type) =>
-			outcomes.filter((candidate) => candidate === outcome).length;
+				}),
+			)),
+			...(await runBatches(archive.feedback, (feedback) =>
+				ctx.runMutation(internal.events.archive.import.importFeedback, { feedback }),
+			)),
+		];
 		return {
-			added: countOutcomes("added"),
-			attached: countOutcomes("attached"),
-			kept: countOutcomes("kept"),
-			missing: entries.filter((_, index) => outcomes[index] === "missing").map(({ key }) => key),
+			added: countOutcomes(outcomes, "added"),
+			attached: countOutcomes(outcomes, "attached"),
+			kept: countOutcomes(outcomes, "kept"),
+			missing: listMissingKeys(
+				entries.map(({ key }) => key),
+				outcomes,
+			),
 		};
 	},
 });

@@ -2,11 +2,10 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { formatCount } from "@workspace/shared/products";
-import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArchiveCard } from "./archive-card";
+import { ArchiveCard, ArchiveSkeleton, formatMissingEvents } from "./archive-card";
 
 type PriceImportResult = FunctionReturnType<typeof api.events.archive.prices.importPrices>;
 
@@ -16,7 +15,7 @@ function PriceImportSummary({ result }: Readonly<{ result: PriceImportResult }>)
 		<Note tone={missing.length > 0 ? "warn" : "ok"} role="status">
 			La til pris og produkt på {formatCount(priced)} arrangementer. {formatCount(kept)} hadde det
 			fra før.
-			{missing.length > 0 && ` Fant ikke arrangementet til: ${missing.join(", ")}.`}
+			{formatMissingEvents(missing)}
 		</Note>
 	);
 }
@@ -25,12 +24,7 @@ export function PriceArchive() {
 	const pricedEventCount = useQuery(api.events.archive.prices.countPricedEvents);
 	const importPrices = useAction(api.events.archive.prices.importPrices);
 	const removePrices = useMutation(api.events.archive.prices.removePrices);
-	if (pricedEventCount === undefined)
-		return (
-			<LoadingRegion label="Laster priser">
-				<CardSkeleton lines={2} />
-			</LoadingRegion>
-		);
+	if (pricedEventCount === undefined) return <ArchiveSkeleton label="Laster priser" />;
 	const isEmpty = pricedEventCount === 0;
 
 	return (
