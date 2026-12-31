@@ -231,7 +231,7 @@ export const givePoints: Action = defineAction({
 		count: z.number().int().min(1).max(3).describe("Antall prikker."),
 		reason: buildTextInput(300).describe("Begrunnelsen studenten får lese på e-post."),
 	}),
-	isAllowed: isAdmin,
+	isAllowed: allowInternals,
 	plan: async (ctx, input) => {
 		const { studentId, name, user } = await findStudent(ctx, input.student);
 		return {

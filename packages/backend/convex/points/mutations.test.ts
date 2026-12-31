@@ -6,6 +6,7 @@ import {
 	givePoints,
 	HOUR_IN_MS,
 	insertEvent,
+	insertMember,
 	insertRegistration,
 	insertStudent,
 	insertUser,
@@ -60,6 +61,18 @@ describe("giveManualPoints", () => {
 			"student@example.com",
 		]);
 	});
+
+	it.each(["super-admin", "admin", "editor", "internal"] as const)(
+		"lets a caller with the role %s give points",
+		async (role) => {
+			const { t, studentId } = await createPointsScenario();
+			const caller = asUser(t, await insertMember(t, role, "giver@example.test"));
+
+			await caller.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint });
+
+			expect(await listPoints(t, studentId)).toMatchObject([manualPoint]);
+		},
+	);
 
 	it("refuses a student that does not exist", async () => {
 		const { t, admin, studentId } = await createPointsScenario();
