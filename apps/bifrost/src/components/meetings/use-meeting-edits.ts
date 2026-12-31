@@ -16,7 +16,7 @@ export function useMeetingEdits({ _id: meetingId, date, time, room }: Meeting) {
 		showUndoToast({
 			id: meetingId,
 			message,
-			latestExpiry: Date.now() + UNDO_WINDOW_MS,
+			defaultExpiresAt: Date.now() + UNDO_WINDOW_MS,
 			undo: () => undo({ meetingId }),
 		});
 	}

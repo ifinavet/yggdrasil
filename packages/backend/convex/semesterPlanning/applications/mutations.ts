@@ -2,7 +2,7 @@ import {
 	type ApplicationForm,
 	applicationEditSchema,
 	getStudentCapIssue,
-	MISSING_PRODUCT,
+	MISSING_PRODUCT_MESSAGE,
 } from "@workspace/shared/semester/application";
 import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
@@ -287,7 +287,7 @@ export const updateDetails = mutation({
 		const application = await requireApplication(ctx, applicationId);
 
 		const product = await ctx.db.get(details.productId ?? application.productId);
-		if (product?.category !== "event") throw new ConvexError(MISSING_PRODUCT);
+		if (product?.category !== "event") throw new ConvexError(MISSING_PRODUCT_MESSAGE);
 		const { consent, ...form } = parseOrThrow(
 			applicationEditSchema,
 			{

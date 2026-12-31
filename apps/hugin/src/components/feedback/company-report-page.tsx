@@ -47,47 +47,47 @@ function CompanyReport({
 	onRetry,
 }: Readonly<{ token: string | null; onRetry: () => void }>) {
 	const [view, setView] = useReportView();
-	const resolve = useAction(api.feedback.reports.public.resolveReport);
+	const resolveReport = useAction(api.feedback.reports.public.resolveReport);
 	const [result, setResult] = useState<CompanyReportData | null>(null);
 	const [state, setState] = useState<"loading" | "ready" | "invalid" | "error">("loading");
 	useEffect(() => {
 		let active = true;
-		let loading = false;
-		let loaded = false;
+		let isLoading = false;
+		let isLoaded = false;
 		async function load() {
-			if (loading) return;
-			loading = true;
+			if (isLoading) return;
+			isLoading = true;
 			if (!token) {
 				setState("invalid");
 				return;
 			}
 			try {
-				const companyReport = await resolve({ token });
+				const companyReport = await resolveReport({ token });
 				if (!active) return;
 				setResult(companyReport);
 				setState(companyReport ? "ready" : "invalid");
-				loaded = true;
+				isLoaded = true;
 			} catch {
-				if (active && !loaded) {
+				if (active && !isLoaded) {
 					setResult(null);
 					setState("error");
 				}
 			} finally {
-				loading = false;
+				isLoading = false;
 			}
 		}
 		void load();
 		const refresh = () => {
 			if (document.visibilityState === "visible") void load();
 		};
-		const interval = window.setInterval(refresh, 60000);
+		const refreshTimer = window.setInterval(refresh, 60000);
 		document.addEventListener("visibilitychange", refresh);
 		return () => {
 			active = false;
-			window.clearInterval(interval);
+			window.clearInterval(refreshTimer);
 			document.removeEventListener("visibilitychange", refresh);
 		};
-	}, [token, resolve]);
+	}, [token, resolveReport]);
 	return (
 		<Box className="mx-auto my-6 w-full max-w-5xl overflow-hidden text-left lg:w-5xl">
 			{state === "ready" && result ? (

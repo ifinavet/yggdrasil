@@ -10,7 +10,7 @@ it.each([false, true])(
 				reminder,
 				firstName: "Kari",
 				periodTitle: "Høstopptak",
-				when: "12. oktober kl. 10:00",
+				interviewTime: "12. oktober kl. 10:00",
 				room: " Store Beta ",
 				applicationUrl: "https://hugin.example.test/admissions",
 			}),

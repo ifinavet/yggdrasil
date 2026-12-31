@@ -45,7 +45,7 @@ export type InsightCompany = {
 
 export type CompanyStats<C extends InsightCompany = InsightCompany> = {
 	company: C;
-	own: InsightEvent[];
+	companyEvents: InsightEvent[];
 	events: number;
 	demand: number | null;
 	attendance: number | null;
@@ -129,7 +129,7 @@ export function collectCompanyStats<C extends InsightCompany>(
 			const sales = filterScopeRows(company.sales);
 			return {
 				company,
-				own: scopeEvents,
+				companyEvents: scopeEvents,
 				events: scopeEvents.length,
 				demand: getDemand(scopeEvents).demand,
 				attendance: getAttendance(scopeEvents).rate,

@@ -13,7 +13,7 @@ export function CreateReportNowButton({
 	onClosed,
 }: Readonly<{ eventId: Id<"events">; onClosed: () => void }>) {
 	const close = useMutation(api.feedback.events.closeEventFeedback);
-	const { pending, run } = useAsyncAction(toast.error);
+	const { isPending, run } = useAsyncAction(toast.error);
 
 	const createReport = async () => {
 		await run(
@@ -30,7 +30,7 @@ export function CreateReportNowButton({
 		<ConfirmButton
 			align="end"
 			trigger={
-				<Button variant="outline" disabled={pending}>
+				<Button variant="outline" disabled={isPending}>
 					Lag rapport nå
 				</Button>
 			}
@@ -38,7 +38,7 @@ export function CreateReportNowButton({
 			description="Skjemaet tar ikke imot flere svar, og påminnelsene som gjenstår sendes ikke. Rapporten blir klar til gjennomgang her før den sendes til bedriften."
 			cancelLabel="Vent"
 			confirmLabel="Lag rapport nå"
-			disabled={pending}
+			disabled={isPending}
 			onConfirm={createReport}
 		/>
 	);

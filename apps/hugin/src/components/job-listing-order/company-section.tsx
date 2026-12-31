@@ -7,7 +7,7 @@ import {
 	type CompanyOption,
 	CompanyPicker,
 	companyPickerCopy,
-	type PickedCompany,
+	type SelectedCompany,
 } from "@/components/company-picker/company-picker";
 import { emptyCompanyReview } from "@/lib/company-changes";
 import { companyCopy } from "@/lib/job-listing-order/copy";
@@ -23,9 +23,9 @@ function getSelectedCompanyName(value: CompanyValues, companies: readonly Compan
 	return companies.find((company) => company._id === value.companyId)?.name ?? "";
 }
 
-function toCompanyValues(picked: PickedCompany): CompanyValues {
-	if (picked.kind === "existing") return { ...emptyCompany, companyId: picked.company._id };
-	const { orgNumber, name } = picked.hit;
+function toCompanyValues(company: SelectedCompany): CompanyValues {
+	if (company.kind === "existing") return { ...emptyCompany, companyId: company.company._id };
+	const { orgNumber, name } = company.hit;
 	return { ...emptyCompany, kind: "new", orgNumber, registryName: name, displayName: name };
 }
 
@@ -58,9 +58,9 @@ export function CompanySection({
 								selectedName={getSelectedCompanyName(company, companies)}
 								selectedId={company.kind === "existing" ? company.companyId : undefined}
 								companies={companies}
-								invalid={invalid}
+								isInvalid={invalid}
 								contactEmail={JOB_LISTING_ORDER_EMAIL}
-								onChange={(picked) => selectCompany(toCompanyValues(picked))}
+								onChange={(selectedCompany) => selectCompany(toCompanyValues(selectedCompany))}
 							/>
 						)}
 					</LabeledField>

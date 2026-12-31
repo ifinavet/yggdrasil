@@ -207,7 +207,7 @@ export function Registrations({
 
 			<TabsContent value="waitlist">
 				<div className="mt-4 mb-2">
-					<Heading underline>Venteliste</Heading>
+					<Heading hasUnderline>Venteliste</Heading>
 				</div>
 				<DataTable
 					columns={columns}

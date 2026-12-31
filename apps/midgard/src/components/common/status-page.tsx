@@ -36,7 +36,7 @@ export default function StatusPage({
 					<span className="mr-2 inline-flex h-2 w-2 rounded-full bg-destructive" /> Feil {code}
 				</div>
 
-				<Title underline={false} className="text-foreground">
+				<Title hasUnderline={false} className="text-foreground">
 					{title}
 				</Title>
 

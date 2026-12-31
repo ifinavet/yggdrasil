@@ -19,7 +19,7 @@ function LabelledAddress() {
 			<AddressInput
 				label="Adresse"
 				value=""
-				invalid={false}
+				isInvalid={false}
 				onChange={() => {}}
 				onBlur={() => {}}
 				onInputId={setInputId}
@@ -38,7 +38,7 @@ function ControlledAddress({
 			label="Adresse"
 			value={value}
 			pinnedSuggestions={pinnedSuggestions}
-			invalid={false}
+			isInvalid={false}
 			onChange={(next) => {
 				setValue(next);
 				onChange(next);

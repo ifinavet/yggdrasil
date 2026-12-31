@@ -138,7 +138,7 @@ export function MemberList({
 					{section.members.length}
 				</span>
 			</h3>
-			<Box as="ul" divided className="overflow-clip">
+			<Box as="ul" isDivided className="overflow-clip">
 				{section.members.map((member) => (
 					<MemberRow
 						key={member._id}

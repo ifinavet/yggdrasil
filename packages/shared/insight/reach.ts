@@ -17,7 +17,7 @@ export type RecordedAttendance = {
 
 export function calculateAttendanceOutcomes(
 	events: readonly RecordedAttendance[],
-	{ complete }: { complete: boolean },
+	{ isComplete }: { isComplete: boolean },
 ) {
 	const attended = new Set(events.flatMap((event) => event.attended ?? []));
 	const unrecorded = new Set(
@@ -25,7 +25,7 @@ export function calculateAttendanceOutcomes(
 	);
 	return (userId: string) => {
 		if (attended.has(userId)) return "attended";
-		return complete && !unrecorded.has(userId) ? "missed" : "undecided";
+		return isComplete && !unrecorded.has(userId) ? "missed" : "undecided";
 	};
 }
 
@@ -85,7 +85,7 @@ export function calculateProgramReach(groups: readonly ReachGroup[], cohort: str
 	);
 	const isSmall = (program: string) =>
 		program === SINGLE_COURSES || (sizes.get(program) ?? 0) < SMALL_PROGRAM;
-	const pick = (small: boolean) =>
-		sortedRows.filter(([program]) => isSmall(program) === small).map(([, row]) => row);
-	return { programs: pick(false), small: pick(true) };
+	const listProgramRows = (isSmallProgram: boolean) =>
+		sortedRows.filter(([program]) => isSmall(program) === isSmallProgram).map(([, row]) => row);
+	return { programs: listProgramRows(false), small: listProgramRows(true) };
 }

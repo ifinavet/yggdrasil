@@ -92,7 +92,7 @@ export const createColumns = (
 					title={`Slette påmeldingen til ${row.original.userName}?`}
 					description="Studenten mister plassen. Slettingen loggføres."
 					confirmLabel="Slett"
-					destructive
+					isDestructive
 					onConfirm={() => onDelete(row.original)}
 				/>
 			);

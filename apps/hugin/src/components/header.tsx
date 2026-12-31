@@ -13,7 +13,7 @@ export default function HuginHeader() {
 	return (
 		<Header
 			homeHref={MIDGARD_URL}
-			sticky={false}
+			isSticky={false}
 			navigation={
 				<Button asChild size="icon" variant="link" className="text-primary-foreground">
 					<Link href={`${MIDGARD_URL}/profile`} aria-label="Profil">

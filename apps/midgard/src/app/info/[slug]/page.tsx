@@ -12,7 +12,7 @@ type Props = Readonly<{
 	params: Promise<{ slug: string }>;
 }>;
 
-function loadPage(identifier: string) {
+function loadInfoPage(identifier: string) {
 	return fetchQuery(api.pages.queries.getByIdentifier, { identifier }).catch(rethrowAsNotFound);
 }
 
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	cacheLife("max");
 
 	const { slug: identifier } = await params;
-	const page = await loadPage(identifier);
+	const page = await loadInfoPage(identifier);
 
 	return {
 		title: page.title,
@@ -35,7 +35,7 @@ export default async function Page({ params }: Props) {
 
 	const { slug: identifier } = await params;
 
-	const page = await loadPage(identifier);
+	const page = await loadInfoPage(identifier);
 
 	return (
 		<ResponsiveCenterContainer>

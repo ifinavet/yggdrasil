@@ -30,11 +30,11 @@ export function runTelemetry(initialize: () => void): void {
 export type IsPrivateUrl = (value: string | undefined) => boolean;
 
 export function buildPrivatePageFilters(isPrivateUrl: IsPrivateUrl) {
-	const dropPrivate = <E extends Sentry.Event>(event: E): E | null =>
+	const dropPrivateEvent = <E extends Sentry.Event>(event: E): E | null =>
 		isPrivateUrl(event.request?.url) || isPrivateUrl(event.transaction) ? null : event;
 	return {
-		beforeSend: dropPrivate,
-		beforeSendTransaction: dropPrivate,
+		beforeSend: dropPrivateEvent,
+		beforeSendTransaction: dropPrivateEvent,
 		beforeBreadcrumb: (breadcrumb: Sentry.Breadcrumb) =>
 			[breadcrumb.data?.url, breadcrumb.data?.from, breadcrumb.data?.to].some((value) =>
 				isPrivateUrl(typeof value === "string" ? value : undefined),

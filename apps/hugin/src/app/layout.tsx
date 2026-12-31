@@ -10,10 +10,10 @@ import ConvexClientProvider from "@workspace/auth/convex-client";
 import Header from "@/components/header";
 import PageTelemetry from "@/providers/page-telemetry";
 
-const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : HUGIN_LOCAL_URL;
+const siteUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : HUGIN_LOCAL_URL;
 
 export const metadata: Metadata = {
-	metadataBase: new URL(defaultUrl),
+	metadataBase: new URL(siteUrl),
 	title: {
 		template: "Navet | %s",
 		default: "Navet - Hugin",

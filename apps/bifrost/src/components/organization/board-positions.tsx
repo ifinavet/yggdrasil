@@ -43,7 +43,7 @@ export function BoardPositions({
 	const positions = useQuery(api.users.organization.positions.list, {});
 	const reorder = useMutation(api.users.organization.positions.reorder);
 	const remove = useMutation(api.users.organization.positions.remove);
-	const { pending, run } = useAsyncAction((message) => toast.error(message));
+	const { isPending, run } = useAsyncAction((message) => toast.error(message));
 
 	return (
 		<EntrySection
@@ -66,7 +66,7 @@ export function BoardPositions({
 						name={position.name}
 						isFirst={index === 0}
 						isLast={index === positions.length - 1}
-						disabled={pending}
+						disabled={isPending}
 						onMove={(offset) =>
 							void run(
 								() =>

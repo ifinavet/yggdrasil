@@ -6,6 +6,7 @@ import {
 	calculateAverageRating,
 	calculateLastYearValue,
 	calculateRatio,
+	calculateReturnRates,
 	calculateSemesterValues,
 	collectCompanyStats,
 	collectOutboundTargets,
@@ -15,7 +16,6 @@ import {
 	formatRating,
 	formatShare,
 	getAttendance,
-	getComeback,
 	getCompanyKind,
 	getDemand,
 	getNextSemester,
@@ -284,7 +284,7 @@ function Reach({
 function Attendance({ stats }: Readonly<{ stats: CompanyRow }>) {
 	const tip = useTip();
 	if (stats.attendance === null) return <span className="text-muted-foreground">Ikke målt</span>;
-	const measured = getAttendance(stats.own);
+	const measured = getAttendance(stats.companyEvents);
 	return (
 		<span
 			className="outline-none"
@@ -357,7 +357,7 @@ export function CompaniesTab({
 	};
 
 	const unfinished = running ? open : getNextSemester(open);
-	const comebacks = semesters.map((semester) => getComeback(events, semester, unfinished));
+	const comebacks = semesters.map((semester) => calculateReturnRates(events, semester, unfinished));
 	const comebackTrend = {
 		columns,
 		series: [
@@ -550,7 +550,7 @@ export function CompaniesTab({
 								return sale.archivedListings && sale.ore === 0
 									? `${formatCount(sale.listings)} annonser`
 									: appendListingCount(formatNokFromOre(sale.ore), {
-											own: companyEvents.filter(
+											companyEvents: companyEvents.filter(
 												({ start }) => getSemesterCodeByTime(start) === code,
 											),
 											listings: sale.listings,

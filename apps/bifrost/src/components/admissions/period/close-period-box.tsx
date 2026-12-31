@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { closeCounts } from "@workspace/shared/admissions";
+import type { countCloseBlockers } from "@workspace/shared/admissions";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { ConfirmBox } from "@workspace/ui/components/confirm-box";
@@ -22,7 +22,7 @@ export function ClosePeriodBox({
 }: Readonly<{
 	periodId: Id<"admissionPeriods">;
 	expectedReview: string;
-	counts: ReturnType<typeof closeCounts>;
+	counts: ReturnType<typeof countCloseBlockers>;
 	cancellations: Review["candidates"];
 	unanswered: Review["candidates"];
 	onCancel: () => void;
@@ -44,7 +44,7 @@ export function ClosePeriodBox({
 				description="Alle søknader, utkast og notater slettes permanent. Ventende tilbud trekkes tilbake og kommende intervjuer avlyses."
 				confirmLabel="Bekreft avslutning"
 				cancelLabel="Behold opptaket"
-				destructive
+				isDestructive
 				disabled={isForceRequired && !isConfirmed}
 				error={error}
 				onClose={onCancel}

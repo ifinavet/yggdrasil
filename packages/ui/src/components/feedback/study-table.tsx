@@ -7,7 +7,7 @@ import { FilterSegments } from "@workspace/ui/components/filter-segments";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
 
-const SHORT_NAMES: Partial<Record<StudyProgram, string>> = {
+const SHORT_PROGRAM_NAMES: Partial<Record<StudyProgram, string>> = {
 	"Informatikk: programmering og systemarkitektur": "Prosa",
 	"Informatikk: design, bruk og interaksjon": "Design",
 	"Informatikk: digital økonomi og ledelse": "Digøk",
@@ -65,7 +65,7 @@ export function StudyTable({ registrants }: Readonly<{ registrants: RegistrantSt
 							<th scope="row" lang="nb" className="pr-1 text-left font-normal break-words hyphens-auto">
 								<span className="@max-[640px]:hidden">{program}</span>
 								<span className="@min-[640px]:hidden">
-									{SHORT_NAMES[program as StudyProgram] ?? program}
+									{SHORT_PROGRAM_NAMES[program as StudyProgram] ?? program}
 								</span>
 							</th>
 							{counts.map((count, index) => (

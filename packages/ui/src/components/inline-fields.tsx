@@ -60,13 +60,13 @@ export function InlineSelect<Option extends SelectOption>({
 	...select
 }: Readonly<{ label: string; onSave: (value: Option) => Promise<void> }> &
 	Omit<OptionSelectProps<Option>, "onChange" | "size" | "disabled" | "aria-label">) {
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 	return (
 		<div className="min-w-0">
 			<OptionSelect
 				{...select}
 				size="sm"
-				disabled={pending}
+				disabled={isPending}
 				aria-label={label}
 				className={cn(QUIET, "flex bg-transparent dark:hover:bg-transparent", className)}
 				onChange={(next) => void run(() => onSave(next))}

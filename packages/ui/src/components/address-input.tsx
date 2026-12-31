@@ -7,7 +7,7 @@ import { SuggestInput } from "./suggest-input";
 export function AddressInput({
 	label,
 	value,
-	invalid,
+	isInvalid,
 	onChange,
 	onBlur,
 	onInputId,
@@ -18,15 +18,15 @@ export function AddressInput({
 	pinnedSuggestions?: readonly string[];
 	label: string;
 	value: string;
-	invalid: boolean;
+	isInvalid: boolean;
 	onChange: (value: string) => void;
 	onBlur: () => void;
 	onInputId?: (id: string | undefined) => void;
 }>) {
-	const [active, setActive] = useState(false);
+	const [isActive, setIsActive] = useState(false);
 	const addresses = useAddressSuggestions(
 		value,
-		active && !pinnedSuggestions.includes(value.trim()),
+		isActive && !pinnedSuggestions.includes(value.trim()),
 		searchAddresses,
 	);
 	const suggestions = [...new Set([...pinnedSuggestions, ...addresses])];
@@ -36,10 +36,10 @@ export function AddressInput({
 			label={label}
 			value={value}
 			autoComplete="street-address"
-			aria-invalid={invalid}
+			aria-invalid={isInvalid}
 			suggestions={suggestions.map((address) => ({ id: address, text: address }))}
-			active={active}
-			onActiveChange={setActive}
+			active={isActive}
+			onActiveChange={setIsActive}
 			openOnFocus={pinnedSuggestions.length > 0}
 			onChange={onChange}
 			onPick={({ text }) => onChange(text)}

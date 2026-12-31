@@ -20,7 +20,7 @@ export function TextInputCard({
 	placeholder: string;
 	required?: boolean;
 }>) {
-	const invalid = isFieldInvalid(field);
+	const isInvalid = isFieldInvalid(field);
 	const value = String(field.state.value ?? "");
 	const counterId = `${field.name}-counter`;
 	const { promptId, errorId } = buildQuestionIds(field.name);
@@ -30,7 +30,7 @@ export function TextInputCard({
 			name={field.name}
 			number={number}
 			label={label}
-			invalid={invalid}
+			isInvalid={isInvalid}
 			error={formatFieldError(field)}
 		>
 			<Textarea
@@ -42,12 +42,12 @@ export function TextInputCard({
 				placeholder={placeholder}
 				maxLength={MAX_LENGTH}
 				aria-labelledby={promptId}
-				aria-invalid={invalid}
+				aria-invalid={isInvalid}
 				aria-required={required}
-				aria-describedby={cn(counterId, invalid && errorId)}
+				aria-describedby={cn(counterId, isInvalid && errorId)}
 				className={cn(
 					"block min-h-[104px] w-full resize-none rounded-xl bg-card px-[14px] py-[13px] text-base transition-[border-color,box-shadow] contain-inline-size placeholder:text-[color-mix(in_oklab,var(--muted-foreground)_78%,var(--card))] focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_32%,transparent)] focus:outline-none",
-					invalid ? "border-destructive" : "border-input",
+					isInvalid ? "border-destructive" : "border-input",
 				)}
 			/>
 			<CharacterCount id={counterId} length={value.length} max={MAX_LENGTH} />

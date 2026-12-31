@@ -16,11 +16,11 @@ export default function ReminderInfo({
 	className?: string;
 	eventId: Id<"events">;
 }>) {
-	const info = useQuery(api.events.reminders.queries.getOwnReminderInfo, {
+	const reminderText = useQuery(api.events.reminders.queries.getOwnReminderInfo, {
 		eventIdentifier: eventId,
 	});
 
-	if (!info) return null;
+	if (!reminderText) return null;
 
 	return (
 		<Note
@@ -30,7 +30,7 @@ export default function ReminderInfo({
 			<div className="flex flex-col gap-2">
 				<p className="text-lg font-semibold">Viktig info</p>
 				<SafeHtml
-					html={renderMarkdown(info)}
+					html={renderMarkdown(reminderText)}
 					className="prose max-w-none text-inherit [&_*]:text-inherit"
 				/>
 			</div>

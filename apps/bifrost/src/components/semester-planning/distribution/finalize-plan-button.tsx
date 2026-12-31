@@ -44,7 +44,7 @@ function WaitingApplicationsButton({
 			title={pluralize(applications.length, "søknad er ikke avklart", "søknader er ikke avklart")}
 			description="Planen ferdigstilles når alle søknadene under har fått dato og svart på tilbudet."
 		>
-			<Box as="ul" tone="plain" divided className="max-h-60 overflow-y-auto text-sm">
+			<Box as="ul" tone="plain" isDivided className="max-h-60 overflow-y-auto text-sm">
 				{applications.map((application) => (
 					<li key={application._id} className="flex items-center justify-between gap-3 px-3 py-2">
 						<Link

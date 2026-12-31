@@ -153,7 +153,7 @@ function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application } = details;
 	const router = useRouter();
 	const createEvent = useMutation(api.semesterPlanning.applications.mutations.createEvent);
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 
 	if (application.eventId) {
 		return (
@@ -168,7 +168,7 @@ function EventButton({ details }: Readonly<{ details: ApplicationDetails }>) {
 	if (application.status === "confirmed") {
 		return (
 			<Button
-				disabled={pending}
+				disabled={isPending}
 				onClick={() =>
 					void run(
 						() => createEvent({ applicationId: application._id }),

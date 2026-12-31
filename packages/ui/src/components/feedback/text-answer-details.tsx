@@ -54,7 +54,7 @@ function QuestionAnswers({
 	search,
 }: Readonly<{ question: AnswerGroup; selectedFilters: SelectedFilters; search: string }>) {
 	const hasFilterValues = answers.some(({ filterValues }) => filterValues !== undefined);
-	const isTooSmall = selectedFilters.length > 0 && !hasFilterValues;
+	const isFilterUnavailable = selectedFilters.length > 0 && !hasFilterValues;
 	const matches = answers.filter(
 		({ text, filterValues }) =>
 			selectedFilters.every(([id, value]) => filterValues?.[id] === value) &&
@@ -67,7 +67,7 @@ function QuestionAnswers({
 				<Heading as="h3" size="lg" className="min-w-0 wrap-anywhere">
 					{label}
 				</Heading>
-				{!isTooSmall && (
+				{!isFilterUnavailable && (
 					<RowValue
 						value={String(matches.length)}
 						unit={isFiltered ? `av ${answers.length}` : "svar"}
@@ -76,7 +76,7 @@ function QuestionAnswers({
 			</div>
 			{matches.length === 0 && (
 				<p className="text-sm text-muted-foreground">
-					{isTooSmall ? "For få svar til å deles opp." : "Ingen treff."}
+					{isFilterUnavailable ? "For få svar til å deles opp." : "Ingen treff."}
 				</p>
 			)}
 			<AnswerQuotes

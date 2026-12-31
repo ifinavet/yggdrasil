@@ -38,7 +38,7 @@ export function EventQuestions({
 								}))}
 								value={field.state.value}
 								onChange={field.handleChange}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								labelledBy={buildQuestionIds("productId").promptId}
 								describedBy={buildAnswerAria("productId", error)["aria-describedby"]}
 							/>
@@ -61,7 +61,7 @@ export function EventQuestions({
 								id="students"
 								value={field.state.value}
 								onValueChange={field.handleChange}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								{...buildAnswerAria("students", error)}
 							/>
 						</ApplicationQuestion>
@@ -84,7 +84,7 @@ export function EventQuestions({
 								id="description"
 								value={field.state.value}
 								onValueChange={field.handleChange}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								maxLength={TEXT_LIMITS.description}
 								rows={4}
 								{...aria}

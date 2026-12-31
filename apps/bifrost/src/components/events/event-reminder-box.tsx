@@ -57,7 +57,7 @@ function ReminderForm({
 		onContentChange: setInfo,
 		markdown: true,
 	});
-	const { pending, run } = useAsyncAction(toast.error);
+	const { isPending, run } = useAsyncAction(toast.error);
 	const [preview, setPreview] = useState<Preview | null>(null);
 	const saveInfo = useMutation(api.events.reminders.mutations.saveReminderInfo);
 	const approve = useMutation(api.events.reminders.mutations.approveEventReminder);
@@ -125,14 +125,14 @@ function ReminderForm({
 						<Button
 							type="button"
 							variant="outline"
-							disabled={pending}
+							disabled={isPending}
 							onClick={() => showPreview(null)}
 						>
 							Tilbake
 						</Button>
 						<Button
 							type="button"
-							disabled={pending || preview.recipients === 0}
+							disabled={isPending || preview.recipients === 0}
 							onClick={() => void onSend()}
 						>
 							Send til {preview.recipients} påmeldte
@@ -166,13 +166,13 @@ function ReminderForm({
 						/>
 					</Field>
 					<div className="flex flex-wrap justify-end gap-2">
-						<Button type="button" variant="outline" disabled={pending} onClick={onClose}>
+						<Button type="button" variant="outline" disabled={isPending} onClick={onClose}>
 							Avbryt
 						</Button>
 						<Button
 							type="button"
 							variant={sent ? "default" : "outline"}
-							disabled={pending || isInfoOversized || info.trim() === savedInfo}
+							disabled={isPending || isInfoOversized || info.trim() === savedInfo}
 							onClick={() => void onSave()}
 						>
 							Lagre
@@ -180,7 +180,7 @@ function ReminderForm({
 						{sent ? null : (
 							<Button
 								type="button"
-								disabled={pending || isInfoOversized}
+								disabled={isPending || isInfoOversized}
 								onClick={() => void onReview()}
 							>
 								Se over og send

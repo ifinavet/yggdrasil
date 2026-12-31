@@ -185,7 +185,7 @@ function ReportReceipt({
 	ref,
 }: TurnProps & Readonly<{ ref: RefObject<HTMLDivElement | null> }>) {
 	const withdraw = useMutation(api.assistant.reports.withdraw);
-	const { pending, run } = useAsyncAction(toast.error);
+	const { isPending, run } = useAsyncAction(toast.error);
 	return (
 		<div
 			ref={ref}
@@ -199,7 +199,7 @@ function ReportReceipt({
 					<Button
 						variant="outline"
 						size="sm"
-						disabled={pending}
+						disabled={isPending}
 						onClick={() =>
 							void run(
 								() => withdraw({ turnId }),

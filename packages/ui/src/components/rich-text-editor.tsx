@@ -25,7 +25,7 @@ type RichTextEditorProps = Readonly<{
 	invalid?: boolean;
 }>;
 
-const LABELS = {
+const TOOL_LABELS = {
 	bold: "Fet",
 	italic: "Kursiv",
 	underline: "Understreket",
@@ -132,7 +132,7 @@ function Toolbar({ editor }: Readonly<{ editor: Editor }>) {
 	return (
 		<div className="flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1">
 			{tools.map(({ key, icon: Icon, run }) => (
-				<ToolButton key={key} label={LABELS[key]} pressed={active[key]} onClick={run}>
+				<ToolButton key={key} label={TOOL_LABELS[key]} pressed={active[key]} onClick={run}>
 					<Icon className="size-4" />
 				</ToolButton>
 			))}
@@ -168,12 +168,12 @@ function LinkTool({ editor, pressed }: Readonly<{ editor: Editor; pressed: boole
 	const [open, setOpen] = useState(false);
 	const [url, setUrl] = useState("");
 
-	const openChange = (next: boolean) => {
+	const handleOpenChange = (next: boolean) => {
 		if (next) setUrl(editor.getAttributes("link").href ?? "");
 		setOpen(next);
 	};
 
-	const save = (event: SubmitEvent) => {
+	const saveLink = (event: SubmitEvent) => {
 		event.preventDefault();
 		const chain = editor.chain().focus().extendMarkRange("link");
 		if (url.trim()) chain.setLink({ href: url.trim() }).run();
@@ -181,20 +181,20 @@ function LinkTool({ editor, pressed }: Readonly<{ editor: Editor; pressed: boole
 		setOpen(false);
 	};
 
-	const remove = () => {
+	const removeLink = () => {
 		editor.chain().focus().extendMarkRange("link").unsetLink().run();
 		setOpen(false);
 	};
 
 	return (
-		<Popover open={open} onOpenChange={openChange}>
+		<Popover open={open} onOpenChange={handleOpenChange}>
 			<PopoverTrigger asChild>
 				<Button
 					type="button"
 					variant="ghost"
 					size="icon"
-					aria-label={LABELS.link}
-					title={LABELS.link}
+					aria-label={TOOL_LABELS.link}
+					title={TOOL_LABELS.link}
 					aria-pressed={pressed}
 					className="size-8 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
 				>
@@ -202,23 +202,23 @@ function LinkTool({ editor, pressed }: Readonly<{ editor: Editor; pressed: boole
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent align="start" className="w-80">
-				<form onSubmit={save} className="flex flex-col gap-2">
+				<form onSubmit={saveLink} className="flex flex-col gap-2">
 					<Input
 						type="url"
 						inputMode="url"
-						aria-label={LABELS.linkUrl}
+						aria-label={TOOL_LABELS.linkUrl}
 						placeholder="https://"
 						value={url}
 						onChange={(event) => setUrl(event.target.value)}
 					/>
 					<div className="flex justify-end gap-2">
 						{pressed && (
-							<Button type="button" variant="ghost" size="sm" onClick={remove}>
-								{LABELS.linkRemove}
+							<Button type="button" variant="ghost" size="sm" onClick={removeLink}>
+								{TOOL_LABELS.linkRemove}
 							</Button>
 						)}
 						<Button type="submit" size="sm">
-							{LABELS.linkSave}
+							{TOOL_LABELS.linkSave}
 						</Button>
 					</div>
 				</form>

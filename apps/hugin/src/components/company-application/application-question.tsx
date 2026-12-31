@@ -34,11 +34,11 @@ export function ApplicationQuestion({
 			name={name}
 			number={getQuestionNumber(name)}
 			label={label}
-			invalid={Boolean(error)}
+			isInvalid={Boolean(error)}
 			error={error}
 			hint={hint}
 			labelTargetId={labelTargetId}
-			optional={isOptionalQuestion(name) ? COPY.optional : undefined}
+			optionalLabel={isOptionalQuestion(name) ? COPY.optional : undefined}
 			className="pt-0"
 		>
 			{children}
@@ -49,29 +49,29 @@ export function ApplicationQuestion({
 export function buildAnswerAria(
 	name: QuestionKey,
 	error: string | undefined,
-	{ hint = false } = {},
+	{ hasHint = false } = {},
 ) {
 	return {
 		"aria-invalid": error ? true : undefined,
-		"aria-describedby": getQuestionDescriptionIds(name, { hint, invalid: Boolean(error) }),
+		"aria-describedby": getQuestionDescriptionIds(name, { hasHint, isInvalid: Boolean(error) }),
 	};
 }
 
 export function TextAnswer({
-	invalid,
+	isInvalid,
 	onValueChange,
 	className,
 	...props
 }: Readonly<
 	Omit<ComponentProps<"input">, "onChange"> & {
-		invalid: boolean;
+		isInvalid: boolean;
 		onValueChange: (value: string) => void;
 	}
 >) {
 	return (
 		<Input
 			inputSize="lg"
-			aria-invalid={invalid || undefined}
+			aria-invalid={isInvalid || undefined}
 			{...props}
 			onChange={(event) => onValueChange(event.target.value)}
 			className={className}
@@ -80,20 +80,20 @@ export function TextAnswer({
 }
 
 export function LongTextAnswer({
-	invalid,
+	isInvalid,
 	onValueChange,
 	className,
 	...props
 }: Readonly<
 	Omit<ComponentProps<"textarea">, "onChange"> & {
-		invalid: boolean;
+		isInvalid: boolean;
 		onValueChange: (value: string) => void;
 	}
 >) {
 	return (
 		<Textarea
 			inputSize="lg"
-			aria-invalid={invalid || undefined}
+			aria-invalid={isInvalid || undefined}
 			{...props}
 			onChange={(event) => onValueChange(event.target.value)}
 			className={className}

@@ -34,7 +34,7 @@ export function BillingQuestions({
 						<ApplicationQuestion name="billing" label={COPY.billing.label} error={error}>
 							<div className="grid gap-3">
 								<BillingAddressPicker
-									saved={saved}
+									savedAddresses={saved}
 									value={billing.addressId}
 									onChange={(addressId) => field.handleChange({ ...billing, addressId })}
 								/>
@@ -45,7 +45,7 @@ export function BillingQuestions({
 												id="billing-address"
 												value={billing.address}
 												onValueChange={(address) => field.handleChange({ ...billing, address })}
-												invalid={Boolean(error)}
+												isInvalid={Boolean(error)}
 												maxLength={TEXT_LIMITS.billingAddress}
 												rows={2}
 												className="min-h-[72px]"
@@ -59,7 +59,7 @@ export function BillingQuestions({
 												inputMode="email"
 												value={billing.email}
 												onValueChange={(email) => field.handleChange({ ...billing, email })}
-												invalid={Boolean(error)}
+												isInvalid={Boolean(error)}
 												autoComplete="email"
 												{...aria}
 											/>
@@ -71,7 +71,7 @@ export function BillingQuestions({
 										id="billing-reference"
 										value={billing.reference}
 										onValueChange={(reference) => field.handleChange({ ...billing, reference })}
-										invalid={Boolean(error)}
+										isInvalid={Boolean(error)}
 										{...aria}
 									/>
 								</FieldLabel>
@@ -104,7 +104,7 @@ export function BillingQuestions({
 								id="additionalInfo"
 								value={field.state.value}
 								onValueChange={field.handleChange}
-								invalid={Boolean(error)}
+								isInvalid={Boolean(error)}
 								maxLength={TEXT_LIMITS.additionalInfo}
 								rows={3}
 								{...buildAnswerAria("additionalInfo", error)}

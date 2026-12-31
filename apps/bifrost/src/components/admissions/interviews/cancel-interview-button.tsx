@@ -47,7 +47,7 @@ export function CancelInterviewButton({ candidate }: Readonly<{ candidate: Candi
 				description={`Intervjuet med ${candidate.name} avlyses. Hvis invitasjonen er på vei, kan søkeren få en avlysning på e-post. Kandidaten må planlegges manuelt hvis dere ombestemmer dere.`}
 				confirmLabel={LABEL}
 				confirmHint="Fjern intervjuet fra planen. Søknaden blir stående."
-				destructive
+				isDestructive
 				error={error}
 				onConfirm={() => submit()}
 			/>

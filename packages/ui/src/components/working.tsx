@@ -11,15 +11,15 @@ const ORB_SPEED = 1 / resolvePreset("searching", 32).speed;
 export function Orb({
 	activity = "listening",
 	size = 32,
-	onDark,
-}: Readonly<{ activity?: OrbActivity; size?: 32 | 64; onDark?: boolean }>) {
+	isOnDark,
+}: Readonly<{ activity?: OrbActivity; size?: 32 | 64; isOnDark?: boolean }>) {
 	const [orb] = useState(() => createOrb(activity));
 	useEffect(() => orb.show(activity), [orb, activity]);
 	return (
 		<ThinkingOrb
 			size={size}
 			speed={ORB_SPEED}
-			theme={onDark ? "dark" : "auto"}
+			theme={isOnDark ? "dark" : "auto"}
 			frame={orb.renderFrame}
 			aria-hidden
 			className="shrink-0"

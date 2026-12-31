@@ -110,7 +110,7 @@ export function EntrySection<T extends Entry>({
 										title={`Slette ${entry.name}?`}
 										description={texts.removeDescription}
 										confirmLabel={texts.remove}
-										destructive
+										isDestructive
 										error={error}
 										onConfirm={() =>
 											run(

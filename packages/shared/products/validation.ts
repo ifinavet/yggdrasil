@@ -6,7 +6,7 @@ export const MAX_SHORT_DESCRIPTION_LENGTH = 300;
 export const MAX_LONG_DESCRIPTION_LENGTH = 5000;
 export const MAX_VOLUME_TIERS = 10;
 export const MAX_PRICE_ORE = 100_000_000;
-const MAX_STUDENTS = 10_000;
+const MAX_PRODUCT_STUDENTS = 10_000;
 
 const priceMessage = "Prisen må være et beløp mellom 0 og 1 000 000 kr.";
 const priceOre = z
@@ -67,7 +67,7 @@ export const productInputSchema = z
 			.number({ error: "Maks antall studenter må være et helt tall fra 1." })
 			.int("Maks antall studenter må være et helt tall fra 1.")
 			.min(1, "Maks antall studenter må være et helt tall fra 1.")
-			.max(MAX_STUDENTS, `Maks antall studenter kan være opptil ${MAX_STUDENTS}.`)
+			.max(MAX_PRODUCT_STUDENTS, `Maks antall studenter kan være opptil ${MAX_PRODUCT_STUDENTS}.`)
 			.optional(),
 	})
 	.refine((product) => product.category !== "job_listing" || !!product.volumeTiers?.length, {

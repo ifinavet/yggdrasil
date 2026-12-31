@@ -1,5 +1,5 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
-import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
+import { addAnswersToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { calculateFeedbackRetention } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -113,7 +113,7 @@ export const buildReportBatch = internalMutation({
 			.paginate({ cursor, numItems: 25, maximumBytesRead: 1024 * 1024 });
 		let totalResponses = report.totalResponses;
 		for (const response of responses.page) {
-			const textAnswers = addResponseToReport(report.questions, response.data);
+			const textAnswers = addAnswersToReport(report.questions, response.data);
 			for (const answer of textAnswers)
 				await ctx.db.insert("feedbackReportAnswers", {
 					reportId,

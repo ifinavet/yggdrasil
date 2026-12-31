@@ -25,8 +25,8 @@ export function FeedbackQuestion({
 				<RatingCard
 					{...props}
 					required={question.required}
-					low={question.low ?? ""}
-					high={question.high ?? ""}
+					lowLabel={question.low ?? ""}
+					highLabel={question.high ?? ""}
 				/>
 			);
 		case "yesNo":
@@ -44,7 +44,7 @@ export function FeedbackQuestion({
 				<MultipleOptionsCard
 					{...props}
 					options={question.options ?? []}
-					allowOther={question.allowOther ?? false}
+					hasOtherOption={question.allowOther ?? false}
 				/>
 			);
 	}

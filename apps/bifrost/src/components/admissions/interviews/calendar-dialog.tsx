@@ -25,7 +25,7 @@ export function CalendarDialog({
 	const [calendars, setCalendars] = useState<
 		Record<string, { items: SearchSelectItem[]; selectedIds: string[] }>
 	>({});
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 	function refresh(id: Id<"users">) {
 		return run(
 			async () => {
@@ -133,7 +133,7 @@ export function CalendarDialog({
 								<ActionButton
 									hint="Hent kalenderne som denne intervjueren kan dele."
 									variant="outline"
-									disabled={pending}
+									disabled={isPending}
 									onClick={() => void refresh(person.id)}
 									aria-label={`Hent kalendere for ${person.name}`}
 								>
@@ -153,7 +153,7 @@ export function CalendarDialog({
 											[person.id]: { ...selection, selectedIds },
 										}))
 									}
-									disabled={pending}
+									disabled={isPending}
 									placeholder="Velg kalendere"
 									searchPlaceholder="Søk etter kalender"
 								/>
@@ -163,7 +163,7 @@ export function CalendarDialog({
 				})}
 				<ActionButton
 					hint="Bruk de valgte kalenderne neste gang styret finner tider."
-					disabled={pending}
+					disabled={isPending}
 					onClick={() => void persist()}
 				>
 					Lagre kalendere

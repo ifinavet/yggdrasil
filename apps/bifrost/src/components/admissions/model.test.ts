@@ -1,4 +1,4 @@
-import { closeCounts } from "@workspace/shared/admissions";
+import { countCloseBlockers } from "@workspace/shared/admissions";
 import { describe, expect, it, vi } from "vitest";
 import {
 	calculateMinimumDates,
@@ -53,7 +53,7 @@ it("refreshes the close warning at each interview start and stops when dismissed
 		const interviews = [{ startAt: 3000 }, { startAt: 2000 }, { startAt: 1000 }];
 		const displayed: number[] = [];
 		const stop = watchInterviewStarts(interviews, () =>
-			displayed.push(closeCounts([], interviews, Date.now()).futureInterviews),
+			displayed.push(countCloseBlockers([], interviews, Date.now()).futureInterviews),
 		);
 		vi.advanceTimersByTime(999);
 		expect(displayed).toEqual([]);

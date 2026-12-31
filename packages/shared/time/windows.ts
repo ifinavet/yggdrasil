@@ -64,7 +64,7 @@ export function listWeekdays(firstDay: string, lastDay: string, timeZone: string
 	);
 }
 
-export function overlaps(a: LocalMinuteWindow, b: LocalMinuteWindow): boolean {
+export function isOverlapping(a: LocalMinuteWindow, b: LocalMinuteWindow): boolean {
 	return a.day === b.day && a.start < b.end && b.start < a.end;
 }
 

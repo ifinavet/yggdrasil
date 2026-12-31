@@ -124,7 +124,7 @@ function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: 
 				});
 				onSaved();
 			}}
-			before={
+			header={
 				<div className="space-y-5">
 					{data.previousReport && (
 						<a
@@ -203,15 +203,15 @@ function ActionButton({
 	disabled?: boolean;
 	variant?: "default" | "outline";
 }>) {
-	const { pending, run } = useAsyncAction(toast.error);
+	const { isPending, run } = useAsyncAction(toast.error);
 
 	return (
 		<Button
 			variant={variant}
-			disabled={disabled || pending}
+			disabled={disabled || isPending}
 			onClick={() => void run(action, undefined, "Handlingen feilet. Prøv igjen.")}
 		>
-			{pending ? "Arbeider …" : children}
+			{isPending ? "Arbeider …" : children}
 		</Button>
 	);
 }

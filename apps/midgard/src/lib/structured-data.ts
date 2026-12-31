@@ -42,7 +42,7 @@ export function buildJobPostingJsonLd({ listing, company }: JobPostingSource) {
 	};
 }
 
-type EventSource = {
+type EventJsonLdSource = {
 	_id: string;
 	title: string;
 	teaser: string;
@@ -52,7 +52,7 @@ type EventSource = {
 	hostingCompanyLogoUrl?: string | null;
 };
 
-export function buildEventJsonLd(event: EventSource) {
+export function buildEventJsonLd(event: EventJsonLdSource) {
 	return {
 		"@context": "https://schema.org",
 		"@type": "Event",

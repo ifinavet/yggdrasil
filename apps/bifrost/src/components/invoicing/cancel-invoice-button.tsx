@@ -32,7 +32,7 @@ export function CancelInvoiceButton({ invoiceId }: Readonly<{ invoiceId: Id<"inv
 			description="Fakturaen fjernes fra listen over det som skal faktureres. Dette kan ikke angres her."
 			cancelLabel="Behold"
 			confirmLabel="Avbryt faktura"
-			destructive
+			isDestructive
 			onConfirm={cancelInvoice}
 		/>
 	);

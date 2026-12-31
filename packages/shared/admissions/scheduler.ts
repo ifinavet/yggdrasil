@@ -1,4 +1,4 @@
-import { getLocalDateMinute, isWindowCovered, listWeekdays, overlaps } from "../time";
+import { getLocalDateMinute, isOverlapping, isWindowCovered, listWeekdays } from "../time";
 import type { AvailabilityWindow } from "./availability";
 
 export const LUNCH_START_MINUTE = 12 * 60;
@@ -22,7 +22,7 @@ export const ADMISSION_PERIOD_TIMES = {
 	interviewDayEnds: "23:59",
 } as const;
 
-export function overlapsLunch(window: AvailabilityWindow) {
+export function isDuringLunch(window: AvailabilityWindow) {
 	return window.start < LUNCH_END_MINUTE && window.end > LUNCH_START_MINUTE;
 }
 
@@ -54,8 +54,8 @@ export type SchedulingAssignment = Readonly<{
 	interviewers: readonly string[];
 }>;
 
-function getLocalDay(at: number, timeZone: string) {
-	return getLocalDateMinute(at, timeZone).day;
+function getLocalDay(timestamp: number, timeZone: string) {
+	return getLocalDateMinute(timestamp, timeZone).day;
 }
 
 export function makeSchedulingDays(startAt: number, endAt: number, timeZone: string) {
@@ -80,9 +80,9 @@ export function calculateInterviewStart(
 	let start = Math.max(settings.dayStart, earliest);
 	while (start + settings.duration + settings.buffer <= settings.dayEnd) {
 		const window = { day, start, end: start + settings.duration + settings.buffer };
-		const pause = settings.breaks.find((entry) => overlaps(entry, window));
-		if (pause) start = pause.end;
-		else if (settings.lunch && overlapsLunch(window)) start = LUNCH_END_MINUTE;
+		const breakWindow = settings.breaks.find((entry) => isOverlapping(entry, window));
+		if (breakWindow) start = breakWindow.end;
+		else if (settings.lunch && isDuringLunch(window)) start = LUNCH_END_MINUTE;
 		else return start;
 	}
 }
@@ -111,7 +111,7 @@ export function makeSchedulingSlots(settings: SchedulingSettings, days: readonly
 }
 
 export function isInterviewerAvailable(person: SchedulingInterviewer, slot: AvailabilityWindow) {
-	return person.busy !== null && !person.busy.some((busy) => overlaps(busy, slot));
+	return person.busy !== null && !person.busy.some((busy) => isOverlapping(busy, slot));
 }
 
 function buildCandidateWindow(slot: SchedulingSlot) {
@@ -125,7 +125,7 @@ export function matchInterviews(
 ): SchedulingAssignment[] {
 	const assignments: SchedulingAssignment[] = [];
 	const loads = new Map<string, number>();
-	const occupied = new Set<string>();
+	const bookedSlotIds = new Set<string>();
 	const dayLoads = new Map<string, number>();
 	const panels = new Map<string, Set<string>>();
 	const staffed = slots
@@ -146,7 +146,7 @@ export function matchInterviews(
 		);
 	for (const { candidate, options } of sorted) {
 		const ordered = options
-			.filter(({ slot }) => !occupied.has(slot.id))
+			.filter(({ slot }) => !bookedSlotIds.has(slot.id))
 			.sort(
 				({ slot: a }, { slot: b }) =>
 					(dayLoads.get(a.day) ?? 0) - (dayLoads.get(b.day) ?? 0) || a.start - b.start,
@@ -159,7 +159,7 @@ export function matchInterviews(
 				.sort((a, b) => (loads.get(a.id) ?? 0) - (loads.get(b.id) ?? 0) || a.id.localeCompare(b.id))
 				.slice(0, 2);
 			if (pair.length < 2) continue;
-			occupied.add(slot.id);
+			bookedSlotIds.add(slot.id);
 			dayLoads.set(slot.day, (dayLoads.get(slot.day) ?? 0) + 1);
 			for (const person of pair) {
 				assigned.add(person.id);
@@ -203,13 +203,14 @@ export function suggestSlots<Slot extends SchedulingSlot>(
 	candidate: SchedulingCandidate,
 	slots: readonly Slot[],
 	team: readonly SchedulingInterviewer[],
-	taken: readonly AvailabilityWindow[],
+	bookedWindows: readonly AvailabilityWindow[],
 ): SlotSuggestion<Slot>[] {
 	const times = new Set<string>();
 	return slots
 		.filter((slot) => {
 			const time = `${slot.day}/${slot.start}`;
-			if (times.has(time) || taken.some((window) => overlaps(window, slot))) return false;
+			if (times.has(time) || bookedWindows.some((window) => isOverlapping(window, slot)))
+				return false;
 			times.add(time);
 			return true;
 		})
@@ -235,6 +236,9 @@ export function buildRoomKey(room: string) {
 	return room.trim().replace(/\s+/g, " ").normalize("NFC").toLocaleLowerCase("nb");
 }
 
-export function isAwaitingInterview(app: { decision: string; offerStatus: string }) {
-	return app.offerStatus === "none" && (app.decision === "pending" || app.decision === "shortlist");
+export function isAwaitingInterview(application: { decision: string; offerStatus: string }) {
+	return (
+		application.offerStatus === "none" &&
+		(application.decision === "pending" || application.decision === "shortlist")
+	);
 }

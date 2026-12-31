@@ -54,7 +54,7 @@ export function StatusCard({
 
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
 	const reopen = useMutation(api.semesterPlanning.applications.mutations.reopen);
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 	const { assign, pending: assigning } = useAssignDate(application, companyName);
 
 	const offer = findLatestOffer(offers);
@@ -77,7 +77,7 @@ export function StatusCard({
 			key={label}
 			size="sm"
 			variant={variant}
-			disabled={pending || assigning}
+			disabled={isPending || assigning}
 			onClick={onClick}
 		>
 			{Icon && <Icon />}
@@ -93,7 +93,7 @@ export function StatusCard({
 			key={label}
 			size="sm"
 			variant={variant}
-			disabled={pending || assigning}
+			disabled={isPending || assigning}
 			aria-expanded={answer === target}
 			onClick={() => setSelection(answer === target ? undefined : { answer: target, status })}
 		>
@@ -105,7 +105,7 @@ export function StatusCard({
 			key="withdraw"
 			details={details}
 			companyName={companyName}
-			disabled={pending || assigning}
+			disabled={isPending || assigning}
 		/>
 	);
 	const rejectButton = renderAnswerButton("Avslå", "reject");
@@ -248,7 +248,7 @@ function RejectBox({
 			description="Bedriften får ikke e-post om dette. Et tilbud som er opprettet, slutter å virke. Du kan gjenåpne søknaden senere."
 			comment={{ label: "Kommentar (valgfritt)" }}
 			confirmLabel="Avslå søknaden"
-			destructive
+			isDestructive
 			onClose={onClose}
 			onConfirm={(comment) =>
 				run(
@@ -503,7 +503,7 @@ export function WithdrawButton({
 	const assigned = application.assignedDate;
 	const withdraw = useMutation(api.semesterPlanning.applications.mutations.withdraw);
 	const undoableDelete = useUndoableDelete();
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 
 	return (
 		<ConfirmButton
@@ -512,7 +512,7 @@ export function WithdrawButton({
 					hint="Arkiver søknaden. Du kan gjenåpne den senere."
 					size="icon-sm"
 					variant="ghost"
-					disabled={disabled || pending}
+					disabled={disabled || isPending}
 					aria-label="Arkiver søknad"
 				>
 					<Archive aria-hidden />

@@ -13,17 +13,17 @@ export function RatingCard({
 	number,
 	label,
 	required = true,
-	low,
-	high,
+	lowLabel,
+	highLabel,
 }: Readonly<{
 	field: AnyFieldApi;
 	number: number;
 	label: string;
 	required?: boolean;
-	low: string;
-	high: string;
+	lowLabel: string;
+	highLabel: string;
 }>) {
-	const invalid = isFieldInvalid(field);
+	const isInvalid = isFieldInvalid(field);
 	const value = Number(field.state.value);
 	const { promptId, errorId } = buildQuestionIds(field.name);
 
@@ -32,7 +32,7 @@ export function RatingCard({
 			name={field.name}
 			number={number}
 			label={label}
-			invalid={invalid}
+			isInvalid={isInvalid}
 			error={formatFieldError(field)}
 		>
 			<RadioGroup
@@ -40,14 +40,14 @@ export function RatingCard({
 				onValueChange={(next) => field.handleChange(Number.parseInt(next, 10))}
 				className="grid gap-2"
 				aria-labelledby={promptId}
-				aria-describedby={invalid ? errorId : undefined}
-				aria-invalid={invalid}
+				aria-describedby={isInvalid ? errorId : undefined}
+				aria-invalid={isInvalid}
 				aria-required={required}
 			>
 				<div className="grid grid-cols-5 gap-1.5">
 					{[1, 2, 3, 4, 5].map((rating) => {
 						const id = `${field.name}_${rating}`;
-						const selected = value === rating;
+						const isSelected = value === rating;
 
 						return (
 							<div key={rating} className="relative">
@@ -56,11 +56,11 @@ export function RatingCard({
 									htmlFor={id}
 									className={cn(
 										CELL_CLASS,
-										selected
+										isSelected
 											? "border-primary bg-primary text-primary-foreground shadow-[0_6px_14px_-10px_rgba(31,40,71,0.9)]"
 											: "border-input",
-										invalid &&
-											!selected &&
+										isInvalid &&
+											!isSelected &&
 											"border-[color-mix(in_oklab,var(--destructive)_55%,var(--input))]",
 									)}
 								>
@@ -71,8 +71,8 @@ export function RatingCard({
 					})}
 				</div>
 				<div className="flex justify-between gap-3 text-caption text-muted-foreground">
-					<span className="max-w-[46%]">{low}</span>
-					<span className="max-w-[46%] text-right">{high}</span>
+					<span className="max-w-[46%]">{lowLabel}</span>
+					<span className="max-w-[46%] text-right">{highLabel}</span>
 				</div>
 			</RadioGroup>
 		</QuestionBlock>

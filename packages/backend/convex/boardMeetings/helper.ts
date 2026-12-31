@@ -42,7 +42,7 @@ export async function loadCollisions(ctx: QueryCtx, now: number): Promise<Collis
 
 export async function loadSeries(ctx: QueryCtx, now: number) {
 	const today = getOsloDay(now);
-	const [settings, upcoming, past, collision] = await Promise.all([
+	const [settings, upcoming, past, findCollision] = await Promise.all([
 		findSettings(ctx),
 		findUpcomingMeetings(ctx, today),
 		ctx.db
@@ -56,10 +56,10 @@ export async function loadSeries(ctx: QueryCtx, now: number) {
 	const assigned = assignSecretaries(
 		[...[...past].reverse(), ...upcoming],
 		board,
-		({ date }) => date < today || collision(date) !== undefined,
+		({ date }) => date < today || findCollision(date) !== undefined,
 	);
 	const findSecretary = ({ _id, secretary }: Meeting) => assigned.get(_id) ?? secretary;
-	return { today, settings, upcoming, past, collision, board, findSecretary };
+	return { today, settings, upcoming, past, findCollision, board, findSecretary };
 }
 
 export type Series = Awaited<ReturnType<typeof loadSeries>>;

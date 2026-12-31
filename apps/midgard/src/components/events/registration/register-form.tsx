@@ -19,7 +19,7 @@ export default function RegisterForm({
 	event: PublishedEvent;
 	waitlist: boolean;
 }>) {
-	const postHog = usePostHog();
+	const posthog = usePostHog();
 
 	const signUp = useMutation(api.events.registrations.mutations.register);
 	const form = useForm({ defaultValues: { notes: "" } });
@@ -39,9 +39,9 @@ export default function RegisterForm({
 				description: <CalendarLinks event={event} source="registration-toast" />,
 			});
 		}
-		postHog.capture("midgard-student_register", {
+		posthog.capture("midgard-student_register", {
 			eventId: event._id,
-			status: status,
+			status,
 		});
 		form.reset();
 	};
@@ -67,10 +67,10 @@ export default function RegisterForm({
 			}
 			failureMessage="Oops! Noe gikk galt! Prøv igjen senere."
 			onOpen={() =>
-				postHog.capture("midgard-student_register_clicked", {
+				posthog.capture("midgard-student_register_clicked", {
 					eventId: event._id,
 					logged_in: true,
-					waitlist: waitlist,
+					waitlist,
 				})
 			}
 			onSubmit={register}

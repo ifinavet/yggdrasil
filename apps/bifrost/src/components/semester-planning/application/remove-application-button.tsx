@@ -21,7 +21,7 @@ export function RemoveApplicationButton({
 }>) {
 	const remove = useMutation(api.semesterPlanning.applications.mutations.remove);
 	const undoableDelete = useUndoableDelete();
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 
 	return (
 		<ConfirmButton
@@ -30,7 +30,7 @@ export function RemoveApplicationButton({
 					hint="Fjern søknaden"
 					size="icon-sm"
 					variant="ghost"
-					disabled={pending}
+					disabled={isPending}
 					aria-label={`Fjern søknaden fra ${companyName}`}
 					className={cn(
 						"text-destructive hover:bg-danger-surface hover:text-danger-surface-foreground",
@@ -43,7 +43,7 @@ export function RemoveApplicationButton({
 			title={`Fjerne søknaden fra ${companyName}?`}
 			description="Søknaden, tilbudene og historikken slettes."
 			confirmLabel="Fjern søknaden"
-			destructive
+			isDestructive
 			onConfirm={() =>
 				run(() =>
 					undoableDelete(`Søknaden fra ${companyName} er fjernet`, () => remove({ applicationId })),

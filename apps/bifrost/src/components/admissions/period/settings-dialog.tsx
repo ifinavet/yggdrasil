@@ -5,7 +5,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import {
 	ADMISSION_PERIOD_TIMES,
-	closeCounts,
+	countCloseBlockers,
 	isOfferUnanswered,
 	isPrivateDraft,
 } from "@workspace/shared/admissions";
@@ -145,7 +145,7 @@ export function SettingsDialog({
 	}, [open, board, overview, form]);
 	const [, refreshCounts] = useReducer((value) => value + 1, 0);
 	const now = Date.now();
-	const counts = closeCounts(overview?.candidates ?? [], overview?.interviews ?? [], now);
+	const counts = countCloseBlockers(overview?.candidates ?? [], overview?.interviews ?? [], now);
 	useEffect(() => {
 		if (isClosing && overview) return watchInterviewStarts(overview.interviews, refreshCounts, now);
 	}, [isClosing, overview, now]);
@@ -424,7 +424,7 @@ export function SettingsDialog({
 									description="Alle upubliserte intervjuutkast fjernes fra planen. Søknadene beholdes, og kandidatene får være med i neste forslag. Ingen e-post sendes."
 									confirmLabel="Fjern utkast"
 									confirmHint="Fjern private utkast. Publiserte intervjuer beholdes."
-									destructive
+									isDestructive
 									error={error}
 									onConfirm={() =>
 										run(

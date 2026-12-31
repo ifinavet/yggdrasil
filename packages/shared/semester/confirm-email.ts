@@ -20,9 +20,12 @@ export function createConfirmEmail(
 	semester: ConfirmEmailText | null | undefined,
 	companyName: string,
 ): { subject: string; paragraphs: string[] } {
-	const fill = (template: string) => template.replaceAll(CONFIRM_EMAIL_COMPANY, companyName);
-	const subject = fill(semester?.confirmEmailSubject?.trim() || CONFIRM_EMAIL_DEFAULTS.subject);
-	const text = fill(semester?.confirmEmailText?.trim() || CONFIRM_EMAIL_DEFAULTS.text);
+	const fillCompanyName = (template: string) =>
+		template.replaceAll(CONFIRM_EMAIL_COMPANY, companyName);
+	const subject = fillCompanyName(
+		semester?.confirmEmailSubject?.trim() || CONFIRM_EMAIL_DEFAULTS.subject,
+	);
+	const text = fillCompanyName(semester?.confirmEmailText?.trim() || CONFIRM_EMAIL_DEFAULTS.text);
 	return {
 		subject: subject.replaceAll(/\s+/g, " "),
 		paragraphs: text

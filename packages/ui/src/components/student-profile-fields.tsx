@@ -5,7 +5,7 @@ import { OptionSelect } from "@workspace/ui/components/option-select";
 import {
 	type Degree,
 	listDegrees,
-	pickFittingDegree,
+	findProgramDegree,
 	clampStudyYear,
 	STUDY_PROGRAMS,
 	listYears,
@@ -38,7 +38,7 @@ export function StudentProfileFields<T extends string>({
 			field: studyProgram,
 			options: STUDY_PROGRAMS,
 			change: (value: string) => {
-				const nextDegree = pickFittingDegree(value, degree.state.value);
+				const nextDegree = findProgramDegree(value, degree.state.value);
 				studyProgram.handleChange(value as T);
 				degree.handleChange(nextDegree);
 				year.handleChange(clampStudyYear(nextDegree, year.state.value));

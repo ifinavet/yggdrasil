@@ -92,13 +92,13 @@ function SubmissionReceipt() {
 	const [secondsRemaining, setSecondsRemaining] = useState(5);
 	useEffect(() => {
 		const redirectAt = Date.now() + 5000;
-		const countdown = window.setInterval(() => {
+		const countdownTimer = window.setInterval(() => {
 			setSecondsRemaining(Math.max(0, Math.ceil((redirectAt - Date.now()) / 1000)));
 		}, 1000);
-		const redirect = window.setTimeout(() => window.location.replace(MIDGARD_URL), 5000);
+		const redirectTimer = window.setTimeout(() => window.location.replace(MIDGARD_URL), 5000);
 		return () => {
-			window.clearInterval(countdown);
-			window.clearTimeout(redirect);
+			window.clearInterval(countdownTimer);
+			window.clearTimeout(redirectTimer);
 		};
 	}, []);
 	return (

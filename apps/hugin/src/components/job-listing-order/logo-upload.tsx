@@ -13,27 +13,27 @@ import { companyCopy } from "@/lib/job-listing-order/copy";
 export function useLogoUpload(onUploaded: (logo: string) => void) {
 	const generateUploadUrl = useMutation(api.jobListingOrders.form.generateLogoUploadUrl);
 	const input = useRef<HTMLInputElement>(null);
-	const mounted = useRef(false);
-	const [uploading, setUploading] = useState(false);
+	const isMounted = useRef(false);
+	const [isUploading, setIsUploading] = useState(false);
 	const [error, setError] = useState<string>();
 
 	useEffect(() => {
-		mounted.current = true;
+		isMounted.current = true;
 		return () => {
-			mounted.current = false;
+			isMounted.current = false;
 		};
 	}, []);
 
 	const upload = async (file: File) => {
 		setError(undefined);
-		setUploading(true);
+		setIsUploading(true);
 		try {
 			const logo = await uploadLogo(file, generateUploadUrl);
-			if (mounted.current) onUploaded(logo);
+			if (isMounted.current) onUploaded(logo);
 		} catch (uploadError) {
 			setError(formatLogoUploadError(uploadError));
 		} finally {
-			setUploading(false);
+			setIsUploading(false);
 		}
 	};
 
@@ -54,7 +54,7 @@ export function useLogoUpload(onUploaded: (logo: string) => void) {
 		/>
 	);
 
-	return { open: () => input.current?.click(), uploading, error, fileInput };
+	return { open: () => input.current?.click(), isUploading, error, fileInput };
 }
 
 export function LogoPreview({ logo, name }: Readonly<{ logo: string; name: string }>) {
@@ -77,8 +77,8 @@ export function LogoPreview({ logo, name }: Readonly<{ logo: string; name: strin
 	);
 }
 
-function formatUploadButtonLabel(uploading: boolean, hasLogo: boolean): string {
-	if (uploading) return companyCopy.logoUploading;
+function formatUploadButtonLabel(isUploading: boolean, hasLogo: boolean): string {
+	if (isUploading) return companyCopy.logoUploading;
 	return hasLogo ? companyCopy.replaceLogo : companyCopy.uploadLogo;
 }
 
@@ -106,10 +106,10 @@ export function LogoUploadField({
 					variant="outline"
 					size="sm"
 					aria-invalid={invalid}
-					disabled={upload.uploading}
+					disabled={upload.isUploading}
 					onClick={upload.open}
 				>
-					{formatUploadButtonLabel(upload.uploading, logo !== "")}
+					{formatUploadButtonLabel(upload.isUploading, logo !== "")}
 				</Button>
 				<span className="text-sm text-muted-foreground">{LOGO_MESSAGES.hint}</span>
 				{upload.error && <FieldError>{upload.error}</FieldError>}

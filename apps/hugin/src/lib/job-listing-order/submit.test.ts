@@ -12,10 +12,10 @@ import {
 
 const today = "2026-09-25";
 const settings = JOB_LISTING_ORDER_DEFAULTS;
-const companyOnFile = { name: "Acme", description: "<p>Om Acme</p>" };
-const context: OrderContext = { productId: "product-1", companyOnFile };
-const typed = { address: "Gate 1", email: "faktura@acme.no", reference: "Ola" };
-const billing = { addressId: "", ...typed };
+const registeredCompany = { name: "Acme", description: "<p>Om Acme</p>" };
+const context: OrderContext = { productId: "product-1", registeredCompany };
+const typedValues = { address: "Gate 1", email: "faktura@acme.no", reference: "Ola" };
+const billing = { addressId: "", ...typedValues };
 
 const listing = {
 	title: "Utvikler",
@@ -48,7 +48,7 @@ describe("toOrderForm", () => {
 			startup: false,
 			listings: [listing],
 			contact: { name: "Kari", email: "kari@acme.no" },
-			billing: typed,
+			billing: typedValues,
 			ehfInvoice: false,
 			confirmAmount: true,
 		});
@@ -186,9 +186,9 @@ describe("findOrderFormErrors", () => {
 	});
 
 	it("requires a typed or picked billing address, and a reference", () => {
-		const collectBillingErrors = (given: Partial<OrderFormValues["billing"]>) =>
+		const collectBillingErrors = (overrides: Partial<OrderFormValues["billing"]>) =>
 			findOrderFormErrors(
-				createValidValues({ billing: { ...createEmptyOrderForm().billing, ...given } }),
+				createValidValues({ billing: { ...createEmptyOrderForm().billing, ...overrides } }),
 				context,
 				settings,
 				today,

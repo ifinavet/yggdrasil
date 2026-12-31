@@ -55,7 +55,7 @@ export function ApplyForEventCardContent({
 	href?: string;
 }>) {
 	const deadline = formatDay(semester.applicationDeadline, "long");
-	const deadlinePassed = semester.applicationDeadline < today;
+	const hasDeadlinePassed = semester.applicationDeadline < today;
 
 	return (
 		<ContainerCard className={CARD}>
@@ -64,11 +64,11 @@ export function ApplyForEventCardContent({
 				{formatSemesterName(semester.term, semester.year, { inSentence: true })}
 			</Heading>
 			<p className="text-base">
-				{deadlinePassed ? "Søknadsfristen var" : "Søknadsfrist"}
+				{hasDeadlinePassed ? "Søknadsfristen var" : "Søknadsfrist"}
 				<b className="block text-xl font-semibold text-primary first-letter:uppercase">
 					{deadline}
 				</b>
-				{deadlinePassed && (
+				{hasDeadlinePassed && (
 					<span className="mt-1 block text-sm text-muted-foreground">
 						Vi tar inn sene søknader så lenge det er ledige datoer.
 					</span>

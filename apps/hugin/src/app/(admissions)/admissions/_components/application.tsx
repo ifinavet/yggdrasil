@@ -12,9 +12,11 @@ import { useState } from "react";
 import { ApplicationForm } from "./application-form";
 import { ApplicationNotice, ApplicationStatus } from "./application-status";
 
-type Context = NonNullable<FunctionReturnType<typeof api.admissions.queries.applicationContext>>;
-export type InitialApplication = Context["application"];
-export type Period = Context["period"];
+type ApplicationContext = NonNullable<
+	FunctionReturnType<typeof api.admissions.queries.applicationContext>
+>;
+export type InitialApplication = ApplicationContext["application"];
+export type Period = ApplicationContext["period"];
 
 export default function AdmissionsApplication() {
 	const [reapply, setReapply] = useState<string>();

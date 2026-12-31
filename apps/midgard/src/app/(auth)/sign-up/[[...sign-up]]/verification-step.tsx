@@ -19,24 +19,24 @@ import {
 import ResponsiveCenterContainer from "@workspace/ui/components/responsive-center-container";
 import { Title } from "@workspace/ui/components/title";
 import { type SignUpError, SignUpErrors } from "./sign-up-errors";
-import { verifyingSchema } from "./sign-up-schema";
+import { verificationSchema } from "./sign-up-schema";
 
 export function VerificationStep({
 	errors,
-	loading,
-	profileCreationFailed,
+	isLoading,
+	isProfileCreationFailed,
 	onVerify,
 	onRetryProfileCreation,
 }: Readonly<{
 	errors: SignUpError[];
-	loading: boolean;
-	profileCreationFailed: boolean;
+	isLoading: boolean;
+	isProfileCreationFailed: boolean;
 	onVerify: (code: string) => Promise<void>;
 	onRetryProfileCreation: () => void;
 }>) {
-	const verifyingForm = useForm({
+	const verificationForm = useForm({
 		defaultValues: { code: "" },
-		validators: { onSubmit: verifyingSchema },
+		validators: { onSubmit: verificationSchema },
 		onSubmit: ({ value }) => onVerify(value.code),
 	});
 
@@ -48,12 +48,12 @@ export function VerificationStep({
 					<form
 						onSubmit={(e) => {
 							e.preventDefault();
-							void verifyingForm.handleSubmit();
+							void verificationForm.handleSubmit();
 						}}
 						className="w-full space-y-6"
 					>
 						<FieldGroup className="w-full">
-							<verifyingForm.Field name="code">
+							<verificationForm.Field name="code">
 								{(field) => {
 									const isInvalid = isFieldInvalid(field);
 									return (
@@ -88,16 +88,16 @@ export function VerificationStep({
 										</Field>
 									);
 								}}
-							</verifyingForm.Field>
+							</verificationForm.Field>
 						</FieldGroup>
 						<SignUpErrors errors={errors} />
-						{profileCreationFailed && (
+						{isProfileCreationFailed && (
 							<Button type="button" variant="outline" onClick={onRetryProfileCreation}>
 								Prøv å opprette studentprofilen på nytt
 							</Button>
 						)}
 
-						<Button type="submit" disabled={loading}>
+						<Button type="submit" disabled={isLoading}>
 							Fullfør oppretting
 						</Button>
 					</form>

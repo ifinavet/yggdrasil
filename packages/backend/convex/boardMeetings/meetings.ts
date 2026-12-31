@@ -66,7 +66,7 @@ function resolveNoticeDate(meeting: Meeting, settings: Settings | null, today: s
 }
 
 async function createRowBuilder(ctx: QueryCtx, series: Series, meetings: readonly Meeting[]) {
-	const { today, settings, upcoming, collision, board, findSecretary } = series;
+	const { today, settings, upcoming, findCollision, board, findSecretary } = series;
 	const names = await loadSecretaryNames(
 		ctx,
 		board,
@@ -90,15 +90,17 @@ async function createRowBuilder(ctx: QueryCtx, series: Series, meetings: readonl
 		const noticeDate = resolveNoticeDate(meeting, settings, today);
 		return {
 			...row,
-			status: getNoticeStatus(meeting, collision(date)),
-			collision: collision(date),
+			status: getNoticeStatus(meeting, findCollision(date)),
+			collision: findCollision(date),
 			noticeDate,
 			noticeOn: noticeDate,
 			error: lastError,
 			suggestions: suggestDates(date, {
 				today,
-				collision,
-				taken: activeMeetings.filter((other) => other._id !== _id).map((other) => other.date),
+				findCollision,
+				meetingDates: activeMeetings
+					.filter((other) => other._id !== _id)
+					.map((other) => other.date),
 			}),
 		};
 	};
@@ -163,10 +165,10 @@ export const get = query({
 	},
 });
 
-async function requireFreeDate(ctx: MutationCtx, plan: Plan, collision: CollisionLookup) {
+async function requireFreeDate(ctx: MutationCtx, plan: Plan, findCollision: CollisionLookup) {
 	if (calculateStartTime(plan) <= Date.now())
 		throw new ConvexError("Velg et tidspunkt frem i tid.");
-	const reason = collision(plan.date);
+	const reason = findCollision(plan.date);
 	if (reason) throw new ConvexError(`Datoen kolliderer med ${reason}. Velg en annen dato.`);
 	const dayMeetings = await ctx.db
 		.query("boardMeetings")

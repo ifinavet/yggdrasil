@@ -33,7 +33,7 @@ export function CompanyHistory({ companyId }: Readonly<{ companyId: Id<"companie
 		);
 	} else {
 		body = (
-			<Box as="ol" divided>
+			<Box as="ol" isDivided>
 				{history.map((item) => {
 					const content = (
 						<div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
