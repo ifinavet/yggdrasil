@@ -45,6 +45,12 @@ export const answerFields = {
 	charts: v.optional(v.array(chart)),
 };
 
+export const savedAnswerFields = {
+	conversationId: v.id("assistantConversations"),
+	turnId: v.id("assistantTurns"),
+	answer: v.object(answerFields),
+};
+
 export const card = v.object({
 	title: v.string(),
 	changes: v.array(v.object({ label: v.string(), from: v.optional(v.string()), to: v.string() })),
@@ -112,6 +118,8 @@ export const assistantSchema = {
 		userId: v.id("users"),
 		questionId: v.string(),
 		stopped: v.optional(v.boolean()),
+		error: v.optional(v.string()),
+		turnId: v.optional(v.id("assistantTurns")),
 		...progressFields,
 	}).index("by_userId_and_questionId", ["userId", "questionId"]),
 

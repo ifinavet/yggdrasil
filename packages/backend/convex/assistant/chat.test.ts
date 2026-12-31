@@ -1,5 +1,6 @@
 import { REPOSITORY_URL } from "@workspace/shared/constants";
 import { NO_POSITION } from "@workspace/shared/organization/position";
+import { MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCodeArchive, insertDocument, setupIntern } from "../../test/assistant";
 import { buildDelta, fakeModel } from "../../test/fakeModel";
@@ -14,6 +15,7 @@ import {
 	insertSemester,
 	insertUser,
 	setup,
+	skipDelays,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
@@ -26,7 +28,7 @@ import { searchWeb } from "./web";
 
 const { ask } = api.assistant.chat;
 const questionId = "q1";
-const buildQuestion = (text: string) => ({ question: text, questionId });
+const buildQuestion = (text: string) => ({ question: text, questionId: crypto.randomUUID() });
 
 const parseRows = (result = ""): Record<string, unknown>[] =>
 	result
@@ -139,7 +141,9 @@ describe("asking", () => {
 			const { intern } = await setupIntern();
 			const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
 			fakeModel(buildLookup(0.25), 500);
-			await expect(intern.action(ask, buildQuestion("Hvem bestemmer?"))).rejects.toThrow();
+			await expect(
+				skipDelays(intern.action(ask, buildQuestion("Hvem bestemmer?"))),
+			).rejects.toThrow();
 			expect(info.mock.calls).toEqual([
 				["Tokens for an answer", expect.objectContaining({ calls: 1, costUsd: 0.25 })],
 			]);
@@ -236,10 +240,12 @@ describe("asking", () => {
 	it("stops using tools after seven rounds", async () => {
 		const { intern } = await setupIntern();
 		const { sent } = fakeModel(...Array(7).fill([{ name: "list_documents", args: {} }]), "");
-		expect(await getRefusalMessage(intern.action(ask, buildQuestion("Hei")))).toContain(
-			"klarte ikke å lage et svar",
-		);
-		expect(sent.map(({ tool_choice }) => tool_choice)).toEqual([...Array(7).fill("auto"), "none"]);
+		const refusal = getRefusalMessage(intern.action(ask, buildQuestion("Hei")));
+		expect(await skipDelays(refusal)).toContain("klarte ikke å lage et svar");
+		expect(sent.map(({ tool_choice }) => tool_choice)).toEqual([
+			...Array(7).fill("auto"),
+			...Array(3).fill("none"),
+		]);
 	});
 
 	it("survives unknown tools and broken arguments", async () => {
@@ -477,6 +483,13 @@ describe("checking the code", () => {
 describe("progress", () => {
 	const LONG = "Du må først booke stand, og det gjør du senest to uker før arrangementet i Escape.";
 	const { current, stop } = api.assistant.progress;
+	const buildQuestion = (question: string) => ({ question, questionId });
+	const listProgress = (t: TestBackend) =>
+		t.run(async (ctx) =>
+			(await ctx.db.query("assistantProgress").collect()).map(
+				({ _id, _creationTime, userId, ...progress }) => progress,
+			),
+		);
 	const buildToolCall = (name: string, args: object = {}) => ({ name, args });
 
 	it("follows the lookups, only for the one who asks, and is gone afterwards", async () => {
@@ -500,7 +513,10 @@ describe("progress", () => {
 			expect(await asUser(t, otherUser).query(current, { questionId })).toBeNull();
 			return await model(...request);
 		});
-		const { answer } = await intern.action(ask, buildQuestion("Hvordan holder jeg en bedpres?"));
+		const { answer, turnId } = await intern.action(
+			ask,
+			buildQuestion("Hvordan holder jeg en bedpres?"),
+		);
 		expect(toolCallLog).toEqual([
 			[],
 			["bedpres"],
@@ -512,7 +528,8 @@ describe("progress", () => {
 			detail: "Bedpresguide",
 			links: [{ title: "Bedpresguide" }],
 		});
-		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
+		expect(await listProgress(t)).toEqual([{ questionId, turnId }]);
+		expect(await intern.query(current, { questionId })).toBeNull();
 	});
 
 	it("shows the answer while it is written, with finished links and sources", async () => {
@@ -581,11 +598,13 @@ describe("progress", () => {
 		["just ends", buildDelta({ content: " og" })],
 	])("does not take half an answer for a whole one when the model %s", async (_, last) => {
 		const { t, intern } = await setupIntern();
-		fakeModel([buildDelta({ content: "Straffepils ble vedtatt" }), last]);
-		expect(await getRefusalMessage(intern.action(ask, buildQuestion("Hei")))).toContain(
-			"svarer ikke akkurat nå",
-		);
-		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
+		const { sent } = fakeModel([buildDelta({ content: "Straffepils ble vedtatt" }), last]);
+		const refusal = getRefusalMessage(intern.action(ask, buildQuestion("Hei")));
+		expect(await skipDelays(refusal)).toContain("svarer ikke akkurat nå");
+		expect(sent).toHaveLength(3);
+		expect(await listProgress(t)).toEqual([
+			{ questionId, error: expect.stringContaining("svarer ikke akkurat nå") },
+		]);
 	});
 
 	it("gives up when the model stops writing", async () => {
@@ -598,24 +617,28 @@ describe("progress", () => {
 				}),
 			);
 		});
+		const askedAt = Date.now();
 		const refusal = getRefusalMessage(intern.action(ask, buildQuestion("Hei")));
-		await vi.advanceTimersByTimeAsync(91_000);
-		expect(await refusal).toContain("svarer ikke akkurat nå");
+		expect(await skipDelays(refusal, 1000)).toContain("svarer ikke akkurat nå");
+		expect(Date.now() - askedAt).toBeLessThan(5 * MINUTE_MS);
 	});
 
 	it("is gone when the question fails, but not the progress of another question", async () => {
 		const { t, user, intern } = await setupIntern();
-		const listProgress = () => t.run((ctx) => ctx.db.query("assistantProgress").collect());
 		fakeModel([buildToolCall("list_documents")], 503);
-		await getRefusalMessage(intern.action(ask, buildQuestion("Hei")));
-		expect(await listProgress()).toEqual([]);
-		const { report, finish } = internal.assistant.progress;
-		const otherQuestion = { userId: user._id, questionId: "other" };
-		await t.mutation(report, { ...otherQuestion });
-		await t.mutation(report, { userId: user._id, questionId });
-		await t.mutation(finish, { userId: user._id, questionId });
-		expect(await intern.query(current, { questionId: "other" })).toEqual({});
-		expect(await listProgress()).toHaveLength(1);
+		await skipDelays(getRefusalMessage(intern.action(ask, buildQuestion("Hei"))));
+		expect(await intern.query(current, { questionId })).toBeNull();
+		const { start, report, fail } = internal.assistant.progress;
+		const draft = { text: "Utkast", sources: [] };
+		for (const id of ["other", "failing"]) {
+			await t.mutation(start, { userId: user._id, questionId: id });
+			await t.mutation(report, { userId: user._id, questionId: id, draft });
+		}
+		await t.mutation(fail, { userId: user._id, questionId: "failing", error: "Feil." });
+		await t.mutation(report, { userId: user._id, questionId: "failing", draft });
+		expect(await intern.query(current, { questionId: "other" })).toEqual({ draft });
+		expect(await intern.query(current, { questionId: "failing" })).toBeNull();
+		expect((await listProgress(t)).at(-1)).toEqual({ questionId: "failing", error: "Feil." });
 	});
 
 	it.each([
@@ -641,7 +664,7 @@ describe("progress", () => {
 		expect(await getRefusalMessage(intern.action(ask, buildQuestion("Hei")))).toContain("stoppet");
 		expect(sent).toHaveLength(stopAt < 2 ? stopAt : 3);
 		expect(await intern.query(api.assistant.conversations.list, {})).toEqual([]);
-		expect(await t.run((ctx) => ctx.db.query("assistantProgress").collect())).toEqual([]);
+		expect(await listProgress(t)).toEqual([{ questionId, stopped: true }]);
 	});
 
 	it("only stops your own question", async () => {
@@ -1298,7 +1321,7 @@ describe("limits", () => {
 		fakeModel(402);
 		expect(await getRefusal()).toContain("får ikke brukt språkmodellen");
 		fakeModel(503);
-		expect(await getRefusal()).toContain("svarer ikke akkurat nå");
+		expect(await skipDelays(getRefusal())).toContain("svarer ikke akkurat nå");
 	});
 });
 
