@@ -40,15 +40,14 @@ describe("delivery status", () => {
 	])("%s", async (_name, types, status) => {
 		const { t } = await setup();
 		await insertEmail(t);
-		for (const type of types)
-			await t.mutation(onEmailEvent, await buildEmailCallback(type, "provider"));
+		for (const type of types) await t.mutation(onEmailEvent, buildEmailCallback(type, "provider"));
 		expect(await getStatus(t)).toBe(status);
 	});
 
 	it("leaves other emails alone", async () => {
 		const { t } = await setup();
 		await insertEmail(t);
-		await t.mutation(onEmailEvent, await buildEmailCallback("email.bounced", "another"));
+		await t.mutation(onEmailEvent, buildEmailCallback("email.bounced", "another"));
 		expect(await getStatus(t)).toBe("queued");
 	});
 });

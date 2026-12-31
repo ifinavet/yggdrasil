@@ -156,10 +156,10 @@ export const confirm = mutation({
 	returns: v.null(),
 	handler: async (ctx, { cardVersion, ...args }) => {
 		const { draftId, ...proposal } = await requireUserProposal(ctx, args.proposalId);
-		if (proposal.status !== "open") return null;
-		if (draftId) await confirmEmail(ctx, { _id: proposal._id, draftId }, cardVersion);
-		else if (cardVersion === undefined || cardVersion === (proposal.cardVersion ?? 0))
-			await confirmProposal(ctx, proposal);
+		const isOpen = proposal.status === "open";
+		const isCurrent = cardVersion === undefined || cardVersion === (proposal.cardVersion ?? 0);
+		if (isOpen && draftId) await confirmEmail(ctx, { _id: proposal._id, draftId }, cardVersion);
+		else if (isOpen && isCurrent) await confirmProposal(ctx, proposal);
 		return null;
 	},
 });

@@ -12,12 +12,12 @@ export const GROUP_ADDRESS = "web@ifinavet.no";
 
 export function captureEmails() {
 	const sent: SendEmailOptions[] = [];
-	vi.spyOn(trackedEmail, "sendEmail").mockImplementation((async (
+	vi.spyOn(trackedEmail, "sendEmail").mockImplementation(((
 		_ctx: unknown,
 		options: SendEmailOptions,
 	) => {
 		sent.push(options);
-		return `email-${sent.length}` as EmailId;
+		return Promise.resolve(`email-${sent.length}` as EmailId);
 	}) as typeof trackedEmail.sendEmail);
 	return sent;
 }
@@ -66,10 +66,10 @@ export const buildLoggedEmail = (
 	...overrides,
 });
 
-export async function buildEmailCallback(
+export function buildEmailCallback(
 	type: EmailEvent["type"],
 	id: string,
-): Promise<{ id: EmailId; event: EmailEvent }> {
+): { id: EmailId; event: EmailEvent } {
 	const data = {
 		email_id: id,
 		created_at: new Date().toISOString(),

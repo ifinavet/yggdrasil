@@ -95,6 +95,15 @@ export const list = query({
 	},
 });
 
+async function requireGroupCapacity(ctx: QueryCtx) {
+	const groups = await ctx.db
+		.query("internalGroups")
+		.withIndex("by_name")
+		.take(MAX_INTERNAL_GROUPS);
+	if (groups.length >= MAX_INTERNAL_GROUPS)
+		throw new ConvexError("Maksimalt antall arbeidsgrupper er nådd.");
+}
+
 export const save = mutation({
 	args: {
 		groupId: v.optional(v.id("internalGroups")),
@@ -117,14 +126,7 @@ export const save = mutation({
 		if (group) {
 			if (name !== group.name && (await hasReferences(ctx, group)))
 				throw new ConvexError("Gruppenavnet kan ikke endres mens søkere bruker gruppen.");
-		} else {
-			const count = await ctx.db
-				.query("internalGroups")
-				.withIndex("by_name")
-				.take(MAX_INTERNAL_GROUPS);
-			if (count.length >= MAX_INTERNAL_GROUPS)
-				throw new ConvexError("Maksimalt antall arbeidsgrupper er nådd.");
-		}
+		} else await requireGroupCapacity(ctx);
 		if (args.leader && !(await hasUserRole(ctx, args.leader, internalRoles)))
 			throw new ConvexError("Gruppelederen må være et aktivt internt medlem.");
 		const fields = {

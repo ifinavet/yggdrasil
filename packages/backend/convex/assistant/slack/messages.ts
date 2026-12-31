@@ -161,22 +161,26 @@ function buildConfirmButton(proposal: Proposal, proposalId: string) {
 const buildAssistantHint = () =>
 	`⚠️ Slack kan ikke vise hele e-posten, så den kan ikke sendes herfra. ${buildLink(new URL("/assistant", getBifrostOrigin()).href, "Åpne Spør Odin")} og finn denne samtalen for å lese og sende den.`;
 
-function buildStatusBlocks(proposal: Proposal, proposalId: string) {
-	const { card, status, isOutdated, isStraffepils, undoDeadline = 0, email } = proposal;
-	const buildButton = createButtonBuilder(proposal, proposalId);
+function buildOpenBlocks(proposal: Proposal, proposalId: string) {
+	const { isOutdated, email } = proposal;
 	const canConfirm = !email || isWholeInSlack(email);
-	if (status === "open")
-		return [
-			...(isOutdated ? [buildContext(`⚠️ ${PROPOSAL_TEXTS.outdated}`)] : []),
-			...(email ? [buildContext(canConfirm ? SENDER_HINT : buildAssistantHint())] : []),
-			{
-				type: "actions",
-				elements: [
-					...(canConfirm ? [buildConfirmButton(proposal, proposalId)] : []),
-					buildButton("cancel", PROPOSAL_TEXTS.cancel),
-				],
-			},
-		];
+	return [
+		...(isOutdated ? [buildContext(`⚠️ ${PROPOSAL_TEXTS.outdated}`)] : []),
+		...(email ? [buildContext(canConfirm ? SENDER_HINT : buildAssistantHint())] : []),
+		{
+			type: "actions",
+			elements: [
+				...(canConfirm ? [buildConfirmButton(proposal, proposalId)] : []),
+				createButtonBuilder(proposal, proposalId)("cancel", PROPOSAL_TEXTS.cancel),
+			],
+		},
+	];
+}
+
+function buildStatusBlocks(proposal: Proposal, proposalId: string) {
+	const { card, status, isStraffepils, undoDeadline = 0, email } = proposal;
+	const buildButton = createButtonBuilder(proposal, proposalId);
+	if (status === "open") return buildOpenBlocks(proposal, proposalId);
 	if (status !== "done") return [buildContext(PROPOSAL_TEXTS.cancelled)];
 	if (email)
 		return [buildContext(`${email.delivery?.hasFailed ? "⚠️" : "✅"} ${email.delivery?.label}`)];
