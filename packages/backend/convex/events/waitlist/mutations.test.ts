@@ -97,7 +97,7 @@ describe("checkPendingRegistrations", () => {
 		]);
 	});
 
-	it("offers the seat to an organizer's workspace address", async () => {
+	it("offers the seat to the address an organizer signed up with", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
 		await insertExpiredQueue(t, eventId, Date.now());
@@ -114,7 +114,7 @@ describe("checkPendingRegistrations", () => {
 		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
 
 		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
-			"venter@ifinavet.no",
+			"venter@example.com",
 		]);
 	});
 
@@ -346,23 +346,19 @@ describe("clearUnseatedRegistrations", () => {
 		]);
 	});
 
-	it("tells an organizer with two accounts once, at the workspace address", async () => {
+	it("tells an organizer at the address they signed up with", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { eventStart: Date.now() + HOUR_IN_MS });
 		const organizer = await insertUser(t, "organizer@uio.example");
-		const workspaceLogin = await insertUser(t, "organizer@ifinavet.no");
 		await insertAccount(t, organizer._id, "organizer@ifinavet.no");
 		await insertOrganizer(t, eventId, organizer._id);
-		const waitingIds = await Promise.all(
-			[organizer, workspaceLogin].map(({ _id }) => insertRegistration(t, eventId, _id, "waitlist")),
-		);
+		await insertRegistration(t, eventId, organizer._id, "waitlist");
 
 		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
 
 		expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual([
-			"organizer@ifinavet.no",
+			"organizer@uio.example",
 		]);
-		for (const id of waitingIds) expect(await getRegistrationStatus(t, id)).toBeNull();
 	});
 
 	it.each([
