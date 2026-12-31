@@ -12,7 +12,8 @@ import { CALLER_RULES } from "./caller";
 import { CHART_RULES, createChartTools, formatChart } from "./chartTools";
 import { formatData } from "./lookups/define";
 import { OPPORTUNITY_RULES } from "./lookups/eventFigures";
-import { CACHE_CONTROL, getLanguageModel, logUsage, toModelError } from "./model";
+import { SHARED_CACHE_CONTROL, toModelError } from "./model";
+import { ModelChoice } from "./modelChoice";
 import { STOPPED } from "./progress";
 import { answerFields, type Chart, type progressFields } from "./schema";
 import { removePrivateNumbers } from "./scope";
@@ -20,6 +21,7 @@ import { type AssistantAnswer, prepareDraft, removeCitations, SourceList } from 
 import { describeThread, threadMessage } from "./thread";
 import { ToolCallLog } from "./toolCalls";
 import { createTools } from "./tools";
+import { logUsage, toModelCall } from "./usage";
 
 const MAX_HISTORY = 5;
 const MAX_HISTORY_TEXT = 8000;
@@ -160,9 +162,10 @@ export const createAnswerTools = (
 	proposals: Id<"assistantProposals">[],
 	charts: Chart[],
 	isChannel: boolean,
+	canPropose?: () => boolean,
 ) => ({
 	...createTools(ctx, sources),
-	...createActionTools(ctx, proposals, isChannel),
+	...createActionTools(ctx, proposals, isChannel, canPropose),
 	...createChartTools(charts),
 });
 
@@ -177,7 +180,16 @@ async function findAnswer(
 	const sources = new SourceList();
 	const proposals: Id<"assistantProposals">[] = [];
 	const charts: Chart[] = [];
-	const tools = createAnswerTools(ctx, sources, proposals, charts, isChannel);
+	const modelChoice = new ModelChoice();
+	const modelCalls: ReturnType<typeof toModelCall>[] = [];
+	const tools = createAnswerTools(
+		ctx,
+		sources,
+		proposals,
+		charts,
+		isChannel,
+		modelChoice.canPropose,
+	);
 	const calls = new ToolCallLog(sources);
 	let nextDraftAt = 0;
 
@@ -189,16 +201,19 @@ async function findAnswer(
 	}
 
 	const reply = streamText({
-		model: getLanguageModel(),
-		prepareStep: ({ stepNumber, messages: sent }) =>
-			stepNumber === MAX_LOOKUP_ROUNDS
-				? { toolChoice: "none", messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }] }
-				: undefined,
+		model: modelChoice.chooseModel(),
+		prepareStep: ({ stepNumber, messages: sent }) => ({
+			model: modelChoice.chooseModel(),
+			...(stepNumber === MAX_LOOKUP_ROUNDS && {
+				toolChoice: "none",
+				messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }],
+			}),
+		}),
 		instructions: [
 			{
 				role: "system",
 				content: writeInstructions(getOsloDay(Date.now())),
-				providerOptions: { openrouter: { cacheControl: CACHE_CONTROL } },
+				providerOptions: { openrouter: { cacheControl: SHARED_CACHE_CONTROL } },
 			},
 			{ role: "system", content: describeCaller(profile) },
 		],
@@ -211,23 +226,30 @@ async function findAnswer(
 		timeout: { stepMs: MODEL_TIMEOUT_MS },
 		abortSignal,
 		onError: () => undefined,
+		onStepEnd: (step) => {
+			modelChoice.finishStep(step);
+			modelCalls.push(toModelCall(step));
+		},
 	});
 	let text = "";
 	let finishReason: string | undefined;
-	for await (const part of reply.stream) {
-		abortSignal.throwIfAborted();
-		if (part.type === "error") throw toModelError(part.error);
-		if (calls.record(part))
-			await report({ draft: { text: "", sources: [], toolCalls: calls.list() } });
-		if (part.type === "start-step") {
-			text = "";
-			finishReason = undefined;
+	try {
+		for await (const part of reply.stream) {
+			abortSignal.throwIfAborted();
+			if (part.type === "error") throw toModelError(part.error);
+			if (calls.record(part))
+				await report({ draft: { text: "", sources: [], toolCalls: calls.list() } });
+			if (part.type === "start-step") {
+				text = "";
+				finishReason = undefined;
+			}
+			if (part.type === "finish-step") finishReason = part.finishReason;
+			if (part.type !== "text-delta") continue;
+			text += part.text;
+			await showDraft(text);
 		}
-		if (part.type === "finish-step") finishReason = part.finishReason;
-		if (part.type === "finish") logUsage("an answer", part.totalUsage);
-		if (part.type !== "text-delta") continue;
-		text += part.text;
-		await showDraft(text);
+	} finally {
+		if (modelCalls.length > 0) logUsage("an answer", modelCalls);
 	}
 	abortSignal.throwIfAborted();
 	if (!finishReason || finishReason === "other")

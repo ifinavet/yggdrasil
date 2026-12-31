@@ -8,6 +8,8 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"eval": "vitest run --config test/evals/vitest.config.ts",
+		"eval:all": "pnpm eval -t .",
+		"eval:compare": "pnpm eval:all; ASSISTANT_FIRST_MODEL=anthropic/claude-haiku-5.5 pnpm eval:all",
 		"eval:search": "vitest run --config test/search/vitest.config.ts measure",
 		"eval:search:words": "vitest run --config test/search/vitest.config.ts words",
 		"eval:search:queries": "vitest run --config test/search/vitest.config.ts queries",

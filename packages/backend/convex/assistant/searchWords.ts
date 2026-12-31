@@ -5,8 +5,9 @@ import { z } from "zod";
 import { internal } from "../_generated/api";
 import { internalAction, internalMutation, internalQuery } from "../functions";
 import { splitWords } from "./library";
-import { getErrorCode, getSmallModel, logUsage } from "./model";
+import { getErrorCode, getSmallModel } from "./model";
 import { STOP_WORDS } from "./stopWords";
+import { logUsage, toModelCall } from "./usage";
 
 const BATCH_SIZE = 5;
 const RETRY_DELAY_MS = 12 * HOUR_MS;
@@ -60,10 +61,10 @@ export async function writeSearchWords(content: string) {
 		timeout: TIMEOUT_MS,
 	}).catch((error) => {
 		if (NoObjectGeneratedError.isInstance(error) && error.usage)
-			logUsage("search words", error.usage);
+			logUsage("search words", [toModelCall({ usage: error.usage, response: error.response })]);
 		throw error;
 	});
-	logUsage("search words", result.usage);
+	logUsage("search words", [toModelCall(result)]);
 	return selectNewWords(result.output.words, content);
 }
 
