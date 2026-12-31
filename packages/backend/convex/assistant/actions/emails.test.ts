@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupMember } from "../../../test/assistant";
 import {
 	getRefusalMessage,
-	grantRole,
+	insertMember,
 	insertUser,
 	present,
 	setup,
@@ -422,8 +422,7 @@ describe("lookup", () => {
 
 	it("follows a person with two accounts", async () => {
 		const { t, member, search } = await setupSent();
-		const second = await insertUser(t, "test@uio.invented");
-		await grantRole(t, second._id, "internal");
+		const second = await insertMember(t, "internal", "test@uio.invented");
 		await t.run((ctx) =>
 			ctx.db.insert("memberAccounts", {
 				userId: member._id,

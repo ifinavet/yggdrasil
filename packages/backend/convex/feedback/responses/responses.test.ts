@@ -1,6 +1,6 @@
 import { defaultFeedbackFields, type FeedbackAnswers } from "@workspace/shared/feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { asUser, grantRole, insertEvent, insertUser, setup } from "../../../test/fixtures";
+import { asUser, insertEvent, insertMember, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import { hashLinkToken } from "../../lib/tokens";
 
@@ -23,8 +23,7 @@ const answers = {
 async function setupTokenFeedback() {
 	const { t: backend, companyId } = await setup();
 	const recipient = await insertUser(backend, "recipient@example.test");
-	const publisher = await insertUser(backend, "publisher@example.test");
-	await grantRole(backend, publisher._id, "super-admin");
+	const publisher = await insertMember(backend, "super-admin", "publisher@example.test");
 	const publisherClient = asUser(backend, publisher);
 	const formId = await publisherClient.mutation(formMutations.saveDraft, {
 		name: "Feedback",

@@ -55,13 +55,6 @@ const FAKE_CALENDARS = [
 	{ id: "private", summary: "Privat" },
 ];
 
-function buildJsonResponse(body: unknown, status = 200) {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json" },
-	});
-}
-
 function buildDirectoryUser(email: string, user: FakeGoogleUser) {
 	user.id ??= `google-${email}`;
 	return {
@@ -117,35 +110,35 @@ export function createFakeDirectory() {
 	}
 
 	function handleGoogle(method: string, url: URL, body: Record<string, unknown>) {
-		if (failures.google) return buildJsonResponse({ error: "down" }, 503);
+		if (failures.google) return Response.json({ error: "down" }, { status: 503 });
 		const key = decodeURIComponent(url.pathname.split("/users/")[1] ?? "");
 		const email = key ? (resolveGoogle(key) ?? key) : "";
 		if (method === "POST" && !email) {
 			const primaryEmail = String(body.primaryEmail);
-			if (google.has(primaryEmail)) return buildJsonResponse({ error: "exists" }, 409);
+			if (google.has(primaryEmail)) return Response.json({ error: "exists" }, { status: 409 });
 			const name = body.name as { givenName: string; familyName: string };
 			google.set(primaryEmail, {
 				name: `${name.givenName} ${name.familyName}`,
 				suspended: false,
 				password: String(body.password),
 			});
-			return buildJsonResponse(
+			return Response.json(
 				buildDirectoryUser(primaryEmail, google.get(primaryEmail) as FakeGoogleUser),
-				201,
+				{ status: 201 },
 			);
 		}
 		if (!email) {
-			return buildJsonResponse({
+			return Response.json({
 				users: [...google].map(([address, user]) => buildDirectoryUser(address, user)),
 			});
 		}
 		const user = google.get(email);
-		if (!user) return buildJsonResponse({ error: "not found" }, 404);
+		if (!user) return Response.json({ error: "not found" }, { status: 404 });
 		if (method === "PATCH") {
 			if (typeof body.suspended === "boolean") user.suspended = body.suspended;
 			if (typeof body.password === "string") user.password = body.password;
 		}
-		return buildJsonResponse(buildDirectoryUser(email, user));
+		return Response.json(buildDirectoryUser(email, user));
 	}
 
 	function getCalendarEvents(subject: string, calendarId: string) {
@@ -169,7 +162,7 @@ export function createFakeDirectory() {
 				},
 			]),
 		);
-		return buildJsonResponse({ calendars });
+		return Response.json({ calendars });
 	}
 
 	function handleEvent(
@@ -180,13 +173,13 @@ export function createFakeDirectory() {
 	) {
 		const existing = events.get(eventId);
 		if (method === "DELETE") {
-			if (!existing) return buildJsonResponse({ error: "not found" }, 404);
+			if (!existing) return Response.json({ error: "not found" }, { status: 404 });
 			events.delete(eventId);
 			return new Response(null, { status: 204 });
 		}
-		if (!existing) return buildJsonResponse({ error: "not found" }, 404);
+		if (!existing) return Response.json({ error: "not found" }, { status: 404 });
 		if (method === "PUT") events.set(eventId, { ...body, id: eventId });
-		return buildJsonResponse(events.get(eventId));
+		return Response.json(events.get(eventId));
 	}
 
 	function handleCalendar(
@@ -195,12 +188,11 @@ export function createFakeDirectory() {
 		authorization: string | undefined,
 		body: Record<string, unknown>,
 	) {
-		if (failures.google) return buildJsonResponse({ error: "down" }, 503);
+		if (failures.google) return Response.json({ error: "down" }, { status: 503 });
 		const subject = authorization?.split(TOKEN_PREFIX)[1] ?? "";
-		if (!subject) return buildJsonResponse({ error: "unauthorized" }, 401);
+		if (!subject) return Response.json({ error: "unauthorized" }, { status: 401 });
 		const path = url.pathname.slice(CALENDAR_PATH.length).split("/").map(decodeURIComponent);
-		if (path.join("/") === "users/me/calendarList")
-			return buildJsonResponse({ items: FAKE_CALENDARS });
+		if (path.join("/") === "users/me/calendarList") return Response.json({ items: FAKE_CALENDARS });
 		if (path.join("/") === "freeBusy") return buildFreeBusy(subject, body);
 		const [kind, calendarId = "", collection, eventId] = path;
 		if (kind !== "calendars" || collection !== "events") return null;
@@ -208,22 +200,22 @@ export function createFakeDirectory() {
 		if (eventId) return handleEvent(method, events, eventId, body);
 		if (method === "POST") {
 			const id = typeof body.id === "string" ? body.id : `event${events.size + 1}`;
-			if (events.has(id)) return buildJsonResponse({ error: "exists" }, 409);
+			if (events.has(id)) return Response.json({ error: "exists" }, { status: 409 });
 			events.set(id, { ...body, id });
-			return buildJsonResponse(events.get(id));
+			return Response.json(events.get(id));
 		}
 		const from = Date.parse(url.searchParams.get("timeMin") ?? "");
 		const to = Date.parse(url.searchParams.get("timeMax") ?? "");
-		return buildJsonResponse({
+		return Response.json({
 			timeZone: "Europe/Oslo",
 			items: [...events.values()].filter((event) => overlaps(event, from, to)),
 		});
 	}
 
 	type SlackParams = URLSearchParams;
-	type FakeResponse = ReturnType<typeof buildJsonResponse>;
-	const ok = (extra: Record<string, unknown> = {}) => buildJsonResponse({ ok: true, ...extra });
-	const buildSlackError = (error: string) => buildJsonResponse({ ok: false, error });
+	type FakeResponse = Response;
+	const ok = (extra: Record<string, unknown> = {}) => Response.json({ ok: true, ...extra });
+	const buildSlackError = (error: string) => Response.json({ ok: false, error });
 
 	function lookupSlackUser(params: SlackParams) {
 		const user = slackUsers.find((candidate) => candidate.email === params.get("email"));
@@ -378,7 +370,7 @@ export function createFakeDirectory() {
 	function handle({ url, method, body, authorization }: FakeRequest) {
 		if (url.pathname === "/token") {
 			calls.push({ method, url: url.toString(), body: null });
-			return buildJsonResponse({
+			return Response.json({
 				access_token: `${TOKEN_PREFIX}${readTokenSubject(body)}`,
 				expires_in: 3600,
 			});

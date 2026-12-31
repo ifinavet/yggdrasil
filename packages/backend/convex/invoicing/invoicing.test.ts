@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	BILLING_ADDRESS,
-	grantRole,
 	insertApplication,
 	insertEvent,
+	insertMember,
 	insertSemester,
-	insertUser,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -15,8 +14,7 @@ import { cancelInvoice, exemptInvoice, scheduleInvoice } from "./schedule";
 
 async function createInvoicingFixture(serviceAt = Date.now() - 86_400_000) {
 	const { t, companyId } = await setup();
-	const adminUser = await insertUser(t, "cfo@example.com");
-	await grantRole(t, adminUser._id, "admin");
+	const adminUser = await insertMember(t, "admin", "cfo@example.com");
 	const admin = asUser(t, adminUser);
 	const productId = await t.run((ctx) =>
 		ctx.db.insert("products", {
@@ -189,8 +187,7 @@ describe("manual invoice queue", () => {
 
 	it.each(["editor", "internal"] as const)("hides invoices from an %s", async (role) => {
 		const f = await createInvoicingFixture();
-		const user = await insertUser(f.t, `${role}@example.com`);
-		await grantRole(f.t, user._id, role);
+		const user = await insertMember(f.t, role, `${role}@example.com`);
 		await expect(list(asUser(f.t, user), "pending")).rejects.toThrow();
 		await expect(
 			asUser(f.t, user).query(api.invoicing.admin.get, { invoiceId: f.invoice._id }),
@@ -252,8 +249,7 @@ describe("manual invoice queue", () => {
 			},
 		]);
 
-		const editor = await insertUser(f.t, "editor@example.com");
-		await grantRole(f.t, editor._id, "editor");
+		const editor = await insertMember(f.t, "editor", "editor@example.com");
 		expect(await listInvoiceHistory(asUser(f.t, editor))).toEqual([]);
 	});
 
@@ -321,8 +317,7 @@ describe("manual invoice queue", () => {
 			},
 		});
 
-		const editor = await insertUser(f.t, "editor@example.com");
-		await grantRole(f.t, editor._id, "editor");
+		const editor = await insertMember(f.t, "editor", "editor@example.com");
 		await expect(
 			asUser(f.t, editor).mutation(api.invoicing.admin.markSent, { invoiceId: eventInvoiceId }),
 		).rejects.toThrow();

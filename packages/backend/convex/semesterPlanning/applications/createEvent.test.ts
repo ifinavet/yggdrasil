@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertInternal,
+	insertMember,
 	insertSemester,
 	insertUser,
 	listActivity,
@@ -21,13 +21,10 @@ const createEvent = api.semesterPlanning.applications.mutations.createEvent;
 
 async function createEventFixture() {
 	const { t, companyId } = await setup();
-	const editorUser = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editorUser._id, "editor");
+	const editorUser = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editorUser._id, "Bedriftskontakt");
-	const responsible = await insertUser(t, "emil@ifinavet.no");
-	await grantRole(t, responsible._id, "internal");
-	const helper = await insertUser(t, "ida@ifinavet.no");
-	await grantRole(t, helper._id, "internal");
+	const responsible = await insertMember(t, "internal", "emil@ifinavet.no");
+	const helper = await insertMember(t, "internal", "ida@ifinavet.no");
 	const semesterId = await insertSemester(t, { defaultEventStartTime: "16:15" });
 	const applicationId = await insertApplication(t, semesterId, {
 		status: "confirmed",

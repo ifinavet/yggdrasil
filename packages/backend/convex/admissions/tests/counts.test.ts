@@ -12,7 +12,7 @@ import {
 	buildSubmissionArgs,
 } from "../../../test/admissions-fixtures";
 import { finishOperation } from "../../../test/admissions-workflow";
-import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../test/fixtures";
+import { asUser, insertMember, insertStudent, insertUser, setup } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 
@@ -128,8 +128,7 @@ async function createClosedPeriod(applicants: readonly Partial<Doc<"admissionApp
 	vi.useFakeTimers();
 	vi.setSystemTime(Date.parse("2026-09-10T12:00:00Z"));
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const users: Awaited<ReturnType<typeof insertUser>>[] = [];
 	for (const [index] of applicants.entries())
 		users.push(await insertUser(t, `applicant${index}@example.test`));
@@ -239,8 +238,7 @@ describe("closing an admission period", () => {
 				...Array.from({ length: accepts }, () => accepting),
 				...Array.from({ length: others }, () => applicant),
 			]);
-			const internalUser = await insertUser(t, "internal@example.test");
-			await grantRole(t, internalUser._id, "internal");
+			const internalUser = await insertMember(t, "internal", "internal@example.test");
 			const { admissions } = await asUser(t, internalUser).query(api.engagement.insight.students, {
 				now: Date.now() + 3_600_000,
 			});

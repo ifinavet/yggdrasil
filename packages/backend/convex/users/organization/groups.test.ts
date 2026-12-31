@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPeriodFields } from "../../../test/admissions-fixtures";
-import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
+import { asUser, insertMember, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
@@ -27,8 +27,7 @@ it("lets signed-in applicants read only group ids and names", async () => {
 it("keeps group management admin-only and prevents deleting a referenced group", async () => {
 	const { t } = await setup();
 	const student = await insertUser(t, "student@uio.no");
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const studentClient = asUser(t, student);
 	const adminClient = asUser(t, admin);
 
@@ -93,8 +92,7 @@ it("keeps group management admin-only and prevents deleting a referenced group",
 describe("shared address", () => {
 	async function setupGroup() {
 		const { t } = await setup();
-		const admin = await insertUser(t, "admin@ifinavet.no");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@ifinavet.no");
 		const save = (group: { email?: string; groupId?: Id<"internalGroups"> }) =>
 			asUser(t, admin).mutation(api.users.organization.groups.save, {
 				name: "Web",

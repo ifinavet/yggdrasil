@@ -10,7 +10,7 @@ import {
 	loadOperations,
 	stageOperation,
 } from "../../../../test/admissions-workflow";
-import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
+import { asUser, grantRole, insertMember, insertUser, setup } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 
 afterEach(() => {
@@ -49,8 +49,7 @@ it("reconciles Slack membership as soon as interviewer selection changes", async
 	);
 
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const old = await insertUser(t, "old@ifinavet.no");
 	const staying = await insertUser(t, "stay@ifinavet.no");
 	const added = await insertUser(t, "new@ifinavet.no");

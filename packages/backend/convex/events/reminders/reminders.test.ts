@@ -6,10 +6,10 @@ import {
 	DAY_IN_MS,
 	type EventOverrides,
 	getRefusalMessage,
-	grantRole,
 	HOUR_IN_MS,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertPosition,
 	insertRegistration,
@@ -37,8 +37,7 @@ async function listQueuedReminders(t: TestBackend) {
 }
 
 async function createInternalClient(t: TestBackend, email = "internal@example.test") {
-	const user = await insertUser(t, email);
-	await grantRole(t, user._id, "internal");
+	const user = await insertMember(t, "internal", email);
 	return { user, client: asUser(t, user) };
 }
 

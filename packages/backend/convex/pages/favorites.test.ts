@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asUser, getRefusalMessage, grantRole, insertUser, setup } from "../../test/fixtures";
+import { asUser, getRefusalMessage, insertMember, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 const { listUserFavorites, set } = api.pages.favorites;
@@ -23,8 +23,7 @@ async function setupResources() {
 	);
 	if (!bedpres || !food) throw new Error("Expected two resources");
 	const signIn = async (email: string) => {
-		const user = await insertUser(t, email);
-		await grantRole(t, user._id, "internal");
+		const user = await insertMember(t, "internal", email);
 		const as = asUser(t, user);
 		const loadFavorites = async () => {
 			const { folders, resources } = await as.query(listUserFavorites, {});

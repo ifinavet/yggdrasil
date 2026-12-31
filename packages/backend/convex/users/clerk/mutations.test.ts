@@ -8,6 +8,7 @@ import {
 	grantRole,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertRegistration,
 	insertSemester,
@@ -116,8 +117,7 @@ describe("deleting a user from Clerk", () => {
 
 	it("erases every conversation with the assistant, but nobody else's", async () => {
 		const { t, user } = await seedUserWithEveryReference();
-		const secondUser = await insertUser(t, "other@example.com");
-		await grantRole(t, secondUser._id, "internal");
+		const secondUser = await insertMember(t, "internal", "other@example.com");
 		const save = internal.assistant.conversations.save;
 		const turn = {
 			questionId: "q1",
@@ -451,8 +451,7 @@ describe("reading records that belong to a deleted user", () => {
 
 	it("shows the anonymized name in the registration list", async () => {
 		const { t, companyId } = await setup();
-		const admin = await insertUser(t, "admin@example.com");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.com");
 		const eventId = await insertEvent(t, companyId, { eventStart: Date.now() - 1 });
 		const deleted = await insertUser(t, "sletta@example.com");
 		await insertRegistration(t, eventId, deleted._id, "registered");
@@ -481,8 +480,7 @@ describe("reading records that belong to a deleted user", () => {
 
 	it("leaves no points behind for the deleted student", async () => {
 		const { t } = await setup();
-		const admin = await insertUser(t, "admin@example.com");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.com");
 		const deleted = await insertUser(t, "sletta@example.com");
 		const studentId = await insertStudent(t, deleted._id);
 		await givePoints(t, studentId, 2);
@@ -521,8 +519,7 @@ describe("reading records that belong to a deleted user", () => {
 		"allows retained attendance to be marked %s without points or email",
 		async (newStatus) => {
 			const { t, user, registrationId } = await seedUserWithEveryReference();
-			const admin = await insertUser(t, "admin@example.com");
-			await grantRole(t, admin._id, "admin");
+			const admin = await insertMember(t, "admin", "admin@example.com");
 			await t.run((ctx) => ctx.db.patch(registrationId, { note: "Personal dietary details" }));
 			await t.mutation(deleteFromClerk, { clerkUserId: user.externalId });
 			await asUser(t, admin).mutation(api.events.registrations.mutations.updateAttendance, {

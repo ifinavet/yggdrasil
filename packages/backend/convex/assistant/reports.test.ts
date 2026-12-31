@@ -5,6 +5,7 @@ import {
 	asUser,
 	getRefusalMessage,
 	grantRole,
+	insertMember,
 	insertUser,
 	setup,
 	type TestBackend,
@@ -31,8 +32,7 @@ const buildCalls = (...names: string[]): ToolCalls =>
 	names.map((name, index) => ({ id: String(index + 1), name }));
 
 async function createMember(t: TestBackend, role: AccessRole, name: string) {
-	const user = await insertUser(t, `${name}@example.test`, { firstName: name });
-	await grantRole(t, user._id, role);
+	const user = await insertMember(t, role, `${name}@example.test`, { firstName: name });
 	return { user, caller: asUser(t, user) };
 }
 

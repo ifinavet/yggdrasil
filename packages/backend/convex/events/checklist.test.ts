@@ -1,13 +1,12 @@
 import { formatHelperConfirmation, isEventTextComplete } from "@workspace/shared/events/checklist";
 import { describe, expect, it } from "vitest";
-import { asUser, grantRole, insertEvent, insertUser, setup } from "../../test/fixtures";
+import { asUser, insertEvent, insertMember, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 async function setupChecklist() {
 	const { t, companyId } = await setup();
 	const eventId = await insertEvent(t, companyId);
-	const user = await insertUser(t, "checklist@example.test");
-	await grantRole(t, user._id, "internal");
+	const user = await insertMember(t, "internal", "checklist@example.test");
 	return { t, eventId, companyId, client: asUser(t, user) };
 }
 

@@ -15,6 +15,7 @@ import {
 	insertUser,
 	listDelayedPointEmails,
 	listPoints,
+	listRegistrationLog,
 	listRemovedPoints,
 	listScheduledRecipients,
 	listStatusEmails,
@@ -34,15 +35,6 @@ afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
-
-async function listRegistrationLog(t: TestBackend, eventId: Id<"events">) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("registrationLog")
-			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
-			.collect(),
-	);
-}
 
 const UNACCEPTABLE_OFFER_CASES: {
 	because: string;

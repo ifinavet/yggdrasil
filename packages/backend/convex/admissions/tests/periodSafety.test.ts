@@ -6,7 +6,7 @@ import {
 	insertInterview,
 } from "../../../test/admissions-fixtures";
 import { finishOperation } from "../../../test/admissions-workflow";
-import { asUser, grantRole, insertStudent, insertUser } from "../../../test/fixtures";
+import { asUser, insertMember, insertStudent, insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
 it("publication leaves applications open until deadline", async () => {
@@ -90,8 +90,7 @@ it("prevents removing a draft interviewer until the draft is cleared", async () 
 	const { adminClient, t, periodId, applicationId, admin } = await createApplicationFixture();
 	const [second, third] = await Promise.all(
 		["two", "three"].map(async (name) => {
-			const person = await insertUser(t, `${name}@ifinavet.no`);
-			await grantRole(t, person._id, "internal");
+			const person = await insertMember(t, "internal", `${name}@ifinavet.no`);
 			return person;
 		}),
 	);
@@ -147,8 +146,7 @@ it("soft deletes the period while purging applicant data and allowing the next i
 	expect(await t.mutation(internal.admissions.internal.closeExpiredPeriod, { periodId })).toBe(
 		false,
 	);
-	const helper = await insertUser(t, "nexthelper@ifinavet.no");
-	await grantRole(t, helper._id, "internal");
+	const helper = await insertMember(t, "internal", "nexthelper@ifinavet.no");
 	const next = await adminClient.mutation(api.admissions.mutations.createPeriod, {
 		semester: getDayTerm(getOsloDay(Date.now())),
 		applicationStartAt: now - 1000,
@@ -244,8 +242,7 @@ it("preserves an approved invitation while later applications have drafts", asyn
 it("rejects creation with an expired deadline", async () => {
 	const { t, periodId, now, admin, adminClient } = await createApplicationFixture();
 	await t.run((ctx) => ctx.db.patch(periodId, { deletedAt: now, status: "closing" }));
-	const helper = await insertUser(t, "helper@ifinavet.no");
-	await grantRole(t, helper._id, "internal");
+	const helper = await insertMember(t, "internal", "helper@ifinavet.no");
 	await expect(
 		adminClient.mutation(api.admissions.mutations.createPeriod, {
 			semester: getDayTerm(getOsloDay(Date.now())),

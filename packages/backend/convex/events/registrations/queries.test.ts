@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertRegistration,
 	insertStudent,
@@ -24,8 +24,7 @@ describe("getByStudentId", () => {
 		role: "super-admin" | "admin" | "editor",
 		position?: string,
 	) {
-		const user = await insertUser(t, `${role}-${position}@example.com`);
-		await grantRole(t, user._id, role);
+		const user = await insertMember(t, role, `${role}-${position}@example.com`);
 		if (position) {
 			await insertInternal(t, user._id, position);
 		}
@@ -118,10 +117,8 @@ describe("getByEventId", () => {
 		const unprofiledUser = await insertUser(t, "uten@example.com");
 		await insertRegistration(t, eventId, profiledUser._id, "registered", 1);
 		await insertRegistration(t, eventId, unprofiledUser._id, "registered", 2);
-		const admin = await insertUser(t, "admin@example.com");
-		await grantRole(t, admin._id, "admin");
-		const internal = await insertUser(t, "intern@example.com");
-		await grantRole(t, internal._id, "internal");
+		const admin = await insertMember(t, "admin", "admin@example.com");
+		const internal = await insertMember(t, "internal", "intern@example.com");
 		const listStudentIds = async (user: typeof admin) =>
 			(
 				await asUser(t, user).query(queries.getByEventId, { eventIdentifier: eventId })
@@ -165,8 +162,7 @@ describe("getByEventId", () => {
 	it("lets an admin read the list without organizing the event", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId);
-		const admin = await insertUser(t, "admin@example.com");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.com");
 
 		const lists = await asUser(t, admin).query(queries.getByEventId, {
 			eventIdentifier: eventId,
@@ -288,8 +284,7 @@ describe("getEventRegistrationSummary", () => {
 	it("shows an unpublished event to an internal user", async () => {
 		const { t, companyId } = await setup();
 		const eventId = await insertEvent(t, companyId, { published: false });
-		const internalUser = await insertUser(t, "intern@example.com");
-		await grantRole(t, internalUser._id, "internal");
+		const internalUser = await insertMember(t, "internal", "intern@example.com");
 
 		const summary = await asUser(t, internalUser).query(queries.getEventRegistrationSummary, {
 			eventIdentifier: eventId,
@@ -488,8 +483,7 @@ describe("getRegistrantsInfo", () => {
 		const secondStudent = await insertUser(t, "student-2@example.com");
 		await insertStudent(t, secondStudent._id, { studyProgram: "Informatikk", year: 2 });
 		await insertRegistration(t, eventId, secondStudent._id, "registered");
-		const internalUser = await insertUser(t, "intern@example.com");
-		await grantRole(t, internalUser._id, "internal");
+		const internalUser = await insertMember(t, "internal", "intern@example.com");
 
 		const info = await asUser(t, internalUser).query(queries.getRegistrantsInfo, {
 			eventIdentifier: eventId,
@@ -504,8 +498,7 @@ describe("getRegistrantsInfo", () => {
 		const waiting = await insertUser(t, "venter@example.com");
 		await insertStudent(t, waiting._id);
 		await insertRegistration(t, eventId, waiting._id, "waitlist");
-		const internalUser = await insertUser(t, "intern@example.com");
-		await grantRole(t, internalUser._id, "internal");
+		const internalUser = await insertMember(t, "internal", "intern@example.com");
 
 		const info = await asUser(t, internalUser).query(queries.getRegistrantsInfo, {
 			eventIdentifier: eventId,
@@ -519,8 +512,7 @@ describe("getRegistrantsInfo", () => {
 		const eventId = await insertEvent(t, companyId);
 		const attendee = await insertUser(t, "ikkestudent@example.com");
 		await insertRegistration(t, eventId, attendee._id, "registered");
-		const internalUser = await insertUser(t, "intern@example.com");
-		await grantRole(t, internalUser._id, "internal");
+		const internalUser = await insertMember(t, "internal", "intern@example.com");
 
 		const info = await asUser(t, internalUser).query(queries.getRegistrantsInfo, {
 			eventIdentifier: eventId,

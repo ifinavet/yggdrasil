@@ -6,6 +6,7 @@ import {
 	grantRole,
 	insertApplication,
 	insertEvent,
+	insertMember,
 	insertSemester,
 	insertUser,
 	setup,
@@ -60,8 +61,7 @@ const buildEventArchive = () => ({
 
 async function setupArchive() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "admin@example.test");
-	await grantRole(t, user._id, "admin");
+	const user = await insertMember(t, "admin", "admin@example.test");
 	const admin = asUser(t, user);
 	const finishJobs = () => t.finishAllScheduledFunctions(vi.runAllTimers);
 	const importListings = (archive: unknown) => admin.action(listingApi.importListings, { archive });

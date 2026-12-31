@@ -3,10 +3,10 @@ import {
 	asUser,
 	getRefusalMessage,
 	getSeededProductId,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertSemester,
 	insertUser,
@@ -18,11 +18,12 @@ const queries = api.semesterPlanning.applications.queries;
 
 async function createPeopleFixture() {
 	const { t, companyId } = await setup();
-	const editor = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editor._id, "editor");
+	const editor = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editor._id, "Bedriftskontakt");
-	const member = await insertUser(t, "medlem@ifinavet.no", { firstName: "Emil", lastName: "Moe" });
-	await grantRole(t, member._id, "internal");
+	const member = await insertMember(t, "internal", "medlem@ifinavet.no", {
+		firstName: "Emil",
+		lastName: "Moe",
+	});
 	const semesterId = await insertSemester(t);
 	return { t, companyId, semesterId, editor, member };
 }

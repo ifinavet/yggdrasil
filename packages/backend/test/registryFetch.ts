@@ -32,23 +32,13 @@ export type RegistryStubs = {
 	brregDown?: boolean;
 };
 
-function buildJsonResponse(status: number, body: unknown): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "content-type": "application/json" },
-	});
-}
-
 function buildBrregResponse(
 	url: string,
 	{ unit, unitStatus, searchHits, brregDown }: Required<RegistryStubs>,
 ): Response {
 	if (brregDown) throw new TypeError("fetch failed");
-	if (!url.includes("?")) return buildJsonResponse(unitStatus, unit);
-	return buildJsonResponse(
-		200,
-		searchHits.length ? { _embedded: { enheter: searchHits } } : { page: {} },
-	);
+	if (!url.includes("?")) return Response.json(unit, { status: unitStatus });
+	return Response.json(searchHits.length ? { _embedded: { enheter: searchHits } } : { page: {} });
 }
 
 export function stubRegistries({

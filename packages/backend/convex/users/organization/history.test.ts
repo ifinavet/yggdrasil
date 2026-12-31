@@ -5,6 +5,7 @@ import {
 	grantRole,
 	HOUR_IN_MS,
 	insertInternal,
+	insertMember,
 	insertPosition,
 	insertUser,
 	setup,
@@ -141,8 +142,7 @@ describe("member history", () => {
 	});
 
 	it("records a transfer on both members", async () => {
-		const successor = await insertUser(t, "kari@ifinavet.no");
-		await grantRole(t, successor._id, "internal");
+		const successor = await insertMember(t, "internal", "kari@ifinavet.no");
 		const successorId = await insertInternal(t, successor._id, "Intern", { groupId: webId });
 		await takePosition();
 		await takePosition({ userId: successor._id });

@@ -5,6 +5,7 @@ import {
 	getRefusalMessage,
 	grantRole,
 	insertInternal,
+	insertMember,
 	insertPosition,
 	insertUser,
 	setup,
@@ -59,8 +60,7 @@ const loadBoardEmails = async () =>
 describe("access", () => {
 	it.each(["admin", "editor", "internal"] as const)("is closed to %s", async (role) => {
 		const positionId = await insertPosition(t, "Leder");
-		const caller = await insertUser(t, `${role}@example.test`);
-		await grantRole(t, caller._id, role);
+		const caller = await insertMember(t, role, `${role}@example.test`);
 		const client = asUser(t, caller);
 		const calls = [
 			client.query(positions.list, {}),

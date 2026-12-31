@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertEvent,
+	insertMember,
 	insertOrganizer,
 	insertUser,
 	setup,
@@ -336,8 +336,7 @@ describe("dismissAlert", () => {
 				triggeredAt: Date.now(),
 			}),
 		);
-		const staff = await insertUser(t, "internal@example.com");
-		await grantRole(t, staff._id, "internal");
+		const staff = await insertMember(t, "internal", "internal@example.com");
 
 		await asUser(t, staff).mutation(api.engagement.alerts.dismissAlert, { alertId });
 

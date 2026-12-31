@@ -6,9 +6,9 @@ import { Webhook } from "svix";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
-	grantRole,
 	insertEvent,
 	insertFoodItem,
+	insertMember,
 	insertOrganizer,
 	insertRegistration,
 	insertStudent,
@@ -31,8 +31,7 @@ const url = `${HUGIN_LOCAL_URL}/feedback#token=${token}`;
 
 async function createDeliveryFixture() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "feedback@example.test");
-	await grantRole(t, user._id, "super-admin");
+	const user = await insertMember(t, "super-admin", "feedback@example.test");
 	const client = asUser(t, user);
 	const formId = await client.mutation(api.feedback.forms.mutations.saveDraft, {
 		name: "Feedback",
@@ -883,8 +882,7 @@ describe("closing feedback early", () => {
 
 	it("lets an internal close after the first answer, stops reminders and builds the report", async () => {
 		const f = await createDeliveryFixture();
-		const internalUser = await insertUser(f.t, "internal@example.test");
-		await grantRole(f.t, internalUser._id, "internal");
+		const internalUser = await insertMember(f.t, "internal", "internal@example.test");
 		const internalClient = asUser(f.t, internalUser);
 		await expect(
 			asUser(f.t, await insertUser(f.t, "student@example.test")).mutation(close, {

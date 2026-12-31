@@ -15,13 +15,6 @@ function stubGeonorge(respond: (url: URL) => Response | Promise<Response>) {
 	return fetchMock;
 }
 
-function buildJsonResponse(status: number, body: unknown): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json" },
-	});
-}
-
 afterEach(() => {
 	vi.unstubAllGlobals();
 });
@@ -30,7 +23,7 @@ describe("searchAddresses", () => {
 	it("returns formatted suggestions from Geonorge", async () => {
 		const { t } = await setup();
 		const fetchMock = stubGeonorge(() =>
-			buildJsonResponse(200, {
+			Response.json({
 				adresser: [{ adressetekst: "Gaustadalléen 23A", postnummer: "0373", poststed: "OSLO" }],
 			}),
 		);
@@ -49,7 +42,7 @@ describe("searchAddresses", () => {
 	it("joins street, postcode and place, and drops duplicates and hits without a street", async () => {
 		const { t } = await setup();
 		stubGeonorge(() =>
-			buildJsonResponse(200, {
+			Response.json({
 				adresser: [
 					{ adressetekst: "Gaustadalléen 23A", postnummer: "0373", poststed: "OSLO" },
 					{ adressetekst: "Gaustadalléen 23A", postnummer: "0373", poststed: "OSLO" },
@@ -72,7 +65,7 @@ describe("searchAddresses", () => {
 		"returns no suggestions for an unexpected body %j",
 		async (body) => {
 			const { t } = await setup();
-			stubGeonorge(() => buildJsonResponse(200, body));
+			stubGeonorge(() => Response.json(body));
 
 			expect(await t.action(searchAddresses, { query: "Storgata 1", sessionId: SESSION })).toEqual(
 				[],
@@ -82,7 +75,7 @@ describe("searchAddresses", () => {
 
 	it("returns no suggestions when Geonorge answers with an error", async () => {
 		const { t } = await setup();
-		stubGeonorge(() => buildJsonResponse(503, { message: "down" }));
+		stubGeonorge(() => Response.json({ message: "down" }, { status: 503 }));
 
 		expect(await t.action(searchAddresses, { query: "Storgata 1", sessionId: SESSION })).toEqual(
 			[],
@@ -100,7 +93,7 @@ describe("searchAddresses", () => {
 
 	it("rejects a query that is too short without calling Geonorge", async () => {
 		const { t } = await setup();
-		const fetchMock = stubGeonorge(() => buildJsonResponse(200, { adresser: [] }));
+		const fetchMock = stubGeonorge(() => Response.json({ adresser: [] }));
 
 		await expect(t.action(searchAddresses, { query: " ab ", sessionId: SESSION })).rejects.toThrow(
 			"Skriv minst tre tegn.",
@@ -110,7 +103,7 @@ describe("searchAddresses", () => {
 
 	it("rejects a query that is too long without calling Geonorge", async () => {
 		const { t } = await setup();
-		const fetchMock = stubGeonorge(() => buildJsonResponse(200, { adresser: [] }));
+		const fetchMock = stubGeonorge(() => Response.json({ adresser: [] }));
 
 		await expect(
 			t.action(searchAddresses, { query: "a".repeat(101), sessionId: SESSION }),
@@ -120,7 +113,7 @@ describe("searchAddresses", () => {
 
 	it("rejects a session id that is not a uuid without calling Geonorge", async () => {
 		const { t } = await setup();
-		const fetchMock = stubGeonorge(() => buildJsonResponse(200, { adresser: [] }));
+		const fetchMock = stubGeonorge(() => Response.json({ adresser: [] }));
 
 		await expect(
 			t.action(searchAddresses, { query: "Storgata 1", sessionId: "x".repeat(500) }),
@@ -131,7 +124,7 @@ describe("searchAddresses", () => {
 	it("limits one session without blocking another", async () => {
 		const { t } = await setup();
 		const fetchMock = stubGeonorge(() =>
-			buildJsonResponse(200, {
+			Response.json({
 				adresser: [{ adressetekst: "Storgata 1", postnummer: "0155", poststed: "OSLO" }],
 			}),
 		);
@@ -153,7 +146,7 @@ describe("searchAddresses", () => {
 
 	it("stops every session once the global cap is spent", async () => {
 		const { t } = await setup();
-		const fetchMock = stubGeonorge(() => buildJsonResponse(200, { adresser: [] }));
+		const fetchMock = stubGeonorge(() => Response.json({ adresser: [] }));
 		await t.run((ctx) =>
 			orderRateLimiter.limit(ctx, "jobListingOrderAddressSearchGlobal", {
 				count: GLOBAL_CAPACITY,

@@ -20,6 +20,7 @@ import {
 import {
 	asUser,
 	grantRole,
+	insertMember,
 	insertStudent,
 	insertUser,
 	setup,
@@ -132,14 +133,11 @@ afterEach(() => {
 
 async function createAdmissionUsers() {
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@ifinavet.no");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@ifinavet.no");
 	const applicant = await insertUser(t, "candidate@uio.no");
 	await insertStudent(t, applicant._id);
-	const interviewer = await insertUser(t, "interviewer@ifinavet.no");
-	await grantRole(t, interviewer._id, "internal");
-	const otherInterviewer = await insertUser(t, "other@ifinavet.no");
-	await grantRole(t, otherInterviewer._id, "internal");
+	const interviewer = await insertMember(t, "internal", "interviewer@ifinavet.no");
+	const otherInterviewer = await insertMember(t, "internal", "other@ifinavet.no");
 	return {
 		t,
 		admin: asUser(t, admin),
@@ -485,8 +483,7 @@ it("waits for retention calendar cleanup before queueing the archive job", async
 
 it("requires exactly two interviewers in both manual and generated schedules", async () => {
 	const value = await createScheduleFixture(10, 0, [{ day: "2026-10-08", start: 590, end: 630 }]);
-	const third = await insertUser(value.t, "third@ifinavet.no");
-	await grantRole(value.t, third._id, "internal");
+	const third = await insertMember(value.t, "internal", "third@ifinavet.no");
 	await value.admin.mutation(api.admissions.board.updateSettings, {
 		settings: {},
 		periodId: value.periodId,

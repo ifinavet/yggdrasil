@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getProductId,
-	grantRole,
 	insertApplication,
 	insertEvent,
+	insertMember,
 	insertSemester,
 	insertStudent,
 	insertUser,
@@ -1232,8 +1232,7 @@ describe("insight access", () => {
 
 	it("lets internal members read every tab", async () => {
 		const { t } = await setup();
-		const internal = await insertUser(t, "internal@example.test");
-		await grantRole(t, internal._id, "internal");
+		const internal = await insertMember(t, "internal", "internal@example.test");
 		for (const call of queries) await expect(call(asUser(t, internal))).resolves.toBeDefined();
 	});
 });

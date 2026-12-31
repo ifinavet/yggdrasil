@@ -4,10 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertInternal,
+	insertMember,
 	insertSemester,
-	insertUser,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -115,8 +114,7 @@ describe("list", () => {
 	const list = api.semesterPlanning.interest.queries.list;
 
 	async function createPlannerClient(t: TestBackend, position: string, role: "admin" | "internal") {
-		const user = await insertUser(t, `${position}-${role}@ifinavet.no`);
-		await grantRole(t, user._id, role);
+		const user = await insertMember(t, role, `${position}-${role}@ifinavet.no`);
 		await insertInternal(t, user._id, position);
 		return asUser(t, user);
 	}
@@ -188,8 +186,7 @@ describe("telling companies when applications open", () => {
 
 	it("schedules the email when a semester opens, and only then", async () => {
 		const { t } = await setup();
-		const editor = await insertUser(t, "kari@ifinavet.no");
-		await grantRole(t, editor._id, "editor");
+		const editor = await insertMember(t, "editor", "kari@ifinavet.no");
 		await insertInternal(t, editor._id, "Bedriftskontakt");
 		const semesterId = await insertSemester(t, { year: 2099, status: "draft" });
 		await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: "2027-01-21" }));

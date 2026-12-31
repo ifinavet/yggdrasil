@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertDocument } from "../../../test/assistant";
 import { CHANNEL, INTERN, setupSlack } from "../../../test/assistantSlack";
 import {
-	grantRole,
 	insertEvent,
 	insertFoodItem,
 	insertInternal,
+	insertMember,
 	insertRegistration,
 	insertStudent,
 	insertUser,
@@ -155,8 +155,7 @@ describe("Slack questions", () => {
 
 	it("keeps two people in one thread in separate conversations", async () => {
 		const slack = await setupSlack("Svar.");
-		const colleague = await insertUser(slack.t, "ola@ifinavet.no");
-		await grantRole(slack.t, colleague._id, "internal");
+		const colleague = await insertMember(slack.t, "internal", "ola@ifinavet.no");
 		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
 		await slack.ask({ text: "<@UBOT> Mitt?" });
 		await slack.ask({ user: "U2", text: "<@UBOT> Ditt?", ts: "101.0", thread_ts: "100.000001" });
@@ -166,11 +165,10 @@ describe("Slack questions", () => {
 
 	it("describes the person in Slack to the model", async () => {
 		const slack = await setupSlack("Svar.");
-		const colleague = await insertUser(slack.t, "ola@ifinavet.no", {
+		const colleague = await insertMember(slack.t, "internal", "ola@ifinavet.no", {
 			firstName: "Ola",
 			lastName: "Lie",
 		});
-		await grantRole(slack.t, colleague._id, "internal");
 		await insertInternal(slack.t, colleague._id, "Kasserer");
 		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Slack-Ola" });
 		await slack.ask({ text: "<@UBOT> Hva heter jeg?" });
@@ -409,8 +407,7 @@ describe("Slack access", () => {
 
 	it("refuses a locked account with a second open user", async () => {
 		const slack = await setupSlack("Aldri brukt");
-		const second = await insertUser(slack.t, "kari@uio.no");
-		await grantRole(slack.t, second._id, "internal");
+		await insertMember(slack.t, "internal", "kari@uio.no");
 		await slack.t.run(async (ctx) => {
 			await ctx.db.patch(slack.user._id, { locked: true });
 			await ctx.db.insert("memberAccounts", {
@@ -512,8 +509,7 @@ describe("Slack proposal cards", () => {
 
 	it("refuses a click from someone else", async () => {
 		const slack = await setupProposal();
-		const colleague = await insertUser(slack.t, "ola@ifinavet.no");
-		await grantRole(slack.t, colleague._id, "super-admin");
+		await insertMember(slack.t, "super-admin", "ola@ifinavet.no");
 		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
 		await slack.click("confirm", slack.card, "U2");
 		expect(await slack.getSeats()).toBe(40);

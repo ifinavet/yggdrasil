@@ -6,6 +6,7 @@ import {
 	grantRole,
 	HOUR_IN_MS,
 	insertInternal,
+	insertMember,
 	insertPosition,
 	insertUser,
 	runLive,
@@ -35,8 +36,7 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 
 async function insertColleague(role: AccessRole) {
-	const user = await insertUser(t, `${role}@ifinavet.no`);
-	await grantRole(t, user._id, role);
+	const user = await insertMember(t, role, `${role}@ifinavet.no`);
 	await insertInternal(t, user._id, "Intern");
 	return user;
 }

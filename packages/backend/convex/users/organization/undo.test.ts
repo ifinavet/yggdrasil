@@ -5,6 +5,7 @@ import {
 	getRefusalMessage,
 	grantRole,
 	insertInternal,
+	insertMember,
 	insertUser,
 	runLive,
 	setup,
@@ -51,8 +52,7 @@ afterEach(() => {
 });
 
 async function insertRemovableMember(role: AccessRole = "internal") {
-	const user = await insertUser(t, EMAIL, { firstName: "Per", lastName: "Hansen" });
-	await grantRole(t, user._id, role);
+	const user = await insertMember(t, role, EMAIL, { firstName: "Per", lastName: "Hansen" });
 	return { user, internalId: await insertInternal(t, user._id, "Intern") };
 }
 

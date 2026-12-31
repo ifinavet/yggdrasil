@@ -1,6 +1,6 @@
 import type { UserJSON } from "@clerk/backend";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { asUser, grantRole, insertUser, setup, type TestBackend } from "../../test/fixtures";
+import { asUser, insertMember, insertUser, setup, type TestBackend } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 
@@ -29,8 +29,7 @@ const loadDisplayName = async (t: TestBackend, accountId: Id<"memberAccounts">) 
 };
 
 async function createAdminClient(t: TestBackend) {
-	const user = await insertUser(t, "leder@example.test");
-	await grantRole(t, user._id, "admin");
+	const user = await insertMember(t, "admin", "leder@example.test");
 	return asUser(t, user);
 }
 

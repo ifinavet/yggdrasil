@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	givePoints,
-	grantRole,
+	insertMember,
 	insertStudent,
 	insertUser,
 	setup,
@@ -33,8 +33,7 @@ async function createNamedPerson() {
 		lastName: "Gammel",
 	});
 	const studentId = await insertStudent(t, user._id);
-	const admin = await insertUser(t, "admin@example.com");
-	await grantRole(t, admin._id, "super-admin");
+	const admin = await insertMember(t, "super-admin", "admin@example.com");
 	return { t, studentId, admin: asUser(t, admin) };
 }
 

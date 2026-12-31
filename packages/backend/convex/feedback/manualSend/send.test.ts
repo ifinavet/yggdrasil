@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertEvent,
+	insertMember,
 	insertOrganizer,
 	insertRegistration,
 	insertUser,
@@ -34,8 +34,7 @@ const answers = {
 
 async function createManualSendFixture() {
 	const { t, companyId } = await setup();
-	const admin = await insertUser(t, "super@ifinavet.no");
-	await grantRole(t, admin._id, "super-admin");
+	const admin = await insertMember(t, "super-admin", "super@ifinavet.no");
 	const adminClient = asUser(t, admin);
 	const formId = await adminClient.mutation(api.feedback.forms.mutations.saveDraft, {
 		name: "Feedback",
@@ -50,8 +49,7 @@ async function createManualSendFixture() {
 		eventId,
 		enabled: true,
 	});
-	const sender = await insertUser(t, "styret@example.test");
-	await grantRole(t, sender._id, "internal");
+	const sender = await insertMember(t, "internal", "styret@example.test");
 	const participant = await insertUser(t, "student@example.test", {
 		firstName: "Kari",
 		lastName: "Nordmann",
@@ -216,8 +214,7 @@ describe("manual feedback form send", () => {
 	it("keeps the manually sent form version for later sends and the opening round", async () => {
 		const f = await createManualSendFixture();
 		await sendAndReadToken(f);
-		const admin = await insertUser(f.t, "other-admin@ifinavet.no");
-		await grantRole(f.t, admin._id, "super-admin");
+		const admin = await insertMember(f.t, "super-admin", "other-admin@ifinavet.no");
 		const adminClient = asUser(f.t, admin);
 		const otherFormId = await adminClient.mutation(api.feedback.forms.mutations.saveDraft, {
 			name: "Other",

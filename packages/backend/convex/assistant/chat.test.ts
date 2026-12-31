@@ -8,10 +8,10 @@ import {
 	asUser,
 	getProductId,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertSemester,
 	insertUser,
 	setup,
@@ -495,8 +495,7 @@ describe("progress", () => {
 	it("follows the lookups, only for the one who asks, and is gone afterwards", async () => {
 		const { t, intern } = await setupIntern();
 		await insertDocument(t, "Bedpresguide", "Slik holder du bedpres.");
-		const otherUser = await insertUser(t, "other@ifinavet.no");
-		await grantRole(t, otherUser._id, "internal");
+		const otherUser = await insertMember(t, "internal", "other@ifinavet.no");
 		fakeModel(
 			[buildToolCall("search_documents", { queries: ["bedpres"] })],
 			[buildToolCall("read_document", { number: 1 })],
@@ -669,8 +668,7 @@ describe("progress", () => {
 
 	it("only stops your own question", async () => {
 		const { t, intern } = await setupIntern();
-		const otherUser = await insertUser(t, "other@ifinavet.no");
-		await grantRole(t, otherUser._id, "internal");
+		const otherUser = await insertMember(t, "internal", "other@ifinavet.no");
 		fakeModel("Ferdig svar.");
 		await asUser(t, otherUser).mutation(stop, { questionId });
 		const { answer } = await intern.action(ask, buildQuestion("Hei"));

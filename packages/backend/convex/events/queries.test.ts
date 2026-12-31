@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertRegistration,
 	insertSemester,
 	insertUser,
@@ -70,8 +70,7 @@ async function insertReport(
 }
 
 async function insertInternalUser(t: TestBackend, email: string) {
-	const user = await insertUser(t, email);
-	await grantRole(t, user._id, "internal");
+	const user = await insertMember(t, "internal", email);
 	return user;
 }
 
@@ -287,8 +286,7 @@ describe("event queries hosting company data", () => {
 
 	it("keeps the event of a deleted company open, without the company", async () => {
 		const { t, companyId } = await setup();
-		const user = await insertUser(t, "admin@example.com");
-		await grantRole(t, user._id, "admin");
+		const user = await insertMember(t, "admin", "admin@example.com");
 		const eventId = await insertEvent(t, companyId, { eventStart: Date.now() + 60_000 });
 
 		await asUser(t, user).mutation(api.companies.mutations.remove, { id: companyId });
@@ -410,8 +408,7 @@ describe("event queries withhold internal fields", () => {
 
 	it("getEvent still returns the product and checklist to an internal", async () => {
 		const { t, eventId } = await setupEventWithInternalFields();
-		const internal = await insertUser(t, "intern@example.com");
-		await grantRole(t, internal._id, "internal");
+		const internal = await insertMember(t, "internal", "intern@example.com");
 
 		const event = await asUser(t, internal).query(api.events.queries.getEvent, {
 			identifier: eventId,
@@ -464,8 +461,7 @@ describe("getLinks", () => {
 		);
 		const applicationId = await insertApplication(t, semesterId, { eventId, productId });
 		const fetchLinks = async (role: "super-admin" | "admin" | "internal", planner = false) => {
-			const user = await insertUser(t, `${role}-${planner}@example.com`);
-			await grantRole(t, user._id, role);
+			const user = await insertMember(t, role, `${role}-${planner}@example.com`);
 			if (planner) {
 				await insertInternal(t, user._id, "Intern", { semesterPlanAccess: true });
 			}
@@ -481,8 +477,7 @@ describe("getLinks", () => {
 			await ctx.db.patch(companyId, { deletedAt: 1 });
 			await ctx.db.patch(applicationId, { deletedAt: 1 });
 		});
-		const user = await insertUser(t, "later@example.com");
-		await grantRole(t, user._id, "super-admin");
+		const user = await insertMember(t, "super-admin", "later@example.com");
 		expect(
 			await asUser(t, user).query(api.events.queries.getLinks, { identifier: eventId }),
 		).toEqual({});

@@ -8,7 +8,7 @@ import {
 	findApplicationInterview,
 } from "../../../test/admissions-fixtures";
 import { createCalendarProvider, GOOGLE_CONFIG } from "../../../test/calendarProvider";
-import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
+import { asUser, grantRole, insertMember, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 
 import * as config from "../../iam/config";
@@ -40,8 +40,7 @@ afterEach(() => {
 
 async function seedSchedulingPeriod() {
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const interviewerOne = await insertUser(t, "one@ifinavet.no");
 	const interviewerTwo = await insertUser(t, "two@ifinavet.no");
 	await grantRole(t, interviewerOne._id, "internal");
@@ -212,8 +211,7 @@ it.each(["free", "busy", "missing", "unreadable", "unselected"] as const)(
 	"generates interviews only with usable selected calendars (%s)",
 	async (mode) => {
 		const { t, admin, adminClient, periodId } = await createPeriodFixture({ lunch: false });
-		const second = await insertUser(t, "second@ifinavet.no");
-		await grantRole(t, second._id, "internal");
+		const second = await insertMember(t, "internal", "second@ifinavet.no");
 		const day = "2026-10-12";
 		await t.run(async (ctx) => {
 			await ctx.db.patch(admin._id, { email: "admin@ifinavet.no" });
@@ -372,8 +370,7 @@ it("manual rooms survive parallel proposals", async () => {
 	const client = asUser(t, admin);
 	const extra = await Promise.all(
 		["third", "fourth"].map(async (name) => {
-			const person = await insertUser(t, `${name}@ifinavet.no`);
-			await grantRole(t, person._id, "internal");
+			const person = await insertMember(t, "internal", `${name}@ifinavet.no`);
 			return { userId: person._id, selectedCalendarIds: ["navet"] };
 		}),
 	);
@@ -422,8 +419,7 @@ it("suggests a second room with its own free panel", async () => {
 		await seedSchedulingPeriod();
 	const people = await Promise.all(
 		["extraA", "extraB"].map(async (name) => {
-			const person = await insertUser(t, `${name}@ifinavet.no`);
-			await grantRole(t, person._id, "internal");
+			const person = await insertMember(t, "internal", `${name}@ifinavet.no`);
 			return person;
 		}),
 	);

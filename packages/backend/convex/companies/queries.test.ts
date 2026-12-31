@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asUser, grantRole, insertUser, setup } from "../../test/fixtures";
+import { asUser, insertMember, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 async function setupWithOrphanedLogo() {
@@ -113,8 +113,7 @@ describe("company queries withhold revenue fields", () => {
 
 	it("withholds the same fields from a signed-in admin", async () => {
 		const { t, companyId } = await setupWithBilledSponsor();
-		const admin = await insertUser(t, "admin@example.test");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.test");
 
 		const company = await asUser(t, admin).query(api.companies.queries.getById, { id: companyId });
 

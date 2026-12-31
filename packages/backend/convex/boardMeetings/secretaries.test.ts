@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertInternal,
+	insertMember,
 	insertPosition,
 	insertUser,
 	setup,
@@ -41,8 +41,10 @@ async function setupBoard() {
 	const { t } = await setup();
 	const users = [];
 	for (const [rank, [firstName, lastName, position]] of PEOPLE.entries()) {
-		const user = await insertUser(t, `medlem${rank}@ifinavet.no`, { firstName, lastName });
-		await grantRole(t, user._id, "internal");
+		const user = await insertMember(t, "internal", `medlem${rank}@ifinavet.no`, {
+			firstName,
+			lastName,
+		});
 		await insertInternal(t, user._id, position, {
 			positionId: await insertPosition(t, position, { rank }),
 		});

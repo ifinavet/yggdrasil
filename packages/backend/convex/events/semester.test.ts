@@ -2,13 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getProductId,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertFoodItem,
 	insertInternal,
+	insertMember,
 	insertSemester,
-	insertUser,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -29,8 +28,7 @@ afterEach(() => {
 
 async function createSemesterScenario() {
 	const { t, companyId } = await setup();
-	const editor = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editor._id, "editor");
+	const editor = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editor._id, "Bedriftskontakt");
 	const foodItem = await insertFoodItem(t);
 	const buildEventFields = (eventStart: number) => ({

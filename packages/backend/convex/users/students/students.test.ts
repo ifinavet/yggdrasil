@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	HOUR_IN_MS,
+	insertMember,
 	insertStudent,
 	insertUser,
 	setup,
@@ -156,8 +156,7 @@ describe("profile updates", () => {
 
 	it("lets an admin correct another student and clears graduation", async () => {
 		const { t } = await setup();
-		const admin = await insertUser(t, "admin@example.com");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.com");
 		const user = await insertUser(t, "a@example.com");
 		const student = await insertStudent(t, user._id, { year: 5, graduatedAt: 1 });
 

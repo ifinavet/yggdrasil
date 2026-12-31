@@ -9,8 +9,7 @@ import {
 	BILLING_ADDRESS,
 	DAY_IN_MS,
 	getRefusalMessage,
-	grantRole,
-	insertUser,
+	insertMember,
 	setup,
 	type TestBackend,
 	uploadLogo,
@@ -62,8 +61,7 @@ function generateSubmissionId() {
 async function createOrderFixture() {
 	const { t, companyId } = await setup();
 	const productId = await t.run((ctx) => ctx.db.insert("products", LISTING_PRODUCT));
-	const admin = await insertUser(t, "admin@ifinavet.no");
-	await grantRole(t, admin._id, "internal");
+	const admin = await insertMember(t, "internal", "admin@ifinavet.no");
 	return { t, companyId, productId, adminId: admin._id, adminClient: asUser(t, admin) };
 }
 

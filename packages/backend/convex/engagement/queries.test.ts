@@ -2,8 +2,8 @@ import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
-	grantRole,
 	insertEvent,
+	insertMember,
 	insertRegistration,
 	insertStudent,
 	insertUser,
@@ -17,8 +17,7 @@ const parseTimestamp = (iso: string) => Date.parse(iso);
 
 async function createInternClient() {
 	const { t, companyId } = await setup();
-	const intern = await insertUser(t, "intern@example.com");
-	await grantRole(t, intern._id, "internal");
+	const intern = await insertMember(t, "internal", "intern@example.com");
 	return { t, companyId, intern: asUser(t, intern) };
 }
 
