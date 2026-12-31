@@ -250,9 +250,7 @@ describe("RegisterForm", () => {
 		expect(findInput()).toBeNull();
 		expect(mutate).not.toHaveBeenCalled();
 		expect(document.activeElement).toBe(findButton(OPEN));
-		expect(container.querySelector("output")?.textContent).toContain(
-			"Du er ikke påmeldt ennå",
-		);
+		expect(container.querySelector("output")?.textContent).toContain("Du er ikke påmeldt ennå");
 		await click(OPEN);
 		expect(findInput()?.value).toBe("Vegetar");
 	});
