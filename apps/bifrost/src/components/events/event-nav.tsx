@@ -2,48 +2,85 @@
 
 import { api } from "@workspace/backend/convex/api";
 import { Button } from "@workspace/ui/components/button";
+import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
-import { Building, ChartPie, FileText, Pencil, Users } from "lucide-react";
+import { Building, ChartPie, FileText, type LucideIcon, Pencil, Users } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ComponentProps } from "react";
+import { IconLink } from "@/components/common/icon-link";
 import { EventGuideHint } from "./guide";
 
-export function EventNav({ identifier }: Readonly<{ identifier: string }>) {
-	const links = useQuery(api.events.queries.getLinks, { identifier });
+type EventLinkProps = Readonly<{ identifier: string }>;
 
+function NavTab({
+	icon: Icon,
+	label,
+	href,
+	isActive,
+	...props
+}: Readonly<{ icon: LucideIcon; label: string; isActive: boolean }> &
+	Omit<ComponentProps<typeof Link>, "children">) {
 	return (
-		<div className="flex flex-wrap items-center gap-4">
-			<Button asChild variant="link" className="text-foreground">
-				<Link href={`/events/${identifier}`}>
-					<Pencil className="size-4" /> Rediger og administrer
-				</Link>
-			</Button>
+		<Button
+			asChild
+			variant="ghost"
+			size="sm"
+			className={cn(
+				"font-normal text-muted-foreground max-sm:px-2.5",
+				isActive && "bg-muted font-medium text-foreground",
+			)}
+		>
+			<Link href={href} aria-current={isActive ? "page" : undefined} {...props}>
+				<Icon aria-hidden className="max-[360px]:hidden" />
+				{label}
+			</Link>
+		</Button>
+	);
+}
+
+export function EventNav({ identifier }: EventLinkProps) {
+	const path = `/events/${identifier}`;
+	const page = usePathname().split("/")[3];
+	return (
+		<nav aria-label="Arrangementet" className="flex max-w-full min-w-0 gap-1 overflow-x-auto">
+			<NavTab icon={Pencil} label="Arrangementet" href={path} isActive={page === undefined} />
 			<EventGuideHint step="registrations">
-				<Button asChild variant="link" className="text-foreground">
-					<Link href={`/events/${identifier}/registrations`}>
-						<Users className="size-4" /> Påmeldte
-					</Link>
-				</Button>
+				<NavTab
+					icon={Users}
+					label="Påmeldte"
+					href={`${path}/registrations`}
+					isActive={page === "registrations"}
+				/>
 			</EventGuideHint>
 			<EventGuideHint step="report">
-				<Button asChild variant="link" className="text-foreground">
-					<Link href={`/events/${identifier}/report`}>
-						<ChartPie className="size-4" /> Rapport
-					</Link>
-				</Button>
+				<NavTab
+					icon={ChartPie}
+					label="Rapport"
+					href={`${path}/report`}
+					isActive={page === "report"}
+				/>
 			</EventGuideHint>
+		</nav>
+	);
+}
+
+export function EventLinks({
+	identifier,
+	className,
+}: EventLinkProps & Readonly<{ className?: string }>) {
+	const links = useQuery(api.events.queries.getLinks, { identifier });
+	return (
+		<div className={cn("flex items-center", className)}>
 			{links?.applicationId && (
-				<Button asChild variant="link" className="text-foreground">
-					<Link href={`/semesterplan/soknad/${links.applicationId}`}>
-						<FileText className="size-4" /> Søknad
-					</Link>
-				</Button>
+				<IconLink
+					icon={FileText}
+					label="Søknad"
+					href={`/semesterplan/soknad/${links.applicationId}`}
+				/>
 			)}
 			{links?.companyId && (
-				<Button asChild variant="link" className="text-foreground">
-					<Link href={`/companies/${links.companyId}`}>
-						<Building className="size-4" /> Bedriftsprofil
-					</Link>
-				</Button>
+				<IconLink icon={Building} label="Bedriftsprofil" href={`/companies/${links.companyId}`} />
 			)}
 		</div>
 	);

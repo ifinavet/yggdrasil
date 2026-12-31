@@ -157,7 +157,7 @@ const unfinishedChecklist = defineReminder<string[]>({
 			at: getEventPlanningTime(event.eventStart, EVENT_PLANNING.checklistDaysBefore),
 			until: event.eventStart,
 			text: (unfinished) =>
-				`Disse punktene står fortsatt åpne i sjekklisten: ${unfinished.join(", ")}. Kan dere få dem på plass?`,
+				`Disse punktene står fortsatt åpne: ${unfinished.join(", ")}. Kan dere få dem på plass?`,
 		},
 	],
 	facts: ({ event }) => {

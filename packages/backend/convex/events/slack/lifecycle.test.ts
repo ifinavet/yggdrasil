@@ -1326,7 +1326,7 @@ describe("existing and new event alert parity", () => {
 			expect(texts).toContain("Dette gjør dere");
 			expect(texts).toContain("?planning=prepare");
 			expect(texts).toContain("tittel, teaser, beskrivelse");
-			expect(texts).toContain("sjekklisten");
+			expect(texts).toContain("Åpne arrangementet i Bifrost");
 			expect(texts).toContain("Alle plassene er tatt");
 			expect(texts).toContain("en påminnelse på e-post");
 			expect(texts).not.toContain("påminnelsesmailen til dem som er påmeldt");
@@ -1644,12 +1644,12 @@ it("finds the previous approved report for internal planning context", async () 
 			approvedAt: NOW - 70 * DAY_MS,
 		}),
 	);
-	const reminders = await t.run(async (ctx) => {
+	const previous = await t.run(async (ctx) => {
 		const event = await ctx.db.get(current);
 		if (!event) throw new Error("Missing event");
-		return previousCompanyReport(ctx, event, getEventPlanningTime(START, 28));
+		return previousCompanyReport(ctx, event);
 	});
-	expect(reminders).toContain(`/events/${prior}/report`);
+	expect(previous?.event._id).toBe(prior);
 });
 
 it("scolds the lead organizer about missing attendance with Ey", async () => {

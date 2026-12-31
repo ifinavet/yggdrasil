@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventPlanningPanel } from "./event-planning-panel";
+import { EventPlanningDialog } from "./event-planning-dialog";
 
 vi.mock("convex/react", () => ({ useAction: vi.fn(), useMutation: vi.fn(), useQuery: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -89,7 +89,7 @@ describe("approval of the company's answers", () => {
 			message: "Handlingen feilet. Prøv igjen.",
 		},
 	])("$name", async ({ approve, message }) => {
-		act(() => root.render(<EventPlanningPanel eventId={"event" as Id<"events">} />));
+		act(() => root.render(<EventPlanningDialog eventId={"event" as Id<"events">} />));
 		mutate.mockResolvedValueOnce(null);
 		await click("Lagre og forhåndsvis");
 		mutate.mockImplementationOnce(approve);

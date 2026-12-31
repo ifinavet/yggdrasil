@@ -64,6 +64,7 @@ import type * as assistant_lookups_boardMeetings from "../assistant/lookups/boar
 import type * as assistant_lookups_define from "../assistant/lookups/define.js";
 import type * as assistant_lookups_emails from "../assistant/lookups/emails.js";
 import type * as assistant_lookups_eventFigures from "../assistant/lookups/eventFigures.js";
+import type * as assistant_lookups_eventTraffic from "../assistant/lookups/eventTraffic.js";
 import type * as assistant_lookups_events from "../assistant/lookups/events.js";
 import type * as assistant_lookups_index from "../assistant/lookups/index.js";
 import type * as assistant_lookups_insight from "../assistant/lookups/insight.js";
@@ -173,6 +174,7 @@ import type * as events_planning_mail from "../events/planning/mail.js";
 import type * as events_planning_notifications from "../events/planning/notifications.js";
 import type * as events_planning_public from "../events/planning/public.js";
 import type * as events_queries from "../events/queries.js";
+import type * as events_registrations_access from "../events/registrations/access.js";
 import type * as events_registrations_attendancePoints from "../events/registrations/attendancePoints.js";
 import type * as events_registrations_helpers from "../events/registrations/helpers.js";
 import type * as events_registrations_mutations from "../events/registrations/mutations.js";
@@ -192,6 +194,7 @@ import type * as events_slack_recovery from "../events/slack/recovery.js";
 import type * as events_slack_reminders from "../events/slack/reminders.js";
 import type * as events_slack_state from "../events/slack/state.js";
 import type * as events_slugs from "../events/slugs.js";
+import type * as events_summary from "../events/summary.js";
 import type * as events_waitlist_mutations from "../events/waitlist/mutations.js";
 import type * as events_waitlist_offer from "../events/waitlist/offer.js";
 import type * as feedback_delivery_campaigns from "../feedback/delivery/campaigns.js";
@@ -406,6 +409,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/lookups/define": typeof assistant_lookups_define;
   "assistant/lookups/emails": typeof assistant_lookups_emails;
   "assistant/lookups/eventFigures": typeof assistant_lookups_eventFigures;
+  "assistant/lookups/eventTraffic": typeof assistant_lookups_eventTraffic;
   "assistant/lookups/events": typeof assistant_lookups_events;
   "assistant/lookups/index": typeof assistant_lookups_index;
   "assistant/lookups/insight": typeof assistant_lookups_insight;
@@ -515,6 +519,7 @@ declare const fullApi: ApiFromModules<{
   "events/planning/notifications": typeof events_planning_notifications;
   "events/planning/public": typeof events_planning_public;
   "events/queries": typeof events_queries;
+  "events/registrations/access": typeof events_registrations_access;
   "events/registrations/attendancePoints": typeof events_registrations_attendancePoints;
   "events/registrations/helpers": typeof events_registrations_helpers;
   "events/registrations/mutations": typeof events_registrations_mutations;
@@ -534,6 +539,7 @@ declare const fullApi: ApiFromModules<{
   "events/slack/reminders": typeof events_slack_reminders;
   "events/slack/state": typeof events_slack_state;
   "events/slugs": typeof events_slugs;
+  "events/summary": typeof events_summary;
   "events/waitlist/mutations": typeof events_waitlist_mutations;
   "events/waitlist/offer": typeof events_waitlist_offer;
   "feedback/delivery/campaigns": typeof feedback_delivery_campaigns;

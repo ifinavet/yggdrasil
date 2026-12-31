@@ -93,6 +93,10 @@ export function useConversation() {
 		);
 	}
 
+	function askNewQuestion(question: string) {
+		return requestAnswer({ questionId: crypto.randomUUID(), question }, []);
+	}
+
 	async function loadTurns(conversationId?: ConversationId): Promise<Turn[]> {
 		if (!conversationId) return [];
 		const saved = await convex.query(api.assistant.conversations.turns, { conversationId });
@@ -163,5 +167,15 @@ export function useConversation() {
 		if (action === latestAction.current) startConversation();
 	}
 
-	return { id, turns, pending, send, stop, open, startConversation, replaceConversation };
+	return {
+		id,
+		turns,
+		pending,
+		send,
+		askNewQuestion,
+		stop,
+		open,
+		startConversation,
+		replaceConversation,
+	};
 }

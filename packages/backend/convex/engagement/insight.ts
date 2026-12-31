@@ -55,7 +55,7 @@ import { findSemester } from "../semesterPlanning/semesters/helper";
 import { getCohortGroup, getCohortLabel } from "./audience";
 import { isComparable } from "./curves";
 import { loadStudentDirectory } from "./queries";
-import { loadStatsRows } from "./stats";
+import { isFullyRecorded, loadStatsRows } from "./stats";
 
 const MAX_EVENTS = 1000;
 const MAX_REPORTS = 1000;
@@ -139,10 +139,6 @@ async function loadNamesById<T extends "companies" | "foodItems">(
 	const unique = [...new Set(ids)];
 	const docs = await Promise.all(unique.map((id) => ctx.db.get(id)));
 	return new Map(unique.map((id, index) => [id, docs[index]?.name ?? null]));
-}
-
-function isFullyRecorded(stats: Doc<"eventStats">) {
-	return stats.registered > 0 && stats.showedUp + stats.noShows === stats.registered;
 }
 
 function isIdentified(

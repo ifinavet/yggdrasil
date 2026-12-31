@@ -9,7 +9,6 @@ import { convertOsloDateTime, DATE_PATTERNS, formatOsloDate } from "@workspace/s
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
 	Dialog,
@@ -21,8 +20,6 @@ import {
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
 import { Field, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
-import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
-import { Note } from "@workspace/ui/components/note";
 import { OptionSelect } from "@workspace/ui/components/option-select";
 import { SafeHtml } from "@workspace/ui/components/safe-html";
 import { Textarea } from "@workspace/ui/components/textarea";
@@ -46,105 +43,55 @@ const titles: Record<Mode, string> = {
 	delivery: "Levering og oppfølging",
 };
 
-function formatPlanningStatus(data: PlanningData) {
-	if (data.submission?.status === "ready")
-		return "Se over svarene før publisering. Nettsiden er ikke endret ennå.";
-	if (data.awaitingConfirmation) return "Venter på at bedriften bekrefter e-posten.";
-	if (data.submission?.status === "approved") return "Svarene er godkjent og publisert.";
-	if (data.planning?.status === "invited")
-		return "Invitasjonen er klargjort. Se leveringsstatus nedenfor.";
-	if (data.planning?.status === "manual") return "Fulgt opp manuelt.";
-	return "Se over mottaker og opplysninger før du sender invitasjonen.";
-}
-
-export function EventPlanningPanel({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
-	const data = useQuery(api.events.planning.admin.get, { eventId });
+export function usePlanningMode() {
 	const params = useSearchParams();
 	const router = useRouter();
 	const pathname = usePathname();
 	const value = params.get("planning");
 	const mode = value && value in titles ? (value as Mode) : null;
-	function open(next: Mode | null) {
+	function openMode(next: Mode | null) {
 		const search = new URLSearchParams(params);
 		if (next) search.set("planning", next);
 		else search.delete("planning");
 		const query = search.toString();
 		router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
 	}
-	if (data === undefined) {
-		return (
-			<LoadingRegion label="Laster planleggingen">
-				<CardSkeleton className="mb-6 max-w-3xl" />
-			</LoadingRegion>
-		);
-	}
-	const ready = data.submission?.status === "ready";
-	const errors = [
-		data.planning?.error,
-		...data.emails.filter((e) => e.error && !e.resolvedAt).map((e) => e.error),
-		...data.slackErrors,
-	].filter(Boolean);
-	const status = data.planning?.status;
+	return { mode, openMode };
+}
+
+export function EventPlanningDialog({ eventId }: Readonly<{ eventId: Id<"events"> }>) {
+	const data = useQuery(api.events.planning.admin.get, { eventId });
+	const { mode, openMode: open } = usePlanningMode();
+	if (!data) return null;
 	return (
-		<>
-			<Card className="mb-6 max-w-3xl">
-				<CardHeader>
-					<CardTitle>
-						{ready ? "Bedriften har sendt inn svar" : "Planlegging med bedriften"}
-					</CardTitle>
-				</CardHeader>
-				<CardContent className="space-y-4">
-					<p className="text-sm text-muted-foreground">{formatPlanningStatus(data)}</p>
-					{errors.length > 0 && (
-						<Note tone="bad" role="alert">
-							<p className="font-semibold">Oppfølging nødvendig</p>
-							<ul className="list-inside list-disc">
-								{[...new Set(errors)].map((error) => (
-									<li key={error}>{error}</li>
-								))}
-							</ul>
-						</Note>
-					)}
-					<div className="flex flex-wrap gap-2">
-						{ready && <Button onClick={() => open("review")}>Gjennomgå og publiser</Button>}
-						{(!status || status === "preparing") && (
-							<Button onClick={() => open("prepare")}>Klargjør første kontakt</Button>
-						)}
-						<Button variant="outline" onClick={() => open("delivery")}>
-							Levering og oppfølging
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
-			<Dialog
-				open={!!mode}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) open(null);
-				}}
-			>
-				<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-					<DialogHeader>
-						<DialogTitle>{mode ? titles[mode] : "Planlegging"}</DialogTitle>
-						<DialogDescription className="flex flex-wrap gap-x-4 gap-y-1">
-							<span>{data.company.companyName}</span>
-							<span>{formatOsloDate(data.event.eventStart, DATE_PATTERNS.dayMonthYear)}</span>
-						</DialogDescription>
-					</DialogHeader>
-					{mode === "prepare" && (
-						<Preparation
-							key={data.planning?.revision ?? 0}
-							data={data}
-							onSaved={() => open("preview")}
-						/>
-					)}
-					{mode === "preview" && <Invitation data={data} open={open} />}
-					{mode === "review" && (
-						<Review key={data.submission?._id} data={data} onDone={() => open(null)} />
-					)}
-					{mode === "delivery" && <Delivery data={data} open={open} />}
-				</DialogContent>
-			</Dialog>
-		</>
+		<Dialog
+			open={!!mode}
+			onOpenChange={(isOpen) => {
+				if (!isOpen) open(null);
+			}}
+		>
+			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+				<DialogHeader>
+					<DialogTitle>{mode ? titles[mode] : "Planlegging"}</DialogTitle>
+					<DialogDescription className="flex flex-wrap gap-x-4 gap-y-1">
+						<span>{data.company.companyName}</span>
+						<span>{formatOsloDate(data.event.eventStart, DATE_PATTERNS.dayMonthYear)}</span>
+					</DialogDescription>
+				</DialogHeader>
+				{mode === "prepare" && (
+					<Preparation
+						key={data.planning?.revision ?? 0}
+						data={data}
+						onSaved={() => open("preview")}
+					/>
+				)}
+				{mode === "preview" && <Invitation data={data} open={open} />}
+				{mode === "review" && (
+					<Review key={data.submission?._id} data={data} onDone={() => open(null)} />
+				)}
+				{mode === "delivery" && <Delivery data={data} open={open} />}
+			</DialogContent>
+		</Dialog>
 	);
 }
 

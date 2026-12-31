@@ -30,7 +30,6 @@ import { usePathname } from "next/navigation";
 import { type CSSProperties, memo, type RefObject, useEffect, useRef, useState } from "react";
 import { Assistant, ConversationButtons, HeaderButton } from "./assistant";
 import { useAssistant } from "./assistant-provider";
-import { useButtonHidden } from "./button-visibility";
 import { CORNERS, type Corner, useCorner } from "./corner";
 import { ProgressOrb } from "./progress";
 import { buildSizeStyle, DEFAULT_SIZE, measureArea, resizeSize, type Size, useSize } from "./size";
@@ -345,7 +344,7 @@ function Launcher({ onHide }: Readonly<{ onHide: () => void }>) {
 export function AssistantLauncher() {
 	const isOnPage = usePathname() === ASSISTANT_PATH;
 	const isHydrated = useHydrated();
-	const [isButtonHidden, setButtonHidden] = useButtonHidden();
+	const { isButtonHidden, setButtonHidden } = useAssistant();
 	const isButtonShown = isHydrated && !isOnPage && !isButtonHidden;
 
 	useEffect(() => {
