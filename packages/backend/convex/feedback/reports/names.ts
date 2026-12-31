@@ -3,14 +3,10 @@ import { v } from "convex/values";
 import { getAll } from "convex-helpers/server/relationships";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import {
-	createAnonymizer,
-	createFullNameRemover,
-	createNameRemover,
-} from "../../assistant/anonymity";
 import { withDeleted } from "../../deletions/database";
 import { listImportedEvents } from "../../events/archive/helper";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
+import { createAnonymizer, createFullNameRemover, createNameRemover } from "../../lib/anonymity";
 import { formatFullName } from "../../users/names";
 import { findCampaignReport } from "./helpers";
 

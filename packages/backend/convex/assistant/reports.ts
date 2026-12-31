@@ -3,10 +3,10 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
+import { removePrivateNumbers } from "../lib/redaction";
 import { parseOrThrow } from "../lib/validators";
 import { listReportableTurns } from "./reportAccess";
 import { answerFields } from "./schema";
-import { removePrivateNumbers } from "./scope";
 import { findOwnConversation, getTurns, requireOwnConversation } from "./turns";
 
 const MAX_LISTED_REPORTS = 50;

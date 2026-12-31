@@ -1,4 +1,4 @@
-import { REMOVED, removeSecrets } from "./scope";
+import { REMOVED, removeSecrets } from "./redaction";
 
 export const MIN_GROUP_FOR_ANONYMITY = 5;
 

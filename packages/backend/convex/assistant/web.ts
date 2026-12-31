@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { removePrivateNumbers } from "../lib/redaction";
 import type { Entry } from "./library";
 import { PROVIDER, SMALL_MODEL } from "./model";
-import { removePrivateNumbers } from "./scope";
 import { getHighestCost, logUsage } from "./usage";
 
 const ENDPOINT = "https://openrouter.ai/api/v1/messages";

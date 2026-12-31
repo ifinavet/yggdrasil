@@ -15,6 +15,7 @@ import {
 	quoteQueryValue,
 	SHARED_DRIVES,
 } from "../lib/googleDrive";
+import { removeSecrets } from "../lib/redaction";
 import { readPdfText, readWordText } from "./fileText";
 import type { fileFields } from "./schema";
 import {
@@ -23,7 +24,6 @@ import {
 	READABLE_TYPES,
 	ROOTS,
 	type Root,
-	removeSecrets,
 	SPREADSHEET_TYPES,
 	shouldOpenFolder,
 } from "./scope";
