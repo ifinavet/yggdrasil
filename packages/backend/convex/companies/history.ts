@@ -1,5 +1,6 @@
 import { buildInvoicePath } from "@workspace/shared/constants/urls";
 import { STATUS_LABELS } from "@workspace/shared/semester/labels";
+import { pluralize } from "@workspace/shared/utils";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
@@ -139,7 +140,7 @@ function buildOrderHistory(orders: Doc<"jobListingOrders">[]): TimelineItem[] {
 		id: `order-${order._id}`,
 		at: order.decidedAt ?? order.confirmedAt ?? order._creationTime,
 		label: `Annonsekjøp ${order.reference}: ${order.productName}`,
-		detail: `${orderStatusLabels[order.status]} · ${order.quantity} ${order.quantity === 1 ? "annonse" : "annonser"}`,
+		detail: `${orderStatusLabels[order.status]} · ${pluralize(order.quantity, "annonse", "annonser")}`,
 		dateLabel: getOrderDateLabel(order),
 	}));
 }

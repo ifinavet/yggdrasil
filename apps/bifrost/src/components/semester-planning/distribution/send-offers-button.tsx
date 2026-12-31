@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage, pluralize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
@@ -72,7 +72,7 @@ export function SendOffersButton({
 							: `Lag tilbud til ${count} med dato`}
 					</Button>
 				}
-				title={`Lage tilbud til ${count} ${count === 1 ? "bedrift" : "bedrifter"}?`}
+				title={`Lage tilbud til ${pluralize(count, "bedrift", "bedrifter")}?`}
 				description="Hver bedrift får en lenke der de godtar datoen, ber om en annen eller takker nei. Du sender lenkene selv på e-post. Et tidligere tilbud slutter å virke."
 				confirmLabel={`Lag ${count} tilbud`}
 				onConfirm={() => void createAllOffers()}
@@ -84,7 +84,7 @@ export function SendOffersButton({
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>
-							{made.length} {made.length === 1 ? "tilbud er klart" : "tilbud er klare"}
+							{pluralize(made.length, "tilbud er klart", "tilbud er klare")}
 						</DialogTitle>
 						<DialogDescription>
 							Bifrost sender ikke tilbudene. Send lenkene til bedriftene fra e-posten din. Du finner

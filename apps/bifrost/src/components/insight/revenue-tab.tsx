@@ -12,6 +12,7 @@ import {
 	sumSalesByProduct,
 } from "@workspace/shared/insight";
 import { convertKronerToOre, formatCount, formatNokFromOre } from "@workspace/shared/products";
+import { pluralize } from "@workspace/shared/utils";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import {
@@ -258,7 +259,7 @@ export function buildRevenueTrend(
 			if (archivedCodes.has(column.code)) return ARCHIVED_PRICES_TEXT;
 			const waiting = budgetBySemester.get(column.code)?.waiting ?? 0;
 			if (waiting === 0) return null;
-			return `${waiting} ${waiting === 1 ? "søknad" : "søknader"} uten tilbud`;
+			return `${pluralize(waiting, "søknad", "søknader")} uten tilbud`;
 		}),
 		series: [...productColors]
 			.filter(([name]) => soldNames.has(name))

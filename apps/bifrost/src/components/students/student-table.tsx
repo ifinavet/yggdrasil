@@ -3,10 +3,8 @@
 import type { ColumnDef, Row } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
-import type { DataTableFeatures } from "@/components/common/tables/data-table";
+import { type DataTableFeatures, rowNumberColumn } from "@/components/common/tables/data-table";
 import { DataTable } from "../common/tables/table";
-
-const renderRowNumber = ({ row }: { row: { index: number } }) => <span>{row.index + 1}</span>;
 
 export function StudentTable<T extends { id: string; name: string }>({
 	columns,
@@ -16,7 +14,7 @@ export function StudentTable<T extends { id: string; name: string }>({
 
 	const numbered = useMemo<ColumnDef<DataTableFeatures, T>[]>(
 		() => [
-			{ id: "index", header: "#", cell: renderRowNumber },
+			rowNumberColumn,
 			{ id: "name", accessorFn: (student) => student.name, header: "Navn" },
 			...columns,
 		],

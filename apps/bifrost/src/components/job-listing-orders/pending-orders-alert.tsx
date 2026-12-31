@@ -2,6 +2,7 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { pluralize } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronRight } from "lucide-react";
@@ -18,9 +19,7 @@ export function PendingOrdersAlert({
 	return (
 		<div className="flex flex-col gap-3 rounded-lg bg-primary-light px-5 py-4">
 			<p className="font-medium">
-				{orders.length === 1
-					? "1 bestilling venter på godkjenning"
-					: `${orders.length} bestillinger venter på godkjenning`}
+				{pluralize(orders.length, "bestilling", "bestillinger")} venter på godkjenning
 			</p>
 			<ul className="flex flex-col gap-1">
 				{orders.map((order) => (
@@ -33,7 +32,7 @@ export function PendingOrdersAlert({
 							<span className="font-medium">{order.companyName}</span>
 							<span className="text-sm text-muted-foreground">{order.reference}</span>
 							<span className="text-sm text-muted-foreground">
-								{order.quantity === 1 ? "1 annonse" : `${order.quantity} annonser`}
+								{pluralize(order.quantity, "annonse", "annonser")}
 							</span>
 							{order.newCompany && <Badge variant="secondary">Ny bedrift</Badge>}
 							{order.updatePending && <Badge variant="outline">Endring venter</Badge>}

@@ -3,6 +3,7 @@
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
+import { pluralize } from "@workspace/shared/utils";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -109,8 +110,7 @@ export function FeedbackDeliveryStatus({ eventId }: Readonly<{ eventId: Id<"even
 				)}
 				{delivery.skippedOrganizers > 0 && (
 					<p className="text-sm text-muted-foreground">
-						{delivery.skippedOrganizers}{" "}
-						{delivery.skippedOrganizers === 1 ? "arrangør" : "arrangører"} får ikke skjemaet
+						{pluralize(delivery.skippedOrganizers, "arrangør", "arrangører")} får ikke skjemaet
 					</p>
 				)}
 				{delivery.status === "open" && delivery.responded > 0 && (

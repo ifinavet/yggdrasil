@@ -1,5 +1,6 @@
 import { JOB_LISTING_ORDER_EMAIL } from "@workspace/shared/constants";
 import { LISTING_FIELD_LABELS } from "@workspace/shared/job-listing-orders";
+import { pluralize } from "@workspace/shared/utils";
 
 export const orderPageCopy = {
 	title: "Bestill stillingsannonse",
@@ -47,7 +48,7 @@ export const packageCopy = {
 	remove: "Fjern",
 	removeLabel: (position: number) => `Fjern annonse ${position}`,
 	limit: (max: number) => `Dere kan bestille opptil ${max} annonser om gangen.`,
-	total: (quantity: number) => `Totalt for ${quantity} ${quantity === 1 ? "annonse" : "annonser"}`,
+	total: (quantity: number) => `Totalt for ${pluralize(quantity, "annonse", "annonser")}`,
 	quantity: "Antall annonser",
 	quantityInfo: "Antall annonser på nettsiden, ikke antall stillinger dere ansetter til.",
 	startup: "Oppstartsbedrift",

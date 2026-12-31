@@ -8,6 +8,7 @@ import {
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
 import { HOUR_MS } from "@workspace/shared/time";
+import { pluralize } from "@workspace/shared/utils";
 import type { FunctionReturnType } from "convex/server";
 import {
 	INSIGHT_ACCENT_COLOR,
@@ -26,7 +27,7 @@ type Offers = CompaniesData["plan"][number]["offers"];
 
 function formatPayingLabel(paying: number) {
 	if (paying === 0) return null;
-	return `${paying} ${paying === 1 ? "bedrift" : "bedrifter"} betalte`;
+	return `${pluralize(paying, "bedrift", "bedrifter")} betalte`;
 }
 
 function countOffers({ accepted, newDate, declined, pending }: Offers) {

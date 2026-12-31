@@ -1,6 +1,7 @@
 import { isOfferUnanswered } from "@workspace/shared/admissions";
 import { ADMISSIONS_PATH } from "@workspace/shared/constants/urls";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
+import { pluralize } from "@workspace/shared/utils";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../functions";
 import { enqueueSystemMessage } from "../iam/notifications";
@@ -72,8 +73,12 @@ function isProvisioned(account: Doc<"memberAccounts">) {
 	);
 }
 function notifyProvisioned(ctx: MutationCtx, id: Period["_id"], total: number) {
-	const text = total === 1 ? "1 konto ble satt opp" : `${total} kontoer ble satt opp`;
-	return notify(ctx, id, "ready", `${text}. ${buildReviewLink()}.`);
+	return notify(
+		ctx,
+		id,
+		"ready",
+		`${pluralize(total, "konto", "kontoer")} ble satt opp. ${buildReviewLink()}.`,
+	);
 }
 export async function notifyClosed(ctx: MutationCtx, period: Period) {
 	const { accepted, ready, unanswered } = period.closeSummary ?? {

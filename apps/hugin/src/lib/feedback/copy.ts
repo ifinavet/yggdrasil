@@ -1,3 +1,5 @@
+import { pluralize } from "@workspace/shared/utils";
+
 export const feedbackStateCopy = {
 	invalid: {
 		title: "Lenken er ugyldig",
@@ -35,5 +37,5 @@ export const feedbackCopy = {
 	introduction: "Takk for at du kom! Fortell oss hvordan du opplevde arrangementet.",
 	optional: "valgfritt",
 	redirectCountdown: (seconds: number) =>
-		`Du sendes til ifinavet.no om ${seconds} ${seconds === 1 ? "sekund" : "sekunder"}.`,
+		`Du sendes til ifinavet.no om ${pluralize(seconds, "sekund", "sekunder")}.`,
 };

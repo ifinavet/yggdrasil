@@ -10,7 +10,7 @@ import {
 	STATS_WINDOW_SIZE,
 } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate, getLatestSemester } from "@workspace/shared/time";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage, pluralize } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
@@ -32,10 +32,6 @@ import { toast } from "sonner";
 import { getCurrentSemester, SemesterSelect } from "@/components/products/semester-select";
 
 type Draw = FunctionReturnType<typeof api.feedback.draw.overview>;
-
-function formatCount(count: number, singular: string, plural: string) {
-	return `${count} ${count === 1 ? singular : plural}`;
-}
 
 export function GiftCardDraw() {
 	const [semester, setSemester] = useState(() => buildSemesterKey(getLatestSemester(Date.now())));
@@ -95,8 +91,8 @@ function SemesterDraw({
 				<>
 					<div className="flex flex-wrap items-center justify-between gap-4">
 						<p className="font-medium">
-							{formatCount(candidates.length, "person", "personer")} fra{" "}
-							{formatCount(answeredEvents, "arrangement", "arrangementer")}
+							{pluralize(candidates.length, "person", "personer")} fra{" "}
+							{pluralize(answeredEvents, "arrangement", "arrangementer")}
 						</p>
 						<div className="flex gap-2">
 							<Button variant="outline" onClick={() => copyUsernames()}>
