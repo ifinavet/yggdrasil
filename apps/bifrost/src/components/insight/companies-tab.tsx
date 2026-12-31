@@ -545,14 +545,15 @@ export function CompaniesTab({
 							],
 							bases: codes.map((code) => {
 								const sale = salesByCode.get(code);
-								return sale
-									? appendListingCount(formatNokFromOre(sale.ore), {
+								if (!sale) return null;
+								return sale.archivedListings && sale.ore === 0
+									? `${formatCount(sale.listings)} annonser`
+									: appendListingCount(formatNokFromOre(sale.ore), {
 											own: companyEvents.filter(
 												({ start }) => getSemesterCodeByTime(start) === code,
 											),
 											listings: sale.listings,
-										})
-									: null;
+										});
 							}),
 						}}
 						min={Math.min(60, Math.floor(Math.min(...shown) / 10) * 10)}

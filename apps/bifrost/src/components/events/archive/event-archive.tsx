@@ -48,8 +48,8 @@ export function EventArchive() {
 			importArchive={importArchive}
 			renderResult={(result) => <ImportSummary result={result} />}
 			removal={{
-				label: "Fjern alt fra arkivet",
-				title: "Fjerne alt fra arkivet?",
+				label: "Fjern arrangementene",
+				title: "Fjerne arrangementene fra arkivet?",
 				description:
 					"Arrangementene, bedriftene og tilbakemeldingene fra arkivet slettes, og du kan ikke angre. Det noen har tatt i bruk, blir stående.",
 				confirmLabel: "Fjern alt",

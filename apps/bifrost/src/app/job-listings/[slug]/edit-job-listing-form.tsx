@@ -13,6 +13,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
+import { ArchivedListingDetails } from "@/components/job-listings/archived-listing-details";
 import JobListingFormSkeleton from "@/components/job-listings/job-listing-form-skeleton";
 import JobListingForm from "@/components/job-listings/job-listings-form/job-listing-form";
 import { toJobListingMutationArgs } from "@/components/job-listings/job-listings-form/to-job-listing-mutation-args";
@@ -62,6 +63,9 @@ export default function EditJobListingForm({
 	if (!jobListing || !company) {
 		return <JobListingFormSkeleton hasDeleteButton />;
 	}
+
+	if (jobListing.importKey !== undefined)
+		return <ArchivedListingDetails listing={jobListing} companyName={company.name} />;
 
 	const defaultValues: JobListingFormValues = {
 		title: jobListing.title,

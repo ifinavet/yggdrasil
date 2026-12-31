@@ -1,6 +1,7 @@
 import { NO_FIXED_PRICE_LABEL, PRODUCT_CATEGORY_LABELS } from "@workspace/shared/products";
 import { pick } from "convex-helpers";
 import { api, internal } from "../../_generated/api";
+import { isArchivedListing } from "../../events/archive/helper";
 import { getMidgardOrigin } from "../../lib/origins";
 import { defineLookup, type Lookup, noInput } from "./define";
 
@@ -40,13 +41,16 @@ export const products: Lookup = defineLookup({
 
 export const jobListings: Lookup = defineLookup({
 	description:
-		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert.",
+		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert. Er archived true, er annonsen hentet fra Navets arkiv og ikke et utkast.",
 	input: noInput,
 	find: async (ctx) => ({
 		title: "Stillingsannonser",
 		path: "/job-listings",
-		data: (await ctx.runQuery(api.jobListings.queries.getAll, { n: MAX_LISTINGS })).map((listing) =>
-			pick(listing, ["title", "companyName", "type", "deadline", "published"]),
+		data: (await ctx.runQuery(api.jobListings.queries.getAll, { n: MAX_LISTINGS })).map(
+			(listing) => ({
+				...pick(listing, ["title", "companyName", "type", "deadline", "published"]),
+				...(isArchivedListing(listing) && { archived: true }),
+			}),
 		),
 	}),
 });

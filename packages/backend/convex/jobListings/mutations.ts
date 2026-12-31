@@ -4,10 +4,11 @@ import {
 	JOB_LISTING_MAX_ACTIVE_MONTHS,
 } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { softDelete } from "../deletions/softDelete";
-import { mutation } from "../functions";
+import { isArchivedListing } from "../events/archive/helper";
+import { type MutationCtx, mutation } from "../functions";
 import { resolveJobListingProduct } from "../products/sales";
 import { linkContacts, listingContact } from "./contacts";
 import { listingFields } from "./schema";
@@ -25,6 +26,14 @@ function resolvePublishTime(
 		);
 	}
 	return publishedAt;
+}
+
+async function requireEditableListing(ctx: MutationCtx, id: Id<"jobListings">) {
+	const listing = await ctx.db.get(id);
+	if (!listing) throw new ConvexError("Stillingsannonsen ble ikke funnet.");
+	if (isArchivedListing(listing))
+		throw new ConvexError("Annonser fra Navets arkiv kan ikke endres eller publiseres.");
+	return listing;
 }
 
 const listingArgs = {
@@ -53,10 +62,7 @@ export const update = mutation({
 	handler: async (ctx, { id, contacts, ...fields }) => {
 		await requireRole(ctx, internalRoles);
 
-		const existing = await ctx.db.get(id);
-		if (!existing) {
-			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
-		}
+		const existing = await requireEditableListing(ctx, id);
 
 		const publishedAt = resolvePublishTime(existing, fields.published, fields.deadline);
 
@@ -76,10 +82,7 @@ export const setPublished = mutation({
 	handler: async (ctx, { id, published }) => {
 		await requireRole(ctx, internalRoles);
 
-		const existing = await ctx.db.get(id);
-		if (!existing) {
-			throw new ConvexError("Stillingsannonsen ble ikke funnet.");
-		}
+		const existing = await requireEditableListing(ctx, id);
 
 		const publishedAt = resolvePublishTime(existing, published, existing.deadline);
 		await ctx.db.patch(id, { published, publishedAt });

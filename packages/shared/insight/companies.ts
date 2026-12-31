@@ -26,7 +26,12 @@ export function formatCompanyStatus({
 }
 
 export type CompanyFeedback = { code: string; ratings: number[]; yes: number; answers: number };
-export type CompanySales = { code: string; ore: number; listings: number };
+export type CompanySales = {
+	code: string;
+	ore: number;
+	listings: number;
+	archivedListings?: number;
+};
 
 export type InsightCompany = {
 	companyId: string;
@@ -45,6 +50,7 @@ export type CompanyStats<C extends InsightCompany = InsightCompany> = {
 	attendance: number | null;
 	revenueOre: number;
 	listings: number;
+	archivedListings: number;
 	ratings: number[];
 	yes: number;
 	answers: number;
@@ -128,6 +134,7 @@ export function collectCompanyStats<C extends InsightCompany>(
 				attendance: getAttendance(scopeEvents).rate,
 				revenueOre: sales.reduce((total, sale) => total + sale.ore, 0),
 				listings: sales.reduce((total, sale) => total + sale.listings, 0),
+				archivedListings: sales.reduce((total, sale) => total + (sale.archivedListings ?? 0), 0),
 				ratings: sumRatings(feedback),
 				yes: feedback.reduce((total, entry) => total + entry.yes, 0),
 				answers: feedback.reduce((total, entry) => total + entry.answers, 0),
@@ -139,9 +146,14 @@ export function collectCompanyStats<C extends InsightCompany>(
 		.filter((stats) => stats.events > 0 || stats.revenueOre > 0 || stats.listings > 0);
 }
 
+export const hasRegisteredListings = ({
+	listings,
+	archivedListings,
+}: Pick<CompanyStats, "listings" | "archivedListings">) => listings > archivedListings;
+
 function listOutboundReasons(entry: CompanyStats, recentCodes: ReadonlySet<string>) {
 	const reasons: string[] = [];
-	if (entry.events === 0 && entry.listings > 0)
+	if (entry.events === 0 && hasRegisteredListings(entry))
 		reasons.push("Kjøper annonser, aldri hatt arrangement");
 	if (entry.demand !== null && entry.demand > 1) reasons.push("Fullt med venteliste");
 	else if (entry.demand !== null && entry.demand >= HIGH_DEMAND) reasons.push("Høy etterspørsel");
@@ -163,8 +175,10 @@ export function collectOutboundTargets<C extends InsightCompany>(
 	const codes = semesters.map(formatSemesterCode);
 	const recentCodes = new Set(codes.slice(-RECENT_SEMESTERS));
 	const outboundCodes = new Set(codes.slice(-OUTBOUND_SEMESTERS));
-	const isActive = ({ lastEvent, listings }: CompanyStats) =>
-		listings > 0 || lastEvent === null || outboundCodes.has(getSemesterCodeByTime(lastEvent) ?? "");
+	const isActive = (entry: CompanyStats) =>
+		hasRegisteredListings(entry) ||
+		entry.lastEvent === null ||
+		outboundCodes.has(getSemesterCodeByTime(entry.lastEvent) ?? "");
 	return stats
 		.filter((entry) => entry.company.status === "none" && !entry.company.mainSponsor)
 		.filter(isActive)

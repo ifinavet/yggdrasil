@@ -25,18 +25,27 @@ export async function registerCompany(
 	const orgNumber = Number(draft.orgNumber);
 	const registered = await findCompanyByOrgNumber(ctx, orgNumber);
 	if (registered) return registered._id;
+	const companyId = await insertCompany(ctx, draft);
+	await linkApplications(ctx, { _id: companyId, orgNumber });
+	return companyId;
+}
+
+export async function insertCompany(
+	ctx: MutationCtx,
+	draft: Infer<typeof newCompany>,
+	importKey?: string,
+): Promise<Id<"companies">> {
 	const logo = await ctx.db.insert("companyLogos", {
 		name: `${draft.displayName} logo`,
 		image: draft.logo,
 	});
-	const companyId = await ctx.db.insert("companies", {
-		orgNumber,
+	return await ctx.db.insert("companies", {
+		orgNumber: Number(draft.orgNumber),
 		name: draft.displayName,
 		registryName: draft.registryName,
 		description: draft.description,
 		mainSponsor: false,
 		logo,
+		importKey,
 	});
-	await linkApplications(ctx, { _id: companyId, orgNumber });
-	return companyId;
 }
