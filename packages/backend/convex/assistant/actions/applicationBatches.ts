@@ -22,7 +22,6 @@ import {
 } from "./semesterTargets";
 
 const MAX_DATES_LENGTH = 10_000;
-const DATE_LINE = /^(.+):\s*(\S+)$/;
 const DATE_LINE_ERROR = "Skriv linjen som «Navn på bedriften: ÅÅÅÅ-MM-DD».";
 
 const { applications, offers } = api.semesterPlanning;
@@ -49,10 +48,11 @@ async function collectResults<Item, Output>(
 }
 
 function parseDateLine(line: string) {
-	const [, company = "", date] = DATE_LINE.exec(line) ?? [];
-	const parsedDate = dateInput.safeParse(date);
-	if (!parsedDate.success) throw new ConvexError(DATE_LINE_ERROR);
-	return { company: company.trim(), date: parsedDate.data };
+	const separatorIndex = line.lastIndexOf(":");
+	const company = line.slice(0, Math.max(separatorIndex, 0)).trim();
+	const date = dateInput.safeParse(line.slice(separatorIndex + 1).trim());
+	if (!company || !date.success) throw new ConvexError(DATE_LINE_ERROR);
+	return { company, date: date.data };
 }
 
 async function describeDateChange(ctx: QueryCtx, { application, name, date }: DateChange) {

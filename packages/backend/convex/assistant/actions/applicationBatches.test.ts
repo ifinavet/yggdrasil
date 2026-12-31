@@ -83,6 +83,8 @@ describe("dates for several applications", () => {
 		["an unknown company", `Ukjent AS: ${PLAN_DATE}`, "Ukjent AS: 2027-02-09: Fant ikke søknaden"],
 		["an impossible date", "Bygg: 2027-02-30", "ÅÅÅÅ-MM-DD"],
 		["a line without a date", "Bygg", "ÅÅÅÅ-MM-DD"],
+		["a line without a company", PLAN_DATE, "ÅÅÅÅ-MM-DD"],
+		["an empty company", `: ${PLAN_DATE}`, "ÅÅÅÅ-MM-DD"],
 		["a date outside the semester", "Bygg: 2027-02-10", "BYGG: OG DATA AS: Datoen finnes ikke"],
 		["the same company twice", `Bygg: ${PLAN_DATE}\nBygg: ${SECOND_DATE}`, "to ganger"],
 		[
