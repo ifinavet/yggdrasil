@@ -29,6 +29,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { Heading } from "@workspace/ui/components/title";
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -450,7 +451,8 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 							action={async () => {
 								if (!foodItem) return;
 								const [date, time] = registration.split("T");
-								if (!date || !time) throw new Error("Velg dato og klokkeslett for påmeldingen.");
+								if (!date || !time)
+									throw new ConvexError("Velg dato og klokkeslett for påmeldingen.");
 								const result = await approve({
 									submissionId: submission._id,
 									revision: submission.revision,
@@ -459,7 +461,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 									foodItem,
 									registrationOpens: convertOsloDateTime(date, time),
 								});
-								if (!result.ok) throw new Error(result.error);
+								if (!result.ok) throw new ConvexError(result.error ?? null);
 								toast.success("Arrangementet er godkjent og publisert.");
 								onDone();
 							}}
