@@ -14,6 +14,7 @@ import { insertFeedbackResponses } from "../../../test/feedbackResponses";
 import {
 	asUser,
 	grantRole,
+	insertAccount,
 	insertApplication,
 	insertEvent,
 	insertMember,
@@ -756,6 +757,32 @@ describe("report boundary cases", () => {
 		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({
 			deliveryStatus: "queued",
 		});
+	});
+	it("uses the lead organizer's workspace address for replies and the copy", async () => {
+		const f = await createReportFixture();
+		const reportId = await f.prepare();
+		await f.client.mutation(reports.mutations.approve, {
+			reportId,
+			revision: 0,
+			recipientEmail: "contact@example.test",
+		});
+		const lead = await insertUser(f.t, "lead@uio.example");
+		await insertAccount(f.t, lead._id, "lead@ifinavet.no");
+		await insertOrganizer(f.t, f.eventId, lead._id);
+		const sendEmail = vi.spyOn(trackedEmail, "sendEmail");
+		vi.stubEnv("APP_ENV", "test");
+		trackedEmail.config.apiKey = "re_test";
+
+		await f.t.action(jobs.mail.sendReportEmail, { reportId });
+
+		const [, sent] = sendEmail.mock.calls[0] as unknown as [unknown, SendEmailOptions];
+		expect(sent).toMatchObject({
+			to: "contact@example.test",
+			replyTo: ["lead@ifinavet.no"],
+			bcc: ["lead@ifinavet.no"],
+		});
+		expect(sent.html).toContain("mailto:lead@ifinavet.no");
+		expect(sent.html).not.toContain("lead@uio.example");
 	});
 	it("queues a real provider message and handles repeated/out-of-order delivery callbacks", async () => {
 		const f = await createReportFixture();

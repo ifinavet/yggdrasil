@@ -4,12 +4,15 @@ import {
 	type EventOverrides,
 	getRegistrationStatus,
 	HOUR_IN_MS,
+	insertAccount,
 	insertEvent,
+	insertOrganizer,
 	insertRegistration,
 	insertUser,
 	listRegistrationLog,
 	listScheduledRecipients,
 	listStatusEmails,
+	present,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -89,6 +92,27 @@ describe("checkPendingRegistrations", () => {
 
 		expect(await getRegistrationStatus(t, waitingId)).toBe("pending");
 		expect(await getRegistrationStatus(t, expiredId)).toBe("waitlist");
+		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
+			"venter@example.com",
+		]);
+	});
+
+	it("offers the seat to the address an organizer signed up with", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId, { participationLimit: 1 });
+		await insertExpiredQueue(t, eventId, Date.now());
+		const waiting = await t.run((ctx) =>
+			ctx.db
+				.query("users")
+				.withIndex("by_email", (q) => q.eq("email", "venter@example.com"))
+				.unique(),
+		);
+		const { _id: userId } = present(waiting);
+		await insertAccount(t, userId, "venter@ifinavet.no");
+		await insertOrganizer(t, eventId, userId, "medhjelper");
+
+		await t.mutation(waitlistMutations.checkPendingRegistrations, {});
+
 		expect(await listScheduledRecipients(t, "sendAvailableSeatEmail")).toEqual([
 			"venter@example.com",
 		]);
@@ -319,6 +343,21 @@ describe("clearUnseatedRegistrations", () => {
 		expect((await listScheduledRecipients(t, "sendOpenSeatEmail")).sort()).toEqual([
 			"tilbudt@example.com",
 			"venter@example.com",
+		]);
+	});
+
+	it("tells an organizer at the address they signed up with", async () => {
+		const { t, companyId } = await setup();
+		const eventId = await insertEvent(t, companyId, { eventStart: Date.now() + HOUR_IN_MS });
+		const organizer = await insertUser(t, "organizer@uio.example");
+		await insertAccount(t, organizer._id, "organizer@ifinavet.no");
+		await insertOrganizer(t, eventId, organizer._id);
+		await insertRegistration(t, eventId, organizer._id, "waitlist");
+
+		await t.mutation(waitlistMutations.clearUnseatedRegistrations, {});
+
+		expect(await listScheduledRecipients(t, "sendOpenSeatEmail")).toEqual([
+			"organizer@uio.example",
 		]);
 	});
 

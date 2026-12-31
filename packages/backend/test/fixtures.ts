@@ -172,6 +172,26 @@ export async function insertMember(
 	return user;
 }
 
+export async function insertAccount(
+	t: TestBackend,
+	userId: Id<"users">,
+	workspaceEmail: string,
+	overrides: Partial<WithoutSystemFields<Doc<"memberAccounts">>> = {},
+): Promise<Id<"memberAccounts">> {
+	return await t.run((ctx) =>
+		ctx.db.insert("memberAccounts", {
+			userId,
+			workspaceEmail,
+			firstName: "Test",
+			lastName: "Testesen",
+			stage: "active",
+			google: "created",
+			updatedAt: Date.now(),
+			...overrides,
+		}),
+	);
+}
+
 export async function insertFoodItem(t: TestBackend, slug: FoodItem = "pizza") {
 	return await t.run((ctx) => ensureBuiltInFoodItem(ctx, slug));
 }

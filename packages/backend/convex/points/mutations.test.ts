@@ -6,6 +6,7 @@ import {
 	givePoints,
 	HOUR_IN_MS,
 	insertEvent,
+	insertMember,
 	insertRegistration,
 	insertStudent,
 	insertUser,
@@ -61,6 +62,18 @@ describe("giveManualPoints", () => {
 		]);
 	});
 
+	it.each(["super-admin", "admin", "editor"] as const)(
+		"lets a caller with the role %s give points",
+		async (role) => {
+			const { t, studentId } = await createPointsScenario();
+			const caller = asUser(t, await insertMember(t, role, "giver@example.test"));
+
+			await caller.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint });
+
+			expect(await listPoints(t, studentId)).toMatchObject([manualPoint]);
+		},
+	);
+
 	it("refuses a student that does not exist", async () => {
 		const { t, admin, studentId } = await createPointsScenario();
 		await t.run((ctx) => ctx.db.delete(studentId));
@@ -73,7 +86,7 @@ describe("giveManualPoints", () => {
 		expect(await listPoints(t, studentId)).toEqual([]);
 	});
 
-	it("refuses a caller without an internal role", async () => {
+	it("refuses a caller without a role", async () => {
 		const { t, student, studentId } = await createPointsScenario();
 
 		const message = await getRefusalMessage(
@@ -83,6 +96,31 @@ describe("giveManualPoints", () => {
 		expect(message).toContain("Unauthorized");
 		expect(await listPoints(t, studentId)).toEqual([]);
 	});
+
+	it.each([
+		["late", 1],
+		["no_show", 2],
+	] as const)(
+		"refuses an internal, whose %s attendance still gives points",
+		async (newStatus, severity) => {
+			const { t, companyId, userId, studentId } = await createPointsScenario();
+			const internalMember = asUser(t, await insertMember(t, "internal", "internal@example.test"));
+
+			const message = await getRefusalMessage(
+				internalMember.mutation(mutations.giveManualPoints, { id: studentId, ...manualPoint }),
+			);
+			expect(message).toContain("Unauthorized");
+			expect(await listPoints(t, studentId)).toEqual([]);
+
+			const eventId = await insertEvent(t, companyId);
+			const id = await insertRegistration(t, eventId, userId, "registered");
+			await internalMember.mutation(api.events.registrations.mutations.updateAttendance, {
+				id,
+				newStatus,
+			});
+			expect(await listPoints(t, studentId)).toMatchObject([{ severity, registrationId: id }]);
+		},
+	);
 });
 
 describe("remove", () => {

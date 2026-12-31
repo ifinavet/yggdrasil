@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+	DAY_IN_MS,
 	setupAdminAndEditor as fixture,
 	getRefusalMessage,
 	insertEvent,
 } from "../../test/fixtures";
 import { eventProduct } from "../../test/products";
 import { api } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
 
 const jobListingProduct = {
 	name: "Stillingsannonse",
@@ -251,5 +253,61 @@ describe("products stats sales", () => {
 
 		const sales = await admin.query(api.products.stats.sales, {});
 		expect(sales).toEqual([expect.objectContaining({ revenueOre: 0 })]);
+	});
+
+	it("leaves out an unpublished event until it is published", async () => {
+		const { t, companyId, admin } = await fixture();
+		const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
+		const eventId = await insertEvent(t, companyId, {
+			published: false,
+			product: { productId, name: eventProduct.name, unitPriceOre: eventProduct.unitPriceOre },
+		});
+		const setPublished = (newPublishedStatus: boolean) =>
+			admin.mutation(api.events.mutations.updatePublishedStatus, {
+				ids: [eventId],
+				newPublishedStatus,
+			});
+
+		expect(await admin.query(api.products.stats.sales, {})).toEqual([]);
+		await setPublished(true);
+		expect(await admin.query(api.products.stats.sales, {})).toEqual([
+			expect.objectContaining({ revenueOre: eventProduct.unitPriceOre }),
+		]);
+		await setPublished(false);
+		expect(await admin.query(api.products.stats.sales, {})).toEqual([]);
+	});
+
+	it.each([
+		["leaves out an unpublished", { published: false }, 1, 300_000],
+		["counts an expired", { deadline: 1 }, 2, 550_000],
+		["counts an archived", { published: false, importKey: "listing:1" }, 2, 550_000],
+	])("%s listing", async (_, overrides, quantity, revenueOre) => {
+		const { t, companyId, admin } = await fixture();
+		const productId = await t.run((ctx) => ctx.db.insert("products", jobListingProduct));
+		const publishedAt = Date.parse("2026-09-01T10:00:00Z");
+		const insertListing = (fields: Partial<Doc<"jobListings">>) =>
+			t.run((ctx) =>
+				ctx.db.insert("jobListings", {
+					title: "Sommerjobb",
+					type: "internship",
+					teaser: "",
+					description: "",
+					applicationUrl: "",
+					contactIds: [],
+					published: true,
+					company: companyId,
+					deadline: publishedAt + DAY_IN_MS,
+					publishedAt,
+					product: { productId, name: jobListingProduct.name },
+					...fields,
+				}),
+			);
+
+		await insertListing({});
+		await insertListing(overrides);
+
+		expect(await admin.query(api.products.stats.sales, {})).toEqual([
+			expect.objectContaining({ quantity, revenueOre }),
+		]);
 	});
 });

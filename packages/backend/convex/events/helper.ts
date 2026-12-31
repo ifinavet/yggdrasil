@@ -5,6 +5,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { hasUserRole, internalRoles } from "../auth/accessRights";
 import { purge } from "../deletions/database";
 import type { MutationCtx, QueryCtx } from "../functions";
+import { findContactEmail } from "../iam/accounts";
 import { hasTooManyPoints } from "../points/queries";
 import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
 import { buildInitialSlug, findEventBySlug } from "./slugs";
@@ -23,6 +24,12 @@ export async function findOrganizerRole(
 		.withIndex("by_eventId_and_userId", (q) => q.eq("eventId", eventId).eq("userId", userId))
 		.collect();
 	return getLeadingRole(assignments.map(({ role }) => role));
+}
+
+export async function findRecipientEmail(ctx: QueryCtx, eventId: Id<"events">, user: Doc<"users">) {
+	return (await findOrganizerRole(ctx, eventId, user._id))
+		? await findContactEmail(ctx, user._id, user.email)
+		: user.email;
 }
 
 export async function findLeadOrganizer(ctx: QueryCtx, eventId: Id<"events">) {

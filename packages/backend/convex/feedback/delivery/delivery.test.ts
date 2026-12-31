@@ -6,6 +6,7 @@ import { Webhook } from "svix";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
+	insertAccount,
 	insertEvent,
 	insertFoodItem,
 	insertMember,
@@ -160,6 +161,26 @@ describe("feedback delivery", () => {
 		const [capture] = await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect());
 		expect(capture?.html).toContain("Ola Nordmann");
 		expect(capture?.html).toContain("mailto:ola.nordmann@ifinavet.no");
+	});
+	it("signs with the lead organizer's workspace address", async () => {
+		const { t, args, eventId } = await createDeliveryFixture();
+		const lead = await insertUser(t, "ola@uio.example");
+		await insertAccount(t, lead._id, "ola.nordmann@ifinavet.no");
+		await insertOrganizer(t, eventId, lead._id);
+		expect(await t.query(messages.prepareEmail, { ...args, now: opensAt })).toMatchObject({
+			signature: { email: "ola.nordmann@ifinavet.no" },
+		});
+	});
+	it.each([
+		["organizer", true, "kari@ifinavet.no"],
+		["member who only took part", false, "feedback@example.test"],
+	])("addresses an invited %s", async (_, isOrganizer, expected) => {
+		const { t, email, eventId, user } = await createDeliveryFixture();
+		await insertAccount(t, user._id, "kari@ifinavet.no");
+		if (isOrganizer) await insertOrganizer(t, eventId, user._id, "medhjelper");
+		await t.mutation(messages.enqueueEmail, email);
+		const captures = await t.run((ctx) => ctx.db.query("feedbackLocalEmails").collect());
+		expect(captures.map(({ to }) => to)).toEqual([expected]);
 	});
 	it("signs with Navet's address when the lead organizer's account was deleted", async () => {
 		const { t, args, eventId } = await createDeliveryFixture();

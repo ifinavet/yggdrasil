@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertAccount, insertUser, setup } from "../../test/fixtures";
 import type { Doc, Id } from "../_generated/dataModel";
-import { buildActiveAccountFields } from "./accounts";
+import { buildActiveAccountFields, findContactEmail } from "./accounts";
 import { isCurrentStage } from "./schema";
 
 const user = {
@@ -56,6 +57,36 @@ describe("buildActiveAccountFields", () => {
 			googleUserId: "google1",
 			slackUserId: "slack1",
 		});
+	});
+});
+
+describe("findContactEmail", () => {
+	const email = "kari@uio.example";
+
+	it.each([
+		["active", "kari@ifinavet.no"],
+		["onboarding", email],
+		["offboarding", email],
+		["offboarded", email],
+		["cancelled", email],
+	] as const)("of a member whose account is %s", async (stage, expected) => {
+		const { t } = await setup();
+		const { _id } = await insertUser(t, email);
+		await insertAccount(t, _id, "kari@ifinavet.no", { stage });
+		expect(await t.run((ctx) => findContactEmail(ctx, _id, email))).toBe(expected);
+	});
+
+	it("finds an account that is only linked by the UiO address", async () => {
+		const { t } = await setup();
+		const { _id } = await insertUser(t, email);
+		await insertAccount(t, _id, "kari@ifinavet.no", { userId: undefined, uioEmail: email });
+		expect(await t.run((ctx) => findContactEmail(ctx, _id, email))).toBe("kari@ifinavet.no");
+	});
+
+	it("is the user's own address without an account", async () => {
+		const { t } = await setup();
+		const { _id } = await insertUser(t, email);
+		expect(await t.run((ctx) => findContactEmail(ctx, _id, email))).toBe(email);
 	});
 });
 
