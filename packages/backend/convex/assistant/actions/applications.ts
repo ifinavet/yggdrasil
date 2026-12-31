@@ -24,6 +24,7 @@ import type { QueryCtx } from "../../functions";
 import {
 	findApplicationFoodItem,
 	findCompanyProfile,
+	listApplicationsInSemester,
 	loadApplicationTeam,
 } from "../../semesterPlanning/applications/helper";
 import { findLatestOffer } from "../../semesterPlanning/offers/helper";
@@ -40,6 +41,7 @@ import {
 import {
 	buildApplicationPath,
 	canPlanSemesters,
+	formatApplicationName,
 	formatLongDay,
 	formatSemester,
 	LOST_OFFER_NOTICE,
@@ -99,7 +101,9 @@ async function findApplication(
 ) {
 	const candidates = await listCandidates(ctx, filters);
 	const { application, semester } = requireApplicationMatch(candidates, applicationId ?? company);
-	return { application, name: `${application.registry.name} (${formatSemester(semester)})` };
+	const semesterApplications = await listApplicationsInSemester(ctx, semester._id);
+	const name = formatApplicationName(application, semesterApplications);
+	return { application, name: `${name} (${formatSemester(semester)})` };
 }
 
 const describeDateLoss = (date: string) => getChange("Dato", formatLongDay(date), "Ingen dato");

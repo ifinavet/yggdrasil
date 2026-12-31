@@ -101,6 +101,36 @@ describe("an application", () => {
 		);
 	});
 
+	it("shows on the card which one of two applications in the semester it changes", async () => {
+		const { t, leader, semesterId, getApplication } = await setupPlan();
+		const applicationId = await insertApplication(t, semesterId, {
+			submittedAt: Date.parse("2026-12-01T09:30:00Z"),
+			status: "offer_sent",
+			assignedDate: PLAN_DATE,
+		});
+		const otherApplication = await getApplication();
+		const name = "FJORDKODE AS, søkte tirsdag 1. desember kl. 10:30 (våren 2027)";
+		const createCard = async (action: string, input = {}) => {
+			const id = await leader.createProposal(action, { ...target, applicationId, ...input });
+			return (await leader.get(id))?.card;
+		};
+		expect(await createCard("applications.confirm", { comment: "På telefon" })).toMatchObject({
+			title: `Registrer at ${name} har takket ja`,
+		});
+		expect(await createCard("applications.archive")).toMatchObject({
+			title: `Arkiver søknaden fra ${name}`,
+		});
+		const rejection = { status: "offer_sent", reason: "late" };
+		expect(await createCard("applications.reject", rejection)).toMatchObject({
+			title: `Avslå søknaden fra ${name}`,
+		});
+		await leader.runAction("applications.reject", { ...target, applicationId, ...rejection });
+		expect(await runLive(t, (ctx) => ctx.db.get(applicationId))).toMatchObject({
+			status: "rejected",
+		});
+		expect(await getApplication()).toEqual(otherApplication);
+	});
+
 	it("changes only the details that were mentioned", async () => {
 		const { t, leader, getApplication } = await setupPlan();
 		await insertFoodItem(t);
