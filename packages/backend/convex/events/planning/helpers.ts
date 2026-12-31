@@ -1,4 +1,3 @@
-import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	AGE_BY_ALCOHOL,
 	buildPlanningFormSchema,
@@ -19,9 +18,8 @@ import { findCompanyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { findUserAccount } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
-import { formatEmailAddress } from "../../lib/emailAddress";
+import { formatEmailAddress, NAVET_SENDER } from "../../lib/emailAddress";
 import { isValidEmailToken } from "../../lib/emailConfirmation";
-import { getHuginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
 import { parseOrThrow } from "../../lib/validators";
 import { findProduct } from "../../products/helpers";
@@ -81,11 +79,6 @@ export function serializeEventSnapshot(event: Doc<"events">) {
 		event.published,
 	]);
 }
-export function buildPublicUrl(path: string, token: string) {
-	const url = new URL(path, getHuginOrigin());
-	url.hash = new URLSearchParams({ token }).toString();
-	return url.toString();
-}
 export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await getOrganizers(ctx, eventId);
 	const contacts = await Promise.all(
@@ -103,7 +96,7 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
 	const isSenderVerified = main && verifiedDomain && getEmailDomain(main.email) === verifiedDomain;
 	return {
-		from: isSenderVerified ? formatEmailAddress(main.name, main.email) : `Navet <${INFO_EMAIL}>`,
+		from: isSenderVerified ? formatEmailAddress(main.name, main.email) : NAVET_SENDER,
 		cc: [...new Set(contacts.map((o) => o.email).filter(Boolean))],
 		replyTo: main?.email ? [main.email] : [],
 		signature: main

@@ -5,10 +5,11 @@ import AvailableSeatEmail from "@workspace/emails/available-seat-email";
 import FreeForAllEmail from "@workspace/emails/free-for-all-email";
 import LockedOutEmail from "@workspace/emails/locked-out-email";
 import PointsEmail from "@workspace/emails/point-email";
-import { EVENT_CONTACT_EMAIL, INFO_EMAIL, POINTS_EMAIL } from "@workspace/shared/constants/contact";
+import { EVENT_CONTACT_EMAIL, POINTS_EMAIL } from "@workspace/shared/constants/contact";
 import { v } from "convex/values";
 import { isLocalDevelopment } from "./auth/local";
 import { internalAction } from "./functions";
+import { NAVET_SENDER } from "./lib/emailAddress";
 import { getMidgardOrigin } from "./lib/origins";
 import { transactionalEmail } from "./lib/transactionalEmail";
 
@@ -81,7 +82,7 @@ export const sendAvailableSeatEmail = internalAction({
 		);
 
 		await transactionalEmail.sendEmail(ctx, {
-			from: `Navet <${INFO_EMAIL}>`,
+			from: NAVET_SENDER,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
 			subject: `Godta plass på ${eventTitle}`,
@@ -113,7 +114,7 @@ export const sendOpenSeatEmail = internalAction({
 		);
 
 		await transactionalEmail.sendEmail(ctx, {
-			from: `Navet <${INFO_EMAIL}>`,
+			from: NAVET_SENDER,
 			replyTo: [EVENT_CONTACT_EMAIL],
 			to: participantEmail,
 			subject: `Det er ${availableSeats} ledige plasser, første mann til mølla!`,

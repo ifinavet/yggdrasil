@@ -1,5 +1,4 @@
 import { HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
-import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { PLANNING_CONFIRM_PATH } from "@workspace/shared/events/planning";
 import { getOsloDay } from "@workspace/shared/time";
 import { SUBMISSION_ID_PATTERN } from "@workspace/shared/validation";
@@ -7,17 +6,17 @@ import { ConvexError, v } from "convex/values";
 import { components } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { type MutationCtx, mutation } from "../../functions";
+import { NAVET_SENDER } from "../../lib/emailAddress";
 import {
 	buildConfirmationFields,
 	getConfirmationState,
 	isValidEmailToken,
 } from "../../lib/emailConfirmation";
-import { generateLinkToken, hashLinkToken } from "../../lib/tokens";
+import { buildTokenUrl, generateLinkToken, hashLinkToken } from "../../lib/tokens";
 import { findProduct } from "../../products/helpers";
 import { queueEmail } from "./delivery";
 import {
 	buildCompanyView,
-	buildPublicUrl,
 	findPlanningByToken,
 	getCapacityLimit,
 	getSender,
@@ -73,14 +72,14 @@ async function sendConfirmation(
 		generation: planning.generation,
 		eventStart: event.eventStart,
 		envelope: {
-			from: `Navet <${INFO_EMAIL}>`,
+			from: NAVET_SENDER,
 			to: planning.contactEmail,
 			cc: [],
 			replyTo: [],
 			subject: "Bekreft opplysningene til arrangementet",
 			text: `Hei ${planning.contactName}!\n\nBekreft opplysningene dere nettopp sendte inn for arrangementet med Navet. Lenken er gyldig i 24 timer.\n\nHvis dere ikke sendte inn opplysningene, kan dere se bort fra denne e-posten.\n\nMed vennlig hilsen\nNavet`,
 		},
-		url: buildPublicUrl(PLANNING_CONFIRM_PATH, token),
+		url: buildTokenUrl(PLANNING_CONFIRM_PATH, token),
 	});
 }
 export const submit = mutation({

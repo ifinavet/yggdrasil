@@ -1,5 +1,5 @@
 import { maskEmail } from "@workspace/shared/companies/billing-address";
-import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
+import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import {
 	type ApplicationForm,
 	applicationFormSchema,
@@ -31,6 +31,7 @@ import {
 	type QueryCtx,
 	query,
 } from "../../functions";
+import { NAVET_SENDER } from "../../lib/emailAddress";
 import {
 	buildClosedLinkStates,
 	buildConfirmationFields,
@@ -253,7 +254,7 @@ export const sendConfirmation = internalMutation({
 		if (!pending) return;
 		const { emailId } = await sendCompanyEmail(ctx, {
 			...content,
-			from: `Navet <${INFO_EMAIL}>`,
+			from: NAVET_SENDER,
 			replyTo: [COMPANY_CONTACT_EMAIL],
 			companyId: (await findCompanyProfile(ctx, pending.form))?._id,
 			to: pending.form.contact.email,

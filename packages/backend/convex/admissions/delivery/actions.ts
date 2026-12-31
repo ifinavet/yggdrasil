@@ -1,7 +1,7 @@
 "use node";
 
 import { buildRoomUrl, formatInterviewDetails } from "@workspace/shared/admissions";
-import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
+import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { ADMISSIONS_PATH } from "@workspace/shared/constants/urls";
 import { MINUTE_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -11,6 +11,7 @@ import { type ActionCtx, action, internalAction } from "../../functions";
 import { readGoogleConfig } from "../../iam/config";
 import { createCalendarClient, overlapsBusy, readExternalBusy } from "../../iam/googleCalendar";
 import { postSlackNotice } from "../../iam/slack";
+import { NAVET_SENDER } from "../../lib/emailAddress";
 import { EMAIL_DELIVERY_ERRORS } from "../../lib/emailDelivery";
 import { getBifrostOrigin } from "../../lib/origins";
 import { trackedEmail } from "../../lib/trackedEmail";
@@ -92,7 +93,7 @@ async function deliverEmail(
 	if (job.kind === "publish") await requireCurrentPublish(ctx, claimed);
 	else if (!(await checkOperation(ctx, job))) throw new StaleAdmissionJob();
 	const emailId = await trackedEmail.sendEmail(ctx, {
-		from: `Navet <${INFO_EMAIL}>`,
+		from: NAVET_SENDER,
 		replyTo: [EVENT_CONTACT_EMAIL],
 		to: job.recipient ?? applicant.email,
 		...mail,
@@ -431,7 +432,7 @@ export const preview = action({
 		if (test) {
 			if (!input.adminEmail) throw new ConvexError("Kontoen mangler e-postadresse.");
 			await trackedEmail.sendEmail(ctx, {
-				from: `Navet <${INFO_EMAIL}>`,
+				from: NAVET_SENDER,
 				to: input.adminEmail,
 				...mail,
 				subject: `[TEST] ${mail.subject}`,

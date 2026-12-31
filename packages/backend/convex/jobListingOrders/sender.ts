@@ -1,7 +1,7 @@
 import { JOB_LISTING_ORDER_EMAIL } from "@workspace/shared/constants";
-import { INFO_EMAIL } from "@workspace/shared/constants/contact";
+import { NAVET_SENDER } from "../lib/emailAddress";
 
 export const orderSender = {
-	from: `Navet <${INFO_EMAIL}>`,
+	from: NAVET_SENDER,
 	replyTo: [JOB_LISTING_ORDER_EMAIL],
 };

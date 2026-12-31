@@ -6,21 +6,12 @@ import FeedbackReportEmail from "@workspace/emails/feedback-report-email";
 import { buildUtmParams, UTM_CAMPAIGN, UTM_MEDIUM, UTM_SOURCE } from "@workspace/shared/constants";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import type { Infer } from "convex/values";
-import { getHuginOrigin } from "../../lib/origins";
-import { generateLinkToken } from "../../lib/tokens";
+import { buildTokenUrl, generateLinkToken } from "../../lib/tokens";
 import { buildReportSubject } from "../reports/messages";
 import type { FeedbackEmailContext } from "./emailContext";
 import { deliveryArgs } from "./messages";
 
 type FeedbackRound = Infer<typeof deliveryArgs.round>;
-
-function buildTokenLink(origin: string, path: string, query: Record<string, string> = {}) {
-	const token = generateLinkToken();
-	const url = new URL(path, origin);
-	url.search = new URLSearchParams(query).toString();
-	url.hash = new URLSearchParams({ token }).toString();
-	return { token, url: url.toString() };
-}
 
 function formatSubjectPrefix(round: FeedbackRound, firstName: string) {
 	const rounds = deliveryArgs.round.members;
@@ -37,9 +28,10 @@ export async function buildFeedbackEmail(
 	{ title, firstName, companyName, signature }: FeedbackEmailContext,
 	round: FeedbackRound,
 ) {
-	const { token, url } = buildTokenLink(
-		getHuginOrigin(),
+	const token = generateLinkToken();
+	const url = buildTokenUrl(
 		"/feedback",
+		token,
 		buildUtmParams({
 			source: UTM_SOURCE.EMAIL,
 			medium: UTM_MEDIUM.EMAIL,
@@ -65,8 +57,8 @@ export async function buildReportEmail({
 	eventStart: number;
 	signature: FeedbackEmailContext["signature"];
 }>) {
-	const origin = getHuginOrigin();
-	const { token, url } = buildTokenLink(origin, "/report");
+	const token = generateLinkToken();
+	const url = buildTokenUrl("/report", token);
 	return {
 		token,
 		url,

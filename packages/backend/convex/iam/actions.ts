@@ -2,12 +2,12 @@
 
 import { pretty, render } from "@react-email/render";
 import WorkspaceWelcomeEmail from "@workspace/emails/workspace-welcome-email";
-import { INFO_EMAIL } from "@workspace/shared/constants/contact";
 import { normalizeEmail } from "@workspace/shared/iam";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type ActionCtx, internalAction } from "../functions";
+import { NAVET_SENDER } from "../lib/emailAddress";
 import { transactionalEmail } from "../lib/transactionalEmail";
 import { formatFullName } from "../users/names";
 import {
@@ -98,7 +98,7 @@ async function sendWelcome(ctx: ActionCtx, account: Account, password?: string) 
 		return;
 	}
 	await transactionalEmail.sendEmail(ctx, {
-		from: `Navet <${INFO_EMAIL}>`,
+		from: NAVET_SENDER,
 		replyTo: account.inviterEmail ? [account.inviterEmail] : undefined,
 		to: account.uioEmail,
 		subject: "Velkommen til Navet",

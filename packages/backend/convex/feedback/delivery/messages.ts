@@ -8,7 +8,7 @@ import { markReminderSent } from "../../events/reminders/delivery";
 import { formatFeedbackSentText, reportSentText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../../functions";
-import { trackedEmail } from "../../lib/trackedEmail";
+import { isLocalEmail, trackedEmail } from "../../lib/trackedEmail";
 import { recordEmailEvent } from "../../mail/log";
 import { loadFeedbackEmailContext } from "./emailContext";
 import { queueFeedbackEmail } from "./queue";
@@ -106,7 +106,7 @@ export async function cancelInvitationEmails(ctx: MutationCtx, inviteId: Id<"fee
 		.withIndex("by_inviteId_and_round", (index) => index.eq("inviteId", inviteId))
 		.take(4);
 	for (const delivery of deliveries) {
-		if (delivery.emailId.startsWith("local:")) continue;
+		if (isLocalEmail(delivery.emailId)) continue;
 		const emailId = delivery.emailId as EmailId;
 		const status = await trackedEmail.status(ctx, emailId);
 		if (status && (status.status === "waiting" || status.status === "queued"))
