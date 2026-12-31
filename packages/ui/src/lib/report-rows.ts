@@ -1,5 +1,7 @@
 import { getDegreeName } from "@workspace/shared/constants";
+import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
+	type AnswerFilter,
 	channelQuestionKey,
 	countRegistrants,
 	type RegistrantStatistics,
@@ -21,6 +23,11 @@ const SHORT_NAMES = new Map([
 	["want_to_work", "Vil jobbe der"],
 ]);
 
+const FILTER_NAMES = new Map([
+	["satisfaction", "Karakter til arrangementet"],
+	["want_to_work", "Vil jobbe hos dere"],
+]);
+
 export type Segment = { id: string; label: string; count: number; shade: number };
 export type ReportRowContent = {
 	name: string;
@@ -28,6 +35,7 @@ export type ReportRowContent = {
 	unit?: string;
 	segments: Segment[];
 };
+export type ReportFilter = AnswerFilter & { label: string };
 export type AnswerGroup = { key: string; label: string; answers: ReportTextAnswer[] };
 
 const getShade = (rank: number) => Math.max(MIN_SHADE, SHADE_STEP ** rank);
@@ -129,4 +137,19 @@ export function groupAnswers(
 			answers: answers.filter(({ fieldKey }) => fieldKey === key),
 		}))
 		.filter((group) => group.answers.length > 0);
+}
+
+export const isDefaultLabel = ({ key, label }: Pick<ReportQuestion, "key" | "label">) =>
+	defaultFeedbackFields.some((field) => field.key === key && field.label === label);
+
+export function labelFilters(
+	filters: readonly AnswerFilter[],
+	questions: readonly ReportQuestion[],
+): ReportFilter[] {
+	return filters.flatMap((filter) => {
+		const question = questions.find(({ key }) => key === filter.questionKey);
+		if (!question) return [];
+		const name = isDefaultLabel(question) ? FILTER_NAMES.get(question.key) : undefined;
+		return [{ ...filter, label: name ?? question.label }];
+	});
 }

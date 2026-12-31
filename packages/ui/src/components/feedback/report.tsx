@@ -1,13 +1,13 @@
 "use client";
 
-import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import type { CompanyReportData } from "@workspace/shared/feedback/report";
 import { getOsloDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { ReportDetails } from "@workspace/ui/components/feedback/report-details";
 import { type ReportContent, ReportOverview } from "@workspace/ui/components/feedback/report-overview";
 import { Heading } from "@workspace/ui/components/title";
-import { groupAnswers } from "@workspace/ui/lib/report-rows";
-import { REPORT_TOPICS, type ReportTopic } from "@workspace/ui/lib/report-topics";
+import { groupAnswers, labelFilters } from "@workspace/ui/lib/report-rows";
+import { CLOSED_VIEW, REPORT_TOPICS, type ReportTopic, type ReportView } from "@workspace/ui/lib/report-view";
 import { cn } from "@workspace/ui/lib/utils";
 import { ArrowLeft, Download } from "lucide-react";
 import Image from "next/image";
@@ -15,9 +15,9 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import NavetLogo from "../../assets/navet/logo_n_blaa.webp";
 
-type ReportProps = Readonly<{ report: FeedbackReport; answers: ReportTextAnswer[] }>;
+type ReportProps = Readonly<Pick<CompanyReportData, "report" | "answers">>;
 
-function buildContent({ report, answers }: ReportProps): ReportContent {
+function buildContent({ report, answers, filters }: Readonly<CompanyReportData>): ReportContent {
 	const { registrants, totalResponses } = report;
 	const questions = totalResponses > 0 ? report.questions : [];
 	const workInterest = questions.find(({ key, type }) => key === "want_to_work" && type === "yesNo");
@@ -32,13 +32,14 @@ function buildContent({ report, answers }: ReportProps): ReportContent {
 			[...questions].sort((a, b) => Number(b.type === "text") - Number(a.type === "text")),
 			answers.filter(({ visible }) => visible),
 		),
+		filters: labelFilters(filters, questions),
 	};
 }
 
 function EmptyNote({
 	report: { totalResponses, questions },
 	content: { comments },
-}: Readonly<{ report: FeedbackReport; content: ReportContent }>) {
+}: Readonly<Pick<CompanyReportData, "report"> & { content: ReportContent }>) {
 	if (totalResponses === 0) return <p>Ingen tilbakemeldinger ble sendt inn.</p>;
 	if (comments.length > 0 || questions.every(({ type }) => type !== "text")) return null;
 	return <p>Ingen tekstsvar deles.</p>;
@@ -130,18 +131,20 @@ function useTopicFocus(topic: ReportTopic | null) {
 export function FeedbackReportView({
 	report,
 	answers,
-	topic,
-	onTopicChange,
+	filters,
+	view: { topic, filterValues },
+	onViewChange,
 	className,
 	allowExport = true,
-}: ReportProps &
-	Readonly<{
-		topic: ReportTopic | null;
-		onTopicChange: (topic: ReportTopic | null) => void;
+}: Readonly<
+	CompanyReportData & {
+		view: ReportView;
+		onViewChange: (view: ReportView) => void;
 		className?: string;
 		allowExport?: boolean;
-	}>) {
-	const content = buildContent({ report, answers });
+	}
+>) {
+	const content = buildContent({ report, answers, filters });
 	const openTopic = topic && hasTopic(content, topic) ? topic : null;
 	const containerRef = useTopicFocus(openTopic);
 	return (
@@ -154,7 +157,7 @@ export function FeedbackReportView({
 								type="button"
 								variant="ghost"
 								className="-ml-3 max-sm:min-h-11"
-								onClick={() => onTopicChange(null)}
+								onClick={() => onViewChange(CLOSED_VIEW)}
 							>
 								<ArrowLeft aria-hidden />
 								Oversikt
@@ -163,12 +166,22 @@ export function FeedbackReportView({
 								{REPORT_TOPICS[openTopic]}
 							</Heading>
 						</header>
-						<ReportDetails topic={openTopic} content={content} />
+						<ReportDetails
+							topic={openTopic}
+							content={content}
+							filterValues={filterValues}
+							onFilterChange={(nextValues) =>
+								onViewChange({ topic: openTopic, filterValues: nextValues })
+							}
+						/>
 					</>
 				) : (
 					<>
 						<ReportHeader report={report} answers={answers} allowExport={allowExport} />
-						<ReportOverview content={content} onOpen={onTopicChange} />
+						<ReportOverview
+							content={content}
+							onOpen={(nextTopic) => onViewChange({ topic: nextTopic, filterValues: {} })}
+						/>
 						<EmptyNote report={report} content={content} />
 					</>
 				)}

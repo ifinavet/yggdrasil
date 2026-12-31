@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type {
+	AnswerFilter,
 	FeedbackReport,
 	ReportQuestion,
 	ReportTextAnswer,
 } from "@workspace/shared/feedback/report";
 import { toBase64 } from "@workspace/shared/utils";
-import type { ReportTopic } from "@workspace/ui/lib/report-topics";
+import { CLOSED_VIEW, type ReportTopic, type ReportView } from "@workspace/ui/lib/report-view";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,22 +75,49 @@ const ANSWERS: ReportTextAnswer[] = [
 	{ id: "4", fieldKey: "toughts", text: "Skjult svar", visible: false },
 ];
 
+const FILTERS: AnswerFilter[] = [
+	{
+		id: "rating",
+		questionKey: "satisfaction",
+		options: [
+			{ value: "high", label: "4 og 5" },
+			{ value: "low", label: "1 til 3" },
+		],
+	},
+	{
+		id: "yesNo",
+		questionKey: "want_to_work",
+		options: [
+			{ value: "ja", label: "Ja" },
+			{ value: "nei", label: "Nei" },
+		],
+	},
+];
+const GROUPED_ANSWERS: ReportTextAnswer[] = [
+	{ text: "Gøy", filterValues: { rating: "high", yesNo: "ja" } },
+	{ text: "Fint", filterValues: { rating: "high", yesNo: "nei" } },
+	{ text: "Langt", filterValues: { rating: "low", yesNo: "nei" } },
+	{ text: "Kompilatorer", fieldKey: "themes" },
+].map((answer, index) => ({ id: String(index), fieldKey: "toughts", visible: true, ...answer }));
+
 let container: HTMLDivElement;
 let root: Root;
 type PreviewProps = Partial<{
 	report: Partial<FeedbackReport>;
 	answers: ReportTextAnswer[];
+	filters: AnswerFilter[];
 	initialTopic: ReportTopic;
 	allowExport: boolean;
 }>;
-function ReportPreview({ report, answers = ANSWERS, initialTopic, allowExport }: PreviewProps) {
-	const [topic, setTopic] = useState<ReportTopic | null>(initialTopic ?? null);
+function ReportPreview({ report, answers = ANSWERS, filters = [], initialTopic, allowExport }: PreviewProps) {
+	const [view, setView] = useState<ReportView>({ ...CLOSED_VIEW, topic: initialTopic ?? null });
 	return (
 		<FeedbackReportView
 			report={{ ...REPORT, ...report }}
 			answers={answers}
-			topic={topic}
-			onTopicChange={setTopic}
+			filters={filters}
+			view={view}
+			onViewChange={setView}
 			allowExport={allowExport}
 		/>
 	);
@@ -103,6 +131,12 @@ const findButton = (name: string) => {
 	return button;
 };
 const click = (name: string) => act(async () => findButton(name).click());
+const clickOption = (name: string) =>
+	act(async () =>
+		[...container.querySelectorAll<HTMLButtonElement>("[role=radio]")]
+			.find(({ textContent }) => textContent === name)
+			?.click(),
+	);
 const listHeadings = () =>
 	[...container.querySelectorAll("h2, h3")].map(({ textContent }) => textContent);
 const searchAnswers = (value: string) =>
@@ -147,8 +181,12 @@ describe("FeedbackReportView", () => {
 		expect(container.textContent).toContain("2 av 3");
 	});
 
-	it("quotes written answers before other choices", async () => {
+	it("quotes text answers under their question before other choices", async () => {
 		await render();
+		expect([...container.querySelectorAll("h4")].map(({ textContent }) => textContent)).toEqual([
+			"Hva syntes du?",
+			"Hvilke temaer? Annet",
+		]);
 		expect([...container.querySelectorAll("blockquote")].map((quote) => quote.textContent)).toEqual([
 			"Bra opplegg",
 			"Kompilatorer",
@@ -185,6 +223,37 @@ describe("FeedbackReportView", () => {
 		expect(container.querySelectorAll("blockquote")).toHaveLength(1);
 		await searchAnswers("finnes ikke");
 		expect(container.textContent).toContain("Ingen treff.");
+	});
+
+	it("filters the answers and combines filters", async () => {
+		await render({ initialTopic: "comments", filters: FILTERS, answers: GROUPED_ANSWERS });
+		const listQuotes = () =>
+			[...container.querySelectorAll("blockquote")].map(({ textContent }) => textContent);
+		expect(container.textContent).toContain("Hva syntes du?3 svar");
+		await clickOption("4 og 5");
+		expect(listQuotes()).toEqual(["Gøy", "Fint"]);
+		expect(container.textContent).toContain("Hva syntes du?2 av 3");
+		expect(container.textContent).toContain("Hvilke temaer? AnnetFor få svar til å deles opp.");
+		await clickOption("Nei");
+		expect(listQuotes()).toEqual(["Fint"]);
+		await clickOption("Alle");
+		expect(listQuotes()).toEqual(["Fint", "Langt"]);
+	});
+
+	it.each([
+		{ name: "the default question", label: undefined, filterName: "Vil jobbe hos dere" },
+		{ name: "an edited question", label: "Sommerjobb?", filterName: "Sommerjobb?" },
+		{ name: "a missing question", label: null, filterName: null },
+	])("names the filter after $name", async ({ label, filterName }) => {
+		const questions = [COMMENT_QUESTION, ...(label === null ? [] : [{ ...WORK_QUESTION, label: label ?? WORK_QUESTION.label }])];
+		await render({
+			report: { questions },
+			initialTopic: "comments",
+			filters: FILTERS.slice(1),
+			answers: GROUPED_ANSWERS,
+		});
+		const filter = container.querySelector("[data-slot=segmented-control]");
+		expect(filter?.previousElementSibling?.textContent ?? null).toBe(filterName);
 	});
 
 	it("shows the programs of one degree", async () => {

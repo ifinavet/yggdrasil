@@ -20,7 +20,7 @@ import { useState } from "react";
 import type { useEventTracking } from "@/components/events/use-event-tracking";
 import { REPORT_DELIVERY_LABELS } from "../status-labels";
 import { COMPANY_PREVIEW_TITLE, CompanyReportPreview } from "./company-report-preview";
-import type { PreparedReport, ReportAnswers } from "./use-event-report";
+import type { PreparedReport } from "./use-event-report";
 
 type DeliveryStatus = keyof typeof REPORT_DELIVERY_LABELS;
 type ReportProps = Readonly<{
@@ -126,11 +126,7 @@ function SentDetails({ report, track }: ReportProps) {
 	);
 }
 
-export function SendReportButton({
-	report,
-	answers,
-	track,
-}: ReportProps & Readonly<{ answers: ReportAnswers }>) {
+export function SendReportButton({ report, track }: ReportProps) {
 	const [isOpen, setOpen] = useState(false);
 	const isShared = report.status === "approved";
 	const { icon: Icon, label } = isShared
@@ -164,7 +160,7 @@ export function SendReportButton({
 					)}
 				</SheetHeader>
 				<div className="min-h-0 flex-1 overflow-y-auto">
-					<CompanyReportPreview report={report} answers={answers} />
+					<CompanyReportPreview reportId={report._id} />
 				</div>
 			</SheetContent>
 		</Sheet>

@@ -1,5 +1,6 @@
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../functions";
+import { hashSha256 } from "../../lib/tokens";
 
 export const REPORT_CLOSED = "Rapporten er anonymisert og kan ikke lenger endres eller deles.";
 
@@ -8,4 +9,14 @@ export async function findCampaignReport(ctx: QueryCtx, campaignId: Id<"feedback
 		.query("feedbackReports")
 		.withIndex("by_campaignId", (index) => index.eq("campaignId", campaignId))
 		.unique();
+}
+
+export async function shuffleAnswers<Answer extends Readonly<{ _id: Id<"feedbackReportAnswers"> }>>(
+	answers: readonly Answer[],
+) {
+	const hashed = await Promise.all(
+		answers.map(async (answer) => ({ answer, hash: await hashSha256(answer._id) })),
+	);
+	hashed.sort((a, b) => a.hash.localeCompare(b.hash));
+	return hashed.map(({ answer }) => answer);
 }
