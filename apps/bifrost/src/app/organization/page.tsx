@@ -25,14 +25,14 @@ export default function OrganizationPage() {
 
 async function Organization() {
 	const token = await getAuthToken();
-	const [role, isAdmin, internals, pending] = await Promise.all([
+	const [role, isAdmin, internals, pendingMembers] = await Promise.all([
 		getAccessRole(),
 		hasAdminRights(),
 		preloadQuery(api.users.organization.queries.getAllInternals, {}, { token }),
 		preloadQuery(api.users.organization.queries.getPendingMembers, {}, { token }),
 	]);
 
-	const preloadedMembers = { internals, pending };
+	const preloadedMembers = { internals, pending: pendingMembers };
 
 	if (!isAdmin) {
 		return (

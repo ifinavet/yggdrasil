@@ -27,20 +27,20 @@ export default function EventForm({
 	onSecondarySubmitAction,
 	onTertiarySubmitAction,
 	defaultValues,
-	productRequired = false,
+	isProductRequired = false,
 	currentProduct,
 }: Readonly<{
 	onDefaultSubmitAction: (values: EventFormValues) => void | Promise<void>;
 	onSecondarySubmitAction: (values: EventFormValues) => void | Promise<void>;
 	onTertiarySubmitAction?: (values: EventFormValues) => void | Promise<void>;
 	defaultValues: EventFormValues;
-	productRequired?: boolean;
+	isProductRequired?: boolean;
 	currentProduct?: { productId: string; name: string };
 }>) {
 	const form = useForm({
 		defaultValues,
 		validators: {
-			onSubmit: buildEventFormSchema(productRequired),
+			onSubmit: buildEventFormSchema(isProductRequired),
 		},
 		...buildFormSubmitOptions({
 			primary: onDefaultSubmitAction,
@@ -71,11 +71,11 @@ export default function EventForm({
 							<LabeledField field={field} label="Mat">
 								{({ id, "aria-invalid": invalid }) => (
 									<FoodItemSelect
-										allowCreate
+										canCreate
 										id={id}
 										value={field.state.value as Id<"foodItems"> | undefined}
 										onChange={field.handleChange}
-										invalid={invalid}
+										isInvalid={invalid}
 										className="w-full"
 									/>
 								)}

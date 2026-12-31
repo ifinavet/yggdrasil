@@ -4,19 +4,21 @@ import { getDegreeName } from "@workspace/shared/constants";
 import { fromBase64 } from "@workspace/shared/utils";
 import { downloadFile } from "@workspace/ui/lib/download-file";
 
-export function downloadCSV(data: Record<string, Record<string, Record<string, number>>>) {
+export function downloadCSV(
+	registrantStatistics: Record<string, Record<string, Record<string, number>>>,
+) {
 	if (typeof window === "undefined") return;
 
 	const rows: string[] = [];
 	rows.push("Grad,Linje,År,Antall");
 
-	for (const level in data) {
-		const subjects = data[level];
-		for (const subject in subjects) {
-			const grades = subjects[subject];
-			for (const grade in grades) {
-				const count = grades[grade];
-				const row = `"${getDegreeName(level)}","${fromBase64(subject)}","${grade}","${count}"`;
+	for (const degree in registrantStatistics) {
+		const studyPrograms = registrantStatistics[degree];
+		for (const studyProgram in studyPrograms) {
+			const yearCounts = studyPrograms[studyProgram];
+			for (const year in yearCounts) {
+				const count = yearCounts[year];
+				const row = `"${getDegreeName(degree)}","${fromBase64(studyProgram)}","${year}","${count}"`;
 				rows.push(row);
 			}
 		}

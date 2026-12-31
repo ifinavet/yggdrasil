@@ -40,7 +40,7 @@ export default async function ResourcePage({
 					{resource.title}
 				</Title>
 				<div className="flex items-center gap-2 self-end md:self-auto">
-					<FavoriteButton target={resource._id} name={resource.title} />
+					<FavoriteButton favoriteKey={resource._id} name={resource.title} />
 					{hasEditRight && (
 						<Button variant="outline" asChild className="w-fit">
 							<Link href={`/resources/${resource._id}/edit`}>Rediger</Link>

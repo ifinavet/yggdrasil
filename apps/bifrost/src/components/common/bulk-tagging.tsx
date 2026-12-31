@@ -119,14 +119,14 @@ export function TaggingTable<
 >({
 	events,
 	selection,
-	heads,
+	headerCells,
 	columnCount,
 	renderTitle = (event) => event.title,
 	renderCells,
 }: Readonly<{
 	events: readonly T[] | undefined;
 	selection: ReturnType<typeof useBulkSelection<Id<"events">>>;
-	heads: ReactNode;
+	headerCells: ReactNode;
 	columnCount: number;
 	renderTitle?: (event: T) => ReactNode;
 	renderCells: (event: T) => ReactNode;
@@ -138,7 +138,7 @@ export function TaggingTable<
 					<SelectAllHead checked={selection.isAllSelected} onCheckedChange={selection.selectAll} />
 					<TableHead className={LIST_HEAD}>Arrangement</TableHead>
 					<TableHead className={LIST_HEAD}>Dato</TableHead>
-					{heads}
+					{headerCells}
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -164,14 +164,14 @@ export function TaggingTable<
 
 export function TaggedValueCell({
 	label,
-	guessed,
-}: Readonly<{ label: string | undefined; guessed: boolean }>) {
+	isGuessed,
+}: Readonly<{ label: string | undefined; isGuessed: boolean }>) {
 	return (
 		<TableCell className={LIST_CELL}>
 			{label ? (
 				<span className="flex items-center gap-2">
 					{label}
-					{guessed && <Badge variant="outline">Gjettet</Badge>}
+					{isGuessed && <Badge variant="outline">Gjettet</Badge>}
 				</span>
 			) : (
 				<span className="text-muted-foreground">Ikke satt</span>

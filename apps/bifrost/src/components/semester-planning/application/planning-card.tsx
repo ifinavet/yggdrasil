@@ -90,7 +90,7 @@ export function PlanningCard({ application }: Readonly<{ application: Applicatio
 							id="planning-food"
 							value={application.foodItem}
 							onChange={(foodItem) => void save({ foodItem })}
-							allowCreate
+							canCreate
 						/>
 					</Field>
 					{NOTE_FIELDS.map(({ name, label, rows }) => (

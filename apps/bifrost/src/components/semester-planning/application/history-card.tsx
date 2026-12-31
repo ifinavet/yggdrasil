@@ -3,7 +3,7 @@ import { isActiveStatus, STATUS_LABELS } from "@workspace/shared/semester/labels
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { Timeline, TimelineItem } from "@workspace/ui/components/products/timeline";
 import { formatAuthorInitials } from "@/components/products/product-history-format";
-import { formatMoment, formatShortDay } from "../format";
+import { formatShortDay, formatTimestamp } from "../format";
 import type { ApplicationDetails, SemesterContext } from "./model";
 
 type Activity = Doc<"companyApplicationActivity">;
@@ -22,7 +22,7 @@ function formatDaySuffix(date: string | undefined, prefix = ""): string {
 	return date ? ` ${prefix}${formatShortDay(date)}` : "";
 }
 
-function describe(
+function describeActivity(
 	entry: Activity,
 	offers: ApplicationDetails["offers"],
 	actorName: string,
@@ -87,9 +87,11 @@ export function HistoryCard({
 							<TimelineItem
 								key={entry._id}
 								initials={formatAuthorInitials(actor)}
-								meta={formatMoment(entry._creationTime, "dayTime")}
+								meta={formatTimestamp(entry._creationTime, "dayTime")}
 							>
-								<span className="break-words">{describe(entry, details.offers, actor)}</span>
+								<span className="break-words">
+									{describeActivity(entry, details.offers, actor)}
+								</span>
 							</TimelineItem>
 						);
 					})}

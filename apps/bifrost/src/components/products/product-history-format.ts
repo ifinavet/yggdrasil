@@ -44,7 +44,7 @@ const FIELD_NAMES: Record<string, string> = {
 
 const UNDIFFED_FIELDS = new Set(["shortDescription", "longDescription"]);
 
-function formatParsed(field: string, value: unknown): string {
+function formatParsedValue(field: string, value: unknown): string {
 	switch (field) {
 		case "unitPriceOre":
 		case "startupPriceOre":
@@ -66,7 +66,7 @@ function formatParsed(field: string, value: unknown): string {
 
 export function formatChangeValue(field: string, raw: string | undefined) {
 	if (raw === undefined) return EMPTY_VALUE;
-	const formatted = formatParsed(field, JSON.parse(raw));
+	const formatted = formatParsedValue(field, JSON.parse(raw));
 	return formatted === "" ? EMPTY_VALUE : formatted;
 }
 
@@ -78,8 +78,8 @@ function toDiff({ field, before, after }: FieldChange) {
 }
 
 function countAssignedEvents(changes: readonly FieldChange[]) {
-	const assignedValue = changes.find((change) => change.field === "assignedEvents")?.after;
-	return assignedValue === undefined ? 0 : (JSON.parse(assignedValue) as number);
+	const assignedEventsValue = changes.find((change) => change.field === "assignedEvents")?.after;
+	return assignedEventsValue === undefined ? 0 : (JSON.parse(assignedEventsValue) as number);
 }
 
 export function buildProductChangeEntries(
@@ -124,9 +124,9 @@ export function formatAuthor(name: string | null) {
 export function formatAuthorInitials(name: string | null) {
 	if (name === null) return SYSTEM_INITIALS;
 	const words = name.trim().split(/\s+/);
-	const first = words[0]?.[0] ?? "";
-	const last = words.length > 1 ? (words.at(-1)?.[0] ?? "") : "";
-	return `${first}${last}`.toUpperCase();
+	const firstInitial = words[0]?.[0] ?? "";
+	const lastInitial = words.length > 1 ? (words.at(-1)?.[0] ?? "") : "";
+	return `${firstInitial}${lastInitial}`.toUpperCase();
 }
 
 export function formatChangeTime(time: number) {

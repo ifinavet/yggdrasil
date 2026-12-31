@@ -155,7 +155,7 @@ export function EventInfoForm({ application, onClose }: EditFormProps) {
 			<form.Field name="productId">
 				{(field) => {
 					const value = field.state.value ?? matchRowProduct(products, application)?._id;
-					const offered = products.filter(
+					const selectableProducts = products.filter(
 						(product) =>
 							(product.active && product.unitPriceOre !== undefined) || product._id === value,
 					);
@@ -165,8 +165,10 @@ export function EventInfoForm({ application, onClose }: EditFormProps) {
 								<OptionSelect
 									{...control}
 									value={value}
-									options={offered.map((product) => product._id)}
-									optionLabel={(id) => offered.find((product) => product._id === id)?.name}
+									options={selectableProducts.map((product) => product._id)}
+									optionLabel={(id) =>
+										selectableProducts.find((product) => product._id === id)?.name
+									}
 									onChange={field.handleChange}
 								/>
 							)}

@@ -22,7 +22,7 @@ export function UioUserSearch({
 
 	const search = async (query: string) => {
 		const users = await convex.query(api.iam.queries.searchUioUsers, { query });
-		const typed = normalizeEmail(query);
+		const normalizedQuery = normalizeEmail(query);
 		const items = users.map((user) => {
 			userByEmail.set(user.email, user);
 			return {
@@ -31,9 +31,13 @@ export function UioUserSearch({
 				description: user.email,
 			};
 		});
-		if (uioEmailSchema.safeParse(typed).success && !userByEmail.has(typed)) {
-			userByEmail.set(typed, { email: typed, firstName: "", lastName: "" });
-			items.push({ id: typed, label: typed, description: "Har ikke logget inn i Bifrost ennå" });
+		if (uioEmailSchema.safeParse(normalizedQuery).success && !userByEmail.has(normalizedQuery)) {
+			userByEmail.set(normalizedQuery, { email: normalizedQuery, firstName: "", lastName: "" });
+			items.push({
+				id: normalizedQuery,
+				label: normalizedQuery,
+				description: "Har ikke logget inn i Bifrost ennå",
+			});
 		}
 		return items;
 	};

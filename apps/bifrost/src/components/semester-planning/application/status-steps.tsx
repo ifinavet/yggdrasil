@@ -2,7 +2,7 @@ import type { ApplicationStatus } from "@workspace/shared/semester/labels";
 import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check } from "lucide-react";
-import { formatMoment } from "../format";
+import { formatTimestamp } from "../format";
 import { STATUS_RING_CLASSES } from "../status";
 import { type ApplicationDetails, findLastStatusChange, findLatestOffer } from "./model";
 
@@ -22,7 +22,7 @@ function formatConfirmationStamp(
 	status: ApplicationStatus,
 	confirmedAt: number | undefined,
 ): string {
-	if (current === 2 && confirmedAt !== undefined) return formatMoment(confirmedAt, "dayTime");
+	if (current === 2 && confirmedAt !== undefined) return formatTimestamp(confirmedAt, "dayTime");
 	if (status === "offer_sent" || status === "new_date_requested") return "Venter";
 	return "–";
 }
@@ -30,24 +30,24 @@ function formatConfirmationStamp(
 export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails }>) {
 	const { application, offers, activity } = details;
 	const { status } = application;
-	const closed = !isActiveStatus(status);
+	const isClosed = !isActiveStatus(status);
 	const offer = findLatestOffer(offers);
 	const confirmedChange = findLastStatusChange(activity, "confirmed");
 
-	const current = closed
+	const current = isClosed
 		? STEP_INDEX[findLastStatusChange(activity, status)?.fromStatus ?? "applied"]
 		: STEP_INDEX[status];
 	const stamps = [
-		formatMoment(application._creationTime, "day"),
-		current >= 1 && offer ? formatMoment(offer.sentAt, "dayTime") : "–",
+		formatTimestamp(application._creationTime, "day"),
+		current >= 1 && offer ? formatTimestamp(offer.sentAt, "dayTime") : "–",
 		formatConfirmationStamp(current, status, confirmedChange?._creationTime),
 	];
 
 	return (
 		<ol className="mt-1 mb-5 grid grid-cols-3" aria-label="Status">
 			{STEPS.map((label, index) => {
-				const reached = index <= current;
-				const next = index === current + 1 && !closed;
+				const isReached = index <= current;
+				const next = index === current + 1 && !isClosed;
 				return (
 					<li
 						key={label}
@@ -59,7 +59,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 								aria-hidden
 								className={cn(
 									"absolute top-3.5 left-1/2 h-1 w-full rounded-full bg-border",
-									index < current && (closed ? "bg-muted-foreground/60" : "bg-status-confirmed"),
+									index < current && (isClosed ? "bg-muted-foreground/60" : "bg-status-confirmed"),
 								)}
 							/>
 						)}
@@ -67,19 +67,19 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 							aria-hidden
 							className={cn(
 								"relative z-10 grid size-8 place-items-center rounded-full border-2 bg-card text-caption font-semibold text-muted-foreground",
-								reached &&
-									(closed
+								isReached &&
+									(isClosed
 										? "border-muted-foreground bg-muted-foreground text-background"
 										: "border-status-confirmed bg-status-confirmed text-status-confirmed-foreground"),
 								next && cn("text-foreground ring-4", STATUS_RING_CLASSES[status]),
 							)}
 						>
-							{reached ? <Check className="size-4" strokeWidth={3} /> : index + 1}
+							{isReached ? <Check className="size-4" strokeWidth={3} /> : index + 1}
 						</span>
 						<b
 							className={cn(
 								"mt-2 block font-semibold",
-								closed && "text-muted-foreground line-through",
+								isClosed && "text-muted-foreground line-through",
 							)}
 						>
 							{label}
@@ -87,7 +87,7 @@ export function StatusSteps({ details }: Readonly<{ details: ApplicationDetails 
 						<span
 							className={cn(
 								"text-caption text-muted-foreground tabular-nums",
-								closed && "line-through",
+								isClosed && "line-through",
 							)}
 						>
 							{stamps[index]}

@@ -15,13 +15,13 @@ import { MinutesSkeleton } from "./meeting-skeleton";
 const isChromium = () => "userAgentData" in navigator;
 
 function MinutesText({ id }: Readonly<{ id: string }>) {
-	const read = useAction(api.boardMeetings.actions.readMinutes);
+	const readMinutes = useAction(api.boardMeetings.actions.readMinutes);
 	const [text, setText] = useState<string>();
 	const { error, run } = useAsyncAction();
 
 	useEffect(() => {
-		void run(() => read({ id }), setText);
-	}, [run, read, id]);
+		void run(() => readMinutes({ id }), setText);
+	}, [run, readMinutes, id]);
 
 	if (error)
 		return (

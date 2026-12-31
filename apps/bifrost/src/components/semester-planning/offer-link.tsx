@@ -34,7 +34,7 @@ export function buildOfferEmail({
 	};
 }
 
-function copy(text: string, label: string) {
+function copyOfferText(text: string, label: string) {
 	copyText(text, `${label} er kopiert.`, "Kunne ikke kopiere. Marker teksten og kopier den selv.");
 }
 
@@ -43,10 +43,14 @@ export function OfferLink({ url, email }: Readonly<{ url: string; email: OfferEm
 
 	return (
 		<div className="flex flex-wrap gap-2">
-			<Button size="sm" variant="outline" onClick={() => copy(url, "Lenken")}>
+			<Button size="sm" variant="outline" onClick={() => copyOfferText(url, "Lenken")}>
 				<Link2 /> Kopier lenke
 			</Button>
-			<Button size="sm" variant="outline" onClick={() => copy(email.body, "E-postteksten")}>
+			<Button
+				size="sm"
+				variant="outline"
+				onClick={() => copyOfferText(email.body, "E-postteksten")}
+			>
 				<Copy /> Kopier e-posttekst
 			</Button>
 			<Button size="sm" asChild>

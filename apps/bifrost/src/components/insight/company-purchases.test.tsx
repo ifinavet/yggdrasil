@@ -22,7 +22,7 @@ function render(children: React.ReactNode, scope: InsightContextValue["scope"] =
 				minute: now,
 				semesters,
 				open: semesters[1],
-				running: false,
+				isRunning: false,
 				scope,
 				season: "all",
 				params,

@@ -30,7 +30,7 @@ export function EventReminderBox({
 			<ReminderForm
 				eventId={eventId}
 				savedInfo={reminder.info}
-				sent={reminder.approvedAt !== null}
+				isSent={reminder.approvedAt !== null}
 				onClose={onClose}
 			/>
 		)
@@ -40,22 +40,22 @@ export function EventReminderBox({
 function ReminderForm({
 	eventId,
 	savedInfo,
-	sent,
+	isSent,
 	onClose,
 }: Readonly<{
 	eventId: Id<"events">;
 	savedInfo: string;
-	sent: boolean;
+	isSent: boolean;
 	onClose: () => void;
 }>) {
-	const box = useInlineRegion<HTMLElement>(onClose);
+	const region = useInlineRegion<HTMLElement>(onClose);
 	const headingId = useId();
-	const [info, setInfo] = useState(savedInfo);
+	const [infoText, setInfoText] = useState(savedInfo);
 	const editor = useContentEditor({
 		placeholder: "",
 		initialContent: savedInfo,
-		onContentChange: setInfo,
-		markdown: true,
+		onContentChange: setInfoText,
+		isMarkdown: true,
 	});
 	const { isPending, run } = useAsyncAction(toast.error);
 	const [preview, setPreview] = useState<Preview | null>(null);
@@ -64,13 +64,13 @@ function ReminderForm({
 	const loadPreview = useAction(api.events.reminders.emails.previewEventReminder);
 	const showPreview = (next: Preview | null) => {
 		setPreview(next);
-		box.current?.focus();
+		region.current?.focus();
 	};
-	const isInfoOversized = info.length > REMINDER_INFO_MAX_LENGTH;
+	const isInfoOversized = infoText.length > REMINDER_INFO_MAX_LENGTH;
 
 	const onSave = () =>
 		run(
-			() => saveInfo({ eventId, text: info }),
+			() => saveInfo({ eventId, text: infoText }),
 			() => {
 				toast.success("Informasjonen er lagret.");
 				onClose();
@@ -80,7 +80,7 @@ function ReminderForm({
 
 	const onReview = () =>
 		run(
-			() => loadPreview({ eventId, info }),
+			() => loadPreview({ eventId, info: infoText }),
 			(result) => {
 				if (result) showPreview(result);
 				else toast.error("Påminnelsen kan ikke sendes for dette arrangementet.");
@@ -90,7 +90,7 @@ function ReminderForm({
 
 	const onSend = () =>
 		run(
-			() => approve({ eventId, text: info }),
+			() => approve({ eventId, text: infoText }),
 			() => {
 				toast.success("Påminnelsen sendes nå.");
 				onClose();
@@ -101,7 +101,7 @@ function ReminderForm({
 	return (
 		<Box
 			as="section"
-			ref={box}
+			ref={region}
 			aria-labelledby={headingId}
 			className="grid max-w-3xl grid-cols-1 gap-4 p-4"
 		>
@@ -161,7 +161,7 @@ function ReminderForm({
 						</div>
 						<CharacterCount
 							id="event-reminder-info-count"
-							length={info.length}
+							length={infoText.length}
 							max={REMINDER_INFO_MAX_LENGTH}
 						/>
 					</Field>
@@ -171,13 +171,13 @@ function ReminderForm({
 						</Button>
 						<Button
 							type="button"
-							variant={sent ? "default" : "outline"}
-							disabled={isPending || isInfoOversized || info.trim() === savedInfo}
+							variant={isSent ? "default" : "outline"}
+							disabled={isPending || isInfoOversized || infoText.trim() === savedInfo}
 							onClick={() => void onSave()}
 						>
 							Lagre
 						</Button>
-						{sent ? null : (
+						{isSent ? null : (
 							<Button
 								type="button"
 								disabled={isPending || isInfoOversized}

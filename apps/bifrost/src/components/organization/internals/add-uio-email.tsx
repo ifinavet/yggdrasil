@@ -18,9 +18,9 @@ import { UioUserSearch } from "./uio-user-search";
 const schema = z.object({ uioEmail: uioEmailSchema });
 
 export function AddUioEmail({
-	internalId,
+	memberId,
 	onClose,
-}: Readonly<{ internalId: Id<"internals">; onClose: () => void }>) {
+}: Readonly<{ memberId: Id<"internals">; onClose: () => void }>) {
 	const labelId = useId();
 	const addUioEmail = useMutation(api.iam.mutations.addUioEmail);
 	const form = useForm({
@@ -28,7 +28,7 @@ export function AddUioEmail({
 		validators: { onSubmit: schema },
 		onSubmit: async ({ value }) => {
 			try {
-				await addUioEmail({ internalId, uioEmail: value.uioEmail });
+				await addUioEmail({ internalId: memberId, uioEmail: value.uioEmail });
 				onClose();
 			} catch (error) {
 				toast.error("Kunne ikke legge til UiO-adressen", {

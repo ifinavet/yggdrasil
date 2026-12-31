@@ -1,7 +1,7 @@
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { toast } from "sonner";
 
-export async function notifyProductMutation(
+export async function runProductMutation(
 	mutation: Promise<unknown>,
 	successMessage: string,
 	fallbackError: string,

@@ -33,15 +33,15 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
 	const vacatePosition = useMutation(api.users.organization.mutations.vacatePosition);
 	const [action, setAction] = useState<Action>();
-	const [cancelled, setCancelled] = useState<Action>();
+	const [cancelledAction, setCancelledAction] = useState<Action>();
 	const [successor, setSuccessor] = useState<Id<"users"> | null>(null);
-	const [saving, setSaving] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
 
 	if (!action) {
 		return (
 			<div className="flex gap-2 max-sm:w-full [&>*]:h-10 max-sm:[&>*]:flex-1">
 				<Button
-					ref={cancelled === "transfer" ? focusOnMount : undefined}
+					ref={cancelledAction === "transfer" ? focusOnMount : undefined}
 					variant="outline"
 					onClick={() => setAction("transfer")}
 				>
@@ -49,7 +49,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 					Overfør vervet
 				</Button>
 				<Button
-					ref={cancelled === "vacate" ? focusOnMount : undefined}
+					ref={cancelledAction === "vacate" ? focusOnMount : undefined}
 					variant="outline"
 					onClick={() => setAction("vacate")}
 				>
@@ -62,7 +62,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 
 	const { title, confirm, done } = ACTIONS[action];
 	const save = async () => {
-		setSaving(true);
+		setIsSaving(true);
 		try {
 			if (action === "vacate") await vacatePosition({ id: member._id });
 			else if (successor)
@@ -73,7 +73,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 				description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 			});
 		} finally {
-			setSaving(false);
+			setIsSaving(false);
 		}
 	};
 
@@ -102,7 +102,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 			)}
 			<div className="flex gap-2 [&>*]:h-10 [&>*]:flex-1">
 				<Button
-					disabled={saving || (action === "transfer" && !successor)}
+					disabled={isSaving || (action === "transfer" && !successor)}
 					onClick={() => void save()}
 				>
 					{confirm}
@@ -111,7 +111,7 @@ export function PositionActions({ member }: Readonly<{ member: ActiveMember }>) 
 					ref={action === "vacate" ? focusOnMount : undefined}
 					variant="ghost"
 					onClick={() => {
-						setCancelled(action);
+						setCancelledAction(action);
 						setAction(undefined);
 					}}
 				>

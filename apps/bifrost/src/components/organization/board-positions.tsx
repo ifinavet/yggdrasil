@@ -17,13 +17,13 @@ import type { Member } from "./internals/members";
 
 type Position = Doc<"boardPositions">;
 
-const TEXTS = {
-	add: "Legg til verv",
-	loading: "Laster verv…",
-	empty: "Ingen verv er lagt til ennå.",
-	remove: "Slett verv",
+const MESSAGES = {
+	addLabel: "Legg til verv",
+	loadingMessage: "Laster verv…",
+	emptyMessage: "Ingen verv er lagt til ennå.",
+	removeLabel: "Slett verv",
 	removeDescription: "Et verv som noen har, kan ikke slettes.",
-	removeError: "Kunne ikke slette vervet.",
+	removeErrorMessage: "Kunne ikke slette vervet.",
 };
 
 function formatHolderNames(members: readonly Member[], { name }: Position) {
@@ -33,11 +33,11 @@ function formatHolderNames(members: readonly Member[], { name }: Position) {
 
 export function BoardPositions({
 	members,
-	adding,
+	isAdding,
 	onAddingChange,
 }: Readonly<{
 	members: readonly Member[];
-	adding: boolean;
+	isAdding: boolean;
 	onAddingChange: (adding: boolean) => void;
 }>) {
 	const positions = useQuery(api.users.organization.positions.list, {});
@@ -49,9 +49,9 @@ export function BoardPositions({
 		<EntrySection
 			title="Verv"
 			description="Styremedlemmer velger blant disse. Rekkefølgen gjelder også på ifinavet.no."
-			texts={TEXTS}
+			messages={MESSAGES}
 			entries={positions}
-			adding={adding}
+			isAdding={isAdding}
 			onAddingChange={onAddingChange}
 			renderForm={(position, onClose) => <PositionForm position={position} onClose={onClose} />}
 			renderDetails={(position) => (

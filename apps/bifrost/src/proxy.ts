@@ -16,8 +16,8 @@ const forwardSearchParams = (request: NextRequest) => {
 
 export const proxy = isLocalDevelopment
 	? forwardSearchParams
-	: clerkMiddleware((_, req) => {
-			return forwardSearchParams(req);
+	: clerkMiddleware((_, request) => {
+			return forwardSearchParams(request);
 		});
 
 export const config = {

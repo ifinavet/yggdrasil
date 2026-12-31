@@ -4,7 +4,7 @@ import { formatDay } from "@workspace/shared/time";
 import { showUndoToast } from "@workspace/ui/components/undo-toast";
 import { useMutation } from "convex/react";
 import type { BoardMember, Meeting } from "./meeting-overview";
-import type { Plan } from "./plan-form";
+import type { MeetingPlan } from "./plan-form";
 
 export function useMeetingEdits({ _id: meetingId, date, time, room }: Meeting) {
 	const reschedule = useMutation(api.boardMeetings.meetings.reschedule);
@@ -12,7 +12,7 @@ export function useMeetingEdits({ _id: meetingId, date, time, room }: Meeting) {
 	const cancel = useMutation(api.boardMeetings.meetings.cancel);
 	const undo = useMutation(api.boardMeetings.meetings.undo);
 
-	function offerUndo(message: string) {
+	function showUndo(message: string) {
 		showUndoToast({
 			id: meetingId,
 			message,
@@ -22,9 +22,9 @@ export function useMeetingEdits({ _id: meetingId, date, time, room }: Meeting) {
 	}
 
 	return {
-		async changePlan(changes: Partial<Plan>) {
+		async changePlan(changes: Partial<MeetingPlan>) {
 			await reschedule({ meetingId, date, time, room, ...changes });
-			offerUndo(
+			showUndo(
 				changes.date
 					? `Møtet er flyttet til ${formatDay(changes.date, "longNoYear")}.`
 					: "Møtet er endret.",
@@ -32,11 +32,11 @@ export function useMeetingEdits({ _id: meetingId, date, time, room }: Meeting) {
 		},
 		async chooseSecretary({ userId, name }: BoardMember) {
 			await setSecretary({ meetingId, userId });
-			offerUndo(`${name} er referent.`);
+			showUndo(`${name} er referent.`);
 		},
 		async cancelMeeting() {
 			await cancel({ meetingId });
-			offerUndo("Møtet er avlyst.");
+			showUndo("Møtet er avlyst.");
 		},
 	};
 }

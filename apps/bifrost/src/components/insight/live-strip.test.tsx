@@ -30,7 +30,7 @@ const data = {
 } as unknown as UpcomingData;
 
 function renderListItems(actions: boolean) {
-	const html = renderToStaticMarkup(<EventList data={data} actions={actions} />);
+	const html = renderToStaticMarkup(<EventList data={data} hasActions={actions} />);
 	expect(html).not.toContain("<table");
 	return html.split("<li").slice(1);
 }

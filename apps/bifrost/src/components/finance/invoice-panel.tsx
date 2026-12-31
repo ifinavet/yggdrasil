@@ -9,12 +9,12 @@ export function InvoicePanel({
 	invoiceId,
 	onClose,
 }: Readonly<{ invoiceId: string | null; onClose: () => void }>) {
-	const [shownId, setShownId] = useState(invoiceId);
-	if (invoiceId && invoiceId !== shownId) setShownId(invoiceId);
+	const [openInvoiceId, setOpenInvoiceId] = useState(invoiceId);
+	if (invoiceId && invoiceId !== openInvoiceId) setOpenInvoiceId(invoiceId);
 
 	return (
 		<SidePanel isOpen={invoiceId !== null} onClose={onClose}>
-			{shownId && <InvoiceDetail id={shownId as Id<"invoices">} />}
+			{openInvoiceId && <InvoiceDetail id={openInvoiceId as Id<"invoices">} />}
 		</SidePanel>
 	);
 }

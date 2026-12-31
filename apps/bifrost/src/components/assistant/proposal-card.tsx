@@ -41,13 +41,13 @@ function SenderSelect({
 	isDisabled,
 	onChoose,
 }: Readonly<{ email: Email; isDisabled: boolean; onChoose: (address: string) => void }>) {
-	const names = new Map(email.senders.map(({ address, from }) => [address, from]));
+	const nameBySender = new Map(email.senders.map(({ address, from }) => [address, from]));
 	return (
 		<OptionSelect
 			aria-label="Fra"
 			value={email.replyTo[0]}
-			options={[...names.keys()]}
-			optionLabel={(address) => names.get(address) ?? address}
+			options={[...nameBySender.keys()]}
+			optionLabel={(address) => nameBySender.get(address) ?? address}
 			optionClassName="whitespace-normal wrap-anywhere text-left"
 			className="data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
 			disabled={isDisabled}
@@ -73,7 +73,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 	const [isSaving, setIsSaving] = useState(false);
 	const [confirmedExpiry, setConfirmedExpiry] = useState<number>();
 	const [checkedAt, setCheckedAt] = useState(Date.now);
-	const [problem, setProblem] = useState<string>();
+	const [errorMessage, setErrorMessage] = useState<string>();
 
 	if (proposal === undefined)
 		return (
@@ -97,11 +97,11 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 
 	async function sendResponse(respond: () => Promise<unknown>) {
 		setIsSaving(true);
-		setProblem(undefined);
+		setErrorMessage(undefined);
 		try {
 			await respond();
 		} catch (error) {
-			setProblem(getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
+			setErrorMessage(getConvexErrorMessage(error, "Noe gikk galt. Prøv igjen."));
 		} finally {
 			setIsSaving(false);
 		}
@@ -139,9 +139,9 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 					{PROPOSAL_TEXTS.outdated}
 				</Note>
 			)}
-			{problem && (
+			{errorMessage && (
 				<Note tone="bad" role="alert">
-					{problem}
+					{errorMessage}
 				</Note>
 			)}
 			{status === "open" && !isStraffepils && (

@@ -1,7 +1,7 @@
 import type { SemesterDeclines, SemesterScope } from "@workspace/shared/insight";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { declineBreakdown } from "./decline-reasons";
+import { buildDeclineBreakdown } from "./decline-reasons";
 
 const spring: SemesterDeclines = {
 	code: "V27",
@@ -17,7 +17,10 @@ const autumn: SemesterDeclines = {
 };
 
 function render(scope: SemesterScope, complete = true) {
-	const { title, body, table } = declineBreakdown({ semesters: [autumn, spring], complete }, scope);
+	const { title, body, table } = buildDeclineBreakdown(
+		{ semesters: [autumn, spring], complete: complete },
+		scope,
+	);
 	return {
 		title,
 		body: renderToStaticMarkup(body),

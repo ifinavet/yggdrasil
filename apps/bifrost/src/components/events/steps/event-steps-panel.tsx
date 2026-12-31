@@ -55,16 +55,16 @@ export function EventSteps({
 		summary,
 		now,
 	});
-	const toggleTask = (stepId: ChecklistStep, completed: boolean) =>
+	const toggleTask = (stepId: ChecklistStep, isCompleted: boolean) =>
 		void run(
-			() => setStep({ eventId, stepId, completed }),
-			() => track("step_ticked", { task: stepId, isCompleted: completed }),
+			() => setStep({ eventId, stepId, completed: isCompleted }),
+			() => track("step_ticked", { task: stepId, isCompleted }),
 			"Kunne ikke lagre avkryssingen.",
 		);
 	const controls = {
 		eventId,
 		now,
-		completed: getCompletedSteps(event),
+		completedTasks: getCompletedSteps(event),
 		helpersLabel: formatHelperConfirmation(
 			event.organizers.filter(({ role }) => role === "medhjelper").map(({ name }) => name),
 		),

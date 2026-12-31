@@ -34,23 +34,23 @@ async function EventLayout({ children }: LayoutProps) {
 		throw new Error("Invalid path");
 	}
 
-	const event_id = path?.[2] ?? "";
-	if (!event_id) {
+	const eventId = path?.[2] ?? "";
+	if (!eventId) {
 		throw new Error("Invalid event ID");
 	}
 
 	return (
-		<EventPageGuide identifier={event_id}>
+		<EventPageGuide identifier={eventId}>
 			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
 				<div className="flex flex-wrap items-center gap-1 max-sm:w-full">
 					<PageBreadcrumb trail={EVENT_TRAIL} />
 					<EventGuideReplay />
-					<EventLinks identifier={event_id} className="ml-auto sm:hidden" />
+					<EventLinks identifier={eventId} className="ml-auto sm:hidden" />
 				</div>
 
 				<div className="flex max-w-full min-w-0 items-center gap-1">
-					<EventNav identifier={event_id} />
-					<EventLinks identifier={event_id} className="max-sm:hidden" />
+					<EventNav identifier={eventId} />
+					<EventLinks identifier={eventId} className="max-sm:hidden" />
 				</div>
 			</div>
 

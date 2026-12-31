@@ -9,15 +9,16 @@ import { StarIcon } from "lucide-react";
 import { toast } from "sonner";
 
 export function FavoriteButton({
-	target,
+	favoriteKey,
 	name,
 	className,
-}: Readonly<{ target: string; name: string; className?: string }>) {
+}: Readonly<{ favoriteKey: string; name: string; className?: string }>) {
 	const { isAuthenticated } = useConvexAuth();
 	const favorites = useQuery(api.pages.favorites.listUserFavorites, isAuthenticated ? {} : "skip");
 	const setFavorite = useMutation(api.pages.favorites.set);
 	const isFavorite =
-		favorites?.folders.includes(target) || favorites?.resources.some(({ _id }) => _id === target);
+		favorites?.folders.includes(favoriteKey) ||
+		favorites?.resources.some(({ _id }) => _id === favoriteKey);
 
 	return (
 		<Button
@@ -30,7 +31,7 @@ export function FavoriteButton({
 			title={isFavorite ? "Fjern fra favoritter" : "Legg til i favoritter"}
 			className={cn("rounded-full", className)}
 			onClick={() =>
-				void setFavorite({ target, favorite: !isFavorite }).catch(() =>
+				void setFavorite({ target: favoriteKey, favorite: !isFavorite }).catch(() =>
 					toast.error("Fikk ikke lagret favoritten. Prøv igjen."),
 				)
 			}

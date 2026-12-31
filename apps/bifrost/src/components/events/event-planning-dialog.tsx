@@ -49,9 +49,9 @@ export function usePlanningMode() {
 	const pathname = usePathname();
 	const value = params.get("planning");
 	const mode = value && value in titles ? (value as Mode) : null;
-	function openMode(next: Mode | null) {
+	function openMode(nextMode: Mode | null) {
 		const search = new URLSearchParams(params);
-		if (next) search.set("planning", next);
+		if (nextMode) search.set("planning", nextMode);
 		else search.delete("planning");
 		const query = search.toString();
 		router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
@@ -85,11 +85,11 @@ export function EventPlanningDialog({ eventId }: Readonly<{ eventId: Id<"events"
 						onSaved={() => open("preview")}
 					/>
 				)}
-				{mode === "preview" && <Invitation data={data} open={open} />}
+				{mode === "preview" && <Invitation data={data} openMode={open} />}
 				{mode === "review" && (
 					<Review key={data.submission?._id} data={data} onDone={() => open(null)} />
 				)}
-				{mode === "delivery" && <Delivery data={data} open={open} />}
+				{mode === "delivery" && <Delivery data={data} openMode={open} />}
 			</DialogContent>
 		</Dialog>
 	);
@@ -97,7 +97,7 @@ export function EventPlanningDialog({ eventId }: Readonly<{ eventId: Id<"events"
 
 function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: () => void }>) {
 	const searchAddresses = useAction(api.jobListingOrders.addressSearch.searchAddresses);
-	const save = useMutation(api.events.planning.admin.savePreparation);
+	const savePreparation = useMutation(api.events.planning.admin.savePreparation);
 	const [contactNameId, setContactNameId] = useState<string>();
 	const [contactName, setContactName] = useState(data.initial.contactName);
 	const [contactEmail, setContactEmail] = useState(data.initial.contactEmail);
@@ -113,7 +113,7 @@ function Preparation({ data, onSaved }: Readonly<{ data: PlanningData; onSaved: 
 			capacityLimit={products.find((product) => product._id === productId)?.maxStudents ?? 1000}
 			submitLabel="Lagre og se over e-posten"
 			onSubmit={async (answers) => {
-				await save({
+				await savePreparation({
 					eventId: data.event._id,
 					revision: data.planning?.revision ?? 0,
 					contactName,
@@ -218,8 +218,8 @@ function ActionButton({
 
 function Invitation({
 	data,
-	open,
-}: Readonly<{ data: PlanningData; open: (mode: Mode | null) => void }>) {
+	openMode,
+}: Readonly<{ data: PlanningData; openMode: (mode: Mode | null) => void }>) {
 	const send = useMutation(api.events.planning.admin.send);
 	if (!data.preview || !data.planning) return <p>Lagre opplysningene før du sender.</p>;
 	const { envelope, blockers, fingerprint } = data.preview;
@@ -258,7 +258,7 @@ function Invitation({
 				</ul>
 			)}
 			<div className="flex flex-wrap gap-2">
-				<Button variant="outline" onClick={() => open("prepare")}>
+				<Button variant="outline" onClick={() => openMode("prepare")}>
 					Endre opplysninger
 				</Button>
 				<ActionButton
@@ -266,7 +266,7 @@ function Invitation({
 					action={async () => {
 						await send({ eventId: data.event._id, revision, fingerprint });
 						toast.success("Invitasjonen er lagt i sendekøen.");
-						open("delivery");
+						openMode("delivery");
 					}}
 				>
 					Send invitasjon
@@ -279,22 +279,22 @@ function Invitation({
 function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => void }>) {
 	const products = useEventProducts();
 	const searchAddresses = useAction(api.jobListingOrders.addressSearch.searchAddresses);
-	const save = useMutation(api.events.planning.admin.saveReview);
+	const saveReview = useMutation(api.events.planning.admin.saveReview);
 	const approve = useMutation(api.events.planning.admin.approve);
-	const [preview, setPreview] = useState(false);
+	const [isPreviewShown, setIsPreviewShown] = useState(false);
 	const [foodItem, setFoodItem] = useState(data.event.foodItem);
-	const [registration, setRegistration] = useState(
+	const [registrationOpens, setRegistrationOpens] = useState(
 		formatOsloDate(data.event.registrationOpens, DATE_PATTERNS.inputDateTime),
 	);
-	const [acknowledged, setAcknowledged] = useState(false);
-	const [expectedEvent] = useState(data.snapshot);
+	const [isAcknowledged, setIsAcknowledged] = useState(false);
+	const [loadedSnapshot] = useState(data.snapshot);
 	const submission = data.submission;
 	if (submission?.status !== "ready")
 		return <p>Det finnes ingen svar som venter på godkjenning.</p>;
-	const conflict = submission.baseEvent !== expectedEvent;
+	const hasConflict = submission.baseEvent !== loadedSnapshot;
 	return (
 		<div className="space-y-5">
-			{conflict && (
+			{hasConflict && (
 				<Box as="details" tone="plain" className="space-y-3 p-4" open>
 					<summary className="cursor-pointer font-medium">
 						Arrangementet er endret. Se gjeldende innhold
@@ -314,7 +314,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 					</div>
 				</Box>
 			)}
-			{!preview ? (
+			{!isPreviewShown ? (
 				<EventPlanningForm
 					searchAddresses={searchAddresses}
 					key={submission.revision}
@@ -324,8 +324,12 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 					capacityLimit={data.capacityLimit}
 					submitLabel="Lagre og forhåndsvis"
 					onSubmit={async (answers) => {
-						await save({ submissionId: submission._id, revision: submission.revision, answers });
-						setPreview(true);
+						await saveReview({
+							submissionId: submission._id,
+							revision: submission.revision,
+							answers,
+						});
+						setIsPreviewShown(true);
 					}}
 				/>
 			) : (
@@ -361,7 +365,7 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 							id="planning-food-item"
 							value={foodItem}
 							onChange={setFoodItem}
-							allowCreate
+							canCreate
 						/>
 					</Field>
 					<Field>
@@ -369,36 +373,36 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 						<Input
 							id="planning-registration"
 							type="datetime-local"
-							value={registration}
-							onChange={(e) => setRegistration(e.target.value)}
+							value={registrationOpens}
+							onChange={(e) => setRegistrationOpens(e.target.value)}
 						/>
 					</Field>
-					{conflict && (
+					{hasConflict && (
 						<Box as="label" tone="plain" className="flex items-start gap-3 p-3 text-sm">
 							<Checkbox
-								checked={acknowledged}
-								onCheckedChange={(next) => setAcknowledged(next === true)}
+								checked={isAcknowledged}
+								onCheckedChange={(next) => setIsAcknowledged(next === true)}
 								className="mt-0.5"
 							/>
 							<span>Jeg har sammenlignet endringene og vil publisere dette utkastet.</span>
 						</Box>
 					)}
 					<div className="flex flex-wrap gap-2">
-						<Button variant="outline" onClick={() => setPreview(false)}>
+						<Button variant="outline" onClick={() => setIsPreviewShown(false)}>
 							Fortsett redigering
 						</Button>
 						<ActionButton
-							disabled={!foodItem || !registration || (conflict && !acknowledged)}
+							disabled={!foodItem || !registrationOpens || (hasConflict && !isAcknowledged)}
 							action={async () => {
 								if (!foodItem) return;
-								const [date, time] = registration.split("T");
+								const [date, time] = registrationOpens.split("T");
 								if (!date || !time)
 									throw new ConvexError("Velg dato og klokkeslett for påmeldingen.");
 								const result = await approve({
 									submissionId: submission._id,
 									revision: submission.revision,
-									expectedEvent,
-									acknowledgeChanges: acknowledged,
+									expectedEvent: loadedSnapshot,
+									acknowledgeChanges: isAcknowledged,
 									foodItem,
 									registrationOpens: convertOsloDateTime(date, time),
 								});
@@ -416,11 +420,14 @@ function Review({ data, onDone }: Readonly<{ data: PlanningData; onDone: () => v
 	);
 }
 
-function Delivery({ data, open }: Readonly<{ data: PlanningData; open: (mode: Mode) => void }>) {
+function Delivery({
+	data,
+	openMode,
+}: Readonly<{ data: PlanningData; openMode: (mode: Mode) => void }>) {
 	const reopen = useMutation(api.events.planning.admin.reopen);
-	const retry = useMutation(api.events.planning.admin.retryEmail);
-	const resolve = useMutation(api.events.planning.admin.resolveEmail);
-	const manual = useMutation(api.events.planning.admin.resolveManually);
+	const retryEmail = useMutation(api.events.planning.admin.retryEmail);
+	const resolveEmail = useMutation(api.events.planning.admin.resolveEmail);
+	const resolveManually = useMutation(api.events.planning.admin.resolveManually);
 	const [note, setNote] = useState("");
 	return (
 		<div className="space-y-6">
@@ -459,7 +466,7 @@ function Delivery({ data, open }: Readonly<{ data: PlanningData; open: (mode: Mo
 						</a>
 					)}
 					{!email.resolvedAt && email.kind === "invitation" && email.status === "failed" && (
-						<ActionButton action={() => retry({ id: email._id })}>
+						<ActionButton action={() => retryEmail({ id: email._id })}>
 							Prøv sending på nytt
 						</ActionButton>
 					)}
@@ -467,7 +474,7 @@ function Delivery({ data, open }: Readonly<{ data: PlanningData; open: (mode: Mo
 						<ActionButton
 							variant="outline"
 							disabled={!note.trim()}
-							action={() => resolve({ id: email._id, note })}
+							action={() => resolveEmail({ id: email._id, note })}
 						>
 							Marker som fulgt opp
 						</ActionButton>
@@ -486,7 +493,7 @@ function Delivery({ data, open }: Readonly<{ data: PlanningData; open: (mode: Mo
 					variant="outline"
 					action={async () => {
 						await reopen({ eventId: data.event._id });
-						open("prepare");
+						openMode("prepare");
 					}}
 				>
 					Klargjør ny invitasjon
@@ -496,7 +503,7 @@ function Delivery({ data, open }: Readonly<{ data: PlanningData; open: (mode: Mo
 					variant="outline"
 					disabled={!note.trim()}
 					action={async () => {
-						await manual({ eventId: data.event._id, note });
+						await resolveManually({ eventId: data.event._id, note });
 						toast.success("Manuell oppfølging er registrert.");
 					}}
 				>

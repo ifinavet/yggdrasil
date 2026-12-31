@@ -128,7 +128,7 @@ function PanelMenu({
 	);
 }
 
-const SNAP =
+const SNAP_TRANSITION =
 	"transition-[left,top,width,height,translate,transform] duration-200 motion-reduce:transition-none";
 
 function DropTarget({ className, style }: Readonly<{ className: string; style?: CSSProperties }>) {
@@ -184,13 +184,13 @@ function FloatingPanel({
 		if (panel.current) onResize(resizeSize(savedSize, change, measureArea(panel.current)));
 	};
 	useEffect(() => {
-		const shown = panel.current;
+		const panelElement = panel.current;
 		const closeOnEscape = (event: KeyboardEvent) => {
 			if (event.key === "Escape" && !event.defaultPrevented) setOpen(false);
 		};
-		shown?.querySelector("textarea")?.focus();
-		shown?.addEventListener("keydown", closeOnEscape);
-		return () => shown?.removeEventListener("keydown", closeOnEscape);
+		panelElement?.querySelector("textarea")?.focus();
+		panelElement?.addEventListener("keydown", closeOnEscape);
+		return () => panelElement?.removeEventListener("keydown", closeOnEscape);
 	}, [setOpen]);
 
 	return (
@@ -206,7 +206,7 @@ function FloatingPanel({
 					PANEL_SIZE,
 					PANEL_PLACE[corner],
 					"ph-no-capture pointer-events-auto flex flex-col border bg-background text-foreground shadow-xl",
-					!drag && !isResizing && SNAP,
+					!drag && !isResizing && SNAP_TRANSITION,
 				)}
 				style={{ ...sizeStyle, translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
 			>
@@ -290,7 +290,7 @@ function OpenButton({
 							BUTTON_SIZE,
 							BUTTON_PLACE[corner],
 							"pointer-events-auto touch-none shadow-lg select-none",
-							drag ? "cursor-grabbing transition-none" : SNAP,
+							drag ? "cursor-grabbing transition-none" : SNAP_TRANSITION,
 						)}
 						style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
 						{...handlers}

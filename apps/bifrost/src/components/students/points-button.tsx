@@ -21,20 +21,20 @@ export function PointsButton({ studentId }: StudentProps) {
 			>
 				Gi prikk(er)
 			</Button>
-			{isOpen && <PointsBox studentId={studentId} onClose={() => setIsOpen(false)} />}
+			{isOpen && <PointsForm studentId={studentId} onClose={() => setIsOpen(false)} />}
 		</>
 	);
 }
 
-function PointsBox({ studentId, onClose }: StudentProps & Readonly<{ onClose: () => void }>) {
-	const box = useInlineRegion<HTMLElement>(onClose);
+function PointsForm({ studentId, onClose }: StudentProps & Readonly<{ onClose: () => void }>) {
+	const panel = useInlineRegion<HTMLElement>(onClose);
 	return (
-		<Box as="section" ref={box} aria-label="Gi prikker" className="grid gap-6 p-4">
+		<Box as="section" ref={panel} aria-label="Gi prikker" className="grid gap-6 p-4">
 			<p className="max-w-prose text-sm text-muted-foreground">
 				Gi bare prikker manuelt når det har skjedd noe alvorlig eller ekstraordinært. Under normale
 				forhold er prikkene som gis automatisk, nok.
 			</p>
-			<StudentPointsForm student_id={studentId} onClose={onClose} />
+			<StudentPointsForm studentId={studentId} onClose={onClose} />
 		</Box>
 	);
 }

@@ -7,7 +7,7 @@ export default function ResourceCard({ resource }: Readonly<{ resource: Doc<"res
 	const folder = getFolderDetails(getFolderName(resource));
 	return (
 		<PictureCard
-			target={resource._id}
+			favoriteKey={resource._id}
 			href={`/resources/${resource._id}`}
 			title={resource.title}
 			description={resource.excerpt}

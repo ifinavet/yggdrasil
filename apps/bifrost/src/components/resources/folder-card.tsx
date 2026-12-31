@@ -5,7 +5,7 @@ import { PictureCard } from "./picture-card";
 export function FolderCard({ name, count }: Readonly<{ name: string; count?: number }>) {
 	return (
 		<PictureCard
-			target={name}
+			favoriteKey={name}
 			href={getFolderPath(name)}
 			title={name}
 			note={count === undefined ? "Mappe" : pluralize(count, "ressurs", "ressurser")}

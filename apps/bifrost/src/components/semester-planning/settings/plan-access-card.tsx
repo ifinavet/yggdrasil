@@ -23,7 +23,7 @@ export function PlanAccessCard({ className }: Readonly<{ className?: string }>) 
 			</LoadingRegion>
 		);
 	}
-	const nonBoardInternals = internals.filter((internal) => !isBoardMember(internal));
+	const nonBoardMembers = internals.filter((member) => !isBoardMember(member));
 
 	return (
 		<Card className={className}>
@@ -41,13 +41,13 @@ export function PlanAccessCard({ className }: Readonly<{ className?: string }>) 
 					className="w-full sm:w-96"
 					placeholder="Ingen utenfor styret"
 					disabled={!rights.canManageAccess}
-					value={nonBoardInternals
-						.filter((internal) => internal.semesterPlanAccess)
-						.map((internal) => internal._id)}
+					value={nonBoardMembers
+						.filter((member) => member.semesterPlanAccess)
+						.map((member) => member._id)}
 					onChange={(ids) => void run(() => setPlanners({ internalIds: ids as Id<"internals">[] }))}
-					items={nonBoardInternals.map((internal) => ({
-						id: internal._id,
-						label: internal.fullName,
+					items={nonBoardMembers.map((member) => ({
+						id: member._id,
+						label: member.fullName,
 					}))}
 				/>
 			</CardContent>

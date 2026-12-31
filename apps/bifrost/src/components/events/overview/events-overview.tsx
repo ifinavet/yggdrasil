@@ -41,8 +41,8 @@ export function EventsOverview({
 		() => splitIntoSections(events, now, search),
 		[events, now, search],
 	);
-	const folds = buildSearchFolds(search);
-	const available = useMemo(() => {
+	const searchFold = buildSearchFolds(search);
+	const guideSteps = useMemo(() => {
 		const steps = new Set<EventsListGuideStep>(["search", "semester", "create"]);
 		if (mine.length > 0) steps.add("mine");
 		if (past.length > 0) steps.add("past");
@@ -50,7 +50,7 @@ export function EventsOverview({
 	}, [mine.length, past.length]);
 
 	return (
-		<EventsListGuideProvider available={available}>
+		<EventsListGuideProvider available={guideSteps}>
 			<div className="flex flex-wrap items-center gap-2">
 				<Heading>Arrangementer</Heading>
 				<EventsListGuideReplay />
@@ -117,14 +117,14 @@ export function EventsOverview({
 
 			{past.length > 0 ? (
 				<Fold
-					key={`past-${folds.key}`}
+					key={`past-${searchFold.key}`}
 					className="mt-3"
 					title={
 						<EventsListGuideHint step="past">
 							<span>Gjennomført</span>
 						</EventsListGuideHint>
 					}
-					open={folds.open}
+					open={searchFold.open}
 				>
 					<EventsTable events={past} now={now} hasFeedbackColumn />
 				</Fold>
@@ -132,10 +132,10 @@ export function EventsOverview({
 
 			{unpublished.length > 0 ? (
 				<Fold
-					key={`unpublished-${folds.key}`}
+					key={`unpublished-${searchFold.key}`}
 					className="mt-3"
 					title="Upubliserte"
-					open={folds.open}
+					open={searchFold.open}
 				>
 					<EventsTable events={unpublished} now={now} />
 				</Fold>

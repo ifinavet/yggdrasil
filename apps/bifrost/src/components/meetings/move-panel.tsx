@@ -17,7 +17,7 @@ export function MovePanel({
 	const { isPending, error, run } = useAsyncAction();
 	const { _id, date, status, suggestions } = meeting;
 	const dateId = `${_id}-date`;
-	const move = (next: string) => {
+	const moveMeeting = (next: string) => {
 		if (next && next !== date) void run(() => changePlan({ date: next }), onClose);
 	};
 
@@ -36,7 +36,7 @@ export function MovePanel({
 								type="button"
 								variant="outline"
 								disabled={isPending}
-								onClick={() => move(option)}
+								onClick={() => moveMeeting(option)}
 							>
 								{capitalize(formatDay(option))}
 							</Button>
@@ -50,7 +50,7 @@ export function MovePanel({
 					<DatePicker
 						id={dateId}
 						value={date}
-						onChange={move}
+						onChange={moveMeeting}
 						disabled={isPending}
 						disabledDays={{ before: new Date() }}
 					/>

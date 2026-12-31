@@ -29,13 +29,13 @@ export default function InternalMemberSelect({
 		| "disabled"
 		| "className"
 	>) {
-	const internalMembers = useQuery(api.users.organization.queries.getAll);
+	const members = useQuery(api.users.organization.queries.getAll);
 
 	return (
 		<SearchSelect
 			{...select}
 			className={cn("w-full sm:w-[200px]", className)}
-			items={internalMembers
+			items={members
 				?.filter((member) => !exclude?.has(member.userId))
 				.map((member) => ({ id: member.userId, label: member.fullName }))}
 			value={value}

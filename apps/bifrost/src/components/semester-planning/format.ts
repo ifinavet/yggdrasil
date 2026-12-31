@@ -1,15 +1,15 @@
 import { formatDay, formatOsloDate } from "@workspace/shared/time";
 import { capitalize, formatOrList } from "@workspace/shared/utils";
 
-const MOMENT_STYLES = {
+const TIMESTAMP_STYLES = {
 	day: "d. MMM",
 	dayTime: "d. MMM, HH:mm",
 	longDay: "d. MMMM",
 	time: "HH:mm",
 } as const;
 
-export function formatMoment(epoch: number, style: keyof typeof MOMENT_STYLES): string {
-	return formatOsloDate(epoch, MOMENT_STYLES[style]).replace(/\.(?=,|$)/, "");
+export function formatTimestamp(timestamp: number, style: keyof typeof TIMESTAMP_STYLES): string {
+	return formatOsloDate(timestamp, TIMESTAMP_STYLES[style]).replace(/\.(?=,|$)/, "");
 }
 
 export function formatShortDay(date: string): string {

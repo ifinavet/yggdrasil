@@ -9,8 +9,8 @@ const FINAL_VIBRATION = [90, 25, 60, 25, 260];
 const countTicks = (level: number) => Math.floor(level ** 2 * TICKS);
 const isHoldKey = ({ key }: KeyboardEvent) => key === " " || key === "Enter";
 
-export function useHold(onConfirm: (surface: HTMLElement) => void) {
-	const surface = useRef<HTMLDivElement>(null);
+export function useHold(onConfirm: (holdTarget: HTMLElement) => void) {
+	const holdTarget = useRef<HTMLDivElement>(null);
 	const haptics = useRef<ReturnType<typeof hapticDrag>>(null);
 	const confirm = useRef(onConfirm);
 	const level = useRef(0);
@@ -22,7 +22,7 @@ export function useHold(onConfirm: (surface: HTMLElement) => void) {
 	}, [onConfirm]);
 
 	useEffect(() => {
-		const drag = hapticDrag(surface.current);
+		const drag = hapticDrag(holdTarget.current);
 		haptics.current = drag;
 		return () => drag.destroy();
 	}, []);
@@ -43,7 +43,7 @@ export function useHold(onConfirm: (surface: HTMLElement) => void) {
 			if (isFull) {
 				navigator.vibrate?.(FINAL_VIBRATION);
 				setIsHeld(false);
-				if (surface.current) confirm.current(surface.current);
+				if (holdTarget.current) confirm.current(holdTarget.current);
 			} else if (isHeld || nextLevel > 0) frame = requestAnimationFrame(charge);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -53,7 +53,7 @@ export function useHold(onConfirm: (surface: HTMLElement) => void) {
 
 	return {
 		progress,
-		surface,
+		surface: holdTarget,
 		holdHandlers: {
 			onPointerDown: ({ button }: MouseEvent) => setIsHeld(button === 0),
 			onPointerUp: release,

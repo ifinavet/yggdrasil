@@ -23,7 +23,7 @@ export function canAssignDate(application: Application, semester: Doc<"semesters
 	return isActiveStatus(application.status) && semester.status !== "closed";
 }
 
-export function clearConsequence(
+export function describeClearConsequence(
 	application: Pick<Doc<"companyApplications">, "status" | "eventId">,
 ): string {
 	if (application.status === "applied") return "Datoen blir ledig igjen.";
@@ -35,7 +35,7 @@ export function clearConsequence(
 		: "Tilbudet som er opprettet slutter å virke, og søknaden går tilbake til «Søkt».";
 }
 
-export function moveConsequence(
+export function describeMoveConsequence(
 	application: Pick<Doc<"companyApplications">, "status" | "eventId">,
 ): string {
 	if (application.status === "confirmed") {

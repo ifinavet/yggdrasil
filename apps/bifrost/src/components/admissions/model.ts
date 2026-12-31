@@ -43,12 +43,12 @@ export function calculateMinimumDates(
 	dates: Readonly<{ applicationStart: string; applicationEnd: string; interviewStart: string }>,
 	today: Date,
 ) {
-	const first = parseISO(getOsloDay(today.getTime()));
-	const parseDateOrToday = (value: string) => (value ? parseISO(value) : first);
+	const firstDay = parseISO(getOsloDay(today.getTime()));
+	const parseDateOrToday = (value: string) => (value ? parseISO(value) : firstDay);
 	return {
-		applicationStart: first,
+		applicationStart: firstDay,
 		applicationEnd: parseDateOrToday(dates.applicationStart),
-		interviewStart: dates.applicationEnd ? addDays(parseISO(dates.applicationEnd), 1) : first,
+		interviewStart: dates.applicationEnd ? addDays(parseISO(dates.applicationEnd), 1) : firstDay,
 		interviewEnd: parseDateOrToday(dates.interviewStart),
 	};
 }

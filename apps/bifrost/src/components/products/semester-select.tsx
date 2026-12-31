@@ -20,8 +20,8 @@ export function getCurrentSemesterKey() {
 
 function formatOptionLabel(semester: CalendarSemester, currentKey: string) {
 	const label = formatSemesterLabel(semester);
-	const running = buildSemesterKey(semester) === currentKey && isSemesterRunning(Date.now());
-	return running ? `${label} (pågår)` : label;
+	const isRunning = buildSemesterKey(semester) === currentKey && isSemesterRunning(Date.now());
+	return isRunning ? `${label} (pågår)` : label;
 }
 
 export function SemesterSelect({

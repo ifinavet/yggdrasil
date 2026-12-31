@@ -26,21 +26,21 @@ export function FeedbackFormEditor({
 	formId,
 	initialValues,
 	hasDraft,
-	focusName,
+	isNameAutoFocused,
 	renderHeader,
 	readOnlyContent,
 }: Readonly<{
 	formId: Id<"feedbackForms">;
 	initialValues: DraftValues;
 	hasDraft: boolean;
-	focusName: boolean;
+	isNameAutoFocused: boolean;
 	renderHeader: (nameInput: ReactNode) => ReactNode;
 	readOnlyContent?: ReactNode;
 }>) {
 	const saveDraft = useMutation(api.feedback.forms.mutations.saveDraft);
 	const publish = useMutation(api.feedback.forms.mutations.publish);
 	const [saveState, setSaveState] = useState<SaveState>("saved");
-	const [publishing, setPublishing] = useState(false);
+	const [isPublishing, setIsPublishing] = useState(false);
 	const [openKey, setOpenKey] = useState<string>();
 	const [focusKey, setFocusKey] = useState<string>();
 	const [dragIndex, setDragIndex] = useState<number>();
@@ -78,10 +78,10 @@ export function FeedbackFormEditor({
 	}, [serialized, save]);
 
 	useEffect(() => {
-		if (!focusName) return;
+		if (!isNameAutoFocused) return;
 		nameInput.current?.focus();
 		nameInput.current?.select();
-	}, [focusName]);
+	}, [isNameAutoFocused]);
 
 	useEffect(() => {
 		if (focusKey) document.getElementById(`draft-${focusKey}-label`)?.focus();
@@ -90,7 +90,7 @@ export function FeedbackFormEditor({
 	async function publishDraft() {
 		if (!validation.success) return;
 		clearTimeout(autosaveTimeout.current);
-		setPublishing(true);
+		setIsPublishing(true);
 		try {
 			if (isDirty) await saveDraft({ formId, ...validation.data });
 			lastSaved.current = serialized;
@@ -100,14 +100,14 @@ export function FeedbackFormEditor({
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Kunne ikke publisere skjemaet. Prøv igjen."));
 		} finally {
-			setPublishing(false);
+			setIsPublishing(false);
 		}
 	}
 
 	const setFields = (fields: FeedbackField[]) => form.setFieldValue("fields", fields);
 	const fields = values.fields;
 	const canPublish =
-		(hasDraft || isDirty) && validation.success && !publishing && saveState !== "saving";
+		(hasDraft || isDirty) && validation.success && !isPublishing && saveState !== "saving";
 
 	return (
 		<>
@@ -129,7 +129,7 @@ export function FeedbackFormEditor({
 									key={question.key}
 									question={question}
 									index={index}
-									readOnly={false}
+									isReadOnly={false}
 									isOpen={openKey === question.key}
 									isDragging={dragIndex === index}
 									isLast={index === fields.length - 1}
@@ -191,13 +191,13 @@ export function FeedbackFormEditor({
 					>
 						<output className="mr-auto min-w-0 text-sm text-muted-foreground">
 							{validation.success ? (
-								saveStateLabel(saveState, isDirty)
+								formatSaveState(saveState, isDirty)
 							) : (
 								<span className="text-destructive">{validation.error.issues[0]?.message}</span>
 							)}
 						</output>
 						<Button type="button" disabled={!canPublish} onClick={() => void publishDraft()}>
-							{publishing ? "Publiserer …" : "Publiser ny versjon"}
+							{isPublishing ? "Publiserer …" : "Publiser ny versjon"}
 						</Button>
 					</footer>
 				</>
@@ -206,7 +206,7 @@ export function FeedbackFormEditor({
 	);
 }
 
-function saveStateLabel(saveState: SaveState, isDirty: boolean) {
+function formatSaveState(saveState: SaveState, isDirty: boolean) {
 	if (saveState === "failed") return "Utkastet ble ikke lagret.";
 	if (saveState === "saving" || (isDirty && saveState === "pending")) return "Lagrer …";
 	return null;

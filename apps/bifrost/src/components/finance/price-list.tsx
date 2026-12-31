@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MoveButtons } from "@/components/common/move-buttons";
 import { moveItem } from "@/lib/move-item";
-import { notifyProductMutation } from "../products/notify-product-mutation";
+import { runProductMutation } from "../products/notify-product-mutation";
 import { ProductIcon } from "../products/product-icon";
 import { FINANCE_ROUTES } from "./finance-routes";
 
@@ -44,9 +44,9 @@ function ProductRows({
 }>) {
 	const reorder = useMutation(api.products.mutations.reorder);
 	const [isSaving, setIsSaving] = useState(false);
-	const move = async (index: number, offset: number) => {
+	const moveProduct = async (index: number, offset: number) => {
 		setIsSaving(true);
-		await notifyProductMutation(
+		await runProductMutation(
 			reorder({
 				ids: moveItem(
 					products.map((product) => product._id),
@@ -84,7 +84,7 @@ function ProductRows({
 								isFirst={index === 0}
 								isLast={index === products.length - 1}
 								disabled={isSaving}
-								onMove={(offset) => void move(index, offset)}
+								onMove={(offset) => void moveProduct(index, offset)}
 							/>
 						</div>
 					) : (

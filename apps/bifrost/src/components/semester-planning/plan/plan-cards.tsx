@@ -34,7 +34,7 @@ export function PlanCards({
 								</div>
 								<div className="mt-0.5 text-caption text-muted-foreground">{event.companyName}</div>
 								<div className="mt-1.5">
-									<EventKind extraDay={day.extraDay} />
+									<EventKind isExtraDay={day.isExtraDay} />
 								</div>
 								<PlanTeam team={event} />
 							</div>
@@ -48,7 +48,7 @@ export function PlanCards({
 				if (day.kind !== "assigned") {
 					return (
 						<li key={day.date} className="flex items-center gap-3 px-4 py-2 text-muted-foreground">
-							<DateTile date={day.date} muted />
+							<DateTile date={day.date} isMuted />
 							{day.kind === "closed" ? (
 								<span className="inline-flex items-center gap-1.5">
 									<Lock className="size-3.5 shrink-0" aria-hidden />
@@ -74,7 +74,7 @@ export function PlanCards({
 						<div className="min-w-0 flex-1">
 							<div className="flex items-center gap-2">
 								<CompanyLogo name={row.companyName} url={row.logoUrl ?? null} />
-								<CompanyName row={row} linkApplication={showContactDetails} stretched />
+								<CompanyName row={row} linkApplication={showContactDetails} isStretched />
 							</div>
 							<div className="mt-0.5 text-caption text-muted-foreground">
 								<ProductName row={row} />

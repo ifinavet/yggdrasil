@@ -4,7 +4,7 @@ import type { Id } from "@workspace/backend/convex/dataModel";
 import { preloadQuery } from "convex/nextjs";
 import EditPageForm from "./edit-page-form";
 
-export default async function EditResourcePage({
+export default async function EditPage({
 	params,
 }: Readonly<{ params: Promise<{ slug: Id<"externalPages"> }> }>) {
 	const { slug: id } = await params;

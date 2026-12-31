@@ -68,8 +68,8 @@ const TYPE_ICONS: Record<ReportQuestion["type"], LucideIcon> = {
 	text: MessageCircle,
 };
 
-const isScale = ({ type }: ReportQuestion) => type === "rating" || type === "yesNo";
-const isOptions = ({ type }: ReportQuestion) => type === "options";
+const isScaleQuestion = ({ type }: ReportQuestion) => type === "rating" || type === "yesNo";
+const isOptionsQuestion = ({ type }: ReportQuestion) => type === "options";
 
 function countResponses(state: ReportState) {
 	if ("report" in state) return state.report.totalResponses;
@@ -105,7 +105,7 @@ function QuestionRow({ question, track }: Readonly<{ question: ReportQuestion; t
 	);
 }
 
-function AnswersRow({
+function TextAnswersRow({
 	report,
 	answers,
 	controls,
@@ -139,7 +139,7 @@ function ReviewedAnswersRow({
 	const setVisibility = useMutation(api.feedback.reports.mutations.setAnswerVisibility);
 	const { isPending, run } = useAsyncAction((message) => toast.error(message));
 	return (
-		<AnswersRow
+		<TextAnswersRow
 			report={report}
 			answers={answers}
 			track={track}
@@ -194,20 +194,20 @@ function ReportRows({
 	const report = "report" in state && state.report.totalResponses > 0 ? state.report : null;
 	return (
 		<ul>
-			{report?.questions.filter(isScale).map((question) => (
+			{report?.questions.filter(isScaleQuestion).map((question) => (
 				<QuestionRow key={question.key} question={question} track={track} />
 			))}
 			{report && state.kind === "review" && (
 				<ReviewedAnswersRow report={state.report} answers={state.answers} track={track} />
 			)}
 			{report && (state.kind === "live" || state.kind === "closed") && (
-				<AnswersRow report={report} answers={state.answers} track={track} />
+				<TextAnswersRow report={report} answers={state.answers} track={track} />
 			)}
 			<StudiesRow
 				registrants={"report" in state ? (state.report.registrants ?? registrants) : registrants}
 				track={track}
 			/>
-			{report?.questions.filter(isOptions).map((question) => (
+			{report?.questions.filter(isOptionsQuestion).map((question) => (
 				<QuestionRow key={question.key} question={question} track={track} />
 			))}
 		</ul>

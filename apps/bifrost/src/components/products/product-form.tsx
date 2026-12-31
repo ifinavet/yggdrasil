@@ -66,7 +66,7 @@ function AmountField({
 	);
 }
 
-function formatOptionalNok(ore: number | undefined) {
+function formatOptionalKroner(ore: number | undefined) {
 	return ore === undefined ? "" : formatNokFromOre(ore);
 }
 
@@ -214,7 +214,7 @@ export default function ProductForm({
 																	</form.Field>
 																</td>
 																<td className="text-muted-foreground tabular-nums">
-																	{formatOptionalNok(calculateListingOre(tier))}
+																	{formatOptionalKroner(calculateListingOre(tier))}
 																</td>
 																<td>
 																	<Button

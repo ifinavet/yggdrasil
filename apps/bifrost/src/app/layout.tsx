@@ -20,10 +20,10 @@ import BifrostSidebar from "@/components/common/sidebar/sidebar";
 import { ContactPrompt } from "@/components/organization/contact-prompt";
 import UnauthorizedPage from "./unauthorized";
 
-const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : BIFROST_LOCAL_URL;
+const siteUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : BIFROST_LOCAL_URL;
 
 export const metadata: Metadata = {
-	metadataBase: new URL(defaultUrl),
+	metadataBase: new URL(siteUrl),
 	title: {
 		template: "%s | Navet - Bifrost",
 		default: "Navet - Bifrost",
@@ -90,7 +90,7 @@ async function AuthorizedContent({ children }: Readonly<{ children: React.ReactN
 					<AssistantLauncher />
 					<Header />
 					<main className="flex max-h-full flex-col gap-4 p-4">
-						<ContactPrompt initial={missingContact} />
+						<ContactPrompt initialMissingContact={missingContact} />
 						{children}
 					</main>
 				</SidebarInset>

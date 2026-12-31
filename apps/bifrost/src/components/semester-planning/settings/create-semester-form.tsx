@@ -40,10 +40,10 @@ export function CreateSemesterForm({
 }>) {
 	const create = useMutation(api.semesterPlanning.semesters.mutations.create);
 	const [saveError, setSaveError] = useState<string>();
-	const [suggested] = useState(() => findFirstMissingTerm(getOsloDay(Date.now()), existing));
+	const [suggestedTerm] = useState(() => findFirstMissingTerm(getOsloDay(Date.now()), existing));
 
 	const form = useForm({
-		defaultValues: { year: suggested.year, term: suggested.term },
+		defaultValues: { year: suggestedTerm.year, term: suggestedTerm.term },
 		validators: { onSubmit: createSchema },
 		onSubmit: async ({ value }) => {
 			setSaveError(undefined);

@@ -12,7 +12,7 @@ import { FavoriteButton } from "./favorite-button";
 import { FolderPicture } from "./folder-picture";
 
 export function PictureCard({
-	target,
+	favoriteKey,
 	href,
 	title,
 	description,
@@ -20,7 +20,7 @@ export function PictureCard({
 	art,
 	icon,
 }: Readonly<{
-	target: string;
+	favoriteKey: string;
 	href: string;
 	title: string;
 	description: string;
@@ -39,7 +39,7 @@ export function PictureCard({
 					<div aria-hidden className="relative mb-4 h-28 overflow-hidden">
 						<FolderPicture
 							{...art}
-							seed={target}
+							seed={favoriteKey}
 							className="size-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
 						/>
 						<div className="absolute bottom-3 left-6 flex size-14 items-center justify-center rounded-2xl bg-background text-foreground shadow-lg">
@@ -56,7 +56,7 @@ export function PictureCard({
 				</Card>
 			</Link>
 			<FavoriteButton
-				target={target}
+				favoriteKey={favoriteKey}
 				name={title}
 				className="absolute top-3 right-3 dark:bg-background"
 			/>

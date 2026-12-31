@@ -52,9 +52,9 @@ export function PlanTable({
 			<TableBody>
 				{days.map((day, index) => {
 					const month = formatMonthLabel(day.date);
-					const newMonth =
+					const isNewMonth =
 						index === 0 || formatMonthLabel(days[index - 1]?.date ?? day.date) !== month;
-					const monthRow = newMonth && (
+					const monthRow = isNewMonth && (
 						<TableRow className="hover:bg-transparent">
 							<TableHead
 								colSpan={columns}
@@ -87,7 +87,7 @@ export function PlanTable({
 										</div>
 									</TableCell>
 									<TableCell className={CELL}>
-										<EventKind extraDay={day.extraDay} />
+										<EventKind isExtraDay={day.isExtraDay} />
 									</TableCell>
 									{showContactDetails && <TableCell className={CELL} />}
 									<TableCell className={cn(CELL, "border-l")}>
@@ -127,7 +127,7 @@ export function PlanTable({
 								{monthRow}
 								<TableRow className="text-muted-foreground hover:bg-transparent">
 									<TableCell className="py-1.5 pl-4">
-										<DateTile date={day.date} muted />
+										<DateTile date={day.date} isMuted />
 									</TableCell>
 									<TableCell colSpan={columns - 1} className="px-3 py-1.5">
 										{closed ? (

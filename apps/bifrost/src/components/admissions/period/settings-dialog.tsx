@@ -44,7 +44,7 @@ import {
 	type Overview,
 	watchInterviewStarts,
 } from "../model";
-import { ClosePeriodBox } from "./close-period-box";
+import { ClosePeriodPanel } from "./close-period-box";
 
 export function SettingsDialog({
 	open,
@@ -63,7 +63,7 @@ export function SettingsDialog({
 	const create = useMutation(api.admissions.mutations.createPeriod);
 	const update = useMutation(api.admissions.board.updateSettings);
 	const { error, run } = useAsyncAction();
-	const discard = useMutation(api.admissions.board.discardDrafts);
+	const discardDrafts = useMutation(api.admissions.board.discardDrafts);
 	const [draftRevision, setDraftRevision] = useState(0);
 	const [isClosing, setIsClosing] = useState(false);
 	const form = useForm({
@@ -143,11 +143,11 @@ export function SettingsDialog({
 	useEffect(() => {
 		if (open) form.reset(buildFormValues(board, overview));
 	}, [open, board, overview, form]);
-	const [, refreshCounts] = useReducer((value) => value + 1, 0);
+	const [, forceUpdate] = useReducer((value) => value + 1, 0);
 	const now = Date.now();
 	const counts = countCloseBlockers(overview?.candidates ?? [], overview?.interviews ?? [], now);
 	useEffect(() => {
-		if (isClosing && overview) return watchInterviewStarts(overview.interviews, refreshCounts, now);
+		if (isClosing && overview) return watchInterviewStarts(overview.interviews, forceUpdate, now);
 	}, [isClosing, overview, now]);
 
 	const settingsFields = (
@@ -428,7 +428,8 @@ export function SettingsDialog({
 									error={error}
 									onConfirm={() =>
 										run(
-											() => discard({ periodId: period._id, expectedRevision: draftRevision }),
+											() =>
+												discardDrafts({ periodId: period._id, expectedRevision: draftRevision }),
 											() => onOpenChange(false),
 											"Kunne ikke fjerne utkastene.",
 										)
@@ -446,7 +447,7 @@ export function SettingsDialog({
 							</ActionButton>
 						</div>
 						{isClosing && (
-							<ClosePeriodBox
+							<ClosePeriodPanel
 								expectedReview={overview.closeReview}
 								periodId={period._id}
 								counts={counts}
@@ -469,10 +470,10 @@ export function SettingsDialog({
 }
 
 function listSemesterChoices(saved?: SemesterRef | null): SemesterRef[] {
-	const choices = getTermPair(getOsloDay(Date.now()));
-	return !saved || choices.some((choice) => isSameSemester(choice, saved))
-		? choices
-		: [{ year: saved.year, term: saved.term }, ...choices];
+	const semesterChoices = getTermPair(getOsloDay(Date.now()));
+	return !saved || semesterChoices.some((choice) => isSameSemester(choice, saved))
+		? semesterChoices
+		: [{ year: saved.year, term: saved.term }, ...semesterChoices];
 }
 
 function getDefaultSemester(): SemesterRef {

@@ -92,11 +92,11 @@ export function ProgramReachPanel({
 			]}
 			table={
 				<InsightTable
-					head={[
+					headings={[
 						{ label: "Studieprogram" },
-						{ label: "Andel som har kommet", right: true },
-						...shown.map(({ name }) => ({ label: name, right: true })),
-						{ label: "Aktive studenter med profil", right: true },
+						{ label: "Andel som har kommet", isRightAligned: true },
+						...shown.map(({ name }) => ({ label: name, isRightAligned: true })),
+						{ label: "Aktive studenter med profil", isRightAligned: true },
 					]}
 					rows={rows.map((row) => [
 						row.label,

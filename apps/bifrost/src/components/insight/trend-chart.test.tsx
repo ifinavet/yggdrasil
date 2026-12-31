@@ -71,7 +71,7 @@ describe("trend columns", () => {
 				format={String}
 				season="all"
 				selectedCode="V18"
-				half
+				isHalfWidth
 			/>,
 		);
 		const labels = [...html.matchAll(/>([VH]\d{2})<\/text>/g)].map(([, code]) => code);
