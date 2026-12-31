@@ -3,6 +3,7 @@
 import { useConvexAuth } from "@workspace/auth/convex";
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import type { ResourceFormValues } from "@workspace/shared/resources";
 import { formatOsloToday } from "@workspace/shared/time";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,6 @@ import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
 import { ResourceFormSkeleton } from "@/components/resources/resource-form-skeleton";
-import type { ResourceFormValues } from "@/constants/schemas/resource-form-schema";
 
 export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> }>) {
 	const router = useRouter();

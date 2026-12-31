@@ -68,7 +68,7 @@ export async function listReminderRecipients(ctx: QueryCtx, eventId: Id<"events"
 	);
 }
 
-async function loadReminderInfo(ctx: QueryCtx, eventId: Id<"events">) {
+export async function loadReminderInfo(ctx: QueryCtx, eventId: Id<"events">) {
 	const info = await ctx.db
 		.query("eventReminderInfo")
 		.withIndex("by_eventId", (q) => q.eq("eventId", eventId))

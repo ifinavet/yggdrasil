@@ -1,5 +1,4 @@
 import { sumPoints } from "@workspace/shared/constants";
-import { DAY_MS } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -23,7 +22,14 @@ import {
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
 } from "../helper";
-import { getSender, sendEventEmail } from "../planning/helpers";
+import { sendEventEmail } from "../planning/email";
+import { getSender } from "../planning/helpers";
+import {
+	ATTENDANCE_POINTS,
+	formatAttendancePointsReason,
+	hasSentPointEmail,
+	listAttendancePoints,
+} from "./attendancePoints";
 import { countHeldSeats, countTakenSeats } from "./seats";
 
 export const acceptPendingRegistration = mutation({
@@ -77,14 +83,6 @@ export const acceptPendingRegistration = mutation({
 		await logRegistrationChange(ctx, registration, "accepted");
 	},
 });
-
-export const ATTENDANCE_POINTS = { confirmed: 0, late: 1, no_show: 2 } as const;
-
-function formatAttendancePointsReason(status: "late" | "no_show", eventTitle: string | undefined) {
-	return status === "late"
-		? `Du fikk 1 prikk for å være for sen til arrangementet "${eventTitle}".`
-		: `Du fikk 2 prikker for å ikke møte til arrangementet "${eventTitle}".`;
-}
 
 async function sendRemovedPointEmail(
 	ctx: MutationCtx,
@@ -154,39 +152,12 @@ export const updateAttendance = mutation({
 
 		const event = await ctx.db.get(registration.eventId);
 		const severity = ATTENDANCE_POINTS[newStatus];
-		const previousPoints = await ctx.db
-			.query("points")
-			.withIndex("by_registrationId_removedAt", (q) =>
-				q.eq("registrationId", id).eq("removedAt", undefined),
-			)
-			.take(10);
-		if (
-			previousPoints.length === 0 &&
-			(previousStatus === "late" || previousStatus === "no_show")
-		) {
-			const legacyReason = formatAttendancePointsReason(previousStatus, event?.title);
-			const studentPoints = await ctx.db
-				.query("points")
-				.withIndex("by_studentId_removedAt", (q) =>
-					q.eq("studentId", student._id).eq("removedAt", undefined),
-				)
-				.take(100);
-			const legacyPoint = studentPoints.find(
-				(point) =>
-					point.registrationId === undefined &&
-					point.reason === legacyReason &&
-					point.severity === ATTENDANCE_POINTS[previousStatus],
-			);
-			if (legacyPoint) previousPoints.push(legacyPoint);
-		}
+		const previousPoints = await listAttendancePoints(ctx, registration, student._id, event?.title);
 		await reviseExpiredPoints(ctx, id, user._id);
 		if (sumPoints(previousPoints) === severity) return;
 		await softDeletePoints(ctx, previousPoints, "attendance_corrected", user._id);
 
-		const pointEmailSent = previousPoints.some(
-			(point) => point._creationTime + DAY_MS <= Date.now(),
-		);
-		if (pointEmailSent) {
+		if (hasSentPointEmail(previousPoints)) {
 			await sendRemovedPointEmail(ctx, registration.eventId, participant, event?.title);
 		}
 

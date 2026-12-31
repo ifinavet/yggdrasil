@@ -202,6 +202,11 @@ export async function findCompanyProfile(
 		: await findCompanyByOrgNumber(ctx, toCompanyProfileOrgNumber(orgNumber));
 }
 
+export async function isProfileMissing(ctx: QueryCtx, application: Doc<"companyApplications">) {
+	if (application.eventId || application.newCompany) return false;
+	return !(await findCompanyProfile(ctx, application));
+}
+
 export async function findApplicationLogoUrl(
 	ctx: QueryCtx,
 	{ newCompany }: Pick<Doc<"companyApplications">, "newCompany">,

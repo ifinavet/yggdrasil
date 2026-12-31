@@ -1,12 +1,12 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import type { ResourceFormValues } from "@workspace/shared/resources";
 import { formatOsloToday } from "@workspace/shared/time";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
-import type { ResourceFormValues } from "@/constants/schemas/resource-form-schema";
 
 export default function NewResourceForm({ folder = "" }: Readonly<{ folder?: string }>) {
 	const router = useRouter();

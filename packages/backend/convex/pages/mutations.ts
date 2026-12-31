@@ -1,6 +1,7 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import type { Id } from "../_generated/dataModel";
 import { editorRoles, requireRole } from "../auth/accessRights";
-import { mutation } from "../functions";
+import { type MutationCtx, mutation } from "../functions";
 
 function buildPageIdentifier(title: string) {
 	return title
@@ -9,6 +10,21 @@ function buildPageIdentifier(title: string) {
 		.replaceAll("ø", "o")
 		.replaceAll("å", "a")
 		.replaceAll(/\s+/g, "-");
+}
+
+async function requireFreeIdentifier(
+	ctx: MutationCtx,
+	title: string,
+	pageId?: Id<"externalPages">,
+) {
+	const identifier = buildPageIdentifier(title);
+	const pages = await ctx.db
+		.query("externalPages")
+		.withIndex("by_identifier", (q) => q.eq("identifier", identifier))
+		.collect();
+	if (pages.length > 0 && !pages.some(({ _id }) => _id === pageId))
+		throw new ConvexError("Det finnes allerede en side med denne adressen. Velg en annen tittel.");
+	return identifier;
 }
 
 export const createResource = mutation({
@@ -84,7 +100,7 @@ export const updateExternalPage = mutation({
 
 		await ctx.db.patch(id, {
 			title,
-			identifier: buildPageIdentifier(title),
+			identifier: await requireFreeIdentifier(ctx, title, id),
 			content,
 			published,
 			updatedAt: Date.now(),
@@ -102,7 +118,7 @@ export const createExternalPage = mutation({
 		await requireRole(ctx, editorRoles);
 
 		await ctx.db.insert("externalPages", {
-			identifier: buildPageIdentifier(title),
+			identifier: await requireFreeIdentifier(ctx, title),
 			title,
 			content,
 			published,

@@ -2,7 +2,7 @@ import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/con
 import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { isLocalDevelopment } from "../../auth/local";
-import { sendEventEmail } from "../../events/planning/helpers";
+import { sendEventEmail } from "../../events/planning/email";
 import type { MutationCtx } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
 

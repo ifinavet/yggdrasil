@@ -3,7 +3,7 @@
 import { UNDO_WINDOW_MS } from "@workspace/shared/constants";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
-import { Undo2 } from "lucide-react";
+import { UndoLabel } from "@workspace/ui/components/undo-label";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +14,23 @@ function countRemainingSeconds(expiresAt: number) {
 	return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
 }
 
-function Countdown({ secondsLeft }: Readonly<{ secondsLeft: number }>) {
+export function Countdown({
+	expiresAt,
+	onExpire,
+}: Readonly<{ expiresAt: number; onExpire: () => void }>) {
+	const [secondsLeft, setSecondsLeft] = useState(() => countRemainingSeconds(expiresAt));
+
+	useEffect(() => {
+		const tick = () => setSecondsLeft(countRemainingSeconds(expiresAt));
+		tick();
+		const timer = setInterval(tick, TICK_MS);
+		return () => clearInterval(timer);
+	}, [expiresAt]);
+
+	useEffect(() => {
+		if (secondsLeft === 0) onExpire();
+	}, [secondsLeft, onExpire]);
+
 	return (
 		<span aria-hidden className="relative grid size-8 shrink-0 place-items-center">
 			<svg aria-hidden viewBox="0 0 32 32" className="-rotate-90 absolute inset-0 fill-none stroke-2">
@@ -48,27 +64,20 @@ export function UndoToast({
 	onExpire: () => void;
 }>) {
 	const [expiresAt, setExpiresAt] = useState(latestExpiry);
-	const [secondsLeft, setSecondsLeft] = useState(() => countRemainingSeconds(latestExpiry));
 	const [undoing, setUndoing] = useState(false);
 
 	useEffect(() => {
 		void closerExpiry?.then((expiry) => setExpiresAt((current) => Math.min(current, expiry)));
 	}, [closerExpiry]);
 
-	useEffect(() => {
-		const tick = () => setSecondsLeft(countRemainingSeconds(expiresAt));
-		tick();
-		const timer = setInterval(tick, TICK_MS);
-		return () => clearInterval(timer);
-	}, [expiresAt]);
-
-	useEffect(() => {
-		if (secondsLeft === 0 && !undoing) onExpire();
-	}, [secondsLeft, undoing, onExpire]);
-
 	return (
 		<div className="flex w-full items-center gap-3 rounded-md border bg-popover p-3 text-popover-foreground text-sm shadow-lg min-[601px]:w-[356px]">
-			<Countdown secondsLeft={secondsLeft} />
+			<Countdown
+				expiresAt={expiresAt}
+				onExpire={() => {
+					if (!undoing) onExpire();
+				}}
+			/>
 			<p role="status" className="min-w-0 flex-1 break-words">
 				{message}
 			</p>
@@ -82,8 +91,7 @@ export function UndoToast({
 					void onUndo();
 				}}
 			>
-				<Undo2 aria-hidden />
-				Angre
+				<UndoLabel />
 			</Button>
 		</div>
 	);

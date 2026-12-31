@@ -25,7 +25,7 @@ import { loadOrderSettings } from "./settings";
 const PENDING_LIMIT = 50;
 const DEADLINE_CLOCK = "23:59";
 
-async function findPendingUpdate(ctx: QueryCtx, orderId: Id<"jobListingOrders">) {
+export async function findPendingUpdate(ctx: QueryCtx, orderId: Id<"jobListingOrders">) {
 	const requests = await ctx.db
 		.query("companyUpdateRequests")
 		.withIndex("by_orderId", (q) => q.eq("orderId", orderId))

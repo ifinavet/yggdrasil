@@ -8,15 +8,16 @@ import { type QueryCtx, query } from "../functions";
 import { findStudentByUser } from "../users/students/helper";
 import { POINT_LIFETIME_MS } from "./lifetime";
 
-export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">) {
-	const points = await ctx.db
+export const listActivePoints = (ctx: QueryCtx, studentId: Id<"students">) =>
+	ctx.db
 		.query("points")
 		.withIndex("by_studentId_removedAt", (q) =>
 			q.eq("studentId", studentId).eq("removedAt", undefined),
 		)
 		.take(100);
 
-	return sumPoints(points) >= POINT_LIMIT;
+export async function hasTooManyPoints(ctx: QueryCtx, studentId: Id<"students">) {
+	return sumPoints(await listActivePoints(ctx, studentId)) >= POINT_LIMIT;
 }
 
 export const getByStudentId = query({

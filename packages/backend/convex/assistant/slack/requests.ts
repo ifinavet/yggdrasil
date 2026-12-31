@@ -2,8 +2,10 @@ import { z } from "zod";
 import type { Id } from "../../_generated/dataModel";
 
 const READABLE_SUBTYPES = new Set([undefined, "file_share"]);
-export const PROPOSAL_RESPONSES = ["confirm", "cancel", "undoStraffepils"] as const;
+export const PROPOSAL_RESPONSES = ["confirm", "cancel", "undo"] as const;
 export type ProposalResponse = (typeof PROPOSAL_RESPONSES)[number];
+
+const OLD_UNDO_ID = "undoStraffepils";
 
 const eventRequest = z.discriminatedUnion("type", [
 	z.object({ type: z.literal("url_verification"), challenge: z.string() }),
@@ -54,7 +56,15 @@ const buttonRequest = z.object({
 	user: z.object({ id: z.string() }),
 	channel: z.object({ id: z.string() }),
 	message: z.object({ ts: z.string(), thread_ts: z.string() }),
-	actions: z.tuple([z.object({ action_id: z.enum(PROPOSAL_RESPONSES), value: z.string() })]),
+	actions: z.tuple([
+		z.object({
+			action_id: z.preprocess(
+				(id) => (id === OLD_UNDO_ID ? "undo" : id),
+				z.enum(PROPOSAL_RESPONSES),
+			),
+			value: z.string(),
+		}),
+	]),
 });
 
 export function parseButtonRequest(body: string) {

@@ -1,6 +1,12 @@
+import type { Infer } from "convex/values";
 import { strToU8, zipSync } from "fflate";
-import type { Doc } from "../convex/_generated/dataModel";
-import { asUser, grantRole, insertUser, setup, type TestBackend } from "./fixtures";
+import { api, internal } from "../convex/_generated/api";
+import type { Doc, Id } from "../convex/_generated/dataModel";
+import type { actionInput } from "../convex/assistant/schema";
+import type { AccessRole } from "../convex/auth/accessRights";
+import { asUser, grantRole, insertInternal, insertUser, setup, type TestBackend } from "./fixtures";
+
+type Input = Infer<typeof actionInput>;
 
 export async function insertDocument(
 	t: TestBackend,
@@ -54,3 +60,45 @@ export const insertArticle = (t: TestBackend, overrides: Partial<Doc<"resources"
 			...overrides,
 		}),
 	);
+
+export async function setupMember(
+	t: TestBackend,
+	{ position = "Intern", role = "internal" as AccessRole, firstName = "Test" } = {},
+) {
+	const user = await insertUser(t, `${firstName}-${position}-${role}@ifinavet.no`, { firstName });
+	await grantRole(t, user._id, role);
+	await insertInternal(t, user._id, position);
+	const caller = asUser(t, user);
+	const propose = (action: string, input: Input) =>
+		caller.mutation(internal.assistant.proposalDrafts.propose, { action, input });
+	return {
+		...user,
+		caller,
+		propose,
+		async createProposal(action: string, input: Input) {
+			const result = await propose(action, input);
+			if ("problem" in result) throw new Error(result.problem);
+			return result.proposalId;
+		},
+		async getProblem(action: string, input: Input) {
+			const result = await propose(action, input);
+			return "problem" in result ? result.problem : null;
+		},
+		async runAction(action: string, input: Input) {
+			const result = await propose(action, input);
+			if ("problem" in result) throw new Error(result.problem);
+			const { proposalId } = result;
+			const proposal = await caller.query(api.assistant.proposals.get, { proposalId });
+			await caller.mutation(api.assistant.proposals.confirm, { proposalId });
+			return { proposalId, card: proposal?.card };
+		},
+		undo: (proposalId: Id<"assistantProposals">) =>
+			caller.mutation(api.assistant.proposals.undo, { proposalId }),
+		get: (proposalId: Id<"assistantProposals">) =>
+			caller.query(api.assistant.proposals.get, { proposalId }),
+		confirm: (proposalId: Id<"assistantProposals">) =>
+			caller.mutation(api.assistant.proposals.confirm, { proposalId }),
+		cancel: (proposalId: Id<"assistantProposals">) =>
+			caller.mutation(api.assistant.proposals.cancel, { proposalId }),
+	};
+}

@@ -25,7 +25,7 @@ export function ChangeCard({
 			<dl className="grid gap-2.5">
 				{changes.map(({ label, from, to }) => (
 					<div key={label}>
-						<dt className="sr-only">{label}</dt>
+						<dt className="text-caption text-muted-foreground">{label}</dt>
 						<dd className="grid max-h-64 gap-0.5 overflow-y-auto whitespace-pre-wrap">
 							{from && <OldValue>{from}</OldValue>}
 							<NewValue>{to}</NewValue>

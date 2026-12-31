@@ -325,7 +325,7 @@ describe("answers with content for the board", () => {
 
 	it("knows the readers of every tool", () => {
 		const ctx = {} as ActionCtx;
-		const names = Object.keys(createAnswerTools(ctx, new SourceList(), [], []));
+		const names = Object.keys(createAnswerTools(ctx, new SourceList(), [], [], false));
 		expect([...TOOL_READERS.keys()].sort()).toEqual(names.sort());
 	});
 });
