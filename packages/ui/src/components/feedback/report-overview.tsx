@@ -9,6 +9,7 @@ import { Heading } from "@workspace/ui/components/title";
 import {
 	type AnswerGroup,
 	buildQuestionRow,
+	getQuestionName,
 	isDefaultLabel,
 	type ReportFilter,
 	type ReportRowContent,
@@ -71,7 +72,7 @@ const QuestionBars = ({ questions }: Readonly<{ questions: readonly ReportQuesti
 				<li key={question.key} className="grid gap-1.5 text-sm">
 					<span className="flex items-baseline justify-between gap-4">
 						<span className="min-w-0 wrap-anywhere">
-							{SHORT_NAMES.get(question.key) ?? question.label}
+							{getQuestionName(question, SHORT_NAMES)}
 						</span>
 						<RowValue value={value} unit={unit} />
 					</span>
