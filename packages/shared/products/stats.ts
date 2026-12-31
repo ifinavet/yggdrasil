@@ -1,10 +1,8 @@
-import { EVENT_SEMESTER_LABELS, EVENT_SEMESTERS, type EventSemester } from "../time/event-semester";
+import { type CalendarSemester, EVENT_SEMESTERS, type EventSemester } from "../time/event-semester";
 import type { ProductCategory } from "./categories";
 import { calculateTierTotalOre, type VolumeTier } from "./money";
 
-export type SemesterRef = { semester: EventSemester; year: number };
-
-export type Sale = SemesterRef & {
+export type Sale = CalendarSemester & {
 	productId: string;
 	productName: string;
 	category: ProductCategory;
@@ -21,25 +19,17 @@ export type Sale = SemesterRef & {
 
 export const STATS_WINDOW_SIZE = 10;
 
-export function buildSemesterKey({ semester, year }: SemesterRef): string {
+export function buildSemesterKey({ semester, year }: CalendarSemester): string {
 	return `${year}-${EVENT_SEMESTERS.indexOf(semester)}`;
 }
 
-export function formatSemesterLabel({ semester, year }: SemesterRef): string {
-	return `${EVENT_SEMESTER_LABELS[semester]} ${year}`;
-}
-
-export function formatSemesterAbbreviation({ semester, year }: SemesterRef): string {
-	return `${EVENT_SEMESTER_LABELS[semester].charAt(0)}${String(year).slice(-2)}`;
-}
-
-export function parseSemesterKey(key: string): SemesterRef {
+export function parseSemesterKey(key: string): CalendarSemester {
 	const [year, index] = key.split("-").map(Number);
 	return { semester: EVENT_SEMESTERS[index as number] as EventSemester, year: year as number };
 }
 
-export function listPreviousSemesters(from: SemesterRef, count: number): SemesterRef[] {
-	const semesters: SemesterRef[] = [];
+export function listPreviousSemesters(from: CalendarSemester, count: number): CalendarSemester[] {
+	const semesters: CalendarSemester[] = [];
 	let current = from;
 	for (let index = 0; index < count; index++) {
 		semesters.push(current);
@@ -51,11 +41,11 @@ export function listPreviousSemesters(from: SemesterRef, count: number): Semeste
 	return semesters;
 }
 
-export function listStatsWindow(current: SemesterRef): SemesterRef[] {
+export function listStatsWindow(current: CalendarSemester): CalendarSemester[] {
 	return listPreviousSemesters(current, STATS_WINDOW_SIZE).reverse();
 }
 
-export type SoldListing = SemesterRef & {
+export type SoldListing = CalendarSemester & {
 	companyId: string;
 	companyName: string;
 	excluded: boolean;
@@ -132,7 +122,10 @@ export function filterSemesterSales(sales: readonly Sale[], key: string): Sale[]
 	return sales.filter((sale) => buildSemesterKey(sale) === key);
 }
 
-export function filterWindowSales(sales: readonly Sale[], window: readonly SemesterRef[]): Sale[] {
+export function filterWindowSales(
+	sales: readonly Sale[],
+	window: readonly CalendarSemester[],
+): Sale[] {
 	const keys = new Set(window.map(buildSemesterKey));
 	return sales.filter((sale) => keys.has(buildSemesterKey(sale)));
 }
@@ -144,7 +137,7 @@ const sumQuantity = (sales: readonly Sale[]) => sales.reduce((sum, sale) => sum 
 export const TOP_COMPANIES = 5;
 
 export type ProductSalesSummary = {
-	quantityBySemester: { semester: SemesterRef; quantity: number }[];
+	quantityBySemester: { semester: CalendarSemester; quantity: number }[];
 	quantity: number;
 	revenueOre: number;
 	shareOfRevenue: number | null;
@@ -152,7 +145,7 @@ export type ProductSalesSummary = {
 
 export function summarizeProductSales(
 	sales: readonly Sale[],
-	window: readonly SemesterRef[],
+	window: readonly CalendarSemester[],
 	productId: string,
 ): ProductSalesSummary {
 	const windowSales = filterWindowSales(sales, window);

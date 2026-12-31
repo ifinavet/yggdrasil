@@ -1,7 +1,7 @@
 import { api } from "@workspace/backend/convex/api";
 import {
-	EVENT_SEMESTER_LABELS,
 	formatOsloMonthName,
+	formatSemesterLabel,
 	getEventSemester,
 	MONTH_NAMES,
 } from "@workspace/shared/time";
@@ -55,7 +55,7 @@ async function Events() {
 		isExternal: isExternalEvents,
 	});
 	const now = Date.now();
-	const { semester, year } = getEventSemester(now);
+	const semester = getEventSemester(now);
 
 	const months = Object.keys(events).sort(
 		(a, b) => MONTH_NAMES.indexOf(a.toLowerCase()) - MONTH_NAMES.indexOf(b.toLowerCase()),
@@ -82,7 +82,7 @@ async function Events() {
 					Arrangementer
 				</Title>
 				<Heading as="h3" className="text-center text-foreground/80">
-					{EVENT_SEMESTER_LABELS[semester]} {year}
+					{formatSemesterLabel(semester)}
 				</Heading>
 			</div>
 

@@ -2,11 +2,10 @@
 
 import {
 	formatInsightSemester,
-	formatSemesterCode,
-	type InsightSemester,
 	type SeasonFilter,
 	type SemesterScope,
 } from "@workspace/shared/insight";
+import { type CalendarSemester, formatSemesterCode } from "@workspace/shared/time";
 import { createContext, useContext } from "react";
 import type { TrendColumn } from "./trend-chart";
 import type { useInsightParams } from "./use-insight-params";
@@ -14,8 +13,8 @@ import type { useInsightParams } from "./use-insight-params";
 export type InsightContextValue = {
 	now: number;
 	minute: number;
-	semesters: readonly InsightSemester[];
-	open: InsightSemester;
+	semesters: readonly CalendarSemester[];
+	open: CalendarSemester;
 	running: boolean;
 	scope: SemesterScope;
 	season: SeasonFilter;
@@ -31,7 +30,7 @@ export function useInsight() {
 }
 
 export function buildTrendColumns(
-	semesters: readonly InsightSemester[],
+	semesters: readonly CalendarSemester[],
 	running: boolean,
 ): TrendColumn[] {
 	return semesters.map((semester, index) => ({

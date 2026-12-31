@@ -17,7 +17,6 @@ import {
 	countRepeatPrikk,
 	countSemesterPrikker,
 	countStudents,
-	formatSemesterCode,
 	getAttendance,
 	getAverageTurnout,
 	getCapacity,
@@ -40,7 +39,7 @@ import {
 	tallyReminder,
 	tallySeats,
 } from "@workspace/shared/insight";
-import { DAY_MS, getEventSemesterRange, HOUR_MS } from "@workspace/shared/time";
+import { DAY_MS, formatSemesterCode, getEventSemesterRange, HOUR_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 
 const parseTime = Date.parse;

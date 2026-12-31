@@ -1,11 +1,7 @@
 import type { api } from "@workspace/backend/convex/api";
 import { getSemesterOrder, INVOICE_START } from "@workspace/shared/insight";
-import {
-	buildSemesterKey,
-	listPreviousSemesters,
-	type SemesterRef,
-} from "@workspace/shared/products";
-import { getEventSemester, getLatestSemester } from "@workspace/shared/time";
+import { buildSemesterKey, listPreviousSemesters } from "@workspace/shared/products";
+import { type CalendarSemester, getEventSemester, getLatestSemester } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 
 export type InvoiceSummary = FunctionReturnType<typeof api.invoicing.admin.list>["page"][number];
@@ -55,7 +51,7 @@ export function sumInvoicesByProduct(invoices: readonly InvoiceSummary[]) {
 		.sort((a, b) => b.ore - a.ore || (a.name ?? "").localeCompare(b.name ?? "", "nb"));
 }
 
-export function listInvoiceSemesters(now: number): SemesterRef[] {
+export function listInvoiceSemesters(now: number): CalendarSemester[] {
 	const latest = getEventSemester(now);
 	const first = getEventSemester(INVOICE_START);
 	return listPreviousSemesters(latest, getSemesterOrder(latest) - getSemesterOrder(first) + 1);
@@ -63,9 +59,9 @@ export function listInvoiceSemesters(now: number): SemesterRef[] {
 
 export function selectInvoiceSemester(
 	key: string | null,
-	semesters: readonly SemesterRef[],
+	semesters: readonly CalendarSemester[],
 	now: number,
-): SemesterRef {
+): CalendarSemester {
 	const requested = semesters.find((semester) => buildSemesterKey(semester) === key);
 	return requested ?? getLatestSemester(now);
 }

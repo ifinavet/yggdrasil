@@ -2,7 +2,6 @@
 
 import type { api } from "@workspace/backend/convex/api";
 import {
-	formatSemesterCode,
 	formatShare,
 	formatShortProgramName,
 	mergeCounts,
@@ -10,6 +9,7 @@ import {
 	sumAdmissions,
 } from "@workspace/shared/insight";
 import { formatCount } from "@workspace/shared/products";
+import { formatSemesterCode } from "@workspace/shared/time";
 import type { FunctionReturnType } from "convex/server";
 import { INSIGHT_LIGHT_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
 import { BarList, type Breakdown } from "./bars";

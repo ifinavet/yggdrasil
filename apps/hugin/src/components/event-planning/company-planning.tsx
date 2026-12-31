@@ -3,7 +3,7 @@ import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
 import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants";
 import type { PlanningAnswers } from "@workspace/shared/events/planning";
-import { EVENT_SEMESTER_LABELS, formatDay, getEventSemester } from "@workspace/shared/time";
+import { formatDay, formatSemesterLabel, getEventSemester } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { CompanyLogo } from "@workspace/ui/components/company-logo";
 import { EventPlanningForm } from "@workspace/ui/components/event-planning-form";
@@ -53,7 +53,6 @@ function Planning({ token }: Readonly<{ token: string }>) {
 		);
 	if (data === undefined) return <output>Henter arrangementet …</output>;
 	if (!data) return <Unavailable />;
-	const { semester, year } = getEventSemester(data.eventStart);
 	const organizerEmail = data.organizerEmail || COMPANY_CONTACT_EMAIL;
 	const contact = (
 		<p className="text-sm text-muted-foreground">
@@ -83,7 +82,7 @@ function Planning({ token }: Readonly<{ token: string }>) {
 					</div>
 					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
-							{EVENT_SEMESTER_LABELS[semester]} {year}
+							{formatSemesterLabel(getEventSemester(data.eventStart))}
 						</p>
 					</div>
 				</div>

@@ -1,5 +1,5 @@
-import { getEventSemesterRange } from "../time";
-import { formatSemesterCode, getInsightSemester, type InsightSemester } from "./semesters";
+import { type CalendarSemester, formatSemesterCode, getEventSemesterRange } from "../time";
+import { getInsightSemester } from "./semesters";
 
 export type PrikkRow = { userId: string; at: number; severity: number };
 
@@ -9,7 +9,7 @@ export type SemesterPrikker = {
 	studentsWithPrikk: number;
 };
 
-export function isPrikkSemesterMeasured(semester: InsightSemester, measuredFrom: number) {
+export function isPrikkSemesterMeasured(semester: CalendarSemester, measuredFrom: number) {
 	return getEventSemesterRange(semester.semester, semester.year).start >= measuredFrom;
 }
 
@@ -38,7 +38,7 @@ export function countSemesterPrikker(
 
 export function countRepeatPrikk(
 	rows: readonly PrikkRow[],
-	semester: InsightSemester,
+	semester: CalendarSemester,
 	registrants: ReadonlySet<string>,
 ) {
 	const { start, end } = getEventSemesterRange(semester.semester, semester.year);

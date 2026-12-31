@@ -1,13 +1,8 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import {
-	buildSemesterKey,
-	formatCount,
-	formatSemesterAbbreviation,
-	ORE_PER_KRONE,
-} from "@workspace/shared/products";
-import { getEventSemesterRange } from "@workspace/shared/time";
+import { buildSemesterKey, formatCount, ORE_PER_KRONE } from "@workspace/shared/products";
+import { formatSemesterCode, getEventSemesterRange } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Button } from "@workspace/ui/components/button";
 import { EmptyState } from "@workspace/ui/components/empty-state";
@@ -127,7 +122,7 @@ export function FinanceOverview() {
 						<TabsTrigger key={key} value={key}>
 							<span className="font-normal text-muted-foreground">
 								{label}
-								{key === "sent" && ` ${formatSemesterAbbreviation(semester)}`}
+								{key === "sent" && ` ${formatSemesterCode(semester)}`}
 							</span>
 							{isComplete[key] ? (
 								<span className="text-base font-semibold text-foreground tabular-nums sm:text-2xl">

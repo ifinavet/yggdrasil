@@ -5,11 +5,10 @@ import {
 	formatCount,
 	formatNokFromOre,
 	formatPercent,
-	formatSemesterAbbreviation,
-	formatSemesterLabel,
 	isEventProduct,
 	type ProductSalesSummary,
 } from "@workspace/shared/products";
+import { formatSemesterCode, formatSemesterLabel } from "@workspace/shared/time";
 import { Badge } from "@workspace/ui/components/badge";
 import { Panel, PanelBody, PanelNote } from "@workspace/ui/components/panel";
 import { MiniBars } from "@workspace/ui/components/products/mini-bars";
@@ -65,7 +64,7 @@ export function SalesPanel({
 			<PanelBody>
 				<MiniBars
 					bars={summary.quantityBySemester.map(({ semester, quantity }) => ({
-						label: formatSemesterAbbreviation(semester),
+						label: formatSemesterCode(semester),
 						value: quantity,
 						title: `${formatSemesterLabel(semester)}: ${formatCount(quantity)}`,
 					}))}

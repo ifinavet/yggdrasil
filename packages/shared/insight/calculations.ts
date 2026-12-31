@@ -1,16 +1,21 @@
 import { TZDate } from "@date-fns/tz";
 import { getISODay } from "date-fns";
-import { calculateHourSpan, DAY_MS, getEventSemesterRange, OSLO_TIME_ZONE } from "../time";
+import {
+	type CalendarSemester,
+	calculateHourSpan,
+	DAY_MS,
+	formatSemesterCode,
+	getEventSemesterRange,
+	OSLO_TIME_ZONE,
+} from "../time";
 import { sum } from "../utils/list";
 import { LEAD_LABELS, REMINDER_LABELS, type ReminderFacts, SEAT_ACQUISITION_LABELS } from "./seats";
 import {
 	calculateSemesterWeek,
-	formatSemesterCode,
 	getInsightSemester,
 	getNextSemester,
 	getSameDateLastYear,
 	getSemesterOrder,
-	type InsightSemester,
 	isSameSemester,
 	REGISTRATION_LOG_START,
 } from "./semesters";
@@ -104,12 +109,15 @@ export function collectSemesterStarts(events: readonly InsightEvent[]) {
 	return starts;
 }
 
-export function isSemesterEvent(event: InsightEvent, semester: InsightSemester) {
+export function isSemesterEvent(event: InsightEvent, semester: CalendarSemester) {
 	const actualSemester = deriveEventSemester(event);
 	return actualSemester !== null && isSameSemester(actualSemester, semester);
 }
 
-export function filterScopeEvents(events: readonly InsightEvent[], scope: InsightSemester | "all") {
+export function filterScopeEvents(
+	events: readonly InsightEvent[],
+	scope: CalendarSemester | "all",
+) {
 	return scope === "all" ? [...events] : events.filter((event) => isSemesterEvent(event, scope));
 }
 
@@ -188,11 +196,11 @@ export function getCapacity(heldEvents: readonly InsightEvent[]) {
 	};
 }
 
-export type SemesterPoint<T> = { semester: InsightSemester; open: boolean; value: T };
+export type SemesterPoint<T> = { semester: CalendarSemester; open: boolean; value: T };
 
 export function calculateSemesterValues<T>(
 	events: readonly InsightEvent[],
-	semesters: readonly InsightSemester[],
+	semesters: readonly CalendarSemester[],
 	compute: (events: InsightEvent[]) => T,
 ): SemesterPoint<T>[] {
 	const open = semesters.at(-1);
@@ -461,12 +469,12 @@ export function listOffers(events: readonly InsightEvent[]) {
 
 export function getComeback(
 	events: readonly InsightEvent[],
-	semester: InsightSemester,
-	open: InsightSemester,
+	semester: CalendarSemester,
+	open: CalendarSemester,
 ) {
 	const following = getNextSemester(semester);
 	if (getSemesterOrder(following) >= getSemesterOrder(open)) return null;
-	const collectCompanies = (target: InsightSemester) =>
+	const collectCompanies = (target: CalendarSemester) =>
 		new Set(
 			events.filter((event) => isSemesterEvent(event, target)).map((event) => event.companyId),
 		);
