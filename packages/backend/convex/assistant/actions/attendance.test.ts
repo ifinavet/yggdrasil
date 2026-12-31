@@ -270,7 +270,7 @@ describe("unregistering close to the start", () => {
 });
 
 describe("points", () => {
-	it.each(["super-admin", "admin", "editor", "internal"] as const)(
+	it.each(["super-admin", "admin", "editor"] as const)(
 		"are given by a member with the role %s",
 		async (role) => {
 			const { t, studentId, listPoints } = await setupAttendance();
@@ -284,6 +284,18 @@ describe("points", () => {
 			expect(await listPoints()).toMatchObject([{ studentId, severity: 2, reason }]);
 		},
 	);
+
+	it("are refused from an internal", async () => {
+		const { intern, listPoints } = await setupAttendance();
+		expect(
+			await intern.getProblem("attendance.givePoints", {
+				student: "Kari Prøvesen",
+				count: 1,
+				reason: "Grunn",
+			}),
+		).toContain("ikke tilgang");
+		expect(await listPoints()).toEqual([]);
+	});
 
 	it("are refused from someone without a role", async () => {
 		const { t, listPoints } = await setupAttendance();

@@ -4,7 +4,7 @@ import type { WithoutSystemFields } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
+import { adminRoles, editorRoles, requireRole } from "../auth/accessRights";
 import { deletionReceipt, recordDeletion } from "../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { POINT_LIFETIME_MS } from "./lifetime";
@@ -55,7 +55,7 @@ export const giveManualPoints = mutation({
 		severity: v.number(),
 	},
 	handler: async (ctx, { id, reason, severity }) => {
-		await requireRole(ctx, internalRoles);
+		await requireRole(ctx, editorRoles);
 
 		if (!(await ctx.db.get(id))) {
 			throw new ConvexError(`Studenten med ID ${id} ble ikke funnet.`);

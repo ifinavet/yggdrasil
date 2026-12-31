@@ -10,7 +10,7 @@ import { ConvexError } from "convex/values";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { isAdmin } from "../../auth/accessRights";
+import { isAdmin, isEditor } from "../../auth/accessRights";
 import { getCurrentUserOrThrow } from "../../auth/currentUser";
 import { countRegistrationsWithStatus } from "../../events/helper";
 import {
@@ -231,7 +231,7 @@ export const givePoints: Action = defineAction({
 		count: z.number().int().min(1).max(3).describe("Antall prikker."),
 		reason: buildTextInput(300).describe("Begrunnelsen studenten får lese på e-post."),
 	}),
-	isAllowed: allowInternals,
+	isAllowed: isEditor,
 	plan: async (ctx, input) => {
 		const { studentId, name, user } = await findStudent(ctx, input.student);
 		return {
