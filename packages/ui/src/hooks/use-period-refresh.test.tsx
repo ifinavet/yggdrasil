@@ -58,9 +58,11 @@ describe("usePeriodRefresh", () => {
 
 	it("start further away than the longest timer", () => {
 		render(60, 70);
-		advanceDays(59);
-		expect(Number(container.textContent)).toBeLessThan(59);
-		advanceDays(2);
+		act(() => {
+			vi.advanceTimersToNextTimer();
+		});
+		expect(Date.now() - now).toBe(2_147_483_647);
+		advanceDays(36);
 		expect(Number(container.textContent)).toBeGreaterThanOrEqual(60);
 	});
 
