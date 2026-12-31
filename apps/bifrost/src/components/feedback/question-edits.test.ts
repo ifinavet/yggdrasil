@@ -137,9 +137,6 @@ describe("options", () => {
 		expect(addOption(options).options).toEqual(["x", "y", "z", "Alternativ 4"]);
 	});
 
-	const findFieldsProblem = (fields: FeedbackField[]) =>
-		feedbackFieldsSchema.safeParse(fields).error?.issues[0]?.message ?? null;
-
 	it("stops adding at the option limit", () => {
 		const full = createField("a", {
 			type: "options",

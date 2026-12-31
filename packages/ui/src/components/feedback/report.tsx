@@ -8,7 +8,6 @@ import { type ReportContent, ReportOverview } from "@workspace/ui/components/fee
 import { Heading } from "@workspace/ui/components/title";
 import { groupAnswers, labelFilters } from "@workspace/ui/lib/report-rows";
 import { CLOSED_VIEW, REPORT_TOPICS, type ReportTopic, type ReportView } from "@workspace/ui/lib/report-view";
-import { cn } from "@workspace/ui/lib/utils";
 import { ArrowLeft, Download } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";

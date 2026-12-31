@@ -1,4 +1,3 @@
-import { cn } from "@workspace/ui/lib/utils";
 import Image from "next/image";
 import NavetNCircle from "@/assets/navet/navet-n-circle.webp";
 

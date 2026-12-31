@@ -5,7 +5,6 @@ import { buildOfferPath } from "@workspace/shared/semester/application";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { copyText } from "@workspace/ui/lib/copy-text";
-import { cn } from "@workspace/ui/lib/utils";
 import { Copy, Link2, Mail } from "lucide-react";
 
 export function buildOfferUrl(token: string): string {

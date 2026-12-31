@@ -1,7 +1,6 @@
 import { api } from "@workspace/backend/convex/api";
 import { isEventProduct, type ProductCategory } from "@workspace/shared/products";
 import { ProductOfferCard } from "@workspace/ui/components/products/offer-card";
-import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import type { ReactNode } from "react";
 

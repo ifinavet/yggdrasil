@@ -7,7 +7,6 @@ import {
 	insertOrganizer,
 	insertRegistration,
 	insertUser,
-	present,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";

@@ -10,7 +10,6 @@ import {
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
-import { cn } from "@workspace/ui/lib/utils";
 import { fetchQuery } from "convex/nextjs";
 import { ArrowRight } from "lucide-react";
 import { cacheLife } from "next/cache";
