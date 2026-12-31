@@ -1,6 +1,6 @@
 import { openrouter } from "@openrouter/ai-sdk-provider";
 import { ASSISTANT_TITLE } from "@workspace/shared/constants";
-import { APICallError, type LanguageModelUsage, LoadAPIKeyError } from "ai";
+import { APICallError, LoadAPIKeyError } from "ai";
 import { ConvexError } from "convex/values";
 
 const DEFAULT_MODEL = "anthropic/claude-sonnet-5.6";
@@ -8,7 +8,8 @@ export const SMALL_MODEL = "anthropic/claude-haiku-5.5";
 
 export const PROVIDER = { only: ["anthropic"], data_collection: "deny" as const };
 
-export const CACHE_CONTROL = { type: "ephemeral" as const };
+const CACHE_CONTROL = { type: "ephemeral" as const };
+export const SHARED_CACHE_CONTROL = { ...CACHE_CONTROL, ttl: "1h" as const };
 
 const UNAVAILABLE = "Assistenten svarer ikke akkurat nå. Prøv igjen om litt.";
 const CONNECTION_ERROR = `${ASSISTANT_TITLE} får ikke brukt språkmodellen. Si fra til webansvarlig.`;
@@ -20,27 +21,14 @@ const MESSAGES: Record<number, string> = {
 	429: "Assistenten får for mange spørsmål akkurat nå. Prøv igjen om litt.",
 };
 
-export const getLanguageModel = () =>
-	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
+export const getLanguageModel = (name?: string) =>
+	openrouter.chat(name || process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
 		provider: PROVIDER,
 		cache_control: CACHE_CONTROL,
 	});
 
 export const getSmallModel = () =>
 	openrouter.chat(SMALL_MODEL, { provider: PROVIDER, reasoning: { effort: "none" } });
-
-export function logUsage(
-	purpose: string,
-	{ inputTokens, inputTokenDetails, outputTokens }: LanguageModelUsage,
-) {
-	const { cacheReadTokens, cacheWriteTokens } = inputTokenDetails;
-	console.info(`Tokens for ${purpose}`, {
-		inputTokens,
-		cacheReadTokens,
-		cacheWriteTokens,
-		outputTokens,
-	});
-}
 
 const getStatus = (error: unknown) =>
 	APICallError.isInstance(error) ? error.statusCode : undefined;

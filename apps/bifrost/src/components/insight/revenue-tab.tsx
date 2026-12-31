@@ -23,6 +23,7 @@ import {
 	PRODUCT_COLORS,
 } from "@/components/common/chart-colors";
 import { FINANCE_ROUTES } from "@/components/finance/finance-routes";
+import { ARCHIVE_CAPTION } from "./archive-caption";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { declineBreakdown } from "./decline-reasons";
 import { calculateCeiling } from "./format";
@@ -34,6 +35,8 @@ import { TrendPanel } from "./trend-chart";
 
 type RevenueData = FunctionReturnType<typeof api.engagement.insight.revenue>;
 type SaleRow = RevenueData["rows"][number];
+
+const ARCHIVED_PRICES_TEXT = "Fra arkivet, for det meste listepriser";
 
 function sumRevenueOre(rows: readonly SaleRow[]) {
 	return rows.reduce((total, row) => total + row.ore, 0);
@@ -199,7 +202,7 @@ function selectSoldRows(rows: readonly SaleRow[], code: string, until: number) {
 	return rows.filter((row) => row.code === code && row.soldAt <= until);
 }
 
-function buildRevenueTrend(
+export function buildRevenueTrend(
 	rows: readonly SaleRow[],
 	columns: ReturnType<typeof buildTrendColumns>,
 	lastYear: { ore: number; code: string } | null,
@@ -218,6 +221,7 @@ function buildRevenueTrend(
 		rows.map((row) => row.product),
 	);
 	const soldNames = new Set(rows.map((row) => row.product));
+	const archivedCodes = new Set(rows.filter((row) => row.isArchived).map((row) => row.code));
 	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
 	const budgetBySemester = new Map(
 		budgets.map((budget) => [formatSemesterCode(budget.target), budget]),
@@ -251,6 +255,7 @@ function buildRevenueTrend(
 			},
 		],
 		bases: columns.map((column) => {
+			if (archivedCodes.has(column.code)) return ARCHIVED_PRICES_TEXT;
 			const waiting = budgetBySemester.get(column.code)?.waiting ?? 0;
 			if (waiting === 0) return null;
 			return `${waiting} ${waiting === 1 ? "søknad" : "søknader"} uten tilbud`;
@@ -264,6 +269,10 @@ function buildRevenueTrend(
 				values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
 			})),
 		topLabels: totals.map((total) => (total === 0 ? null : formatKroner(total))),
+		compactTopLabels: {
+			unit: "tusen kr",
+			labels: totals.map((total) => (total === 0 ? null : formatCount(Math.round(total / 1000)))),
+		},
 		lastYear: lastYear && { value: lastYear.ore / 100, name: lastYear.code },
 	};
 	return { trend, ceiling };
@@ -556,6 +565,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const invoicedBreakdown = buildInvoicedBreakdown(data.invoiced, formatInsightSemester(open));
 	const budgetBreakdown = buildBudgetBreakdown(data.budget);
 
+	const archiveCaption = data.rows.some((row) => row.isArchived) ? ARCHIVE_CAPTION : undefined;
+
 	return (
 		<>
 			<TrendPanel
@@ -569,6 +580,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				season={season}
 				height={220}
 				lastYearLabel="Samme dato i fjor"
+				caption={archiveCaption}
 				controls={
 					<>
 						{seasonFilter.controls}
@@ -596,6 +608,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
+					caption={archiveCaption}
 				/>
 				<TrendPanel
 					title="Stillingsannonser solgt per semester"

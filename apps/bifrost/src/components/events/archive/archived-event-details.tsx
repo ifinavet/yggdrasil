@@ -1,5 +1,6 @@
 import type { api } from "@workspace/backend/convex/api";
 import { ORGANIZER_ROLE_LABELS, ORGANIZER_ROLES } from "@workspace/shared/constants";
+import { formatNokFromOre } from "@workspace/shared/products";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { formatList } from "@workspace/shared/utils";
 import { DetailRow } from "@workspace/ui/components/detail-row";
@@ -31,6 +32,18 @@ export function ArchivedEventDetails({
 							value={formatOsloDate(event.eventStart, DATE_PATTERNS.dayMonthYear)}
 						/>
 						<DetailRow label="Bedrift" value={event.hostingCompanyName} />
+						{event.product && (
+							<DetailRow
+								label="Produkt"
+								value={`${event.product.name}${event.productGuessed ? " (gjettet)" : ""}`}
+							/>
+						)}
+						{event.product?.unitPriceOre !== undefined && (
+							<DetailRow
+								label="Pris eks. mva., for det meste listepris"
+								value={formatNokFromOre(event.product.unitPriceOre)}
+							/>
+						)}
 						<DetailRow label="Sted" value={event.location} />
 						{organizerRows.map(({ label, names }) => (
 							<DetailRow key={label} label={label} value={formatList(names)} />

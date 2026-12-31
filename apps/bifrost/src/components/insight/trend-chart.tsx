@@ -32,6 +32,7 @@ type TrendData = {
 	series: readonly TrendSeries[];
 	bases?: readonly (string | null)[];
 	topLabels?: readonly (string | null)[];
+	compactTopLabels?: { unit: string; labels: readonly (string | null)[] };
 	lastYear?: { value: number; name: string } | null;
 	ahead?: readonly AheadLayer[];
 };
@@ -61,6 +62,7 @@ const LABELLED_TOP_MARGIN = 26;
 const BOTTOM = 24;
 const LINE_LABEL_ROOM = 24;
 const LABEL_WIDTH = 36;
+const TOP_LABEL_GAP = 8;
 const OPEN_LABEL_WIDTH = 64;
 
 export const getTrackedIndex = (codes: readonly string[]) =>
@@ -78,11 +80,25 @@ function listMeasuredColumns(data: TrendData, season: SeasonFilter) {
 
 function isLabelVisible(
 	position: number,
-	{ count, slot, selected }: { count: number; slot: number; selected: number },
+	{
+		count,
+		slot,
+		selected,
+		labelWidth = LABEL_WIDTH,
+	}: { count: number; slot: number; selected: number; labelWidth?: number },
 ) {
-	const step = Math.ceil(LABEL_WIDTH / slot);
+	const step = Math.ceil(labelWidth / slot);
 	if (selected >= 0 && Math.abs(position - selected) < step) return position === selected;
 	return (count - 1 - position) % step === 0;
+}
+
+const measureTopLabels = (labels: readonly (string | null)[] = []) =>
+	TOP_LABEL_GAP + TICK_CHAR_WIDTH * Math.max(0, ...labels.map((label) => label?.length ?? 0));
+
+function selectTopLabels({ topLabels, compactTopLabels }: TrendData, slot: number) {
+	return compactTopLabels && measureTopLabels(topLabels) > slot
+		? { topLabels: compactTopLabels.labels, topLabelUnit: compactTopLabels.unit }
+		: { topLabels };
 }
 
 function getDotRadius(hovered: boolean, emphasized: boolean) {
@@ -105,8 +121,7 @@ export function TrendSvg({
 }: TrendOptions & { data: TrendData }) {
 	const phone = useIsPhone();
 	const tip = useTip();
-	const topLabels = phone ? undefined : data.topLabels;
-	const top = topLabels ? LABELLED_TOP_MARGIN : TOP;
+	const top = data.topLabels && !phone ? LABELLED_TOP_MARGIN : TOP;
 	const patternId = useId().replaceAll(":", "");
 	const [hovered, setHovered] = useState<number | null>(null);
 
@@ -125,6 +140,8 @@ export function TrendSvg({
 	const openPosition = visible.findIndex(({ column }) => column.open);
 	const selectedPosition = visible.findIndex(({ column }) => column.code === selectedCode);
 	const labelLayout = { count: visible.length, slot, selected: selectedPosition };
+	const { topLabels, topLabelUnit } = phone ? {} : selectTopLabels(data, slot);
+	const topLabelLayout = { ...labelLayout, labelWidth: measureTopLabels(topLabels) };
 	const latestPosition = visible.findIndex(({ index }) => index === data.columns.length - 1);
 	const fallbackPosition = openPosition >= 0 ? openPosition : latestPosition;
 	const focusPosition = selectedPosition >= 0 ? selectedPosition : fallbackPosition;
@@ -351,10 +368,15 @@ export function TrendSvg({
 						pointerEvents="none"
 					/>
 				)}
+				{topLabelUnit && (
+					<text x={left - 8} y={top - 8} textAnchor="end" className="fill-muted-foreground text-xs">
+						{topLabelUnit}
+					</text>
+				)}
 				{topLabels &&
 					visible.map(({ column, index }, position) => {
 						const label = topLabels[index];
-						if (!label || !isLabelVisible(position, labelLayout)) return null;
+						if (!label || !isLabelVisible(position, topLabelLayout)) return null;
 						return (
 							<text
 								key={column.code}
@@ -550,6 +572,7 @@ export function TrendPanel({
 	controls,
 	alwaysShowControls: areControlsPinned,
 	lastYearLabel,
+	caption,
 	...options
 }: TrendOptions & {
 	title: string;
@@ -558,11 +581,13 @@ export function TrendPanel({
 	controls?: React.ReactNode;
 	alwaysShowControls?: boolean;
 	lastYearLabel?: string;
+	caption?: string;
 }) {
 	if (data.series.every((series) => series.values.every((value) => value === null))) return null;
 	return (
 		<InsightPanel
 			title={title}
+			caption={caption}
 			controls={controls}
 			alwaysShowControls={areControlsPinned}
 			legend={buildTrendLegend(data, { kind: options.kind, season: options.season, names: legend })}

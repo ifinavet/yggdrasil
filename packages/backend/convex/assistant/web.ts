@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Entry } from "./library";
 import { PROVIDER, SMALL_MODEL } from "./model";
 import { removePrivateNumbers } from "./scope";
+import { logUsage } from "./usage";
 
 const ENDPOINT = "https://openrouter.ai/api/v1/messages";
 const MAX_TOKENS = 3000;
@@ -16,6 +17,10 @@ const reply = z.object({
 	content: z.array(
 		z.object({ text: z.string().default(""), citations: z.array(citation).nullish() }),
 	),
+	usage: z
+		.object({ input_tokens: z.number(), output_tokens: z.number(), cost: z.number().optional() })
+		.optional()
+		.catch(undefined),
 });
 
 export async function searchWeb(query: string): Promise<Entry[]> {
@@ -38,7 +43,16 @@ export async function searchWeb(query: string): Promise<Entry[]> {
 		signal: AbortSignal.timeout(TIMEOUT_MS),
 	});
 	if (!response.ok) throw new Error(`The web search answered ${response.status}`);
-	const { content } = reply.parse(await response.json());
+	const { content, usage } = reply.parse(await response.json());
+	if (usage)
+		logUsage("a web search", [
+			{
+				model: SMALL_MODEL,
+				inputTokens: usage.input_tokens,
+				outputTokens: usage.output_tokens,
+				costUsd: usage.cost,
+			},
+		]);
 	const lines = content
 		.map(({ text }) => text)
 		.join("")

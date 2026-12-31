@@ -85,38 +85,69 @@ describe("asking", () => {
 		for (const [index, { messages, tools, cache_control }] of sent.entries()) {
 			const previous = sent[index - 1] ?? { messages: [], tools };
 			expect(cache_control).toEqual({ type: "ephemeral" });
-			expect(messages[0]?.content).toMatchObject([{ cache_control: { type: "ephemeral" } }]);
+			expect(messages[0]?.content).toMatchObject([
+				{ cache_control: { type: "ephemeral", ttl: "1h" } },
+			]);
 			expect(messages.slice(0, previous.messages.length)).toEqual(previous.messages);
 			expect(tools).toEqual(previous.tools);
 		}
 	});
 
-	it("logs the tokens for all rounds without the question or the answer", async () => {
-		const { intern } = await setupIntern();
-		const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+	describe("token log", () => {
 		const usage = {
 			prompt_tokens: 100,
 			completion_tokens: 10,
 			total_tokens: 110,
 			prompt_tokens_details: { cached_tokens: 70, cache_write_tokens: 20 },
 		};
-		const lookup = { index: 0, id: "call", type: "function" };
-		fakeModel(
-			[
-				buildDelta({
-					tool_calls: [{ ...lookup, function: { name: "list_documents", arguments: "{}" } }],
-				}),
-				{ ...buildDelta({}, "tool_calls"), usage },
-			],
-			[buildDelta({ content: "Styret." }), { ...buildDelta({}, "stop"), usage }],
-		);
-		await intern.action(ask, buildQuestion("Hvem bestemmer?"));
-		expect(info.mock.calls).toEqual([
-			[
-				"Tokens for an answer",
-				{ inputTokens: 200, cacheReadTokens: 140, cacheWriteTokens: 40, outputTokens: 20 },
-			],
-		]);
+		const totals = {
+			inputTokens: 200,
+			cacheReadTokens: 140,
+			cacheWriteTokens: 40,
+			outputTokens: 20,
+		};
+		const model = "anthropic/claude-sonnet-5.6";
+		const buildLookup = (cost?: number) => [
+			buildDelta({
+				tool_calls: [
+					{
+						index: 0,
+						id: "call",
+						type: "function",
+						function: { name: "list_documents", arguments: "{}" },
+					},
+				],
+			}),
+			{ ...buildDelta({}, "tool_calls"), model, usage: { ...usage, cost } },
+		];
+
+		it.each([
+			{ name: "sums the cost of all rounds", cost: 0.25, costUsd: 0.5 },
+			{ name: "leaves out a cost that is not reported", cost: undefined, costUsd: undefined },
+		])("$name, without the question or the answer", async ({ cost, costUsd }) => {
+			const { intern } = await setupIntern();
+			const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+			fakeModel(buildLookup(cost), [
+				buildDelta({ content: "Styret." }),
+				{ ...buildDelta({}, "stop"), model, usage: { ...usage, cost: 0.25 } },
+			]);
+			await intern.action(ask, buildQuestion("Hvem bestemmer?"));
+			expect(info.mock.calls).toEqual([
+				["Tokens for an answer", { models: [model], calls: 2, ...totals, costUsd }],
+			]);
+		});
+
+		it("counts the finished rounds of an answer that fails", async () => {
+			const { intern } = await setupIntern();
+			const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+			fakeModel(buildLookup(0.25), 500);
+			await expect(
+				skipDelays(intern.action(ask, buildQuestion("Hvem bestemmer?"))),
+			).rejects.toThrow();
+			expect(info.mock.calls).toEqual([
+				["Tokens for an answer", expect.objectContaining({ calls: 1, costUsd: 0.25 })],
+			]);
+		});
 	});
 
 	it("opens the documents that a document links to", async () => {
@@ -318,6 +349,20 @@ describe("searching the web", () => {
 			sources: [],
 			toolCalls: [{ id: "1", name: "search_web", detail: "Bekk", outcome: "failed" }],
 		});
+	});
+
+	it("logs what the search cost, without the search words", async () => {
+		const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+		const usage = { input_tokens: 900, output_tokens: 80, cost: 0.0101 };
+		vi.stubGlobal("fetch", async () => Response.json({ content: [], usage }));
+		await searchWeb("Bekk");
+		expect(info.mock.calls).toEqual([
+			[
+				"Tokens for a web search",
+				expect.objectContaining({ inputTokens: 900, outputTokens: 80, costUsd: 0.0101 }),
+			],
+		]);
+		expect(JSON.stringify(info.mock.calls)).not.toContain("Bekk");
 	});
 
 	it("does not call the search without a key", async () => {

@@ -15,14 +15,8 @@ import type { ToolOutput } from "./defineTool";
 import { FinishedLookups } from "./finishedLookups";
 import { formatData } from "./lookups/define";
 import { OPPORTUNITY_RULES } from "./lookups/eventFigures";
-import {
-	CACHE_CONTROL,
-	getErrorCode,
-	getLanguageModel,
-	isTemporaryError,
-	logUsage,
-	toModelError,
-} from "./model";
+import { getErrorCode, isTemporaryError, SHARED_CACHE_CONTROL, toModelError } from "./model";
+import { ModelChoice } from "./modelChoice";
 import { STOPPED } from "./progress";
 import { type Chart, type progressFields, savedAnswerFields } from "./schema";
 import { removePrivateNumbers } from "./scope";
@@ -30,6 +24,7 @@ import { type AssistantAnswer, prepareDraft, removeCitations, SourceList } from 
 import { describeThread, threadMessage } from "./thread";
 import { ToolCallLog } from "./toolCalls";
 import { createTools } from "./tools";
+import { logUsage, toModelCall } from "./usage";
 
 const MAX_HISTORY = 5;
 const MAX_HISTORY_TEXT = 8000;
@@ -180,9 +175,10 @@ export const createAnswerTools = (
 	proposals: Id<"assistantProposals">[],
 	charts: Chart[],
 	isChannel: boolean,
+	canPropose?: () => boolean,
 ) => ({
 	...createTools(ctx, sources),
-	...createActionTools(ctx, proposals, isChannel),
+	...createActionTools(ctx, proposals, isChannel, canPropose),
 	...createChartTools(charts),
 });
 
@@ -197,7 +193,16 @@ async function findAnswer(
 	const sources = new SourceList();
 	const proposals: Id<"assistantProposals">[] = [];
 	const charts: Chart[] = [];
-	const tools = createAnswerTools(ctx, sources, proposals, charts, isChannel);
+	const modelChoice = new ModelChoice();
+	const modelCalls: ReturnType<typeof toModelCall>[] = [];
+	const tools = createAnswerTools(
+		ctx,
+		sources,
+		proposals,
+		charts,
+		isChannel,
+		modelChoice.canPropose,
+	);
 	const calls = new ToolCallLog(sources);
 	const lookups = new FinishedLookups();
 	const deadline = Date.now() + LOOKUP_TIME_MS;
@@ -215,19 +220,22 @@ async function findAnswer(
 
 	const streamReply = (found: ModelMessage[], canLookUp: boolean) =>
 		streamText({
-			model: getLanguageModel(),
-			prepareStep: ({ messages: sent }) =>
-				canLookUp && lookups.rounds < MAX_LOOKUP_ROUNDS && Date.now() < deadline
-					? undefined
-					: {
-							toolChoice: "none",
-							messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }],
-						},
+			model: modelChoice.chooseModel(),
+			prepareStep: ({ messages: sent }) => {
+				const model = modelChoice.chooseModel();
+				if (canLookUp && lookups.rounds < MAX_LOOKUP_ROUNDS && Date.now() < deadline)
+					return { model };
+				return {
+					model,
+					toolChoice: "none",
+					messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }],
+				};
+			},
 			instructions: [
 				{
 					role: "system",
 					content: writeInstructions(getOsloDay(Date.now())),
-					providerOptions: { openrouter: { cacheControl: CACHE_CONTROL } },
+					providerOptions: { openrouter: { cacheControl: SHARED_CACHE_CONTROL } },
 				},
 				{ role: "system", content: describeCaller(profile) },
 			],
@@ -248,8 +256,11 @@ async function findAnswer(
 				if (toolOutput.type === "tool-result")
 					lookups.addResult(toolCall, (toolOutput.output as ToolOutput).text);
 			},
-			onStepEnd: ({ response }) => {
-				if (response.messages.at(-1)?.role === "tool") lookups.finishRound(response.messages);
+			onStepEnd: (step) => {
+				modelChoice.finishStep(step);
+				modelCalls.push(toModelCall(step));
+				const { messages: sent } = step.response;
+				if (sent.at(-1)?.role === "tool") lookups.finishRound(sent);
 			},
 		});
 
@@ -265,7 +276,6 @@ async function findAnswer(
 				finishReason = undefined;
 			}
 			if (part.type === "finish-step") finishReason = part.finishReason;
-			if (part.type === "finish") logUsage("an answer", part.totalUsage);
 			if (part.type !== "text-delta") continue;
 			text += part.text;
 			await showDraft(text);
@@ -301,6 +311,8 @@ async function findAnswer(
 	} catch (error) {
 		abortSignal.throwIfAborted();
 		throw toModelError(error);
+	} finally {
+		if (modelCalls.length > 0) logUsage("an answer", modelCalls);
 	}
 }
 
