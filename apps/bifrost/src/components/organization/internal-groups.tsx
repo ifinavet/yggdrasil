@@ -1,14 +1,13 @@
 "use client";
 
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import { FieldError } from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import { Label } from "@workspace/ui/components/label";
-import { Textarea } from "@workspace/ui/components/textarea";
-import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import { type GroupValues, groupSchema } from "@workspace/shared/organization/group";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { TextareaField, TextField } from "@workspace/ui/components/form-fields";
 import { useMutation, useQuery } from "convex/react";
-import { useId, useState } from "react";
+import { toast } from "sonner";
 import { EntryForm } from "./entry-form";
 import { EntrySection } from "./entry-section";
 import type { Member } from "./internals/members";
@@ -54,6 +53,9 @@ export function InternalGroups({
 			renderDetails={(group) => (
 				<>
 					<p className="text-sm text-muted-foreground">{countMembers(members, group)}</p>
+					{group.email && (
+						<p className="text-sm wrap-anywhere text-muted-foreground">{group.email}</p>
+					)}
 					{group.description && (
 						<p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
 							{group.description}
@@ -67,48 +69,51 @@ export function InternalGroups({
 }
 
 function GroupForm({ group, onClose }: Readonly<{ group: Group | null; onClose: () => void }>) {
-	const nameId = useId();
-	const descriptionId = useId();
-	const saveGroup = useMutation(api.users.organization.groups.save);
-	const [name, setName] = useState(group?.name ?? "");
-	const [description, setDescription] = useState(group?.description ?? "");
-	const { pending, error, run } = useAsyncAction();
+	const save = useMutation(api.users.organization.groups.save);
+	const defaultValues: GroupValues = {
+		name: group?.name ?? "",
+		email: group?.email ?? "",
+		description: group?.description ?? "",
+	};
+	const form = useForm({
+		defaultValues,
+		validators: { onSubmit: groupSchema },
+		onSubmit: async ({ value }) => {
+			try {
+				await save({ groupId: group?._id, leader: group?.leader ?? null, ...value });
+				onClose();
+			} catch (error) {
+				toast.error("Kunne ikke lagre arbeidsgruppen", {
+					description: getConvexErrorMessage(error, "Prøv igjen om litt."),
+				});
+			}
+		},
+	});
+	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
 
 	return (
 		<EntryForm
 			title={group ? "Rediger arbeidsgruppe" : "Ny arbeidsgruppe"}
 			submitLabel={group ? "Lagre" : "Legg til"}
-			isSubmitting={pending || !name.trim()}
-			onSubmit={() =>
-				run(
-					() =>
-						saveGroup({ groupId: group?._id, name, description, leader: group?.leader ?? null }),
-					onClose,
-					"Kunne ikke lagre arbeidsgruppen.",
-				)
-			}
+			isSubmitting={isSubmitting}
+			onSubmit={form.handleSubmit}
 			onClose={onClose}
 		>
-			<div className="grid gap-2">
-				<Label htmlFor={nameId}>Navn</Label>
-				<Input
-					id={nameId}
-					value={name}
-					onChange={(event) => setName(event.target.value)}
-					maxLength={100}
-					required
-				/>
-			</div>
-			<div className="grid gap-2">
-				<Label htmlFor={descriptionId}>Beskrivelse</Label>
-				<Textarea
-					id={descriptionId}
-					value={description}
-					onChange={(event) => setDescription(event.target.value)}
-					maxLength={2000}
-				/>
-			</div>
-			<FieldError>{error}</FieldError>
+			<form.Field name="name">{(field) => <TextField field={field} label="Navn" />}</form.Field>
+			<form.Field name="email">
+				{(field) => (
+					<TextField
+						field={field}
+						label="Gruppens e-post (valgfri)"
+						description="Medlemmene i gruppen kan sende e-post fra denne adressen med Spør Odin."
+						type="email"
+						placeholder="f.eks. web@ifinavet.no"
+					/>
+				)}
+			</form.Field>
+			<form.Field name="description">
+				{(field) => <TextareaField field={field} label="Beskrivelse" />}
+			</form.Field>
 		</EntryForm>
 	);
 }

@@ -16,6 +16,8 @@ crons.interval(
 	{},
 );
 
+crons.interval("Recover logged email delivery", { minutes: 5 }, internal.mail.log.recover, {});
+
 crons.interval(
 	"Check and update pending registrations",
 	{ hours: 2 },

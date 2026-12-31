@@ -11,8 +11,10 @@ import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../..
 import { fillOpenSeats } from "../../events/registrations/mutations";
 import { removeNameFromFeedback } from "../../feedback/reports/names";
 import { internalMutation, type MutationCtx } from "../../functions";
+import { findUserAccount } from "../../iam/accounts";
 import { activateOnSignIn } from "../../iam/lifecycle";
 import { hashSha256 } from "../../lib/tokens";
+import { eraseUserEmails } from "../../mail/erasure";
 import { removeFavorites } from "../../pages/favorites";
 import { removeSeenGuideSteps } from "../guides/mutations";
 import { formatFullName } from "../names";
@@ -195,6 +197,13 @@ export const anonymizeFormResponses = internalMutation({
 	},
 });
 
+async function listOwnAddresses(ctx: MutationCtx, user: Doc<"users">) {
+	const account = await findUserAccount(ctx, user._id, user.email);
+	const accountEmails =
+		account?.userId === user._id ? [account.workspaceEmail, account.uioEmail ?? ""] : [];
+	return [user.email, ...accountEmails];
+}
+
 export const deleteFromClerk = internalMutation({
 	args: { clerkUserId: v.string() },
 	async handler(ctx, { clerkUserId }) {
@@ -210,6 +219,7 @@ export const deleteFromClerk = internalMutation({
 		if (user === null) return;
 
 		await removeNameFromFeedback(ctx, user);
+		await eraseUserEmails(ctx, user, await listOwnAddresses(ctx, user));
 		await offboardRemovedMember(ctx, user._id);
 		await revokeAccessRights(ctx, user._id);
 		await removeInternalPositions(ctx, user._id);

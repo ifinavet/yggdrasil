@@ -11,6 +11,7 @@ import {
 	skipDelays,
 	type TestBackend,
 } from "../../test/fixtures";
+import { captureEmails, listAll } from "../../test/mail";
 import { api, internal } from "../_generated/api";
 import type { MutationCtx } from "../functions";
 
@@ -352,5 +353,74 @@ describe("model that fails", () => {
 		expect(await skipDelays(refusal)).toContain("stoppet");
 		expect(sent).toHaveLength(1);
 		expect(await listTurns(t)).toEqual([]);
+	});
+});
+
+describe("email", () => {
+	const input = { to: "kontakt@testbedrift.invented", subject: "Velkommen", text: "Hei!" };
+	const email = { name: "propose_action", args: { action: "emails.send", input } };
+
+	async function setupEmail(...turns: Turn[]) {
+		const sent = captureEmails();
+		const world = await setupIntern();
+		const model = fakeModel(...turns);
+		const countCards = async () => [
+			(await world.t.run((ctx) => ctx.db.query("assistantProposals").collect())).length,
+			(await listAll(world.t, "emailDrafts")).length,
+		];
+		return { ...world, model, sent, countCards };
+	}
+
+	it("has one card when the question is repeated while the answer is made", async () => {
+		const { intern, sent, countCards } = await setupEmail([email], "Se på kortet.");
+		const release = holdModel();
+		const replies = Promise.all([intern.action(ask, question), intern.action(ask, question)]);
+		await vi.advanceTimersByTimeAsync(3000);
+		release();
+		const [first, second] = await skipDelays(replies);
+		expect(second).toEqual(first);
+		expect(first.answer.proposals).toHaveLength(1);
+		expect(await countCards()).toEqual([1, 1]);
+		expect(sent).toEqual([]);
+	});
+
+	it.each<[string, Turn]>([
+		["503", 503],
+		["early stop", cutOff],
+		["second proposal", [email]],
+	])("has one card after a %s", async (_name, failure) => {
+		const { intern, sent, countCards } = await setupEmail([email], failure, "Se på kortet.");
+		const { answer } = await skipDelays(intern.action(ask, question));
+		expect(answer.proposals).toHaveLength(1);
+		expect(await countCards()).toEqual([1, 1]);
+		expect(sent).toEqual([]);
+	});
+
+	it("has one card when the model proposes it twice at once", async () => {
+		const { intern, countCards } = await setupEmail([email, email], "Se på kortet.");
+		const { answer } = await intern.action(ask, question);
+		expect(answer.proposals).toHaveLength(1);
+		expect(await countCards()).toEqual([1, 1]);
+	});
+
+	it("has one card when saving the answer fails", async () => {
+		const { intern, sent, countCards } = await setupEmail([email], "Se på kortet.");
+		broken.failures.set("save", 1);
+		await skipDelays(intern.action(ask, question));
+		expect(await countCards()).toEqual([1, 1]);
+		expect(sent).toEqual([]);
+	});
+
+	it("is not sent again when the question is repeated after the approval", async () => {
+		const { t, intern, sent, countCards } = await setupEmail([email], "Se på kortet.");
+		const first = await intern.action(ask, question);
+		const [proposalId = expect.fail()] = first.answer.proposals ?? [];
+		const approval = { proposalId, cardVersion: 1 };
+		await intern.mutation(api.assistant.proposals.confirm, approval);
+		expect(await intern.action(ask, question)).toEqual(first);
+		await intern.mutation(api.assistant.proposals.confirm, approval);
+		expect(sent).toHaveLength(1);
+		expect(await listAll(t, "emails")).toHaveLength(1);
+		expect(await countCards()).toEqual([1, 1]);
 	});
 });

@@ -1,4 +1,4 @@
-import type { EmailEvent, EmailId, SendEmailOptions } from "@convex-dev/resend";
+import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import type { WorkflowId } from "@convex-dev/workflow";
 import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { getFeedbackOpening, getFeedbackRoundTime } from "@workspace/shared/time";
@@ -15,6 +15,7 @@ import {
 	insertUser,
 	setup,
 } from "../../../test/fixtures";
+import { buildEmailCallback } from "../../../test/mail";
 import { api, internal } from "../../_generated/api";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
@@ -95,27 +96,6 @@ afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
 });
-
-async function buildEmailCallback(
-	type: EmailEvent["type"],
-	id: string,
-): Promise<{ id: EmailId; event: EmailEvent }> {
-	const data = {
-		email_id: id,
-		created_at: new Date().toISOString(),
-		from: "info@ifinavet.no",
-		to: ["feedback@example.test"],
-		subject: "Feedback",
-	};
-	if (type === "email.bounced")
-		Object.assign(data, {
-			bounce: { message: "Undeliverable", subType: "General", type: "Permanent" },
-		});
-	return {
-		id: id as EmailId,
-		event: { type, created_at: new Date().toISOString(), data } as EmailEvent,
-	};
-}
 
 describe("feedback delivery", () => {
 	it("captures a rendered invitation locally and resolves the real fragment token", async () => {
@@ -412,16 +392,16 @@ describe("feedback delivery", () => {
 			"email.delivered",
 			"email.delivery_delayed",
 		] as const)
-			await t.mutation(messages.onEmailEvent, await buildEmailCallback(type, id));
+			await t.mutation(messages.onEmailEvent, buildEmailCallback(type, id));
 		expect(await t.run((ctx) => ctx.db.get(inviteId))).toMatchObject({
 			sent: true,
 			delivered: true,
 			bounced: true,
 			complained: true,
 		});
-		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.sent", "unknown"));
+		await t.mutation(messages.onEmailEvent, buildEmailCallback("email.sent", "unknown"));
 		await t.run((ctx) => ctx.db.delete(inviteId));
-		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.sent", id));
+		await t.mutation(messages.onEmailEvent, buildEmailCallback("email.sent", id));
 	});
 });
 
@@ -849,7 +829,7 @@ describe("feedback email webhook", () => {
 		const { t } = await createDeliveryFixture();
 		const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
 		trackedEmail.config.webhookSecret = secret;
-		const event = await buildEmailCallback("email.sent", "unrelated-email");
+		const event = buildEmailCallback("email.sent", "unrelated-email");
 		const body = JSON.stringify(event.event);
 		const headers = {
 			"svix-id": "msg_feedback",
@@ -953,13 +933,13 @@ describe("delivery status", () => {
 		const id = (await t.mutation(messages.enqueueEmail, email)) ?? "";
 		const findDeliveryOutcome = async () =>
 			(await t.run((ctx) => ctx.db.query("feedbackDeliveries").first()))?.outcome;
-		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.sent", id));
+		await t.mutation(messages.onEmailEvent, buildEmailCallback("email.sent", id));
 		expect(await findDeliveryOutcome()).toBeUndefined();
-		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.delivered", id));
+		await t.mutation(messages.onEmailEvent, buildEmailCallback("email.delivered", id));
 		expect(await findDeliveryOutcome()).toBe("delivered");
-		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.bounced", id));
+		await t.mutation(messages.onEmailEvent, buildEmailCallback("email.bounced", id));
 		expect(await findDeliveryOutcome()).toBe("failed");
-		await t.mutation(messages.onEmailEvent, await buildEmailCallback("email.delivered", id));
+		await t.mutation(messages.onEmailEvent, buildEmailCallback("email.delivered", id));
 		expect(await findDeliveryOutcome()).toBe("failed");
 	});
 
@@ -984,7 +964,7 @@ describe("delivery status", () => {
 	it("summarizes rounds, answers and failures for the latest campaign", async () => {
 		const f = await createDeliveryFixture();
 		const id = (await f.t.mutation(messages.enqueueEmail, f.email)) ?? "";
-		await f.t.mutation(messages.onEmailEvent, await buildEmailCallback("email.delivered", id));
+		await f.t.mutation(messages.onEmailEvent, buildEmailCallback("email.delivered", id));
 		const secondUser = await insertUser(f.t, "other@example.test");
 		await f.t.run(async (ctx) => {
 			await ctx.db.patch(f.inviteId, { responded: true });

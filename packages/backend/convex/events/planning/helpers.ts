@@ -18,6 +18,7 @@ import { findCompanyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { findUserAccount } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
+import { formatEmailAddress } from "../../lib/emailAddress";
 import { isValidEmailToken } from "../../lib/emailConfirmation";
 import { getHuginOrigin } from "../../lib/origins";
 import { hashLinkToken } from "../../lib/tokens";
@@ -102,9 +103,7 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const isSenderVerified =
 		main && verifiedDomain && main.email.split("@")[1]?.toLowerCase() === verifiedDomain;
 	return {
-		from: isSenderVerified
-			? `${main.name.replace(/[<>\r\n]/g, "")} <${main.email}>`
-			: `Navet <${INFO_EMAIL}>`,
+		from: isSenderVerified ? formatEmailAddress(main.name, main.email) : `Navet <${INFO_EMAIL}>`,
 		cc: [...new Set(contacts.map((o) => o.email).filter(Boolean))],
 		replyTo: main?.email ? [main.email] : [],
 		signature: main

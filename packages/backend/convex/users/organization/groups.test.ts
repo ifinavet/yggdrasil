@@ -1,7 +1,8 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildPeriodFields } from "../../../test/admissions-fixtures";
 import { asUser, grantRole, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
+import type { Id } from "../../_generated/dataModel";
 
 it("lets signed-in applicants read only group ids and names", async () => {
 	const { t } = await setup();
@@ -87,4 +88,51 @@ it("keeps group management admin-only and prevents deleting a referenced group",
 	await expect(adminClient.query(api.users.organization.groups.list, {})).resolves.toMatchObject([
 		{ _id: groupId, name: "Web", description: "Updated description" },
 	]);
+});
+
+describe("shared address", () => {
+	async function setupGroup() {
+		const { t } = await setup();
+		const admin = await insertUser(t, "admin@ifinavet.no");
+		await grantRole(t, admin._id, "admin");
+		const save = (group: { email?: string; groupId?: Id<"internalGroups"> }) =>
+			asUser(t, admin).mutation(api.users.organization.groups.save, {
+				name: "Web",
+				description: "",
+				...group,
+			});
+		const getAddress = async (id: Id<"internalGroups">) =>
+			(await t.run((ctx) => ctx.db.get(id)))?.email;
+		return { t, save, getAddress };
+	}
+
+	it("is saved, kept and removed", async () => {
+		const { save, getAddress } = await setupGroup();
+		const groupId = await save({ email: " Web@ifinavet.no " });
+		expect(await getAddress(groupId)).toBe("web@ifinavet.no");
+		await save({ groupId });
+		expect(await getAddress(groupId)).toBe("web@ifinavet.no");
+		await save({ groupId, email: "" });
+		expect(await getAddress(groupId)).toBeUndefined();
+	});
+
+	it.each([
+		["another domain", "web@annet.invented"],
+		["a lookalike domain", "web@ifinavet.no.invented"],
+		["an invalid address", "web"],
+		["the address of a person", "admin@ifinavet.no"],
+		["the address of an account", "kari@ifinavet.no"],
+	])("cannot be %s", async (_name, email) => {
+		const { t, save } = await setupGroup();
+		await t.run((ctx) =>
+			ctx.db.insert("memberAccounts", {
+				workspaceEmail: "kari@ifinavet.no",
+				stage: "active",
+				google: "existing",
+				updatedAt: 1,
+			}),
+		);
+		await expect(save({ email })).rejects.toThrow();
+		expect(await t.run((ctx) => ctx.db.query("internalGroups").collect())).toEqual([]);
+	});
 });

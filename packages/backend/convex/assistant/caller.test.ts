@@ -121,6 +121,7 @@ describe("caller profile", () => {
 			],
 			access: "administrator",
 			canPlanSemester: true,
+			emailSenders: [],
 		});
 	});
 
@@ -248,7 +249,7 @@ describe("caller profile", () => {
 		const { t } = await setup();
 		const user = await insertCaller(t, { firstName, lastName }, role);
 		await arrange?.(t, user);
-		expect((await askModel(t, user)).profile).toEqual(profile);
+		expect((await askModel(t, user)).profile).toEqual({ emailSenders: [], ...profile });
 	});
 
 	it.each([

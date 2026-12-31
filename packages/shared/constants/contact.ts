@@ -1,6 +1,7 @@
 export const COMPANY_CONTACT_EMAIL = "bedrift@ifinavet.no";
 export const JOB_LISTING_ORDER_EMAIL = "annonse@ifinavet.no";
 
+export const NAVET_EMAIL_DOMAIN = "ifinavet.no";
 export const EVENT_CONTACT_EMAIL = "arrangement@ifinavet.no";
 export const WEB_CONTACT_EMAIL = "web@ifinavet.no";
 export const BOARD_CONTACT_EMAIL = "styret@ifinavet.no";

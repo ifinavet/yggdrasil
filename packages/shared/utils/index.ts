@@ -1,5 +1,5 @@
 export { fromBase64, toBase64 } from "./base";
-export { convertEmptyToUndefined } from "./blank";
+export { convertEmptyToUndefined, TEXT_BLANK } from "./blank";
 export { capitalize } from "./capitalize";
 export { clamp } from "./clamp";
 export { getConvexErrorMessage, isMissingDocumentError } from "./convex-error";

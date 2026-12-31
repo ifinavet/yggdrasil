@@ -1,15 +1,10 @@
 import { v } from "convex/values";
-import {
-	type AccessRole,
-	findLinkedUserId,
-	getAccessRole,
-	internalRoles,
-	requireRole,
-} from "../auth/accessRights";
+import { type AccessRole, getAccessRole, internalRoles, requireRole } from "../auth/accessRights";
 import { internalQuery, type QueryCtx } from "../functions";
+import { listSenders } from "../mail/senders";
 import { getPlanRights } from "../semesterPlanning/access";
 import { formatFullName, hasName } from "../users/names";
-import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
+import { listUserGroups } from "../users/organization/groups";
 import { loadHeldPosition } from "../users/organization/heldPosition";
 import { findCallerInternal } from "../users/organization/helper";
 import { findGroupName } from "../users/organization/membership";
@@ -42,27 +37,27 @@ const callerProfile = v.object({
 	),
 	access: v.string(),
 	canPlanSemester: v.boolean(),
+	emailSenders: v.array(v.string()),
 });
 
 export async function loadCaller(ctx: QueryCtx) {
 	const user = await requireRole(ctx, internalRoles);
-	const [member, linkedUserId, role, { canPlan }, liveGroups] = await Promise.all([
+	const [member, role, { canPlan }, senders] = await Promise.all([
 		findCallerInternal(ctx, user._id),
-		findLinkedUserId(ctx, user._id),
 		getAccessRole(ctx, user._id),
 		getPlanRights(ctx, user._id),
-		ctx.db.query("internalGroups").withIndex("by_name").take(MAX_INTERNAL_GROUPS),
+		listSenders(ctx, user),
 	]);
 	const position = member && (await loadHeldPosition(ctx, member));
 	const groupName = member && (await findGroupName(ctx, member));
-	const groups = liveGroups
-		.map(({ _id, name, description, leader }) => ({
+	const groups = (await listUserGroups(ctx, user._id, member)).map(
+		({ name, description, isMember, isLeader }) => ({
 			name,
 			description: description || undefined,
-			isMember: _id === member?.groupId,
-			isLeader: leader === user._id || leader === linkedUserId,
-		}))
-		.filter(({ isMember, isLeader }) => isMember || isLeader);
+			isMember,
+			isLeader,
+		}),
+	);
 	if (groupName && !groups.some(({ isMember }) => isMember))
 		groups.push({ name: groupName, description: undefined, isMember: true, isLeader: false });
 	return {
@@ -73,6 +68,7 @@ export async function loadCaller(ctx: QueryCtx) {
 			groups,
 			access: ACCESS_LABELS[role ?? "internal"],
 			canPlanSemester: canPlan,
+			emailSenders: senders.map(({ address }) => address),
 		},
 	};
 }

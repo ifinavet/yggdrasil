@@ -11,6 +11,15 @@ import {
 	type QueryCtx,
 	query,
 } from "../functions";
+import {
+	approveDraft,
+	createDraft,
+	draftView,
+	formatDraft,
+	isOpenDraft,
+	loadDraft,
+	removeDraft,
+} from "../mail/drafts";
 import { ACTIONS, describeActions } from "./actions";
 import type { Card } from "./actions/define";
 import { actionInput, proposalState } from "./schema";
@@ -22,6 +31,9 @@ const STRAFFEPILS_ACTION = "boardMeetings.giveStraffepils";
 
 const CHANNEL_ERROR =
 	"Det gjelder en student, så det kan ikke gjøres i en kanal. Be brukeren skrive til deg i en direktemelding.";
+
+const CHANNEL_EMAIL_ERROR =
+	"E-posten går til noen som ikke er registrert som kontaktperson for en bedrift, så den kan ikke lages i en kanal. Be brukeren skrive til deg i en direktemelding.";
 
 const ACCESS_ERROR = "Du har ikke tilgang til å gjøre dette i Bifrost.";
 
@@ -64,6 +76,15 @@ async function requireUserProposal(ctx: QueryCtx, id: Id<"assistantProposals">) 
 	return proposal;
 }
 
+async function confirmEmail(
+	ctx: MutationCtx,
+	{ _id, draftId }: { _id: Id<"assistantProposals">; draftId: Id<"emailDrafts"> },
+	version?: number,
+) {
+	await approveDraft(ctx, { draftId, version });
+	await ctx.db.patch(_id, { status: "done" });
+}
+
 async function confirmProposal(ctx: MutationCtx, proposal: Doc<"assistantProposals">) {
 	const actionPlan = await planAction(ctx, proposal.userId, proposal);
 	if (getFingerprint(actionPlan.card) !== getFingerprint(proposal.card)) {
@@ -93,9 +114,11 @@ export const rehearse = internalMutation({
 	handler: async (ctx, { isChannel, ...request }) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		if (isChannel && ACTIONS.get(request.action)?.isPrivate) throw new ConvexError(CHANNEL_ERROR);
-		const actionPlan = await planAction(ctx, userId, request);
-		await actionPlan.save();
-		throw new ConvexError({ card: actionPlan.card });
+		const { card, email, save } = await planAction(ctx, userId, request);
+		if (email && !(await isOpenDraft(ctx, await createDraft(ctx, email))) && isChannel)
+			throw new ConvexError(CHANNEL_EMAIL_ERROR);
+		await save();
+		throw new ConvexError({ card, email });
 	},
 });
 
@@ -108,21 +131,23 @@ export const get = query({
 			isStraffepils: v.boolean(),
 			destructiveLabel: v.optional(v.string()),
 			undoDeadline: v.optional(v.number()),
+			email: v.optional(draftView),
 		}),
 	),
 	handler: async (ctx, args) => {
 		const proposal = await findUserProposal(ctx, args.proposalId);
-		return (
-			proposal && {
-				card: proposal.card,
-				status: proposal.status,
-				isOutdated: proposal.isOutdated,
-				cardVersion: proposal.cardVersion,
-				isStraffepils: proposal.action === STRAFFEPILS_ACTION,
-				destructiveLabel: ACTIONS.get(proposal.action)?.destructiveLabel,
-				undoDeadline: (proposal.deletion ?? proposal.meetingUndo)?.undoUntil,
-			}
-		);
+		if (!proposal) return null;
+		const email = proposal.draftId && (await loadDraft(ctx, proposal.draftId));
+		return {
+			card: proposal.card,
+			status: proposal.status,
+			isOutdated: proposal.isOutdated,
+			cardVersion: email?.version ?? proposal.cardVersion,
+			isStraffepils: proposal.action === STRAFFEPILS_ACTION,
+			destructiveLabel: ACTIONS.get(proposal.action)?.destructiveLabel,
+			undoDeadline: (proposal.deletion ?? proposal.meetingUndo)?.undoUntil,
+			email,
+		};
 	},
 });
 
@@ -130,9 +155,11 @@ export const confirm = mutation({
 	args: { proposalId, cardVersion: v.optional(v.number()) },
 	returns: v.null(),
 	handler: async (ctx, { cardVersion, ...args }) => {
-		const proposal = await requireUserProposal(ctx, args.proposalId);
-		const isCurrentCard = cardVersion === undefined || cardVersion === (proposal.cardVersion ?? 0);
-		if (proposal.status === "open" && isCurrentCard) await confirmProposal(ctx, proposal);
+		const { draftId, ...proposal } = await requireUserProposal(ctx, args.proposalId);
+		const isOpen = proposal.status === "open";
+		const isCurrent = cardVersion === undefined || cardVersion === (proposal.cardVersion ?? 0);
+		if (isOpen && draftId) await confirmEmail(ctx, { _id: proposal._id, draftId }, cardVersion);
+		else if (isOpen && isCurrent) await confirmProposal(ctx, proposal);
 		return null;
 	},
 });
@@ -181,12 +208,17 @@ export const closeProposals = internalMutation({
 		for (const { _id, status } of userProposals)
 			if (status === "open")
 				await ctx.db.patch(_id, { status: "superseded", isOutdated: undefined });
-		const lines = userProposals.map((proposal) => {
-			const { title, changes } = proposal.card;
-			const values = changes.map(({ label, to }) => `${label}: ${to.slice(0, 200)}`).join(", ");
-			const summary = isPrivateAction(proposal) ? "" : ` (${values})`;
-			return `- ${title}${summary}: ${OUTCOMES[proposal.status === "open" ? "superseded" : proposal.status]}`;
-		});
+		const lines = await Promise.all(
+			userProposals.map(async (proposal) => {
+				const { title, changes } = proposal.card;
+				const outcome = OUTCOMES[proposal.status === "open" ? "superseded" : proposal.status];
+				if (proposal.draftId)
+					return `- ${title}: ${outcome}\n${formatDraft(await loadDraft(ctx, proposal.draftId))}`;
+				const values = changes.map(({ label, to }) => `${label}: ${to.slice(0, 200)}`).join(", ");
+				const summary = isPrivateAction(proposal) ? "" : ` (${values})`;
+				return `- ${title}${summary}: ${outcome}`;
+			}),
+		);
 		return lines.length > 0 ? ["Forslagene i samtalen så langt:", ...lines].join("\n") : "";
 	},
 });
@@ -198,11 +230,22 @@ export async function attachProposals(
 	for (const id of proposalIds) await ctx.db.patch(id, { isAttached: true });
 }
 
+async function removeProposal(
+	ctx: MutationCtx,
+	{ _id, draftId }: Pick<Doc<"assistantProposals">, "_id" | "draftId">,
+) {
+	if (draftId) await removeDraft(ctx, draftId);
+	await ctx.db.delete(_id);
+}
+
 export async function removeProposals(
 	ctx: MutationCtx,
 	proposalIds: readonly Id<"assistantProposals">[] = [],
 ) {
-	for (const id of proposalIds) if (await ctx.db.get(id)) await ctx.db.delete(id);
+	for (const id of proposalIds) {
+		const proposal = await ctx.db.get(id);
+		if (proposal) await removeProposal(ctx, proposal);
+	}
 }
 
 export async function eraseProposals(
@@ -216,6 +259,6 @@ export async function eraseProposals(
 				q.eq("isAttached", false).lte("_creationTime", until),
 			)
 	).take(MAX_ERASED_PROPOSALS);
-	for (const { _id } of expiredProposals) await ctx.db.delete(_id);
+	for (const proposal of expiredProposals) await removeProposal(ctx, proposal);
 	return expiredProposals.length === MAX_ERASED_PROPOSALS;
 }

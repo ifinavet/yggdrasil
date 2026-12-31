@@ -152,6 +152,7 @@ export const assistantSchema = {
 		action: v.string(),
 		input: actionInput,
 		isAttached: v.boolean(),
+		draftId: v.optional(v.id("emailDrafts")),
 		...undoFields,
 		...proposalState,
 	})

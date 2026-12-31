@@ -1,16 +1,15 @@
 "use client";
 
+import { TEXT_BLANK } from "@workspace/shared/utils";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { copyText } from "@workspace/ui/lib/copy-text";
 import { CopyIcon } from "lucide-react";
 
-const BLANK = /(\[[^\][\n]+\])/;
-
 function WithMarkedBlanks({ text }: Readonly<{ text: string }>) {
-	const parts = text.split(BLANK).map((part, index) => ({ id: index, part }));
+	const parts = text.split(TEXT_BLANK).map((part, index) => ({ id: index, part }));
 	return parts.map(({ id, part }) =>
-		BLANK.test(part) ? (
+		TEXT_BLANK.test(part) ? (
 			<mark key={id} className="rounded-sm bg-warning-surface px-1 text-warning-surface-foreground">
 				{part}
 			</mark>

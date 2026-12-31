@@ -177,7 +177,7 @@ export const createAnswerTools = (
 	isChannel: boolean,
 	canPropose?: () => boolean,
 ) => ({
-	...createTools(ctx, sources),
+	...createTools(ctx, sources, isChannel),
 	...createActionTools(ctx, proposals, isChannel, canPropose),
 	...createChartTools(charts),
 });
