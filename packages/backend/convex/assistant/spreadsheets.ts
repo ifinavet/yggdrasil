@@ -1,5 +1,6 @@
 "use node";
 
+import { parseCsv } from "@workspace/shared/files/csv";
 import { formatDay } from "@workspace/shared/time";
 import readSpreadsheet, { type CellValue } from "read-excel-file/universal-single-thread";
 import {
@@ -7,6 +8,7 @@ import {
 	isExcludedName,
 	isReadInFull,
 	KEY_COLUMNS,
+	removePasswordCells,
 	UNNAMED_RESPONSIBLE_COLUMN,
 } from "./scope";
 
@@ -61,7 +63,7 @@ const formatSheets = (sheets: readonly Sheet[], readRows: ReadRows) =>
 	sheets
 		.map(({ sheet, data }) => ({
 			sheet,
-			lines: readRows(data.map((row) => row.map(formatCell))).filter(Boolean),
+			lines: readRows(removePasswordCells(data.map((row) => row.map(formatCell)))).filter(Boolean),
 		}))
 		.filter(({ lines }) => lines.length > 0)
 		.map(({ sheet, lines }) => `## ${sheet}\n${lines.join("\n")}`)
@@ -77,3 +79,6 @@ export async function readSpreadsheetText(title: string, file: ArrayBuffer) {
 
 export const readAllSpreadsheetText = async (file: ArrayBuffer) =>
 	formatSheets(await readSpreadsheet(file), readAllColumns);
+
+export const readCsvText = (text: string) =>
+	readAllColumns(removePasswordCells(parseCsv(text).map((row) => row.map(formatCell)))).join("\n");

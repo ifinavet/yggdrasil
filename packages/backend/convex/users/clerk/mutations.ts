@@ -221,6 +221,7 @@ export const deleteFromClerk = internalMutation({
 
 		await removeNameFromFeedback(ctx, user);
 		await eraseUserEmails(ctx, user, await listOwnAddresses(ctx, user));
+		await eraseReminders(ctx, user);
 		await offboardRemovedMember(ctx, user._id);
 		await revokeAccessRights(ctx, user._id);
 		await removeInternalPositions(ctx, user._id);
@@ -228,7 +229,6 @@ export const deleteFromClerk = internalMutation({
 		await removeSeenGuideSteps(ctx, user._id);
 		await removeFavorites(ctx, user._id);
 		await removeStraffepils(ctx, user._id);
-		await eraseReminders(ctx, user._id);
 		await eraseConversations(ctx, { userId: user._id, until: Date.now() });
 
 		await ctx.db.patch(user._id, {

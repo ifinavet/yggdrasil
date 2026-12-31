@@ -11,7 +11,7 @@ import { internalQuery, type QueryCtx } from "../functions";
 import { RECENT_DAYS, searchEvents } from "./eventSearch";
 
 const MAX_EVENTS = 10;
-const MAX_ORGANIZED_EVENTS = 200;
+export const MAX_ORGANIZED_EVENTS = 200;
 const EARLY_PROMOTION_LABEL = "Avklar promotering med PR-ansvarlig";
 
 async function listOrganizedEvents(ctx: QueryCtx, userId: Id<"users">, earliestStart: number) {
@@ -65,7 +65,12 @@ function getTasks(event: Doc<"events">, now: number) {
 
 export async function loadEventTasks(
 	ctx: QueryCtx,
-	{ userId, now, event }: Readonly<{ userId: Id<"users">; now: number; event?: string }>,
+	{
+		userId,
+		now,
+		event,
+		maxEvents = MAX_EVENTS,
+	}: Readonly<{ userId: Id<"users">; now: number; event?: string; maxEvents?: number }>,
 ) {
 	const earliestStart = now - RECENT_DAYS * DAY_MS;
 	const events = event
@@ -74,7 +79,7 @@ export async function loadEventTasks(
 	return {
 		total: events.length,
 		events: sortEvents(events, now)
-			.slice(0, MAX_EVENTS)
+			.slice(0, maxEvents)
 			.map((match) => getTasks(match, now)),
 	};
 }

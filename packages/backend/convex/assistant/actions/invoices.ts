@@ -1,6 +1,6 @@
 import { buildInvoicePath } from "@workspace/shared/constants/urls";
 import { formatNokFromOre } from "@workspace/shared/products";
-import { formatDay, getOsloDay } from "@workspace/shared/time";
+import { addOsloDays, convertOsloDateTime, formatDay, getOsloDay } from "@workspace/shared/time";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
@@ -9,6 +9,7 @@ import type { QueryCtx } from "../../functions";
 import { loadInvoiceOrder, resolveInvoice } from "../../invoicing/details";
 import {
 	type Action,
+	buildTextInput,
 	dateInput,
 	defineAction,
 	filterByName,
@@ -26,21 +27,50 @@ const invoiceTarget = {
 	company: companyInput,
 	serviceDate: dateInput
 		.optional()
-		.describe("Datoen for leveransen (serviceAt). Bruk den når bedriften har flere fakturaer."),
+		.describe(
+			"Datoen for leveransen (serviceAt). Bruk den når bedriften har flere fakturaer, eller når fakturaen er gammel.",
+		),
+	invoiceId: buildTextInput(100)
+		.optional()
+		.describe("invoiceId fra get_invoices. Bruk den når flere fakturaer har samme dato."),
 };
 
-async function loadCandidates(ctx: QueryCtx, statuses: readonly Status[]) {
+type InvoiceTarget = { company: string; serviceDate?: string; invoiceId?: string };
+
+function getServiceRange(serviceDate: string) {
+	const start = convertOsloDateTime(serviceDate, "00:00");
+	return { start, end: convertOsloDateTime(addOsloDays(start, 1), "00:00") };
+}
+
+async function listInvoices(
+	ctx: QueryCtx,
+	{ serviceDate, invoiceId }: InvoiceTarget,
+	statuses: readonly Status[],
+) {
+	if (invoiceId) {
+		const id = ctx.db.normalizeId("invoices", invoiceId);
+		const invoice = id && (await ctx.db.get(id));
+		return invoice && statuses.includes(invoice.status) ? [invoice] : [];
+	}
+	const range = serviceDate ? getServiceRange(serviceDate) : { start: 0, end: Infinity };
 	const invoices = await Promise.all(
 		statuses.map((status) =>
 			ctx.db
 				.query("invoices")
-				.withIndex("by_status_and_serviceAt", (q) => q.eq("status", status))
+				.withIndex("by_status_and_serviceAt", (q) =>
+					q.eq("status", status).gte("serviceAt", range.start).lt("serviceAt", range.end),
+				)
 				.order("desc")
 				.take(MAX_INVOICES),
 		),
 	);
+	return invoices.flat();
+}
+
+async function loadCandidates(ctx: QueryCtx, target: InvoiceTarget, statuses: readonly Status[]) {
+	const invoices = await listInvoices(ctx, target, statuses);
 	return await Promise.all(
-		invoices.flat().map(async (invoice) => {
+		invoices.map(async (invoice) => {
 			const { company, orderedName } = await loadInvoiceOrder(ctx, invoice.source);
 			return {
 				invoice,
@@ -52,21 +82,12 @@ async function loadCandidates(ctx: QueryCtx, statuses: readonly Status[]) {
 	);
 }
 
-async function findInvoice(
-	ctx: QueryCtx,
-	{ company, serviceDate }: { company: string; serviceDate?: string },
-	statuses: readonly Status[],
-) {
-	const candidates = await loadCandidates(ctx, statuses);
+async function findInvoice(ctx: QueryCtx, target: InvoiceTarget, statuses: readonly Status[]) {
+	const candidates = await loadCandidates(ctx, target, statuses);
 	const { invoice, names } = requireMatch(
-		filterByName(
-			candidates.filter(
-				({ invoice }) => !serviceDate || getOsloDay(invoice.serviceAt) === serviceDate,
-			),
-			(candidate) => candidate.names,
-			company,
-		),
-		(candidate) => `${candidate.names[0]}, levert ${getOsloDay(candidate.invoice.serviceAt)}`,
+		filterByName(candidates, (candidate) => candidate.names, target.company),
+		(candidate) =>
+			`${candidate.names[0]}, levert ${getOsloDay(candidate.invoice.serviceAt)}, invoiceId ${candidate.invoice._id}`,
 		"Fant ingen slik faktura. Se dem i get_invoices.",
 	);
 	const preview = await resolveInvoice(ctx, invoice);

@@ -5,13 +5,13 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { hasUserRole, internalRoles, requireRole } from "../auth/accessRights";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../functions";
-import { findSlackUserId } from "../iam/accounts";
-import { enqueueSystemMessage } from "../iam/notifications";
+import { findSlackUserId, findUserAccount } from "../iam/accounts";
+import { enqueueSystemMessage, eraseDirectMessages } from "../iam/notifications";
 import { getBifrostOrigin } from "../lib/origins";
-import { loadEventTasks } from "./eventTasks";
+import { loadEventTasks, MAX_ORGANIZED_EVENTS } from "./eventTasks";
 
 export const MAX_REMINDERS = 50;
-const MAX_SUBSCRIBERS = 200;
+const SUBSCRIBER_BATCH_SIZE = 200;
 const MAX_LISTED_TASKS = 15;
 
 export const listReminders = (ctx: QueryCtx, userId: Id<"users">) =>
@@ -55,22 +55,27 @@ export async function setDeadlineNotices(
 	if (!isEnabled && notice) await ctx.db.delete(notice._id);
 }
 
-export async function eraseReminders(ctx: MutationCtx, userId: Id<"users">) {
+export async function eraseReminders(ctx: MutationCtx, { _id: userId, email }: Doc<"users">) {
 	for (const { _id } of await listReminders(ctx, userId)) await removeReminder(ctx, _id);
 	await setDeadlineNotices(ctx, userId, false);
+	const account = await findUserAccount(ctx, userId, email);
+	if (account?.slackUserId) await eraseDirectMessages(ctx, account.slackUserId);
 }
 
 export const list = internalQuery({
 	args: {},
 	returns: v.object({
 		hasDeadlineNotices: v.boolean(),
-		reminders: v.array(v.object({ text: v.string(), remindAt: v.number() })),
+		reminders: v.array(
+			v.object({ reminderId: v.id("assistantReminders"), text: v.string(), remindAt: v.number() }),
+		),
 	}),
 	handler: async (ctx) => {
 		const { _id: userId } = await requireRole(ctx, internalRoles);
 		return {
 			hasDeadlineNotices: await hasDeadlineNotices(ctx, userId),
-			reminders: (await listReminders(ctx, userId)).map(({ text, remindAt }) => ({
+			reminders: (await listReminders(ctx, userId)).map(({ _id, text, remindAt }) => ({
+				reminderId: _id,
 				text,
 				remindAt,
 			})),
@@ -104,12 +109,18 @@ export const send = internalMutation({
 });
 
 export const startDeadlineNotices = internalMutation({
-	args: {},
+	args: { cursor: v.optional(v.string()) },
 	returns: v.null(),
-	handler: async (ctx) => {
-		const subscribers = await ctx.db.query("assistantDeadlineNotices").take(MAX_SUBSCRIBERS);
-		for (const { userId } of subscribers)
+	handler: async (ctx, { cursor = null }) => {
+		const subscribers = await ctx.db
+			.query("assistantDeadlineNotices")
+			.paginate({ numItems: SUBSCRIBER_BATCH_SIZE, cursor });
+		for (const { userId } of subscribers.page)
 			await ctx.scheduler.runAfter(0, internal.assistant.reminders.sendDeadlineNotice, { userId });
+		if (!subscribers.isDone)
+			await ctx.scheduler.runAfter(0, internal.assistant.reminders.startDeadlineNotices, {
+				cursor: subscribers.continueCursor,
+			});
 		return null;
 	},
 });
@@ -124,7 +135,11 @@ export const sendDeadlineNotice = internalMutation({
 			[today, "i dag"],
 			[getOsloDay(now + DAY_MS), "i morgen"],
 		]);
-		const { events } = await loadEventTasks(ctx, { userId, now });
+		const { events } = await loadEventTasks(ctx, {
+			userId,
+			now,
+			maxEvents: MAX_ORGANIZED_EVENTS,
+		});
 		const lines = events.flatMap(({ eventId, title, remainingSteps }) =>
 			remainingSteps.flatMap(({ label, dueDate }) => {
 				const dayName = dueDate && dayNames.get(dueDate);

@@ -158,6 +158,7 @@ export const assistantSchema = {
 		...fileContentFields,
 	})
 		.index("by_userId", ["userId"])
+		.index("by_storageId", ["storageId"])
 		.index("by_isAttached", ["isAttached"]),
 
 	assistantSuggestions: defineTable({

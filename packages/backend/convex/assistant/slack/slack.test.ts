@@ -491,12 +491,16 @@ describe("files in Slack", () => {
 	const URL_PREFIX = "https://files.slack.com/files-pri/T1-F1/download/";
 	const shared = { type: "message", channel_type: "im", subtype: "file_share" };
 
-	async function setupFiles(respond: (url: URL, init?: RequestInit) => Response) {
+	async function setupFiles(
+		respond: (url: URL, init?: RequestInit) => Response,
+		isBackendDown = false,
+	) {
 		const slack = await setupSlack("Bekk.");
 		const answerOthers = globalThis.fetch;
 		const downloads: { url: string; authorization: string | null }[] = [];
 		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
 			const url = new URL(input instanceof Request ? input.url : input);
+			if (isBackendDown && url.pathname === "/api/action") throw new Error("Connection lost");
 			if (!url.hostname.startsWith("files.")) return answerOthers(input, init);
 			downloads.push({
 				url: url.href,
@@ -504,7 +508,10 @@ describe("files in Slack", () => {
 			});
 			return respond(url, init);
 		});
-		return { ...slack, downloads };
+		const listBlobs = () => slack.t.run((ctx) => ctx.db.system.query("_storage").collect());
+		const { length: seededCount } = await listBlobs();
+		const countFiles = async () => (await listBlobs()).length - seededCount;
+		return { ...slack, downloads, countFiles };
 	}
 
 	const readQuestions = ({ model }: Awaited<ReturnType<typeof setupSlack>>) =>
@@ -517,7 +524,7 @@ describe("files in Slack", () => {
 			text: "Hvem kommer?",
 			files: [{ name: "liste.csv", size: 12, url_private_download: `${URL_PREFIX}liste.csv` }],
 		});
-		expect(readQuestions(slack)).toContain("Bekk;3. mars");
+		expect(readQuestions(slack)).toContain("Bekk | 3. mars");
 		expect(readQuestions(slack)).toContain("Hvem kommer?");
 		expect(slack.downloads).toEqual([
 			{ url: `${URL_PREFIX}liste.csv`, authorization: expect.stringMatching(/^Bearer xoxb/) },
@@ -558,6 +565,42 @@ describe("files in Slack", () => {
 		expect(slack.model.sent).toEqual([]);
 		expect(slack.downloads).toHaveLength(downloadCount);
 		expect(JSON.stringify(slack.getMessages())).toContain("fikk ikke lest filen");
+	});
+
+	it("stop loading a file that is too large, and leave nothing behind", async () => {
+		const chunk = new Uint8Array(1_000_000);
+		let loadedChunks = 0;
+		const slack = await setupFiles(
+			() =>
+				new Response(
+					new ReadableStream({
+						pull(controller) {
+							loadedChunks++;
+							controller.enqueue(chunk);
+							if (loadedChunks === 50) controller.close();
+						},
+					}),
+				),
+		);
+		await slack.ask({
+			...shared,
+			text: "Hva er dette?",
+			files: [{ name: "stor.pdf", url_private_download: `${URL_PREFIX}stor.pdf` }],
+		});
+		expect(loadedChunks).toBeLessThan(15);
+		expect(JSON.stringify(slack.getMessages())).toContain("høyst 10 MB");
+		expect(await slack.countFiles()).toBe(0);
+	});
+
+	it("leave nothing behind when the reading never starts", async () => {
+		const slack = await setupFiles(() => new Response("Bekk;3. mars"), true);
+		await slack.ask({
+			...shared,
+			text: "Hva er dette?",
+			files: [{ name: "a.csv", url_private_download: `${URL_PREFIX}a.csv` }],
+		});
+		expect(slack.downloads).toHaveLength(1);
+		expect(await slack.countFiles()).toBe(0);
 	});
 
 	it("refuse a type the assistant cannot read", async () => {

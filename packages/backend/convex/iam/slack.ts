@@ -53,6 +53,21 @@ const formatMessage = ({ text, blocks }: SlackMessage) => ({
 
 export class SlackError extends Error {}
 
+// Stops just past the limit, so the caller can refuse the file by its size without loading all of it.
+async function readLimitedBlob(response: Response, maxBytes: number) {
+	const reader = response.body?.getReader();
+	const chunks: BlobPart[] = [];
+	let size = 0;
+	while (reader && size <= maxBytes) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		chunks.push(value);
+		size += value.length;
+	}
+	if (size > maxBytes) await reader?.cancel();
+	return new Blob(chunks);
+}
+
 export function createSlackClient(config: SlackConfig) {
 	async function callSlack<T>(method: string, params: Record<string, string>) {
 		const response = await fetch(buildDirectoryUrl(`${SLACK_API_URL}/${method}`), {
@@ -312,14 +327,14 @@ export function createSlackClient(config: SlackConfig) {
 			if (!body.ok) throw new SlackError(`Slack avviste statusen: ${body.error}.`);
 		},
 
-		async downloadFile(url: string) {
+		async downloadFile(url: string, maxBytes: number) {
 			const response = await fetch(buildDirectoryUrl(url), {
 				headers: { Authorization: `Bearer ${config.botToken}` },
 				signal: AbortSignal.timeout(TIMEOUT_MS),
 			});
 			if (!response.ok || response.headers.get("Content-Type")?.startsWith("text/html"))
 				throw new SlackError(`Slack avviste nedlastingen med ${response.status}.`);
-			return await response.blob();
+			return await readLimitedBlob(response, maxBytes);
 		},
 
 		identifyBot,

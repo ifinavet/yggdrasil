@@ -96,10 +96,10 @@ export const findRecentEvent = (ctx: QueryCtx, target: EventTarget) =>
 	findEvent(ctx, target, Date.now() - RECENT_DAYS * DAY_MS);
 
 export async function findUpcomingOrRecentEvent(ctx: QueryCtx, target: EventTarget) {
-	const now = Date.now();
-	const events = await searchEvents(ctx, target, now - RECENT_DAYS * DAY_MS);
-	const upcomingEvents = events.filter(({ eventStart }) => eventStart > now);
-	return requireEventMatch(upcomingEvents.length > 0 ? upcomingEvents : events);
+	const upcomingEvents = await searchEvents(ctx, target, Date.now());
+	return upcomingEvents.length > 0
+		? requireEventMatch(upcomingEvents)
+		: await findRecentEvent(ctx, target);
 }
 
 export async function hasPendingInvoice(ctx: QueryCtx, applicationId: Id<"companyApplications">) {

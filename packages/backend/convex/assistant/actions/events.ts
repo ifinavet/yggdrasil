@@ -200,6 +200,18 @@ function assertSeatLimit(
 		throw new ConvexError(`Det er allerede ${registeredCount} påmeldte.`);
 }
 
+async function assertNoSeatHolders(ctx: QueryCtx, eventId: Id<"events">, registeredCount: number) {
+	const offeredCount = await countRegistrationsWithStatus(ctx, eventId, "pending");
+	const seatHolderCount = registeredCount + offeredCount;
+	if (seatHolderCount > 0)
+		throw new ConvexError(
+			`${pluralize(seatHolderCount, "student", "studenter")} har allerede meldt seg på eller fått tilbud om plass hos Navet, så påmeldingen kan ikke flyttes.`,
+		);
+}
+
+const getRegistrationLabel = (isExternal: boolean, url: string | undefined) =>
+	isExternal ? url || "Ekstern, uten lenke" : OWN_REGISTRATION_LABEL;
+
 export const update: Action = defineAction({
 	description:
 		"Endre tid, sted, plasser, påmelding, bedrift, mat, produkt eller tekster på et arrangement. Ta bare med det som skal endres. En ny beskrivelse erstatter hele den gamle. Tid, plasser og påmelding kan ikke endres etter at arrangementet har startet.",
@@ -243,10 +255,10 @@ export const update: Action = defineAction({
 		assertSeatLimit(event, participationLimit, registeredCount);
 		const currentUrl = event.externalEvent ? event.externalUrl : undefined;
 		const externalUrl = input.hasOwnRegistration ? undefined : (input.externalUrl ?? currentUrl);
-		if (externalUrl && !event.externalEvent && registeredCount > 0)
-			throw new ConvexError(
-				`${pluralize(registeredCount, "student", "studenter")} har allerede meldt seg på hos Navet, så påmeldingen kan ikke flyttes.`,
-			);
+		const isExternal =
+			!input.hasOwnRegistration && (event.externalEvent || externalUrl !== undefined);
+		if (isExternal && !event.externalEvent)
+			await assertNoSeatHolders(ctx, event._id, registeredCount);
 		const offerCount = await countOffers(ctx, event, participationLimit);
 		const { title, teaser, location, language, ageRestriction } = {
 			...pick(event, [...TEXT_KEYS]),
@@ -277,8 +289,8 @@ export const update: Action = defineAction({
 				),
 				...getChange(
 					"Påmelding",
-					currentUrl ?? OWN_REGISTRATION_LABEL,
-					externalUrl ?? OWN_REGISTRATION_LABEL,
+					getRegistrationLabel(event.externalEvent, currentUrl),
+					getRegistrationLabel(isExternal, externalUrl),
 				),
 				...getChange("Sted", event.location, location),
 				...getChange(
@@ -304,9 +316,9 @@ export const update: Action = defineAction({
 					eventStart,
 					registrationOpens,
 					participationLimit,
-					...(externalUrl === currentUrl
+					...(externalUrl === currentUrl && isExternal === event.externalEvent
 						? {}
-						: { externalUrl, externalEvent: externalUrl !== undefined }),
+						: { externalUrl, externalEvent: isExternal }),
 					...(newCompany ? { hostingCompany: newCompany._id } : {}),
 					foodItem: newFood?._id,
 					...(newProduct ? { productId: newProduct._id } : {}),

@@ -63,7 +63,7 @@ describe("reading a file", () => {
 			}),
 			"## Vår\nBedrift | Merknad\nBekk | Vil ha mars",
 		],
-		["liste.CSV", "Bedrift;Dato\nBekk;3. mars", "Bedrift;Dato\nBekk;3. mars"],
+		["liste.CSV", "Bedrift;Dato\nBekk;3. mars", "Bedrift | Dato\nBekk | 3. mars"],
 		["notat.md", "# Plan", "# Plan"],
 	])("keeps the text of %s, and not the file", async (name, content, text) => {
 		const { upload, listFiles, countBlobs } = await setupFiles();
@@ -79,6 +79,86 @@ describe("reading a file", () => {
 		expect(file?.text).not.toMatch(/hemmelig123|01019012345/);
 		expect(file?.text?.length).toBeLessThan(61_000);
 		expect(file?.text).toContain("er kuttet");
+	});
+
+	it.each([
+		["komma.csv", "Brukernavn,Passord\nola,hemmelig123\nkari,hemmelig456"],
+		["semikolon.csv", "Brukernavn;Passord\nola;hemmelig123\nkari;hemmelig456"],
+		[
+			"sitat.csv",
+			'Brukernavn,Passord,Merknad\nola,"hemmelig123,\nmer hemmelig",Ok\nkari,hemmelig456,Ok',
+		],
+		[
+			"tilganger.xlsx",
+			buildSpreadsheet({
+				Tilganger: [
+					["Oversikt", null],
+					["Brukernavn", "Passord"],
+					["ola", "hemmelig123"],
+					["kari", "hemmelig456"],
+				],
+			}),
+		],
+	])("removes the password column from %s", async (name, content) => {
+		const { upload, listFiles } = await setupFiles();
+		await upload(name, content as BlobPart);
+		const text = (await listFiles())[0]?.text;
+		expect(text).toContain("ola | [fjernet]");
+		expect(text).toContain("kari | [fjernet]");
+		expect(text).not.toContain("hemmelig");
+	});
+
+	it("keeps ordinary text with commas as it is", async () => {
+		const { upload, listFiles } = await setupFiles();
+		const text = "Husk mat, drikke, og nytt passord i Fiken.\nOla, Kari, Per";
+		await upload("notat.txt", text);
+		expect(await listFiles()).toMatchObject([{ text }]);
+	});
+
+	it("deletes nothing that belongs to something else", async () => {
+		const { t, intern, store, upload, countBlobs } = await setupFiles();
+		const logo = await store(IMAGE);
+		const terms = await store("%PDF");
+		await t.run(async (ctx) => {
+			await ctx.db.insert("companyLogos", { name: "logo.png", image: logo });
+			await ctx.db.insert("semesters", {
+				year: 2027,
+				term: "spring",
+				status: "draft",
+				termsFileId: terms,
+			});
+		});
+		await upload("plakat.png", IMAGE);
+		const attached = await t.run(
+			async (ctx) => (await ctx.db.query("assistantFiles").first())?.storageId,
+		);
+		for (const storageId of [logo, terms, attached])
+			expect(
+				await getRefusalMessage(
+					intern.action(add, { storageId: storageId as Id<"_storage">, name: "a.png" }),
+				),
+			).toContain("på nytt");
+		expect(await countBlobs()).toBe(3);
+	});
+
+	it("leaves no image behind when the person loses access on the way", async () => {
+		const { t, user, intern, store, countBlobs } = await setupFiles();
+		const storageId = await store(IMAGE);
+		const readBytes = Blob.prototype.arrayBuffer;
+		vi.spyOn(Blob.prototype, "arrayBuffer").mockImplementationOnce(async function (this: Blob) {
+			await t.run(async (ctx) => {
+				const rights = await ctx.db
+					.query("accessRights")
+					.withIndex("by_userId", (q) => q.eq("userId", user._id))
+					.first();
+				if (rights) await ctx.db.delete(rights._id);
+			});
+			return await readBytes.call(this);
+		});
+		expect(
+			await getRefusalMessage(intern.action(add, { storageId, name: "plakat.png" })),
+		).toContain("Unauthorized");
+		expect(await countBlobs()).toBe(0);
 	});
 
 	it.each([
@@ -151,7 +231,7 @@ describe("asking about files", () => {
 		const { sent } = fakeModel("Ok.");
 		await askAbout("Bruk logoen", [fileId]);
 		const parts = readParts(sent[0]?.messages.at(-1)?.content);
-		expect(parts[0]?.text).toContain('"logo.svg"');
+		expect(parts[0]?.text).toContain(`"logo.svg" (fileId ${fileId})`);
 		expect(parts.some(({ type }) => type === "image_url")).toBe(false);
 	});
 

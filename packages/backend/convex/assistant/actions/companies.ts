@@ -1,6 +1,5 @@
 import { billingAddressSchema } from "@workspace/shared/companies/billing-address";
 import { companyContactSchema } from "@workspace/shared/companies/contact";
-import { MAX_FILE_NAME_LENGTH } from "@workspace/shared/files";
 import { SPONSOR_BASIS_MAX_LENGTH } from "@workspace/shared/organization/sponsor-start";
 import {
 	formatOrgNumber,
@@ -36,8 +35,8 @@ const { mutations, contacts, billingAddresses } = api.companies;
 
 const nameInput = buildTextInput(200);
 const descriptionInput = z.string().trim().min(10).max(5000);
-const logoInput = buildTextInput(MAX_FILE_NAME_LENGTH).describe(
-	"Filnavnet på bildet brukeren la ved i chatten.",
+const logoInput = buildTextInput(100).describe(
+	"fileId til bildet brukeren la ved i chatten, slik den står foran bildet.",
 );
 const phoneInput = buildTextInput(20);
 const contactNameInput = companyContactSchema.shape.name;
@@ -70,8 +69,8 @@ async function findAddress(ctx: QueryCtx, company: Doc<"companies">, address: st
 
 type AttachedImage = Awaited<ReturnType<typeof findAttachedImage>>;
 
-const findLogo = async (ctx: QueryCtx, name: string) =>
-	await findAttachedImage(ctx, (await getCurrentUserOrThrow(ctx))._id, name);
+const findLogo = async (ctx: QueryCtx, fileId: string) =>
+	await findAttachedImage(ctx, (await getCurrentUserOrThrow(ctx))._id, fileId);
 
 async function saveLogo(
 	ctx: MutationCtx,

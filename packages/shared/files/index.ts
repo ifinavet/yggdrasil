@@ -2,13 +2,14 @@ export const FILE_TYPES = {
 	pdf: "application/pdf",
 	word: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	excel: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	csv: "text/csv",
 } as const;
 
 const TYPE_BY_EXTENSION: ReadonlyMap<string, string> = new Map([
 	["pdf", FILE_TYPES.pdf],
 	["docx", FILE_TYPES.word],
 	["xlsx", FILE_TYPES.excel],
-	["csv", "text/csv"],
+	["csv", FILE_TYPES.csv],
 	["txt", "text/plain"],
 	["md", "text/markdown"],
 	["png", "image/png"],
@@ -19,7 +20,7 @@ const TYPE_BY_EXTENSION: ReadonlyMap<string, string> = new Map([
 ]);
 
 const BYTES_PER_MB = 1_000_000;
-const MAX_FILE_BYTES = 10 * BYTES_PER_MB;
+export const MAX_FILE_BYTES = 10 * BYTES_PER_MB;
 export const MAX_IMAGE_BYTES = BYTES_PER_MB;
 
 export const MAX_ATTACHED_FILES = 4;

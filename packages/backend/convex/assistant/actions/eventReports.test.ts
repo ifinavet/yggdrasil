@@ -20,10 +20,10 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-async function setupReport(overrides: Partial<Doc<"feedbackReports">> = {}) {
+async function setupReport(overrides: Partial<Doc<"feedbackReports">> = {}, ageInDays = 20) {
 	const { t, companyId } = await setup();
 	const intern = await setupMember(t);
-	const eventStart = Date.now() - 20 * DAY_MS;
+	const eventStart = Date.now() - ageInDays * DAY_MS;
 	const eventId = await insertEvent(t, companyId, { title: event, eventStart });
 	const reportId = await t.run(async (ctx) => {
 		const campaignId = await ctx.db.insert("feedbackCampaigns", {
@@ -73,6 +73,12 @@ describe("the feedback report", () => {
 		await intern.runAction("events.removeReportLink", { event });
 		expect(await getReport()).toMatchObject({ status: "revoked" });
 		expect(await intern.getProblem("events.removeReportLink", { event })).toContain("ikke delt");
+	});
+
+	it("is closed as long as the report is kept, also when the event is old", async () => {
+		const { intern, getReport } = await setupReport({ status: "approved" }, 400);
+		await intern.runAction("events.removeReportLink", { event });
+		expect(await getReport()).toMatchObject({ status: "revoked" });
 	});
 
 	it("goes to another address when the user says so", async () => {

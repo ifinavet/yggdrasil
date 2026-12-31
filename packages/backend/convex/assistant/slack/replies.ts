@@ -1,4 +1,4 @@
-import { getFileProblem, MAX_ATTACHED_FILES } from "@workspace/shared/files";
+import { getFileProblem, MAX_ATTACHED_FILES, MAX_FILE_BYTES } from "@workspace/shared/files";
 import { getConvexErrorMessage, retry } from "@workspace/shared/utils";
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError, type Infer, v } from "convex/values";
@@ -66,7 +66,7 @@ async function attachSlackFiles(
 		files.map(async ({ name, url }) => {
 			const blob =
 				url &&
-				(await slack.downloadFile(url).catch((error: unknown) => {
+				(await slack.downloadFile(url, MAX_FILE_BYTES).catch((error: unknown) => {
 					console.error("Could not download a file from Slack", error);
 					return null;
 				}));
@@ -74,7 +74,13 @@ async function attachSlackFiles(
 			const problem = getFileProblem(name, blob.size);
 			if (problem) throw new ConvexError(`${name}: ${problem}`);
 			const storageId = await ctx.storage.store(blob);
-			return await client.action(api.assistant.fileReader.add, { storageId, name });
+			try {
+				return await client.action(api.assistant.fileReader.add, { storageId, name });
+			} catch (error) {
+				// The file is already gone when the action got far enough to delete it.
+				await ctx.storage.delete(storageId).catch(() => undefined);
+				throw error;
+			}
 		}),
 	);
 }

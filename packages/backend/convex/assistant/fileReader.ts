@@ -8,7 +8,7 @@ import { VECTOR_IMAGE } from "./files";
 import { readPdfText, readWordText } from "./fileText";
 import { attachedFile } from "./schema";
 import { removeSecrets } from "./scope";
-import { readAllSpreadsheetText } from "./spreadsheets";
+import { readAllSpreadsheetText, readCsvText } from "./spreadsheets";
 
 const MAX_TEXT_LENGTH = 60_000;
 const CUT_NOTICE = "\n\n(Resten av filen er kuttet, fordi den er for lang.)";
@@ -23,6 +23,8 @@ async function readText(contentType: string, file: ArrayBuffer) {
 			return await readWordText(file);
 		case FILE_TYPES.excel:
 			return await readAllSpreadsheetText(file);
+		case FILE_TYPES.csv:
+			return readCsvText(new TextDecoder().decode(file));
 		default:
 			return new TextDecoder().decode(file);
 	}
@@ -63,11 +65,13 @@ async function saveFile(ctx: ActionCtx, name: string, blob: Blob) {
 	if (problem) throw new ConvexError(problem);
 	const contentType = getFileType(name) ?? blob.type;
 	const { image, ...content } = await readContent(contentType, await blob.arrayBuffer());
-	return await ctx.runMutation(internal.assistant.files.save, {
-		name,
-		...content,
-		storageId: image && (await ctx.storage.store(image)),
-	});
+	const storageId = image && (await ctx.storage.store(image));
+	try {
+		return await ctx.runMutation(internal.assistant.files.save, { name, ...content, storageId });
+	} catch (error) {
+		if (storageId) await ctx.storage.delete(storageId);
+		throw error;
+	}
 }
 
 export const add = action({

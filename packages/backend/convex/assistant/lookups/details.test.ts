@@ -191,6 +191,29 @@ describe("pages and drafts", () => {
 		expect(readAll(await findRows(pages, editor, {}))).toContain("Ny rutine");
 	});
 
+	it("keep drafts out of a channel, also when an editor asks", async () => {
+		const { editor } = await setupPages();
+		for (const input of [{}, { title: "bedrifter" }, { title: "rutine" }]) {
+			const text = readAll(await findRows(pages, editor, input, true));
+			expect(text).not.toMatch(/Hemmelig|For bedrifter|Ny rutine/);
+		}
+		expect(readAll(await findRows(pages, editor, { title: "bedrifter" }, true))).toContain(
+			"Åpen tekst.",
+		);
+	});
+
+	it("link to the website when published, and to the editor before that", async () => {
+		const { editor } = await setupPages();
+		const paths = Object.fromEntries(
+			(await findRows(pages, editor, { title: "bedrifter" })).map(({ title, path }) => [
+				title,
+				path,
+			]),
+		);
+		expect(paths["Om bedrifter"]).toMatch(/^https?:.*\/info\/om-bedrifter/);
+		expect(paths["For bedrifter"]).toMatch(/^\/pages\//);
+	});
+
 	it("stay hidden for others until they are published", async () => {
 		const { intern } = await setupPages();
 		for (const input of [{}, { title: "bedrifter" }, { title: "rutine" }]) {

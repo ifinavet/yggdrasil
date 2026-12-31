@@ -1,7 +1,13 @@
 import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupMember } from "../../test/assistant";
-import { insertAccount, insertEvent, insertOrganizer, setup } from "../../test/fixtures";
+import {
+	insertAccount,
+	insertEvent,
+	insertOrganizer,
+	requireValue,
+	setup,
+} from "../../test/fixtures";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../functions";
 import { reminders } from "./lookups/reminders";
@@ -67,10 +73,11 @@ describe("reminders", () => {
 	});
 
 	it("do not arrive after they are deleted, or when the person has left", async () => {
-		const { t, kari, listMessages, waitUntil } = await setupReminders();
+		const { t, kari, listMessages, listReminders, waitUntil } = await setupReminders();
 		await kari.runAction("reminders.create", input);
 		await kari.runAction("reminders.create", { ...input, text: "Book rom" });
 		await kari.runAction("reminders.remove", { text: "Book rom" });
+		expect(await listReminders()).toMatchObject([{ text: input.text }]);
 		await t.run(async (ctx) => {
 			const rights = await ctx.db
 				.query("accessRights")
@@ -119,6 +126,28 @@ describe("reminders", () => {
 			}),
 		).toEqual({ problem: expect.stringContaining("direktemelding") });
 		expect(await listReminders()).toHaveLength(1);
+	});
+
+	it("with the same text are told apart by their id", async () => {
+		const { kari, listReminders } = await setupReminders();
+		await kari.runAction("reminders.create", input);
+		await kari.runAction("reminders.create", { ...input, date: "2027-01-05" });
+		const { text } = input;
+		const [first, second] = await listReminders();
+		expect(await kari.getProblem("reminders.remove", { text })).toContain(first?._id);
+		await kari.runAction("reminders.remove", { text, reminderId: first?._id ?? "" });
+		expect(await listReminders()).toEqual([second]);
+	});
+
+	it("are erased with the account while they wait to be sent", async () => {
+		const { t, kari, listMessages, waitUntil } = await setupReminders();
+		await kari.runAction("reminders.create", input);
+		await waitUntil("2026-12-31T08:00:01Z");
+		expect(await listMessages()).toMatchObject([{ status: "pending" }]);
+		await t.mutation(internal.users.clerk.mutations.deleteFromClerk, {
+			clerkUserId: kari.externalId,
+		});
+		expect(await listMessages()).toMatchObject([{ status: "cancelled", text: "" }]);
 	});
 
 	it("disappear with the account", async () => {
@@ -171,6 +200,42 @@ describe("notices about deadlines", () => {
 		vi.setSystemTime(Date.now() - DAY_MS);
 		await sendDeadlines();
 		expect(await listMessages()).toHaveLength(1);
+	});
+
+	it("include an event that has been, when ten others are coming", async () => {
+		const { t, companyId, kari, listMessages, sendDeadlines } = await setupReminders();
+		const insertOwnEvent = async (title: string, eventStart: number) =>
+			insertOrganizer(t, await insertEvent(t, companyId, { title, eventStart }), kari._id);
+		await insertOwnEvent("Tidligere bedpres", Date.now() - DAY_MS);
+		for (let index = 0; index < 10; index++)
+			await insertOwnEvent("Kommende", Date.now() + (200 + index) * DAY_MS);
+		const { events } = await kari.caller.query(internal.assistant.eventTasks.list, {
+			event: "Tidligere",
+		});
+		const dueDate = events[0]?.remainingSteps
+			.flatMap((step) => step.dueDate ?? [])
+			.find((date) => date > "2026-12-29");
+		await kari.runAction("reminders.setDeadlineNotices", { isEnabled: true });
+		vi.setSystemTime(`${dueDate}T06:00:00Z`);
+		await sendDeadlines();
+		expect(await listMessages()).toMatchObject([
+			{ text: expect.stringContaining("Tidligere bedpres") },
+		]);
+	});
+
+	it("reach every subscriber, also after the first batch", async () => {
+		const { t, kari, dueDates, listMessages, sendDeadlines } = await setupDeadline();
+		await t.run(async (ctx) => {
+			const { _id, _creationTime, ...fields } = requireValue(await ctx.db.get(kari._id));
+			for (let index = 0; index < 200; index++)
+				await ctx.db.insert("assistantDeadlineNotices", {
+					userId: await ctx.db.insert("users", { ...fields, externalId: `other-${index}` }),
+				});
+		});
+		await kari.runAction("reminders.setDeadlineNotices", { isEnabled: true });
+		vi.setSystemTime(`${dueDates.find((date) => date > "2026-12-29")}T06:00:00Z`);
+		await sendDeadlines();
+		expect(await listMessages()).toMatchObject([{ channel: SLACK_ID }]);
 	});
 
 	it("stay silent when nothing is due", async () => {

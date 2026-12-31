@@ -17,8 +17,9 @@ import {
 	buildTextInput,
 	dateInput,
 	defineAction,
+	filterByName,
 	listValues,
-	requireNameMatch,
+	requireMatch,
 	timeInput,
 } from "./define";
 import { formatDateTime } from "./targets";
@@ -60,14 +61,21 @@ export const remove: Action = defineAction({
 	isPrivate: true,
 	destructiveLabel: "Slett",
 	description: "Slett en påminnelse brukeren har lagt inn.",
-	input: z.object({ text: buildTextInput(500).describe("Teksten slik den står i get_reminders.") }),
+	input: z.object({
+		text: buildTextInput(500).describe("Teksten slik den står i get_reminders."),
+		reminderId: buildTextInput(100)
+			.optional()
+			.describe("reminderId fra get_reminders. Bruk den når flere har samme tekst."),
+	}),
 	isAllowed: allowInternals,
-	plan: async (ctx, { text }) => {
+	plan: async (ctx, { text, reminderId }) => {
 		const { _id: userId } = await getCurrentUserOrThrow(ctx);
-		const reminder = requireNameMatch(
-			await listReminders(ctx, userId),
-			(entry) => entry.text,
-			text,
+		const reminders = await listReminders(ctx, userId);
+		const reminder = requireMatch(
+			reminderId
+				? reminders.filter(({ _id }) => _id === reminderId)
+				: filterByName(reminders, (entry) => [entry.text], text),
+			(entry) => `${entry.text}, ${formatDateTime(entry.remindAt)}, reminderId ${entry._id}`,
 			"Fant ikke påminnelsen. Se dem i get_reminders.",
 		);
 		return {

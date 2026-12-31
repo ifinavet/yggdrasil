@@ -194,6 +194,31 @@ describe("positions", () => {
 		).toContain("har ikke det vervet");
 	});
 
+	it("say that the user keeps the access when leaving a position", async () => {
+		const { leader, kari, getMember } = await setupOrganization();
+		const createCard = async (action: string, input: object) =>
+			(await leader.get(await leader.createProposal(action, input as never)))?.card;
+		const { position } = (await getMember(leader._id)) ?? {};
+		const handover = await createCard("organization.assignPosition", {
+			person: "Kari",
+			position,
+			replaces: "Lea",
+		});
+		expect(handover?.changes).toContainEqual({
+			label: "Går av",
+			to: expect.stringContaining("beholder tilgangen"),
+		});
+		const { card } = await leader.runAction("organization.vacatePosition", {
+			person: "Lea",
+		});
+		expect(card?.changes).toContainEqual({
+			label: "Etterpå",
+			to: expect.stringContaining("samme tilgang"),
+		});
+		expect(await getMember(leader._id)).toMatchObject({ position: "Intern", role: "super-admin" });
+		expect(await getMember(kari._id)).toMatchObject({ position: "Intern" });
+	});
+
 	it("keep the access of the person who already has more", async () => {
 		const { t, leader, getMember } = await setupOrganization();
 		const eva = await setupMember(t, { role: "super-admin", firstName: "Eva" });

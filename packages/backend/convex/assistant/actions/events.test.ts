@@ -43,6 +43,7 @@ async function setupEvent(overrides: Parameters<typeof insertEvent>[2] = {}) {
 	await insertOrganizer(t, eventId, intern._id);
 	return {
 		t,
+		companyId,
 		intern,
 		eventId,
 		newEvent: {
@@ -147,6 +148,30 @@ describe("changing an event", () => {
 		expect(
 			await intern.getProblem("events.update", { event, externalUrl: "javascript:alert(1)" }),
 		).not.toBeNull();
+	});
+
+	it("keeps the registration while a student has an offer of a seat", async () => {
+		const { t, intern, eventId, getEvent } = await setupEvent();
+		await insertRegistration(t, eventId, (await insertUser(t, "a@uio.example"))._id, "pending");
+		expect(
+			await intern.getProblem("events.update", { event, externalUrl: "https://example.com/a" }),
+		).toContain("kan ikke flyttes");
+		expect(await getEvent()).toMatchObject({ externalEvent: false });
+	});
+
+	it("moves the registration back from an external event without a link", async () => {
+		const { intern, getEvent } = await setupEvent({ externalEvent: true, externalUrl: undefined });
+		const { card } = await intern.runAction("events.update", { event, hasOwnRegistration: true });
+		expect(card?.changes).toMatchObject([{ label: "Påmelding", from: "Ekstern, uten lenke" }]);
+		expect(await getEvent()).toMatchObject({ externalEvent: false });
+	});
+
+	it("finds an upcoming event behind hundreds of recent ones", async () => {
+		const { t, companyId, intern, getEvent } = await setupEvent();
+		for (let index = 0; index < 300; index++)
+			await insertEvent(t, companyId, { title: "Gammelt", eventStart: Date.now() - DAY_IN_MS });
+		await intern.runAction("events.update", { event, teaser: "Ny intro" });
+		expect(await getEvent()).toMatchObject({ teaser: "Ny intro" });
 	});
 
 	it("removes an organizer, and says when nobody is left", async () => {

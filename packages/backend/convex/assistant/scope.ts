@@ -214,6 +214,22 @@ function removePasswordColumns(text: string) {
 		.join("\n");
 }
 
+const PASSWORD_HEADER = /^\W*(?:passord|password|pin-?kode)\W*$/i;
+
+export function removePasswordCells(rows: readonly string[][]) {
+	const header = rows.find((cells) => cells.filter(Boolean).length > 1);
+	const passwordColumns = new Set<number>();
+	return rows.map((cells) => {
+		const safeCells = cells.map((cell, column) =>
+			cell && passwordColumns.has(column) ? REMOVED : cell,
+		);
+		const headerPattern = cells === header ? PASSWORD_WORD : PASSWORD_HEADER;
+		for (const [column, cell] of cells.entries())
+			if (headerPattern.test(cell)) passwordColumns.add(column);
+		return safeCells;
+	});
+}
+
 export function removeSecrets(text: string) {
 	let redactedText = removePasswordColumns(text);
 	for (const password of PASSWORDS)

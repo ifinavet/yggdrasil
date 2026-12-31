@@ -54,7 +54,7 @@ const positionEmailInput = z
 	.describe("Fellesadressen til vervet.");
 
 const getOptionalChange = (label: string, from: string | undefined, to: string | undefined) =>
-	getChange(label, from || EMPTY_VALUE, to || EMPTY_VALUE);
+	(from || "") === (to || "") ? [] : [{ label, from: from || EMPTY_VALUE, to: to || EMPTY_VALUE }];
 
 async function loadMember(ctx: QueryCtx, name: string) {
 	const { userId, name: fullName } = await findInternal(ctx, name);
@@ -68,6 +68,9 @@ async function loadCaller(ctx: MutationCtx) {
 	if (!member) throw new ConvexError("Brukeren er ikke registrert som intern i Bifrost.");
 	return { member, name: "deg selv" };
 }
+
+const isCaller = async (ctx: QueryCtx, { userId }: Doc<"internals">) =>
+	userId === (await getCurrentUserOrThrow(ctx))._id;
 
 async function findGroup(ctx: QueryCtx, name: string) {
 	const internalGroups = await ctx.db.query("internalGroups").take(MAX_INTERNAL_GROUPS);
@@ -249,7 +252,7 @@ async function listOtherHolders(
 
 export const assignPosition: Action = defineAction({
 	description:
-		"Gi en intern et verv i styret, eller bytt vervet personen har. Personen får tilgang som administrator hvis den ikke har det fra før. Tar personen over etter noen, oppgir du hvem i replaces. Den som går av, blir vanlig intern.",
+		"Gi en intern et verv i styret, eller bytt vervet personen har. Personen får tilgang som administrator hvis den ikke har det fra før. Tar personen over etter noen, oppgir du hvem i replaces. Den som går av, blir vanlig intern. Går brukeren selv av, beholder brukeren tilgangen sin.",
 	input: z.object({
 		person: personInput,
 		position: positionInput,
@@ -291,7 +294,9 @@ export const assignPosition: Action = defineAction({
 			),
 			...listValues({
 				Tilgang: hasAdminAccess ? undefined : "Blir administrator i Bifrost",
-				"Går av": holder ? `${holder.name}, som blir vanlig intern` : undefined,
+				"Går av": holder
+					? `${holder.name}, som ${(await isCaller(ctx, holder.member)) ? "beholder tilgangen sin" : "blir vanlig intern"}`
+					: undefined,
 			}),
 		];
 		return {
@@ -319,7 +324,7 @@ export const assignPosition: Action = defineAction({
 export const vacatePosition: Action = defineAction({
 	destructiveLabel: "Fjern vervet",
 	description:
-		"Fjern vervet fra en intern som går av uten at noen tar over. Personen blir vanlig intern og mister tilgangen som administrator.",
+		"Fjern vervet fra en intern som går av uten at noen tar over. Personen blir vanlig intern og mister tilgangen som administrator. Går brukeren selv av, beholder brukeren tilgangen sin.",
 	input: z.object({ person: personInput }),
 	isAllowed: isSuperAdmin,
 	plan: async (ctx, { person }) => {
@@ -328,7 +333,9 @@ export const vacatePosition: Action = defineAction({
 			title: `Fjern vervet til ${name}`,
 			changes: listValues({
 				Verv: (await loadHeldPosition(ctx, member)).name,
-				Etterpå: "Vanlig intern uten gruppe",
+				Etterpå: (await isCaller(ctx, member))
+					? "Intern uten gruppe, men med samme tilgang som nå"
+					: "Vanlig intern uten gruppe",
 			}),
 			path: ORGANIZATION_PATH,
 			save: () => ctx.runMutation(mutations.vacatePosition, { id: member._id }),

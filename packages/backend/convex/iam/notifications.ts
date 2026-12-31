@@ -55,6 +55,15 @@ export async function enqueueSystemMessage(ctx: MutationCtx, args: MessageArgs, 
 	return id;
 }
 
+export async function eraseDirectMessages(ctx: MutationCtx, slackUserId: string) {
+	const deliveries = await ctx.db
+		.query("slackSystemDeliveries")
+		.withIndex("by_channel_and_clientMsgId", (q) => q.eq("channel", slackUserId))
+		.filter((q) => q.eq(q.field("status"), "pending"))
+		.collect();
+	for (const { _id } of deliveries) await ctx.db.patch(_id, { status: "cancelled", text: "" });
+}
+
 export const enqueue = internalMutation({
 	args: messageArgs,
 	handler: async (ctx, args): Promise<Id<"slackSystemDeliveries"> | null> =>

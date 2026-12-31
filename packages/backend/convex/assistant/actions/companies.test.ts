@@ -66,7 +66,6 @@ describe("a logo from the chat", () => {
 		name: "Fjordkode",
 		orgNumber: "923 609 016",
 		description: "Lager programvare for havna",
-		logo: "Logo.png",
 	};
 
 	async function setupLogo(overrides: Partial<Doc<"assistantFiles">> = {}) {
@@ -92,12 +91,18 @@ describe("a logo from the chat", () => {
 				return { company, image: logo?.image };
 			});
 		const hasImage = () => t.run(async (ctx) => (await ctx.storage.get(storageId)) !== null);
-		return { ...scenario, storageId, fileId, findCompany, hasImage };
+		return {
+			...scenario,
+			storageId,
+			fileId,
+			findCompany,
+			hasImage,
+		};
 	}
 
 	it("is used on a new company, and outlives the conversation", async () => {
 		const { t, admin, storageId, fileId, findCompany, hasImage } = await setupLogo();
-		const { card } = await admin.runAction("companies.create", newCompany);
+		const { card } = await admin.runAction("companies.create", { ...newCompany, logo: fileId });
 		expect(card?.changes).toEqual(
 			expect.arrayContaining([
 				{ label: "Organisasjonsnummer", to: "923 609 016" },
@@ -113,32 +118,46 @@ describe("a logo from the chat", () => {
 	});
 
 	it("replaces the logo of a company", async () => {
-		const { admin, storageId, findCompany } = await setupLogo();
-		const { card } = await admin.runAction("companies.update", { company, logo: "logo.png" });
+		const { t, admin, storageId, fileId, findCompany } = await setupLogo();
+		const newerStorageId = await uploadLogo(t);
+		await t.run((ctx) =>
+			ctx.db.insert("assistantFiles", {
+				userId: admin._id,
+				name: "logo.png",
+				contentType: "image/png",
+				isAttached: true,
+				storageId: newerStorageId,
+			}),
+		);
+		const { card } = await admin.runAction("companies.update", { company, logo: fileId });
 		expect(card?.changes).toEqual([{ label: "Ny logo", to: "logo.png" }]);
 		expect(await findCompany(company)).toMatchObject({ image: storageId });
 	});
 
 	it("is needed, and must be the user's own image", async () => {
 		const { t, admin, fileId, findCompany } = await setupLogo();
-		const { logo: _logo, ...withoutLogo } = newCompany;
-		expect(await admin.getProblem("companies.create", withoutLogo)).not.toBeNull();
-		expect(await admin.getProblem("companies.create", { ...newCompany, logo: "x.png" })).toContain(
+		const input = { ...newCompany, logo: fileId };
+		expect(await admin.getProblem("companies.create", newCompany)).not.toBeNull();
+		expect(await admin.getProblem("companies.create", { ...input, logo: "logo.png" })).toContain(
 			"Fant ikke bildet",
 		);
 		const other = await setupMember(t, { role: "admin", firstName: "Eva" });
-		expect(await other.getProblem("companies.create", newCompany)).toContain("Fant ikke bildet");
+		expect(await other.getProblem("companies.create", input)).toContain("Fant ikke bildet");
 		await t.run((ctx) => ctx.db.patch(fileId, { contentType: "text/plain" }));
-		expect(await admin.getProblem("companies.create", newCompany)).toContain("Fant ikke bildet");
+		expect(await admin.getProblem("companies.create", input)).toContain("Fant ikke bildet");
 		expect((await findCompany("Fjordkode")).company).toBeUndefined();
 	});
 
 	it("refuses a number that is taken or wrong", async () => {
-		const { admin, getCompany } = await setupLogo();
-		const orgNumber = String((await getCompany())?.orgNumber);
-		expect(await admin.getProblem("companies.create", { ...newCompany, orgNumber })).not.toBeNull();
+		const { t, admin, companyId, fileId, findCompany } = await setupLogo();
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: 923609016 }));
+		const input = { ...newCompany, logo: fileId };
+		expect(await admin.getProblem("companies.create", input)).toContain(
+			"Testbedrift er allerede registrert",
+		);
+		expect((await findCompany("Fjordkode")).company).toBeUndefined();
 		expect(
-			await admin.getProblem("companies.create", { ...newCompany, orgNumber: "123456789" }),
+			await admin.getProblem("companies.create", { ...input, orgNumber: "123456789" }),
 		).not.toBeNull();
 	});
 });

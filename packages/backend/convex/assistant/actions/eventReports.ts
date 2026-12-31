@@ -1,4 +1,5 @@
 import { reportRecipientSchema } from "@workspace/shared/feedback/report";
+import { DAY_MS } from "@workspace/shared/time";
 import { pluralize } from "@workspace/shared/utils";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
@@ -8,17 +9,19 @@ import { findLatestCampaign } from "../../feedback/delivery/campaigns";
 import { findCampaignReport } from "../../feedback/reports/helpers";
 import type { QueryCtx } from "../../functions";
 import { type Action, allowInternals, defineAction, listValues } from "./define";
-import { eventTarget, findRecentEvent } from "./targets";
+import { eventTarget, findEvent, findRecentEvent } from "./targets";
+
+// Covers the 18 months a report is kept, counted from when the feedback closed.
+const MAX_REPORT_AGE_MS = 600 * DAY_MS;
 
 const { mutations } = api.feedback.reports;
 
-async function requireReport(ctx: QueryCtx, target: { event: string; eventDate?: string }) {
-	const event = await findRecentEvent(ctx, target);
+async function requireReport(ctx: QueryCtx, event: Doc<"events">) {
 	const campaign = await findLatestCampaign(ctx, event._id);
 	const report = campaign && (await findCampaignReport(ctx, campaign._id));
 	if (!report || report.status === "building")
 		throw new ConvexError("Arrangementet har ingen ferdig rapport ennå.");
-	return { event, report, version: { reportId: report._id, revision: report.revision } };
+	return { report, version: { reportId: report._id, revision: report.revision } };
 }
 
 const getReportPath = ({ _id }: Doc<"events">) => `/events/${_id}/report`;
@@ -32,7 +35,8 @@ export const sendReport: Action = defineAction({
 	}),
 	isAllowed: allowInternals,
 	plan: async (ctx, { recipientEmail: newRecipient, ...target }) => {
-		const { event, report, version } = await requireReport(ctx, target);
+		const event = await findRecentEvent(ctx, target);
+		const { report, version } = await requireReport(ctx, event);
 		const recipientEmail = newRecipient ?? report.recipientEmail;
 		if (!recipientEmail)
 			throw new ConvexError("Spør brukeren hvilken adresse hos bedriften rapporten skal til.");
@@ -54,7 +58,8 @@ export const resendReport: Action = defineAction({
 	input: z.object(eventTarget),
 	isAllowed: allowInternals,
 	plan: async (ctx, target) => {
-		const { event, report, version } = await requireReport(ctx, target);
+		const event = await findRecentEvent(ctx, target);
+		const { report, version } = await requireReport(ctx, event);
 		return {
 			title: "Send rapporten til bedriften på nytt",
 			changes: listValues({ Arrangement: event.title, "E-post til": report.recipientEmail }),
@@ -71,7 +76,8 @@ export const removeReportLink: Action = defineAction({
 	input: z.object(eventTarget),
 	isAllowed: allowInternals,
 	plan: async (ctx, target) => {
-		const { event, report, version } = await requireReport(ctx, target);
+		const event = await findEvent(ctx, target, Date.now() - MAX_REPORT_AGE_MS);
+		const { report, version } = await requireReport(ctx, event);
 		return {
 			title: "Stopp delingen av rapporten",
 			changes: listValues({

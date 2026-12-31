@@ -22,9 +22,26 @@ const STATUS_TITLES = {
 type Summary = FunctionReturnType<typeof api.invoicing.admin.list>["page"][number];
 
 const describeSummary = (invoice: Summary) => ({
+	invoiceId: invoice._id,
 	...pick(invoice, ["companyName", "invoiceText", "serviceAt", "sentAt", "amountOre", "issue"]),
 	product: invoice.product?.name,
 });
+
+async function findCompanyInvoices(ctx: ActionCtx, status: Summary["status"], company: string) {
+	const matches: Summary[] = [];
+	let cursor: string | null = null;
+	let isDone = false;
+	while (!isDone && matches.length < MAX_WHOLE) {
+		const result: FunctionReturnType<typeof api.invoicing.admin.list> = await ctx.runQuery(
+			api.invoicing.admin.list,
+			{ status, paginationOpts: { numItems: MAX_INVOICES, cursor } },
+		);
+		matches.push(...result.page.filter(({ companyName }) => matchesSearch([companyName], company)));
+		cursor = result.continueCursor;
+		isDone = result.isDone;
+	}
+	return await Promise.all(matches.slice(0, MAX_WHOLE).map((invoice) => loadWhole(ctx, invoice)));
+}
 
 async function loadWhole(ctx: ActionCtx, invoice: Summary): Promise<Found> {
 	const found = await ctx.runQuery(api.invoicing.admin.get, { invoiceId: invoice._id });
@@ -46,7 +63,7 @@ async function loadWhole(ctx: ActionCtx, invoice: Summary): Promise<Found> {
 
 export const invoices: Lookup = defineLookup({
 	description:
-		"Hent fakturaene til bedriftene, med beløp uten mva, dato for leveransen og hva som eventuelt mangler (issue). Med company får du også fakturaadressen, referansen og organisasjonsnummeret. serviceAt er når leveransen skjer, og fakturaen kan ikke merkes som sendt før det. Selve fakturaen sendes utenfor Bifrost, og her merkes den bare.",
+		"Hent fakturaene til bedriftene, med beløp uten mva, dato for leveransen og hva som eventuelt mangler (issue). Med company får du også fakturaadressen, referansen og organisasjonsnummeret. serviceAt er når leveransen skjer, og fakturaen kan ikke merkes som sendt før det. Selve fakturaen sendes utenfor Bifrost, og her merkes den bare. invoiceId bruker du bare i handlinger, og skriver den aldri i svaret.",
 	input: z.object({
 		status: z
 			.enum(["pending", "sent", "cancelled"])
@@ -58,17 +75,11 @@ export const invoices: Lookup = defineLookup({
 		if (isChannel) return CHANNEL_NOTICE;
 		if (!(await ctx.runQuery(api.auth.accessRights.checkRights, { right: [...adminRoles] })))
 			return ACCESS_NOTICE;
+		if (company) return await findCompanyInvoices(ctx, status, company);
 		const { page, isDone } = await ctx.runQuery(api.invoicing.admin.list, {
 			status,
 			paginationOpts: { numItems: MAX_INVOICES, cursor: null },
 		});
-		if (company)
-			return await Promise.all(
-				page
-					.filter(({ companyName }) => matchesSearch([companyName], company))
-					.slice(0, MAX_WHOLE)
-					.map((invoice) => loadWhole(ctx, invoice)),
-			);
 		if (page.length === 0) return [];
 		return {
 			title: STATUS_TITLES[status],
