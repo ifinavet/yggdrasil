@@ -250,7 +250,7 @@ export const sendConfirmation = internalMutation({
 	handler: async (ctx, { token, ...content }) => {
 		const confirmation = await findConfirmation(ctx, token);
 		const pending = confirmation && (await ctx.db.get(confirmation.pendingId));
-		if (!pending) return null;
+		if (!pending) return;
 		const { emailId } = await sendCompanyEmail(ctx, {
 			...content,
 			from: `Navet <${INFO_EMAIL}>`,
@@ -259,7 +259,6 @@ export const sendConfirmation = internalMutation({
 			to: pending.form.contact.email,
 		});
 		await ctx.db.patch(confirmation._id, { emailId });
-		return null;
 	},
 });
 

@@ -32,13 +32,11 @@ export async function classifyRecipients(
 	{ to, cc, bcc }: Recipients,
 	companyId?: Id<"companies">,
 ) {
-	const addresses = [...to, ...cc, ...bcc].map(normalizeEmail);
+	const addresses = [...to, ...cc, ...bcc].map((address) => normalizeEmail(address));
 	const contacts = await Promise.all(
-		addresses.map(async (address) => {
+		addresses.map(async (address, index) => {
 			const matches = await findContacts(ctx, address);
-			return companyId && to.map(normalizeEmail).includes(address)
-				? linkCompany(matches, address, companyId)
-				: matches;
+			return companyId && index < to.length ? linkCompany(matches, address, companyId) : matches;
 		}),
 	);
 	const isOpen =

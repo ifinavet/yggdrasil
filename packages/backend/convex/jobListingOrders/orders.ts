@@ -395,7 +395,7 @@ export const sendConfirmation = internalMutation({
 	handler: async (ctx, { token, ...content }) => {
 		const confirmation = await findConfirmation(ctx, token);
 		const order = confirmation && (await ctx.db.get(confirmation.orderId));
-		if (!order) return null;
+		if (!order) return;
 		const { emailId } = await sendCompanyEmail(ctx, {
 			...orderSender,
 			...content,
@@ -403,7 +403,6 @@ export const sendConfirmation = internalMutation({
 			to: order.contact.email,
 		});
 		await ctx.db.patch(confirmation._id, { emailId });
-		return null;
 	},
 });
 
