@@ -1,4 +1,3 @@
-import { calculateSalesTotals } from "@workspace/shared/products";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
 import { describe, expect, it } from "vitest";
 import {
@@ -149,10 +148,7 @@ describe("analytics history regressions", () => {
 			"event",
 			"external_event",
 		]);
-		expect(calculateSalesTotals(initialSales)).toMatchObject({
-			eventsSold: 2,
-			jobListings: 0,
-		});
+		expect(initialSales.map(({ quantity }) => quantity)).toEqual([1, 1]);
 		await admin.mutation(api.products.mutations.update, {
 			id: productId,
 			name: "Product",
@@ -167,9 +163,6 @@ describe("analytics history regressions", () => {
 			"event",
 			"external_event",
 		]);
-		expect(calculateSalesTotals(changedSales)).toMatchObject({
-			eventsSold: 2,
-			jobListings: 0,
-		});
+		expect(changedSales.map(({ quantity }) => quantity)).toEqual([1, 1]);
 	});
 });

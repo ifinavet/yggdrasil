@@ -31,7 +31,6 @@
 		"./validation": "./validation/index.ts",
 		"./feedback": "./feedback/index.ts",
 		"./email": "./email/index.ts",
-		"./engagement/guide": "./engagement/guide.ts",
 		"./insight": "./insight/index.ts",
 		"./events/archive": "./events/archive.ts",
 		"./events/archived-organizers": "./events/archived-organizers.ts",
