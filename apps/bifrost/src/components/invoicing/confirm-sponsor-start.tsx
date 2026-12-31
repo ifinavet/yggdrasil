@@ -15,7 +15,6 @@ import { TextareaField } from "@workspace/ui/components/form-fields";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { useMutation } from "convex/react";
 import { parseISO } from "date-fns";
-import { nb } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -60,7 +59,6 @@ export function ConfirmSponsorStart({ companyId }: Readonly<{ companyId: Id<"com
 							<Calendar
 								mode="single"
 								ISOWeek
-								locale={nb}
 								captionLayout="dropdown"
 								startMonth={new Date(today.getFullYear() - PAST_YEAR_COUNT, 0)}
 								endMonth={today}

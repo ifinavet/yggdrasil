@@ -60,7 +60,7 @@ export default function DateTimePicker({
 								{field.state.value ? (
 									format(field.state.value, DATE_PATTERNS.longDate, { locale: nb })
 								) : (
-									<span>Pick a date</span>
+									<span>Velg dato</span>
 								)}
 								<CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
 							</Button>
@@ -69,7 +69,6 @@ export default function DateTimePicker({
 							<Calendar
 								mode="single"
 								ISOWeek={true}
-								locale={nb}
 								selected={field.state.value}
 								onSelect={handleDateChange}
 								captionLayout="dropdown"

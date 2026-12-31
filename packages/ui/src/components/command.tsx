@@ -93,6 +93,7 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
 	return (
 		<CommandPrimitive.List
 			data-slot='command-list'
+			label='Forslag'
 			className={cn("max-h-[300px] scroll-py-1 overflow-y-auto overflow-x-hidden", className)}
 			{...props}
 		/>

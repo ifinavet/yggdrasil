@@ -1,3 +1,4 @@
+import { ACCESS_RIGHT_LABELS } from "@workspace/shared/constants";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
@@ -77,10 +78,11 @@ export async function hasCurrentUserRole(
 }
 
 function describeAllowedRoles(allowedRoles: readonly AccessRole[]): string {
-	const lastRole = allowedRoles.at(-1);
+	const labels = allowedRoles.map((role) => ACCESS_RIGHT_LABELS[role]);
+	const lastRole = labels.at(-1);
 	if (!lastRole) return "";
 
-	const earlierRoles = allowedRoles.slice(0, -1);
+	const earlierRoles = labels.slice(0, -1);
 	if (earlierRoles.length === 0) return lastRole;
 
 	return `${earlierRoles.join(", ")} eller ${lastRole}`;

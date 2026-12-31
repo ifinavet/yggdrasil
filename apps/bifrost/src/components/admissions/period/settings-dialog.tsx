@@ -219,7 +219,6 @@ export function SettingsDialog({
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
-				closeLabel="Lukk"
 				className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
 				aria-describedby={undefined}
 			>

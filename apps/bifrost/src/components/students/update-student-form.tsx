@@ -52,7 +52,7 @@ export default function UpdateStudentForm({
 				degree: value.degree,
 			})
 				.then(() => {
-					toast.success("Student updated successfully");
+					toast.success("Studenten ble oppdatert");
 				})
 				.catch((error) => {
 					toast.error(getConvexErrorMessage(error));

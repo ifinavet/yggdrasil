@@ -107,7 +107,6 @@ export function DateCalendar({
 						disableNavigation
 						showOutsideDays={false}
 						ISOWeek
-						locale={nb}
 						disabled={(day) => {
 							const date = toIsoDay(day);
 							return !open.has(date) || (isLimitReached && !selectedDates.has(date));

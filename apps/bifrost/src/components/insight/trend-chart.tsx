@@ -569,7 +569,6 @@ export function TrendPanel({
 	controls,
 	alwaysShowControls: areControlsPinned,
 	lastYearLabel,
-	caption,
 	...options
 }: TrendOptions & {
 	title: string;
@@ -578,13 +577,11 @@ export function TrendPanel({
 	controls?: React.ReactNode;
 	alwaysShowControls?: boolean;
 	lastYearLabel?: string;
-	caption?: string;
 }) {
 	if (data.series.every((series) => series.values.every((value) => value === null))) return null;
 	return (
 		<InsightPanel
 			title={title}
-			caption={caption}
 			controls={controls}
 			alwaysShowControls={areControlsPinned}
 			legend={buildTrendLegend(data, { kind: options.kind, season: options.season, names: legend })}

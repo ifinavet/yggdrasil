@@ -13,7 +13,11 @@ import type { ActiveMember, Member } from "./members";
 
 vi.mock("convex/react", () => ({ useMutation: vi.fn(), useQuery: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("posthog-js/react", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
+const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
+
+vi.mock("posthog-js/react", () => ({
+	usePostHog: () => ({ capture: vi.fn(), captureException }),
+}));
 
 const MEMBER: Viewer = { isAdmin: false, isSuperAdmin: false };
 const ADMIN: Viewer = { isAdmin: true, isSuperAdmin: false };
@@ -217,7 +221,7 @@ describe("MemberDetails", () => {
 		["position", "Leder", "Nestleder", "Verv: Leder Nestleder"],
 		["termEndsOn", undefined, "2028-01-15", "Verv til: Uten sluttdato 15.01.2028"],
 		["positionEmail", undefined, "leder@ifinavet.no", "Verv-e-post: Mangler leder@ifinavet.no"],
-		["role", undefined, "admin", "Tilgangsrolle: Ingen admin"],
+		["role", undefined, "admin", "Tilgangsrolle: Ingen administrator"],
 		["semesterPlanAccess", undefined, "true", "Tilgang til semesterplanen: Nei Ja"],
 		["uioEmail", undefined, "perha@uio.no", "UiO-e-post: Mangler perha@uio.no"],
 	] as const)("describes a %s change", async (field, before, after, expected) => {
@@ -253,7 +257,7 @@ describe("MemberDetails", () => {
 			[
 				"Fikk vervet Leder",
 				"Gruppe: Web Styret",
-				"Tilgangsrolle: internal admin",
+				"Tilgangsrolle: intern administrator",
 				"Ada, 1. jan. 1970",
 			],
 			["Lagt til i Bifrost", "1. jan. 1970"],
@@ -543,5 +547,44 @@ describe("MemberDetails", () => {
 			description: "Fant ikke det interne medlemmet.",
 		});
 		expect(document.querySelector('input[aria-label="Telefon"]')).not.toBeNull();
+	});
+
+	it("sends the thrown error to PostHog without personal details when removal fails", async () => {
+		const removalError = new ConvexError("Fant ikke det interne medlemmet.");
+		mutate.mockRejectedValueOnce(removalError);
+		await open(ADMIN, { role: "internal" });
+		await press("Fjern medlem");
+		await press("Fjern");
+
+		const [error, properties] = captureException.mock.lastCall ?? [];
+		expect(error).toBe(removalError);
+		expect(properties).toStrictEqual({
+			site: "bifrost",
+			error_name: "delete-internal-member-error",
+			internalId: "internal1",
+		});
+	});
+
+	it.each([
+		["super-admin", "superadministrator"],
+		["admin", "administrator"],
+		["editor", "redaktør"],
+		["internal", "intern"],
+	] as const)("shows the role %s as %s", async (role, label) => {
+		await open(SUPER_ADMIN, { role });
+		expect(container.textContent).toContain(`Tilgangsrolle${label}`);
+	});
+
+	it("saves the role behind a Norwegian label", async () => {
+		await open(SUPER_ADMIN, { role: "internal" });
+		await click("Rediger tilgangsrolle");
+		expect(await choose("Tilgangsrolle", "redaktør")).toEqual([
+			"superadministrator",
+			"administrator",
+			"redaktør",
+			"intern",
+		]);
+		await click("Lagre tilgangsrolle");
+		expect(mutate.mock.lastCall?.[1]).toMatchObject({ role: "editor" });
 	});
 });

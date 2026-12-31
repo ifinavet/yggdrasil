@@ -5,12 +5,14 @@ import { cn } from "@workspace/ui/lib/utils";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import * as React from "react";
 import { type DayButton, DayPicker, getDefaultClassNames } from "react-day-picker";
+import { nb } from "react-day-picker/locale";
 
 function Calendar({
 	className,
 	classNames,
 	showOutsideDays = true,
 	captionLayout = "label",
+	locale = nb,
 	buttonVariant = "ghost",
 	formatters,
 	components,
@@ -30,8 +32,9 @@ function Calendar({
 				className,
 			)}
 			captionLayout={captionLayout}
+			locale={locale}
 			formatters={{
-				formatMonthDropdown: (date) => date.toLocaleString("default", { month: "short" }),
+				formatMonthDropdown: (date) => date.toLocaleString("nb-NO", { month: "short" }),
 				...formatters,
 			}}
 			classNames={{

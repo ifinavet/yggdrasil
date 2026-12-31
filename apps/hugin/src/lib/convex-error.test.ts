@@ -9,6 +9,11 @@ describe("getConvexErrorMessage", () => {
 		);
 	});
 
+	it("leaves the English access marker out of the message", () => {
+		const error = new ConvexError("Unauthorized: Du kan ikke fjerne deg selv.");
+		expect(getConvexErrorMessage(error)).toBe("Du kan ikke fjerne deg selv.");
+	});
+
 	it("falls back for unexpected errors", () => {
 		expect(getConvexErrorMessage(new Error("Server Error"), "Feil")).toBe("Feil");
 		expect(getConvexErrorMessage(new ConvexError({ code: 1 }), "Feil")).toBe("Feil");

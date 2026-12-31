@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import { ACCESS_RIGHTS } from "@workspace/shared/constants";
+import { ACCESS_RIGHT_LABELS, ACCESS_RIGHTS, type AccessRight } from "@workspace/shared/constants";
 import { type ContactField, formatPhone } from "@workspace/shared/organization/contact";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { formatDay } from "@workspace/shared/time";
@@ -175,7 +175,7 @@ function ManagementRows({
 				<>
 					<DetailRow
 						label="Tilgangsrolle"
-						value={member.role ?? "Ingen"}
+						value={member.role ? ACCESS_RIGHT_LABELS[member.role] : "Ingen"}
 						icon={<LockKeyhole aria-hidden className="size-4 flex-none text-muted-foreground" />}
 						className="capitalize"
 						renderEditor={
@@ -185,11 +185,12 @@ function ManagementRows({
 											label="Tilgangsrolle"
 											initialValue={member.role ?? ""}
 											options={ACCESS_RIGHTS}
+											optionLabel={(role) => ACCESS_RIGHT_LABELS[role as AccessRight]}
 											optionClassName="capitalize"
 											onSave={(role) =>
 												updateRole({
 													userId: member.userId,
-													role: role as (typeof ACCESS_RIGHTS)[number],
+													role: role as AccessRight,
 												})
 											}
 											onClose={close}
@@ -319,7 +320,11 @@ export function MemberDetails({
 			toast.error("Kunne ikke fjerne personen", {
 				description: getConvexErrorMessage(error, "Prøv igjen om litt."),
 			});
-			postHog.capture("delete-internal-member-error", { error, internalId: member._id });
+			postHog.captureException(error, {
+				site: "bifrost",
+				error_name: "delete-internal-member-error",
+				internalId: member._id,
+			});
 			return false;
 		}
 	};

@@ -25,6 +25,14 @@ export function buildOrgNumberSchema(message: string) {
 	return z.string({ error: message }).regex(ORG_NUMBER_PATTERN, message);
 }
 
+const MAX_STUDENTS = 1000;
+
+export const studentCountSchema = z
+	.number({ error: "Oppgi antall studenter som et helt tall." })
+	.int("Oppgi antall studenter som et helt tall.")
+	.min(1, "Oppgi minst 1 student.")
+	.max(MAX_STUDENTS, `Oppgi høyst ${MAX_STUDENTS} studenter.`);
+
 export const assistantReportSchema = z.object({
 	comment: buildOptionalTextSchema(
 		MAX_ASSISTANT_REPORT_LENGTH,

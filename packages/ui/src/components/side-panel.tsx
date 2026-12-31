@@ -13,7 +13,6 @@ export function SidePanel({
 	return (
 		<Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
 			<SheetContent
-				closeLabel="Lukk"
 				aria-describedby={undefined}
 				className="w-full gap-0 outline-none sm:max-w-md"
 				onOpenAutoFocus={(event) => {

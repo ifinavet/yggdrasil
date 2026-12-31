@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FOOD_PURCHASERS } from "../semester/labels";
+import { studentCountSchema } from "../validation";
 
 export const PLANNING_PATH = "/event-planning";
 export const PLANNING_CONFIRM_PATH = `${PLANNING_PATH}/confirm`;
@@ -95,7 +96,7 @@ export const planningAnswersSchema = z.object({
 	food: z.string().trim().max(2000),
 	notes: z.string().trim().max(2000),
 	standDetails: z.string().trim().max(1000),
-	capacity: z.number().int().min(1).max(1000),
+	capacity: studentCountSchema,
 	startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Velg et gyldig klokkeslett."),
 	venue: z.enum(["campus", "escape", "own", "other", "unsure"]),
 	foodAndDrinks: answer,

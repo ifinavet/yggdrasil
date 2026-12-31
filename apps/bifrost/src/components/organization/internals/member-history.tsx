@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
+import { ACCESS_RIGHT_LABELS, type AccessRight } from "@workspace/shared/constants";
 import { CONTACT_FIELDS, formatPhone } from "@workspace/shared/organization/contact";
 import { MEMBER_FIELDS, type MemberField } from "@workspace/shared/organization/history";
 import { NO_POSITION } from "@workspace/shared/organization/position";
@@ -32,6 +33,7 @@ function formatValue(field: MemberField, value: string | undefined) {
 	if (!value) return EMPTY_LABELS[field] ?? "Mangler";
 	if (field === "phone") return formatPhone(value);
 	if (field === "semesterPlanAccess") return "Ja";
+	if (field === "role") return ACCESS_RIGHT_LABELS[value as AccessRight];
 	return field === "birthDate" || field === "termEndsOn" ? formatDay(value, "numeric") : value;
 }
 
