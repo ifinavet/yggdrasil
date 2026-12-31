@@ -23,6 +23,7 @@ import { SEED_PRODUCT_NAMES, seedMissingProducts } from "../convex/products/seed
 import schema from "../convex/schema";
 import { CONSENT_VERSION, FORM_VERSION } from "../convex/semesterPlanning/rules";
 import { resolveEventSemester } from "../convex/semesterPlanning/semesters/helper";
+import { trackBackend } from "./backgroundWork";
 
 const convexModules = {
 	...import.meta.glob(["../convex/**/*.*s", "!../convex/**/*.test.ts"]),
@@ -61,6 +62,7 @@ export function present<T>(value: T | null | undefined, what = "the value"): T {
 
 export async function setup(options: { transactionLimits?: boolean } = {}) {
 	const t = convexTest({ schema, modules: convexModules, ...options });
+	trackBackend(t);
 	rateLimiter.register(t);
 	const [workflow, workpool, batchWorker] = await workflowModules;
 	t.registerComponent("workflow", workflowTest.schema, workflow);

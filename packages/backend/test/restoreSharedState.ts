@@ -1,13 +1,13 @@
 import { afterAll, vi } from "vitest";
 import { trackedEmail } from "../convex/lib/trackedEmail";
-import { cancelPendingTimers } from "./timers";
+import { stopBackgroundWork } from "./backgroundWork";
 
 const env = { ...process.env };
 const emailConfig = { ...trackedEmail.config };
 
 afterAll(async () => {
 	vi.useRealTimers();
-	await cancelPendingTimers();
+	await stopBackgroundWork();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	vi.unstubAllEnvs();
