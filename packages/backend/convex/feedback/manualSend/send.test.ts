@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
+	insertAccount,
 	insertEvent,
 	insertMember,
 	insertOrganizer,
@@ -108,6 +109,17 @@ describe("manual feedback form send", () => {
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 		vi.useRealTimers();
+	});
+
+	it("uses the workspace address of a registrant who organizes the event", async () => {
+		const f = await createManualSendFixture();
+		await insertAccount(f.t, f.participant._id, "kari@ifinavet.no");
+		await insertOrganizer(f.t, f.eventId, f.participant._id, "medhjelper");
+		const sentEmails = spySentEmails();
+
+		await f.client.action(sendForm, f.args);
+
+		expect(sentEmails().map(({ to }) => to)).toEqual(["kari@ifinavet.no"]);
 	});
 
 	it("emails the registrant a real form link before the automatic round opens", async () => {

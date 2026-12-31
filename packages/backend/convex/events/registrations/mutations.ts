@@ -19,6 +19,7 @@ import {
 	assertCanRegister,
 	assertRegistrationEnabled,
 	countRegistrationsWithStatus,
+	findRecipientEmail,
 	hasStarted,
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
@@ -318,7 +319,7 @@ export const makeStatusPending = async (
 	await logRegistrationChange(ctx, demotedRegistration, "offered", undefined, touched);
 
 	await ctx.scheduler.runAfter(0, internal.emails.sendAvailableSeatEmail, {
-		participantEmail: user.email,
+		participantEmail: await findRecipientEmail(ctx, event._id, user),
 		eventTitle: event.title,
 		eventId: event._id,
 		registrationId: demotedRegistration._id,

@@ -48,6 +48,11 @@ export async function findWorkspaceEmail(
 	return (await findUserAccount(ctx, user._id, user.email))?.workspaceEmail ?? user.email;
 }
 
+export async function findContactEmail(ctx: QueryCtx, userId: Id<"users">, email: string) {
+	const account = await findUserAccount(ctx, userId, email);
+	return account?.stage === "active" ? account.workspaceEmail : email;
+}
+
 export function buildActiveAccountFields(
 	user: Doc<"users">,
 	{

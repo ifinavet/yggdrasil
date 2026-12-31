@@ -4,6 +4,7 @@ import { getFeedbackRoundTime } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
+import { findRecipientEmail } from "../../events/helper";
 import { markReminderSent } from "../../events/reminders/delivery";
 import { formatFeedbackSentText, reportSentText } from "../../events/slack/messages";
 import { queueEventNotification } from "../../events/slack/state";
@@ -93,7 +94,7 @@ export const enqueueEmail = internalMutation({
 			campaign: context.campaign,
 			inviteId: args.inviteId,
 			round: args.round,
-			to: context.user.email,
+			to: await findRecipientEmail(ctx, context.campaign.eventId, context.user),
 			idempotencyKey: `feedback:${args.inviteId}:${args.round}`,
 			email: args,
 		});

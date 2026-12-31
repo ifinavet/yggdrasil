@@ -5,11 +5,12 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser } from "../../auth/currentUser";
 import { internalQuery, type QueryCtx, query } from "../../functions";
+import { findContactEmail } from "../../iam/accounts";
 import { getMidgardOrigin } from "../../lib/origins";
 import { formatFullName } from "../../users/names";
 import { loadHeldPosition } from "../../users/organization/heldPosition";
 import { findInternalByUser } from "../../users/organization/helper";
-import { findLeadOrganizer, getEventByIdentifier } from "../helper";
+import { findLeadOrganizer, findRecipientEmail, getEventByIdentifier } from "../helper";
 import { REVIEWED_REMINDER_KIND } from "./schedule";
 
 type Signature = { name: string; position?: string; email: string };
@@ -64,9 +65,16 @@ export async function listReminderRecipients(ctx: QueryCtx, eventId: Id<"events"
 		)
 		.take(500);
 	const users = await Promise.all(registrations.map(({ userId }) => ctx.db.get(userId)));
-	return users.flatMap((user) =>
-		user && !user.deleted ? [{ userId: user._id, email: user.email }] : [],
+	const recipients = await Promise.all(
+		users
+			.filter((user): user is Doc<"users"> => user !== null && !user.deleted)
+			.map(async (user) => ({
+				userId: user._id,
+				email: await findRecipientEmail(ctx, eventId, user),
+			})),
 	);
+	const addresses = recipients.map(({ email }) => email);
+	return recipients.filter(({ email }, index) => addresses.indexOf(email) === index);
 }
 
 export async function loadReminderInfo(ctx: QueryCtx, eventId: Id<"events">) {
@@ -135,6 +143,6 @@ async function buildReminderSignature(ctx: QueryCtx, eventId: Id<"events">): Pro
 	return {
 		name: formatFullName(user),
 		position: position?.name,
-		email: position?.email ?? user.email,
+		email: position?.email ?? (await findContactEmail(ctx, user._id, user.email)),
 	};
 }

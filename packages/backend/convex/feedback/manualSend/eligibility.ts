@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalRoles, requireRole } from "../../auth/accessRights";
+import { findRecipientEmail } from "../../events/helper";
 import { internalMutation, internalQuery, type QueryCtx, query } from "../../functions";
 import { formatFullName } from "../../users/names";
 import {
@@ -106,7 +107,7 @@ export const enqueue = internalMutation({
 			campaign: context.campaign,
 			inviteId,
 			round: invitationRound,
-			to: context.recipient.email,
+			to: await findRecipientEmail(ctx, args.eventId, context.recipient),
 			idempotencyKey: `feedback-manual:${inviteId}`,
 			email: args,
 		});

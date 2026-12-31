@@ -5,7 +5,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { purge } from "../../deletions/database";
 import { logRegistrationChange, refreshTouched, type TouchedEvents } from "../../engagement/log";
 import { internalMutation, type MutationCtx } from "../../functions";
-import { hasStarted } from "../helper";
+import { findRecipientEmail, hasStarted } from "../helper";
 import { fillOpenSeats } from "../registrations/mutations";
 import { countHeldSeats } from "../registrations/seats";
 import { OFFER_ANSWER_WINDOW_MS } from "./offer";
@@ -123,6 +123,7 @@ async function clearEvent(
 
 	await ctx.db.patch(event._id, { waitlistClearedAt: now });
 
+	const notified = new Set<string>();
 	for (const reg of registrations.filter((reg) => reg.status !== "registered")) {
 		const user = await ctx.db.get(reg.userId);
 		if (!user || user.deleted) {
@@ -131,12 +132,16 @@ async function clearEvent(
 			continue;
 		}
 
-		await ctx.scheduler.runAfter(0, internal.emails.sendOpenSeatEmail, {
-			participantEmail: user.email,
-			eventId: event._id,
-			eventTitle: event.title,
-			availableSeats: availablePlaces,
-		});
+		const participantEmail = await findRecipientEmail(ctx, event._id, user);
+		if (!notified.has(participantEmail)) {
+			notified.add(participantEmail);
+			await ctx.scheduler.runAfter(0, internal.emails.sendOpenSeatEmail, {
+				participantEmail,
+				eventId: event._id,
+				eventTitle: event.title,
+				availableSeats: availablePlaces,
+			});
+		}
 
 		await purge(ctx, reg._id);
 		await logRegistrationChange(ctx, reg, "cleared", now, touched);
