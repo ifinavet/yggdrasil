@@ -20,12 +20,12 @@ import { getOrganizers } from "../queries";
 import { queueEmail } from "./delivery";
 import {
 	buildCompanyView,
-	buildInitialPlanning,
 	buildInvitationPreview,
 	buildPublicUrl,
 	ensurePlanning,
 	findEventPlanning,
 	getCapacityLimit,
+	loadPreparation,
 	parseAnswers,
 	requireEvent,
 	requireReadySubmission,
@@ -42,7 +42,7 @@ export const get = query({
 		await requireRole(ctx, internalRoles);
 		const event = await requireEvent(ctx, eventId);
 		const planning = await findEventPlanning(ctx, eventId);
-		const initial = planning ?? (await buildInitialPlanning(ctx, event));
+		const initial = await loadPreparation(ctx, event);
 		const submission =
 			planning?.status === "invited" && planning.latestSubmissionId
 				? await ctx.db.get(planning.latestSubmissionId)

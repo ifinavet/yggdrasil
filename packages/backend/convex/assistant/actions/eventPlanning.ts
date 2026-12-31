@@ -7,10 +7,10 @@ import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import {
-	buildInitialPlanning,
 	buildInvitationPreview,
 	ensurePlanning,
 	findEventPlanning,
+	loadPreparation,
 	parseAnswers,
 	serializeEventSnapshot,
 } from "../../events/planning/helpers";
@@ -37,14 +37,11 @@ const isAllowed = () => true;
 
 async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const savedPlanning = await findEventPlanning(ctx, event._id);
-	const isCompanyReplaced =
-		savedPlanning !== null && savedPlanning.companyId !== event.hostingCompany;
-	if (savedPlanning && !isCompanyReplaced) return { ...savedPlanning, isCompanyReplaced };
 	return {
-		...(await buildInitialPlanning(ctx, event)),
+		...(await loadPreparation(ctx, event)),
 		companyId: event.hostingCompany,
 		revision: savedPlanning?.revision ?? 0,
-		isCompanyReplaced,
+		isCompanyReplaced: savedPlanning !== null && savedPlanning.companyId !== event.hostingCompany,
 	};
 }
 

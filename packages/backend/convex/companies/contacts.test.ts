@@ -9,9 +9,11 @@ import {
 	insertEvent,
 	insertSemester,
 	insertUser,
+	present,
 	runLive,
 	setup,
 	setupAdminAndEditor,
+	type TestBackend,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -51,6 +53,18 @@ const buildListing = (company: Id<"companies">) => ({
 });
 
 describe("upsertContact", () => {
+	it("changes the namesake without an address when none is given", async () => {
+		const { t, companyId, list } = await createContactFixture();
+		await t.run(async (ctx) => {
+			await ctx.db.insert("companyContacts", { companyId, ...KARI });
+			await ctx.db.insert("companyContacts", { companyId, name: KARI.name, phone: "41111111" });
+		});
+		await runLive(t, (ctx) =>
+			upsertContact(ctx, companyId, { name: KARI.name, email: "", phone: "42222222" }),
+		);
+		expect(await list()).toEqual([KARI, { name: KARI.name, phone: "42222222" }]);
+	});
+
 	const cases = [
 		[
 			"the same address",
@@ -203,6 +217,73 @@ describe("the planning form", () => {
 			name: expected.name,
 			email: expected.email,
 		});
+	});
+});
+
+describe("an event that gets another host company", () => {
+	async function replaceHost(t: TestBackend, eventId: Id<"events">) {
+		return await t.run(async (ctx) => {
+			const { _id, _creationTime, ...company } = present(await ctx.db.query("companies").first());
+			const hostingCompany = await ctx.db.insert("companies", {
+				...company,
+				name: "Ny bedrift",
+				orgNumber: company.orgNumber + 1,
+			});
+			await ctx.db.patch(eventId, { hostingCompany });
+			return hostingCompany;
+		});
+	}
+
+	async function setupHost() {
+		const fixture = await createContactFixture();
+		const eventId = await insertEvent(fixture.t, fixture.companyId, {
+			eventStart: Date.now() + 40 * DAY_IN_MS,
+			published: false,
+		});
+		const loadInitial = async () =>
+			(await fixture.admin.query(api.events.planning.admin.get, { eventId })).initial;
+		return { ...fixture, eventId, loadInitial };
+	}
+
+	it("drops the saved contact and answers from the planning form", async () => {
+		const { t, admin, eventId, loadInitial } = await setupHost();
+		const { answers } = await loadInitial();
+		await admin.mutation(api.events.planning.admin.savePreparation, {
+			answers: { ...answers, notes: "Hemmelig for andre" },
+			contactName: KARI.name,
+			contactEmail: KARI.email,
+			signature: "Navet",
+			productId: await getProductId(t, "regularEvent"),
+			eventId,
+			revision: 0,
+		});
+		expect(await loadInitial()).toMatchObject({
+			contactEmail: KARI.email,
+			answers: { notes: "Hemmelig for andre" },
+		});
+		await replaceHost(t, eventId);
+		expect(await loadInitial()).toMatchObject({
+			contactName: "",
+			contactEmail: "",
+			answers: { notes: "" },
+		});
+	});
+
+	it("does not get the contact of the applicant", async () => {
+		const { t, companyId, admin, eventId, loadInitial } = await setupHost();
+		const applicationId = await insertApplication(t, await insertSemester(t), {
+			eventId,
+			companyId,
+			contact: KARI,
+			status: "confirmed",
+		});
+		const newHost = await replaceHost(t, eventId);
+		await admin.mutation(api.semesterPlanning.applications.mutations.updateDetails, {
+			applicationId,
+			details: { contact: { ...KARI, phone: "41111111" } },
+		});
+		expect(await admin.query(contacts.list, { companyId: newHost })).toEqual([]);
+		expect((await loadInitial()).contactEmail).toBe("");
 	});
 });
 
