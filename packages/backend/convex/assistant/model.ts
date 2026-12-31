@@ -36,7 +36,11 @@ const getStatus = (error: unknown) =>
 export const getErrorCode = (error: unknown) =>
 	getStatus(error) ?? (error instanceof Error && error.name);
 
+export const isTemporaryError = (error: unknown) =>
+	APICallError.isInstance(error) ? error.isRetryable : !LoadAPIKeyError.isInstance(error);
+
 export function toModelError(error: unknown) {
+	if (error instanceof ConvexError) return error;
 	const status = getStatus(error);
 	console.error("The model did not answer", getErrorCode(error));
 	if (LoadAPIKeyError.isInstance(error)) return new ConvexError(CONNECTION_ERROR);

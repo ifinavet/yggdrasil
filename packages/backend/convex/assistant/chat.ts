@@ -1,6 +1,7 @@
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { ASSISTANT_NAME, MAX_ASSISTANT_QUESTION_LENGTH } from "@workspace/shared/constants";
-import { formatDay, getOsloDay } from "@workspace/shared/time";
+import { formatDay, getOsloDay, MINUTE_MS } from "@workspace/shared/time";
+import { delay, getConvexErrorMessage, retry } from "@workspace/shared/utils";
 import { isStepCount, type ModelMessage, streamText } from "ai";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError, type ObjectType, v } from "convex/values";
@@ -10,12 +11,14 @@ import { type ActionCtx, action } from "../functions";
 import { ACTION_RULES, createActionTools } from "./actionTools";
 import { CALLER_RULES } from "./caller";
 import { CHART_RULES, createChartTools, formatChart } from "./chartTools";
+import type { ToolOutput } from "./defineTool";
+import { FinishedLookups } from "./finishedLookups";
 import { formatData } from "./lookups/define";
 import { OPPORTUNITY_RULES } from "./lookups/eventFigures";
-import { SHARED_CACHE_CONTROL, toModelError } from "./model";
+import { getErrorCode, isTemporaryError, SHARED_CACHE_CONTROL, toModelError } from "./model";
 import { ModelChoice } from "./modelChoice";
 import { STOPPED } from "./progress";
-import { answerFields, type Chart, type progressFields } from "./schema";
+import { type Chart, type progressFields, savedAnswerFields } from "./schema";
 import { removePrivateNumbers } from "./scope";
 import { type AssistantAnswer, prepareDraft, removeCitations, SourceList } from "./sources";
 import { describeThread, threadMessage } from "./thread";
@@ -29,10 +32,19 @@ const CARD_PLACEHOLDER = "Jeg viste forslaget på et kort.";
 const MAX_LOOKUP_ROUNDS = 7;
 const MAX_ANSWER_TOKENS = 6000;
 const MODEL_TIMEOUT_MS = 90_000;
+const MAX_MODEL_TRIES = 3;
+const MODEL_RETRY_DELAY_MS = 2000;
+const LOOKUP_TIME_MS = 4 * MINUTE_MS;
+const MAX_SAVE_TRIES = 3;
 const DRAFT_INTERVAL_MS = 250;
 const STOP_CHECK_MS = 1000;
+const PROPOSAL_CHECK_MS = 100;
+const PROPOSE_TOOL = "propose_action";
 
 const ANSWER_INSTRUCTION = "Du kan ikke slå opp mer. Svar nå med det du har funnet.";
+const UNEXPECTED_ERROR =
+	"Noe gikk galt da svaret skulle lages. Prøv igjen, og si fra til webansvarlig hvis det skjer flere ganger.";
+const UNFINISHED_REASONS = new Set(["other", "error"]);
 const CUT_NOTICE = "\n\n(Svaret ble for langt og er kuttet.)";
 
 const rateLimiter = new RateLimiter(components.rateLimiter, {
@@ -40,6 +52,7 @@ const rateLimiter = new RateLimiter(components.rateLimiter, {
 	assistantQuestionGlobal: { kind: "fixed window", rate: 200, period: HOUR },
 });
 
+type Question = Readonly<{ userId: Id<"users">; questionId: string }>;
 type Caller = FunctionReturnType<typeof internal.assistant.caller.load>;
 
 const writeInstructions = (
@@ -191,7 +204,12 @@ async function findAnswer(
 		modelChoice.canPropose,
 	);
 	const calls = new ToolCallLog(sources);
+	const lookups = new FinishedLookups();
+	const deadline = Date.now() + LOOKUP_TIME_MS;
+	let runningProposals = 0;
 	let nextDraftAt = 0;
+
+	const reportCalls = () => report({ draft: { text: "", sources: [], toolCalls: calls.list() } });
 
 	async function showDraft(text: string) {
 		const draft = Date.now() >= nextDraftAt && prepareDraft(text);
@@ -200,45 +218,59 @@ async function findAnswer(
 		nextDraftAt = Date.now() + DRAFT_INTERVAL_MS;
 	}
 
-	const reply = streamText({
-		model: modelChoice.chooseModel(),
-		prepareStep: ({ stepNumber, messages: sent }) => ({
+	const streamReply = (found: ModelMessage[], canLookUp: boolean) =>
+		streamText({
 			model: modelChoice.chooseModel(),
-			...(stepNumber === MAX_LOOKUP_ROUNDS && {
-				toolChoice: "none",
-				messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }],
-			}),
-		}),
-		instructions: [
-			{
-				role: "system",
-				content: writeInstructions(getOsloDay(Date.now())),
-				providerOptions: { openrouter: { cacheControl: SHARED_CACHE_CONTROL } },
+			prepareStep: ({ messages: sent }) => {
+				const model = modelChoice.chooseModel();
+				if (canLookUp && lookups.rounds < MAX_LOOKUP_ROUNDS && Date.now() < deadline)
+					return { model };
+				return {
+					model,
+					toolChoice: "none",
+					messages: [...sent, { role: "user", content: ANSWER_INSTRUCTION }],
+				};
 			},
-			{ role: "system", content: describeCaller(profile) },
-		],
-		messages,
-		tools,
-		toolCallConcurrency: 1,
-		stopWhen: isStepCount(MAX_LOOKUP_ROUNDS + 1),
-		maxOutputTokens: MAX_ANSWER_TOKENS,
-		maxRetries: 0,
-		timeout: { stepMs: MODEL_TIMEOUT_MS },
-		abortSignal,
-		onError: () => undefined,
-		onStepEnd: (step) => {
-			modelChoice.finishStep(step);
-			modelCalls.push(toModelCall(step));
-		},
-	});
-	let text = "";
-	let finishReason: string | undefined;
-	try {
-		for await (const part of reply.stream) {
+			instructions: [
+				{
+					role: "system",
+					content: writeInstructions(getOsloDay(Date.now())),
+					providerOptions: { openrouter: { cacheControl: SHARED_CACHE_CONTROL } },
+				},
+				{ role: "system", content: describeCaller(profile) },
+			],
+			messages: [...messages, ...found],
+			tools,
+			toolCallConcurrency: 1,
+			stopWhen: isStepCount(MAX_LOOKUP_ROUNDS + 1),
+			maxOutputTokens: MAX_ANSWER_TOKENS,
+			maxRetries: 0,
+			timeout: { stepMs: MODEL_TIMEOUT_MS },
+			abortSignal,
+			onError: () => undefined,
+			onToolExecutionStart: ({ toolCall }) => {
+				if (toolCall.toolName === PROPOSE_TOOL) runningProposals++;
+			},
+			onToolExecutionEnd: ({ toolCall, toolOutput }) => {
+				if (toolCall.toolName === PROPOSE_TOOL) runningProposals--;
+				if (toolOutput.type === "tool-result")
+					lookups.addResult(toolCall, (toolOutput.output as ToolOutput).text);
+			},
+			onStepEnd: (step) => {
+				modelChoice.finishStep(step);
+				modelCalls.push(toModelCall(step));
+				const { messages: sent } = step.response;
+				if (sent.at(-1)?.role === "tool") lookups.finishRound(sent);
+			},
+		});
+
+	async function readReply({ stream }: ReturnType<typeof streamReply>) {
+		let text = "";
+		let finishReason: string | undefined;
+		for await (const part of stream) {
 			abortSignal.throwIfAborted();
-			if (part.type === "error") throw toModelError(part.error);
-			if (calls.record(part))
-				await report({ draft: { text: "", sources: [], toolCalls: calls.list() } });
+			if (part.type === "error") throw part.error;
+			if (calls.record(part)) await reportCalls();
 			if (part.type === "start-step") {
 				text = "";
 				finishReason = undefined;
@@ -248,14 +280,120 @@ async function findAnswer(
 			text += part.text;
 			await showDraft(text);
 		}
+		abortSignal.throwIfAborted();
+		if (!finishReason || UNFINISHED_REASONS.has(finishReason))
+			throw new Error("The model stopped early");
+		return finishReason === "length" ? text.trim() + CUT_NOTICE : text;
+	}
+
+	async function writeAnswer(tries: number) {
+		while (runningProposals > 0 && !abortSignal.aborted) await delay(PROPOSAL_CHECK_MS);
+		abortSignal.throwIfAborted();
+		const found = lookups.collect();
+		const isLastTry = tries === MAX_MODEL_TRIES && found.length > 0;
+		if (tries > 1) await reportCalls();
+		const text = await readReply(streamReply(found, !isLastTry && proposals.length === 0));
+		return buildAnswer(sources.citeSources(text), calls.list(), proposals, charts);
+	}
+
+	function canRetry(error: unknown) {
+		if (abortSignal.aborted || Date.now() >= deadline || !isTemporaryError(error)) return false;
+		console.error("The model failed and is asked again", getErrorCode(error));
+		return true;
+	}
+
+	try {
+		return await retry(writeAnswer, {
+			maxTries: MAX_MODEL_TRIES,
+			delayMs: MODEL_RETRY_DELAY_MS,
+			canRetry,
+		});
+	} catch (error) {
+		abortSignal.throwIfAborted();
+		throw toModelError(error);
 	} finally {
 		if (modelCalls.length > 0) logUsage("an answer", modelCalls);
 	}
-	abortSignal.throwIfAborted();
-	if (!finishReason || finishReason === "other")
-		throw toModelError(new Error("The model stopped early"));
-	const answer = sources.citeSources(finishReason === "length" ? text.trim() + CUT_NOTICE : text);
-	return buildAnswer(answer, calls.list(), proposals, charts);
+}
+
+async function waitForAnswer(ctx: ActionCtx, question: Question) {
+	for (;;) {
+		const outcome = await ctx.runQuery(internal.assistant.progress.findOutcome, question);
+		if (outcome) return outcome;
+		await delay(STOP_CHECK_MS);
+	}
+}
+
+const logFailure = (step: string) => (error: unknown) =>
+	console.error("The assistant failed", { step, error: getErrorCode(error) });
+
+function canSaveAgain(error: unknown) {
+	if (error instanceof ConvexError) return false;
+	logFailure("save")(error);
+	return true;
+}
+
+type AskArgs = Readonly<{
+	conversationId?: Id<"assistantConversations">;
+	question: string;
+	isChannel: boolean;
+	thread: (typeof threadMessage.type)[];
+}>;
+
+async function answerQuestion(
+	ctx: ActionCtx,
+	profile: Caller["profile"],
+	progressKey: Question,
+	{ conversationId, question, isChannel, thread }: AskArgs,
+) {
+	const turns = await getRecentTurns(ctx, conversationId);
+	const userLimit = await rateLimiter.limit(ctx, "assistantQuestion", { key: progressKey.userId });
+	if (!userLimit.ok)
+		throw new ConvexError("Du har spurt mye på kort tid. Prøv igjen om noen minutter.");
+	const everyone = await rateLimiter.limit(ctx, "assistantQuestionGlobal");
+	if (!everyone.ok)
+		throw new ConvexError("Assistenten har fått mange spørsmål. Prøv igjen om en time.");
+	const messages = await toMessages(ctx, question, turns, thread);
+	const stopping = new AbortController();
+	const watchStop = async () => {
+		while (!stopping.signal.aborted) {
+			try {
+				if (await ctx.runQuery(internal.assistant.progress.isStopped, progressKey))
+					stopping.abort(new ConvexError(STOPPED));
+			} catch (error) {
+				console.error("Could not check whether the answer was stopped", error);
+			}
+			await delay(STOP_CHECK_MS);
+		}
+	};
+	void watchStop();
+	try {
+		const answer = await findAnswer(
+			ctx,
+			profile,
+			messages,
+			(progress) =>
+				ctx
+					.runMutation(internal.assistant.progress.report, { ...progressKey, ...progress })
+					.catch(logFailure("progress")),
+			stopping.signal,
+			isChannel,
+		);
+		const saved = await retry(
+			() =>
+				ctx.runMutation(internal.assistant.conversations.save, {
+					conversationId,
+					questionId: progressKey.questionId,
+					question,
+					answer,
+					...(thread.length > 0 && { hasThread: true }),
+				}),
+			{ maxTries: MAX_SAVE_TRIES, canRetry: canSaveAgain },
+		);
+		return { ...saved, answer };
+	} finally {
+		stopping.abort();
+	}
 }
 
 export const ask = action({
@@ -266,64 +404,30 @@ export const ask = action({
 		isChannel: v.optional(v.boolean()),
 		thread: v.optional(v.array(threadMessage)),
 	},
-	returns: v.object({
-		conversationId: v.id("assistantConversations"),
-		turnId: v.id("assistantTurns"),
-		answer: v.object(answerFields),
-	}),
+	returns: v.object(savedAnswerFields),
 	handler: async (
 		ctx,
-		{ conversationId, questionId, isChannel = false, thread = [], ...args },
-	): Promise<{
-		conversationId: Id<"assistantConversations">;
-		turnId: Id<"assistantTurns">;
-		answer: AssistantAnswer;
-	}> => {
+		{ questionId, isChannel = false, thread = [], ...args },
+	): Promise<ObjectType<typeof savedAnswerFields>> => {
 		const { userId, profile }: Caller = await ctx.runQuery(internal.assistant.caller.load, {});
 		const question = requireQuestion(args.question);
-		const turns = await getRecentTurns(ctx, conversationId);
-		const userLimit = await rateLimiter.limit(ctx, "assistantQuestion", { key: userId });
-		if (!userLimit.ok)
-			throw new ConvexError("Du har spurt mye på kort tid. Prøv igjen om noen minutter.");
-		const everyone = await rateLimiter.limit(ctx, "assistantQuestionGlobal");
-		if (!everyone.ok)
-			throw new ConvexError("Assistenten har fått mange spørsmål. Prøv igjen om en time.");
-		const messages = await toMessages(ctx, question, turns, thread);
 		const progressKey = { userId, questionId };
-		const stopping = new AbortController();
-		const watchStop = async () => {
-			while (!stopping.signal.aborted) {
-				try {
-					if (await ctx.runQuery(internal.assistant.progress.isStopped, progressKey))
-						stopping.abort(new ConvexError(STOPPED));
-				} catch (error) {
-					console.error("Could not check whether the answer was stopped", error);
-				}
-				await new Promise((resolve) => setTimeout(resolve, STOP_CHECK_MS));
-			}
-		};
-		void watchStop();
+		const isNew = await ctx.runMutation(internal.assistant.progress.start, progressKey);
+		if (!isNew) return await waitForAnswer(ctx, progressKey);
 		try {
-			const answer = await findAnswer(
-				ctx,
-				profile,
-				messages,
-				(progress) =>
-					ctx.runMutation(internal.assistant.progress.report, { ...progressKey, ...progress }),
-				stopping.signal,
-				isChannel,
-			);
-			const saved = await ctx.runMutation(internal.assistant.conversations.save, {
-				conversationId,
-				questionId,
+			return await answerQuestion(ctx, profile, progressKey, {
+				...args,
 				question,
-				answer,
-				...(thread.length > 0 && { hasThread: true }),
+				isChannel,
+				thread,
 			});
-			return { ...saved, answer };
-		} finally {
-			stopping.abort();
-			await ctx.runMutation(internal.assistant.progress.finish, progressKey);
+		} catch (error) {
+			if (!(error instanceof ConvexError)) logFailure("answer")(error);
+			const message = getConvexErrorMessage(error, UNEXPECTED_ERROR);
+			await ctx
+				.runMutation(internal.assistant.progress.fail, { ...progressKey, error: message })
+				.catch(logFailure("cleanup"));
+			throw new ConvexError(message);
 		}
 	},
 });

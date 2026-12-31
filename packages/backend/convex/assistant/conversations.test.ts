@@ -7,6 +7,7 @@ import {
 	grantRole,
 	insertUser,
 	setup,
+	skipDelays,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api, internal } from "../_generated/api";
@@ -160,7 +161,7 @@ describe("saved conversations", () => {
 		for (let count = 0; count < 7; count++)
 			ids.push((await intern.mutation(save, { question: "Gammel", ...answered })).conversationId);
 		const [used] = ids as [Id<"assistantConversations">];
-		await t.mutation(internal.assistant.progress.report, {
+		await t.mutation(internal.assistant.progress.start, {
 			userId,
 			questionId: "stopped",
 		});
@@ -211,9 +212,12 @@ describe("asking", () => {
 		expect(bodies[0]).toContain(clean);
 		const saved = [{ turnId, question: clean, answer: { text: "Ok.", sources: [] } }];
 		expect(await intern.query(turns, { conversationId })).toEqual(saved);
-		await getRefusalMessage(
-			intern.action(api.assistant.chat.ask, { conversationId, question: "Mer?", questionId: "2" }),
-		);
+		const failure = intern.action(api.assistant.chat.ask, {
+			conversationId,
+			question: "Mer?",
+			questionId: "2",
+		});
+		await skipDelays(getRefusalMessage(failure));
 		expect((await listStored(t)).turns).toHaveLength(1);
 	});
 });

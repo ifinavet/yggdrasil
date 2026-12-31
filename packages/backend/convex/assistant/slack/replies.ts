@@ -1,4 +1,4 @@
-import { getConvexErrorMessage } from "@workspace/shared/utils";
+import { getConvexErrorMessage, retry } from "@workspace/shared/utils";
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError, type Infer, v } from "convex/values";
 import { api, internal } from "../../_generated/api";
@@ -13,6 +13,7 @@ import { readQuestion } from "./question";
 import { PROPOSAL_RESPONSES } from "./requests";
 import { createUserToken } from "./token";
 
+const MAX_ASK_TRIES = 3;
 const STATUS = "leter etter svaret …";
 const NO_ACCESS = "Jeg finner ingen med tilgang til Bifrost på e-posten du har i Slack.";
 const MISSING_PROPOSAL = "Forslaget er slettet eller hører til noen andre.";
@@ -103,12 +104,15 @@ export const answerMessage = internalAction({
 					},
 				),
 			]);
-			const reply = await client.action(api.assistant.chat.ask, {
+			const request = {
 				conversationId,
 				question,
 				questionId: `${channel}:${messageTs}`,
 				thread,
 				isChannel: !isDirectMessage(channel),
+			};
+			const reply = await retry(() => client.action(api.assistant.chat.ask, request), {
+				maxTries: MAX_ASK_TRIES,
 			});
 			conversationId = reply.conversationId;
 			for (const part of buildAnswerMessages(reply.answer))

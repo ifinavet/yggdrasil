@@ -22,11 +22,13 @@ export function listContacts(ctx: QueryCtx, companyId: Id<"companies">) {
 }
 
 function findMatchingContact(contacts: Doc<"companyContacts">[], { name, email }: Contact) {
+	const namesakes = contacts.filter(
+		(known) => !(known.email && email) && buildNameKey(known.name) === buildNameKey(name),
+	);
 	return (
 		contacts.find((known) => email && known.email === email) ??
-		contacts.find(
-			(known) => !(known.email && email) && buildNameKey(known.name) === buildNameKey(name),
-		)
+		namesakes.find((known) => !known.email) ??
+		namesakes[0]
 	);
 }
 

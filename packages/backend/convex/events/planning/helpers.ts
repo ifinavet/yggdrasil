@@ -169,6 +169,12 @@ export async function buildInitialPlanning(ctx: QueryCtx, event: Doc<"events">) 
 		productId: product?._id,
 	};
 }
+export async function loadPreparation(ctx: QueryCtx, event: Doc<"events">) {
+	const planning = await findEventPlanning(ctx, event._id);
+	return planning?.companyId === event.hostingCompany
+		? planning
+		: await buildInitialPlanning(ctx, event);
+}
 export async function ensurePlanning(ctx: MutationCtx, event: Doc<"events">) {
 	const existing = await findEventPlanning(ctx, event._id);
 	if (existing) return existing;
