@@ -960,9 +960,28 @@ describe("insight booked revenue", () => {
 			target: { semester: "vår", year: 2027 },
 			applications: 4,
 			waiting: 1,
+			undecidedCompanies: 1,
 			confirmedEvents: 4,
 			bookedOre: 3_000_000 + price,
 		});
+	});
+
+	it.each([
+		{ name: "one company twice", orgNumbers: ["1", "1"], undecidedCompanies: 1 },
+		{ name: "two companies", orgNumbers: ["1", "2"], undecidedCompanies: 2 },
+		{ name: "no applications", orgNumbers: [], undecidedCompanies: 0 },
+	])("undecided companies: $name", async ({ orgNumbers, undecidedCompanies }) => {
+		const { t, admin } = await createEventWorld();
+		const semesterId = await insertSemester(t);
+		for (const [index, orgNumber] of orgNumbers.entries())
+			await insertApplication(t, semesterId, {
+				orgNumber,
+				status: index === 0 ? "new_date_requested" : "offer_sent",
+			});
+		for (const status of ["confirmed", "declined", "rejected", "withdrawn"] as const)
+			await insertApplication(t, semesterId, { orgNumber: "3", status });
+		const { budget } = await admin.query(api.engagement.insight.revenue, { now: NOW });
+		expect(budget).toMatchObject({ undecidedCompanies, confirmedEvents: 1 });
 	});
 
 	it("keeps spring as the next semester until it starts", async () => {
