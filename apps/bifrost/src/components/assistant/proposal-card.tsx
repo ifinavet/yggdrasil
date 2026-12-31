@@ -48,6 +48,8 @@ function SenderSelect({
 			value={email.replyTo[0]}
 			options={[...names.keys()]}
 			optionLabel={(address) => names.get(address) ?? address}
+			optionClassName="whitespace-normal wrap-anywhere text-left"
+			className="data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
 			disabled={isDisabled}
 			onChange={onChoose}
 		/>

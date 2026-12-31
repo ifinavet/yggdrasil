@@ -22,15 +22,15 @@ export function ChangeCard({
 	children?: ReactNode;
 }>) {
 	return (
-		<Box as="section" aria-label={title} className="wrap-anywhere grid gap-3 p-4 text-sm">
+		<Box as="section" aria-label={title} className="wrap-anywhere grid grid-cols-1 gap-3 p-4 text-sm">
 			<p className="font-medium">{title}</p>
-			<dl className="grid gap-2.5">
+			<dl className="grid grid-cols-1 gap-2.5">
 				{changes.map(({ label, from, to }) => (
 					<div key={label}>
 						<dt className="text-caption text-muted-foreground">{label}</dt>
 						<dd
 							className={cn(
-								"grid gap-0.5 whitespace-pre-wrap",
+								"grid grid-cols-1 gap-0.5 whitespace-pre-wrap",
 								!isExpanded && "max-h-64 overflow-y-auto",
 							)}
 						>
