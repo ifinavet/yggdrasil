@@ -204,3 +204,80 @@ describe("a straffepils", () => {
 		expect(mutate.mock.calls).toEqual([["undo", { proposalId }]]);
 	});
 });
+
+describe("an email", () => {
+	const ownAddress = "kari@ifinavet.no";
+	const groupAddress = "web@ifinavet.no";
+	const email = {
+		draftId: "d1",
+		version: 3,
+		from: `Kari Moe <${ownAddress}>`,
+		replyTo: [ownAddress],
+		to: ["kontakt@testbedrift.invented"],
+		cc: ["kopi@annet.invented"],
+		bcc: ["skjult@annet.invented"],
+		subject: "Velkommen",
+		text: `Hei!\n\n${"Et langt avsnitt.  ".repeat(200)}\n\nHilsen Kari`,
+		senders: [
+			{ address: ownAddress, from: `Kari Moe <${ownAddress}>` },
+			{ address: groupAddress, from: `Web i Navet <${groupAddress}>` },
+		],
+	};
+	const emailCard = { title: "Send e-post", changes: [], path: "/assistant" };
+	const renderEmail = (fields: object = {}, status = "open") =>
+		renderCard({ card: emailCard, status, email: { ...email, ...fields } });
+	const listParts = () =>
+		[...page.querySelectorAll("dl > div")].map((part) => [
+			part.querySelector("dt")?.textContent,
+			part.querySelector("dd")?.textContent,
+		]);
+
+	it("shows everything that is sent, without cutting or hiding any of it", async () => {
+		await renderEmail({ senders: email.senders.slice(0, 1) });
+		expect(listParts()).toEqual([
+			["Fra", email.from],
+			["Svar går til", ownAddress],
+			["Til", "kontakt@testbedrift.invented"],
+			["Kopi", "kopi@annet.invented"],
+			["Blindkopi", "skjult@annet.invented"],
+			["Emne", "Velkommen"],
+			["Tekst", email.text],
+		]);
+		for (const part of page.querySelectorAll("dd"))
+			expect(part.className).not.toMatch(/max-h|overflow|line-clamp|truncate/);
+	});
+
+	it("approves the version on the card", async () => {
+		await renderEmail();
+		expect(findButton("Bekreft")).toBeUndefined();
+		await clickButton("Send e-posten");
+		expect(mutate.mock.calls).toEqual([["confirm", { proposalId, cardVersion: 3 }]]);
+	});
+
+	it("changes the sender, and cannot be sent until the new one is shown", async () => {
+		await renderEmail();
+		mutate.mockReturnValueOnce(new Promise(() => undefined));
+		Element.prototype.scrollIntoView = vi.fn();
+		const pressKey = (target: Element | null | undefined, key: string) =>
+			act(async () => target?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+		await pressKey(page.querySelector('[role="combobox"]'), "Enter");
+		const options = [...document.querySelectorAll('[role="option"]')];
+		expect(options.map(({ textContent }) => textContent)).toEqual([
+			`Kari Moe <${ownAddress}>`,
+			`Web i Navet <${groupAddress}>`,
+		]);
+		await pressKey(options[1], "Enter");
+		expect(mutate.mock.calls).toEqual([["chooseSender", { draftId: "d1", address: groupAddress }]]);
+		expect(findButton("Send e-posten")?.disabled).toBe(true);
+	});
+
+	it.each([
+		["queued", { label: "På vei", hasFailed: false }],
+		["bounced", { label: "Avvist av mottakeren", hasFailed: true }],
+	])("shows the delivery of a %s email, without undo", async (_name, delivery) => {
+		await renderEmail({ delivery, senders: [] }, "done");
+		expect(page.querySelector("[role=status]")?.textContent).toBe(delivery.label);
+		expect(page.querySelectorAll("section button, section a")).toHaveLength(0);
+		expect(listParts()).toHaveLength(7);
+	});
+});

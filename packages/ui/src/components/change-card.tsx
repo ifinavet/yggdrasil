@@ -13,10 +13,12 @@ export function NewValue({ className, ...props }: ComponentProps<"ins">) {
 export function ChangeCard({
 	title,
 	changes,
+	isExpanded = false,
 	children,
 }: Readonly<{
 	title: string;
-	changes: readonly { label: string; from?: string; to: string }[];
+	changes: readonly { label: string; from?: string; to: ReactNode }[];
+	isExpanded?: boolean;
 	children?: ReactNode;
 }>) {
 	return (
@@ -26,7 +28,12 @@ export function ChangeCard({
 				{changes.map(({ label, from, to }) => (
 					<div key={label}>
 						<dt className="text-caption text-muted-foreground">{label}</dt>
-						<dd className="grid max-h-64 gap-0.5 overflow-y-auto whitespace-pre-wrap">
+						<dd
+							className={cn(
+								"grid gap-0.5 whitespace-pre-wrap",
+								!isExpanded && "max-h-64 overflow-y-auto",
+							)}
+						>
 							{from && <OldValue>{from}</OldValue>}
 							<NewValue>{to}</NewValue>
 						</dd>
