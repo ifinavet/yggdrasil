@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fromBase64, toVariableName } from "../utils";
+import { fromBase64 } from "../utils";
 import { sum } from "../utils/list";
 
 export const reportAccessDeniedMessage = "Du må være intern for å se rapporten.";
@@ -46,19 +46,6 @@ export function countRegistrants(registrants: RegistrantStatistics) {
 		.map(([program, count]) => ({ program: fromBase64(program), count }))
 		.sort((a, b) => b.count - a.count);
 	return { degrees, programs };
-}
-
-export function calculateRegistrantTotals(registrants: RegistrantStatistics) {
-	const { degrees, programs } = countRegistrants(registrants);
-	const degreeTotals = degrees.map(({ degree: name, count }) => {
-		const degree = name.toLowerCase();
-		return { degree, num: count, fill: `var(--color-${degree})` };
-	});
-	const programTotals = programs.map(({ program: name, count }) => {
-		const program = toVariableName(name);
-		return { program, num: count, fill: `var(--color-${program})` };
-	});
-	return { degreeTotals, programTotals };
 }
 
 export interface FeedbackReport {

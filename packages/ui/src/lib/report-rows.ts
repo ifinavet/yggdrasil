@@ -9,7 +9,7 @@ import {
 } from "@workspace/shared/feedback/report";
 import { formatRating } from "@workspace/shared/insight";
 import { sum } from "@workspace/shared/utils";
-import type { Result } from "@/components/common/result-bars";
+import type { Result } from "@workspace/ui/components/result-bars";
 
 const MIN_SHADE = 0.15;
 const SHADE_STEP = 0.65;
@@ -93,7 +93,7 @@ export function buildQuestionResults({ buckets, answered }: ReportQuestion): Res
 	}));
 }
 
-const buildCountResults = (rows: readonly { label: string; count: number }[]): Result[] => {
+export const buildCountResults = (rows: readonly { label: string; count: number }[]): Result[] => {
 	const largest = Math.max(1, ...rows.map(({ count }) => count));
 	return rows.map(({ label, count }) => ({ label, value: String(count), share: count / largest }));
 };
