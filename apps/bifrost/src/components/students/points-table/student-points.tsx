@@ -2,6 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
+import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { useUndoableDelete } from "@workspace/ui/hooks/use-undoable-delete";
 import { useMutation, useQuery } from "convex/react";
 import { usePostHog } from "posthog-js/react";
@@ -28,7 +29,7 @@ export default function StudentPoints({ student_id }: Readonly<{ student_id: Id<
 				})
 				.catch((error) => {
 					toast.error("Oi! Det opstod en feil! Prøv igjen senere", {
-						description: error.message,
+						description: getConvexErrorMessage(error),
 					});
 				}),
 		[deletePoint, undoableDelete, posthog, student_id],

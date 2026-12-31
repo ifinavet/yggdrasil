@@ -2,11 +2,10 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { ResourceFormValues } from "@workspace/shared/resources";
-import { formatOsloToday } from "@workspace/shared/time";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import ResourceForm from "@/components/resources/resource-form";
+import { notifySave } from "@/lib/save-feedback";
 
 export default function NewResourceForm({ folder = "" }: Readonly<{ folder?: string }>) {
 	const router = useRouter();
@@ -24,29 +23,24 @@ export default function NewResourceForm({ folder = "" }: Readonly<{ folder?: str
 
 	const createResource = useMutation(api.pages.mutations.createResource);
 	const handleCreateResource = (values: ResourceFormValues, published: boolean) => {
-		return createResource({
-			title: values.title,
-			excerpt: values.excerpt,
-			content: values.content,
-			tag: values.tag,
-			owner: values.owner || undefined,
-			reviewed: values.reviewed,
-			favorite: values.favorite,
-			icon: values.icon,
-			published,
-		})
-			.then(() => {
-				toast.success("Ressurs opprettet!", {
-					description: `Ressurs opprettet, ${formatOsloToday()}`,
-				});
-				router.push("/resources");
-			})
-			.catch((error) => {
-				console.error("Error creating resource:", error);
-				toast.error("Noe gikk galt!", {
-					description: error.message,
-				});
-			});
+		return notifySave(
+			createResource({
+				title: values.title,
+				excerpt: values.excerpt,
+				content: values.content,
+				tag: values.tag,
+				owner: values.owner || undefined,
+				reviewed: values.reviewed,
+				favorite: values.favorite,
+				icon: values.icon,
+				published,
+			}),
+			{
+				title: "Ressurs opprettet!",
+				description: "Ressurs opprettet",
+				onSuccess: () => router.push("/resources"),
+			},
+		);
 	};
 
 	const onSubmitAndPublish = (values: ResourceFormValues) => handleCreateResource(values, true);
