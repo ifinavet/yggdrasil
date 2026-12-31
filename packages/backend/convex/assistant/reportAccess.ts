@@ -10,6 +10,7 @@ export const TOOL_READERS: ReadonlyMap<string, ToolReaders> = new Map([
 	["get_event_feedback", "internals"],
 	["get_event_figures", "internals"],
 	["get_event_tasks", "internals"],
+	["get_event_traffic", "internals"],
 	["get_events", "internals"],
 	["get_job_listings", "internals"],
 	["get_organization", "internals"],

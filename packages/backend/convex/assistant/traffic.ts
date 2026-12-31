@@ -1,14 +1,19 @@
 import { BIFROST_URL, HUGIN_URL, MIDGARD_URL } from "@workspace/shared/constants";
 import { formatCount } from "@workspace/shared/products";
-import { OSLO_TIME_ZONE } from "@workspace/shared/time";
+import { addOsloDays, OSLO_TIME_ZONE } from "@workspace/shared/time";
 import { sum } from "@workspace/shared/utils";
 import { z } from "zod";
+import type { Id } from "../_generated/dataModel";
 import { MIN_GROUP_FOR_ANONYMITY } from "./anonymity";
 import type { Entry } from "./library";
 
 const PROJECT_ID = 82325;
 const TIMEOUT_MS = 20_000;
 const MAX_PAGES = 20;
+const MAX_EVENT_ROWS = 5000;
+const EVENT_VISIT_DAYS = 180;
+const UNKNOWN_SOURCE = "Ukjent";
+const SAFE_IDENTIFIER = /^[\w-]+$/;
 
 const getHost = (url: string) => new URL(url).host;
 const MIDGARD_HOSTS = [getHost(MIDGARD_URL), `www.${getHost(MIDGARD_URL)}`];
@@ -21,7 +26,7 @@ const SITES = [
 const PAGE_WITHOUT_PERSONAL_ID =
 	/^\/(?:(?:organization|job-listings|contact|students|events|companies|info)(?:\/[\w%-]{1,100})?)?$/;
 
-const toSqlList = (hosts: readonly string[]) => `('${hosts.join("', '")}')`;
+const toSqlList = (values: readonly string[]) => `('${values.join("', '")}')`;
 const ALL_SITES = toSqlList(SITES.flatMap(({ hosts }) => hosts));
 
 const selectVisits = (since: string, hosts: string) => `uniq($session_id) AS visits FROM events
@@ -50,6 +55,7 @@ const writeQueries = (days: number) => {
 
 const count = z.number().int();
 const perHost = z.tuple([z.string(), z.string(), count]);
+const perSource = z.tuple([z.string(), z.string().nullable(), count]);
 const perName = z.tuple([z.string().nullable(), count]);
 
 async function runQuery<Row>(key: string, query: string, row: z.ZodType<Row>) {
@@ -107,7 +113,40 @@ export async function loadTraffic(days: number): Promise<Entry | null> {
 				.map(([path, number]) => `${path}: ${formatCount(number)}`),
 			"",
 			`Hvor besøkene på ${getHost(MIDGARD_URL)} kom fra siste ${days} dager:`,
-			...channels.map(([channel, number]) => `${channel ?? "Ukjent"}: ${formatCount(number)}`),
+			...channels.map(
+				([channel, number]) => `${channel ?? UNKNOWN_SOURCE}: ${formatCount(number)}`,
+			),
 		].join("\n"),
 	};
+}
+
+type VisitedEvent = Readonly<{ _id: Id<"events">; slug?: string; eventStart: number }>;
+export type EventVisits = Readonly<{ eventId: Id<"events">; source: string; visits: number }>;
+
+export async function loadEventVisits(
+	events: readonly VisitedEvent[],
+): Promise<EventVisits[] | null> {
+	const key = process.env.POSTHOG_PERSONAL_API_KEY;
+	if (!key) return null;
+	const idsByPath = new Map<string, Id<"events">>(
+		events.flatMap(({ _id, slug }) =>
+			[_id, slug ?? _id]
+				.filter((identifier) => SAFE_IDENTIFIER.test(identifier))
+				.map((identifier) => [`/events/${identifier}`, _id] as const),
+		),
+	);
+	const firstStart = Math.min(...events.map(({ eventStart }) => eventStart));
+	const since = `toDateTime('${addOsloDays(firstStart, -EVENT_VISIT_DAYS)} 00:00:00')`;
+	const rows = await runQuery(
+		key,
+		`SELECT properties.$pathname AS path, session.$channel_type AS source,
+			${selectVisits(since, toSqlList(MIDGARD_HOSTS))}
+			AND properties.$pathname IN ${toSqlList([...idsByPath.keys()])}
+			GROUP BY path, source ORDER BY visits DESC LIMIT ${MAX_EVENT_ROWS}`,
+		perSource,
+	);
+	return rows.flatMap(([path, source, visits]) => {
+		const eventId = idsByPath.get(path);
+		return eventId ? [{ eventId, source: source ?? UNKNOWN_SOURCE, visits }] : [];
+	});
 }
