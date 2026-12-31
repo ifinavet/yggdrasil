@@ -64,7 +64,7 @@ export const messageSchema = z
 	})
 	.refine(
 		({ to, cc, bcc }) => to.length + cc.length + bcc.length <= MAX_RECIPIENTS,
-		`En e-post kan ha høyst ${MAX_RECIPIENTS} mottakere.`,
+		`En e-post kan ha høyst ${MAX_RECIPIENTS} mottakere, medregnet kopien til deg selv.`,
 	);
 
 export type MessageInput = z.input<typeof messageSchema>;

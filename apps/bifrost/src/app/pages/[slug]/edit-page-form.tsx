@@ -45,9 +45,9 @@ export default function EditPageForm({
 					router.push("/pages");
 				},
 				onError: (error) => {
-					posthog.captureException("bifrost-page_update_error", {
+					posthog.captureException(error, {
 						site: "bifrost",
-						error,
+						error_name: "bifrost-page_update_error",
 					});
 				},
 			},

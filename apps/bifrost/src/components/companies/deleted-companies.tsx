@@ -38,10 +38,7 @@ export function DeletedCompanies() {
 					<Trash2 aria-hidden /> Slettede bedrifter
 				</Button>
 			</DialogTrigger>
-			<DialogContent
-				closeLabel="Lukk"
-				className="max-h-[85dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl"
-			>
+			<DialogContent className="max-h-[85dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>Slettede bedrifter</DialogTitle>
 					<DialogDescription>

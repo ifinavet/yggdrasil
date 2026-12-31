@@ -69,11 +69,7 @@ export function OfferDialog({
 				if (!open && !pending) onClose();
 			}}
 		>
-			<DialogContent
-				closeLabel="Lukk"
-				className="max-h-[90dvh] overflow-y-auto"
-				aria-describedby="offer-scope"
-			>
+			<DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="offer-scope">
 				<DialogHeader>
 					<DialogTitle>Tilbud til {candidate.name}</DialogTitle>
 				</DialogHeader>

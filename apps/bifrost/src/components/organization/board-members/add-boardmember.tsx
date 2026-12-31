@@ -2,7 +2,7 @@
 
 import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import { ACCESS_RIGHTS } from "@workspace/shared/constants";
+import { ACCESS_RIGHT_LABELS, ACCESS_RIGHTS } from "@workspace/shared/constants";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { getBoardTermEnd } from "@workspace/shared/organization/term";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
@@ -97,6 +97,7 @@ export function AddBoardMember({
 							field={field}
 							label="Tilgangsrolle"
 							options={ACCESS_RIGHTS}
+							optionLabel={(role) => ACCESS_RIGHT_LABELS[role]}
 							optionClassName="capitalize"
 						/>
 					)}

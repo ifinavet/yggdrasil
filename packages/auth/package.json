@@ -4,6 +4,7 @@
 	"type": "module",
 	"private": true,
 	"dependencies": {
+		"@clerk/localizations": "^4.30.0",
 		"@clerk/nextjs": "catalog:",
 		"@sentry/nextjs": "catalog:",
 		"@workspace/backend": "workspace:*",

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupMember } from "../../../test/assistant";
 import {
+	asUser,
 	givePoints,
 	insertEvent,
 	insertOrganizer,
@@ -269,13 +270,50 @@ describe("unregistering close to the start", () => {
 });
 
 describe("points", () => {
-	it("are given and removed by admins", async () => {
+	it.each(["super-admin", "admin", "editor"] as const)(
+		"are given by a member with the role %s",
+		async (role) => {
+			const { t, studentId, listPoints } = await setupAttendance();
+			const member = await setupMember(t, { role, firstName: "Ada" });
+			const reason = "Oppførte seg dårlig";
+			await member.runAction("attendance.givePoints", {
+				student: "Kari Prøvesen",
+				count: 2,
+				reason,
+			});
+			expect(await listPoints()).toMatchObject([{ studentId, severity: 2, reason }]);
+		},
+	);
+
+	it("are refused from an internal", async () => {
+		const { intern, listPoints } = await setupAttendance();
+		expect(
+			await intern.getProblem("attendance.givePoints", {
+				student: "Kari Prøvesen",
+				count: 1,
+				reason: "Grunn",
+			}),
+		).toContain("ikke tilgang");
+		expect(await listPoints()).toEqual([]);
+	});
+
+	it("are refused from someone without a role", async () => {
+		const { t, listPoints } = await setupAttendance();
+		const student = asUser(t, await insertUser(t, "ola@uio.example"));
+		await expect(
+			student.mutation(internal.assistant.proposalDrafts.propose, {
+				action: "attendance.givePoints",
+				input: { student: "Kari Prøvesen", count: 1, reason: "Grunn" },
+			}),
+		).rejects.toThrow("Unauthorized");
+		expect(await listPoints()).toEqual([]);
+	});
+
+	it("are removed only by admins", async () => {
 		const { t, intern, studentId, listPoints } = await setupAttendance();
 		const admin = await setupMember(t, { role: "admin", firstName: "Ada" });
 		const editor = await setupMember(t, { role: "editor", firstName: "Eva" });
 		const points = { student: "Kari Prøvesen", count: 2, reason: "Oppførte seg dårlig" };
-		for (const member of [intern, editor])
-			expect(await member.getProblem("attendance.givePoints", points)).toContain("ikke tilgang");
 		const { card } = await admin.runAction("attendance.givePoints", points);
 		expect(card).toEqual({
 			title: "Gi 2 prikker",
@@ -290,7 +328,8 @@ describe("points", () => {
 		expect(await listPoints()).toMatchObject([{ studentId, severity: 2, reason: points.reason }]);
 
 		const removal = { student: "Kari Prøvesen" };
-		expect(await intern.getProblem("attendance.removePoint", removal)).toContain("ikke tilgang");
+		for (const member of [intern, editor])
+			expect(await member.getProblem("attendance.removePoint", removal)).toContain("ikke tilgang");
 		const { proposalId } = await admin.runAction("attendance.removePoint", removal);
 		expect(await listPoints()).toEqual([]);
 		await admin.undo(proposalId);

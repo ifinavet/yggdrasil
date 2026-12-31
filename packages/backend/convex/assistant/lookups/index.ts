@@ -5,10 +5,11 @@ import { eventFigures } from "./eventFigures";
 import { eventFeedback, events, eventTasks, semesterPlan } from "./events";
 import { eventTraffic } from "./eventTraffic";
 import { companies, statistics, studyPrograms } from "./insight";
-import { jobListings, organization, products } from "./navet";
+import { jobListings, members, organization, products } from "./navet";
 
 export const LOOKUPS: Readonly<Record<string, Lookup>> = {
 	get_organization: organization,
+	get_members: members,
 	get_products: products,
 	get_events: events,
 	get_event_figures: eventFigures,

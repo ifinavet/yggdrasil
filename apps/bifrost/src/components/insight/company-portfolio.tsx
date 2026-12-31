@@ -14,7 +14,6 @@ import { Table } from "@workspace/ui/components/table";
 import Link from "next/link";
 import { useState } from "react";
 import { MUTED_SERIES_COLOR, PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { ARCHIVE_CAPTION } from "./archive-caption";
 import { BarList } from "./bars";
 import { calculateCeiling, formatWholePercent } from "./format";
 import { InsightPanel, InsightTable } from "./insight-panel";
@@ -159,7 +158,6 @@ export function CompanyMap({
 	return (
 		<InsightPanel
 			title="Inntekt og etterspørsel per bedrift"
-			caption={getArchiveCaption(shown)}
 			legend={[
 				{ name: "Bedrift", color: PRIMARY_SERIES_COLOR },
 				{ name: "Snitt", color: MUTED_SERIES_COLOR, mark: "dashed" },
@@ -300,7 +298,6 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 	return (
 		<InsightPanel
 			title="Inntekt per bedrift"
-			caption={getArchiveCaption(ranked)}
 			table={
 				<InsightTable
 					head={[
@@ -400,13 +397,6 @@ export function isRevenueUnknown(stats: CompanyStats) {
 		!stats.revenueOre &&
 		!hasRegisteredListings(stats)
 	);
-}
-
-function getArchiveCaption(stats: readonly CompanyStats[]) {
-	const hasArchivedPrices = stats.some(({ own }) =>
-		own.some(({ isArchived, product }) => isArchived && product),
-	);
-	return hasArchivedPrices ? ARCHIVE_CAPTION : undefined;
 }
 
 export function Revenue({ stats }: Readonly<{ stats: CompanyStats }>) {

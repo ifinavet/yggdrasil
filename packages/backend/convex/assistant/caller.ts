@@ -1,3 +1,4 @@
+import { ACCESS_RIGHT_LABELS } from "@workspace/shared/constants";
 import { v } from "convex/values";
 import { type AccessRole, getAccessRole, internalRoles, requireRole } from "../auth/accessRights";
 import { internalQuery, type QueryCtx } from "../functions";
@@ -10,9 +11,7 @@ import { findCallerInternal } from "../users/organization/helper";
 import { findGroupName } from "../users/organization/membership";
 
 const ACCESS_LABELS: Record<AccessRole, string> = {
-	"super-admin": "superadministrator",
-	admin: "administrator",
-	editor: "redaktør",
+	...ACCESS_RIGHT_LABELS,
 	internal: "vanlig intern tilgang",
 };
 

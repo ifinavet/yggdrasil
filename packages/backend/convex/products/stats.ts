@@ -3,7 +3,7 @@ import { getEventSemester } from "@workspace/shared/time";
 import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, requireRole } from "../auth/accessRights";
 import { isActiveSponsor, type Sponsorship } from "../companies/sponsorship";
-import { isArchivedEvent } from "../events/archive/helper";
+import { isArchivedEvent, isArchivedListing } from "../events/archive/helper";
 import { type QueryCtx, query } from "../functions";
 import { getProductOrThrow } from "./helpers";
 
@@ -34,7 +34,7 @@ export function buildEventSales(
 	companies: Map<string, CompanyInfo>,
 ): Sale[] {
 	const sold = events.flatMap((event) =>
-		event.product ? [{ event, product: event.product }] : [],
+		event.published && event.product ? [{ event, product: event.product }] : [],
 	);
 	return sold.map(({ event, product }) => {
 		const company = companies.get(event.hostingCompany) as CompanyInfo;
@@ -67,7 +67,8 @@ export async function loadListingSales(
 ): Promise<Sale[]> {
 	const listingsByProduct = new Map<Id<"products">, Doc<"jobListings">[]>();
 	for (const listing of listings) {
-		if (!listing.product) continue;
+		const isSold = listing.published || isArchivedListing(listing);
+		if (!isSold || !listing.product) continue;
 		const group = listingsByProduct.get(listing.product.productId) ?? [];
 		group.push(listing);
 		listingsByProduct.set(listing.product.productId, group);

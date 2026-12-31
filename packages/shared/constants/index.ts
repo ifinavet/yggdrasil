@@ -1,4 +1,4 @@
-export { ACCESS_RIGHTS } from "./access-levels";
+export { ACCESS_RIGHT_LABELS, ACCESS_RIGHTS, type AccessRight } from "./access-levels";
 export {
 	ASSISTANT_NAME,
 	ASSISTANT_RETENTION_DAYS,

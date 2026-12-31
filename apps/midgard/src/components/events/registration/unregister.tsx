@@ -30,10 +30,11 @@ export default function Unregister({
 					status: removed.status,
 				}),
 			)
-			.catch(() => {
+			.catch((error) => {
 				toast.error("Oi! Noe gikk galt! Prøv igjen senere");
-				posthog.captureException("midgard-student_unregister_error", {
+				posthog.captureException(error, {
 					site: "midgard",
+					error_name: "midgard-student_unregister_error",
 					eventId,
 					registrationId,
 				});

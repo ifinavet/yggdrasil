@@ -206,8 +206,21 @@ export const organization = internalQuery({
 	args: {},
 	returns: v.object({
 		internals: v.number(),
-		board: v.array(v.object({ position: v.string(), name: v.optional(v.string()) })),
-		groups: v.array(v.object({ name: v.string(), description: v.string(), internals: v.number() })),
+		board: v.array(
+			v.object({
+				position: v.string(),
+				name: v.optional(v.string()),
+				email: v.optional(v.string()),
+			}),
+		),
+		groups: v.array(
+			v.object({
+				name: v.string(),
+				description: v.string(),
+				email: v.optional(v.string()),
+				internals: v.number(),
+			}),
+		),
 	}),
 	handler: async (ctx) => {
 		const [internals, board, groups] = await Promise.all([
@@ -220,10 +233,12 @@ export const organization = internalQuery({
 			board: board.map(({ user, position }) => ({
 				position: position.name,
 				name: user ? formatFullName(user) : undefined,
+				email: position.email,
 			})),
-			groups: groups.map(({ _id, name, description }) => ({
+			groups: groups.map(({ _id, name, description, email }) => ({
 				name,
 				description,
+				email,
 				internals: internals.filter(({ groupId }) => groupId === _id).length,
 			})),
 		};

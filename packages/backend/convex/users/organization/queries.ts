@@ -133,7 +133,7 @@ export const getAll = query({
 					position: (await loadHeldPosition(ctx, member)).name,
 					group: await findGroupName(ctx, member),
 					semesterPlanAccess,
-					fullName: user ? formatFullName(user) : "Ukjent, Error",
+					fullName: user ? formatFullName(user) : "Ukjent",
 				};
 			}),
 		);
@@ -200,8 +200,8 @@ export const getAllInternals = query({
 					termEndsOn,
 					pending: false as const,
 					contact: contact ?? {},
-					fullName: user ? formatFullName(user) : "Ukjent, Error",
-					email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
+					fullName: user ? formatFullName(user) : "Ukjent",
+					email: account?.workspaceEmail ?? user?.email ?? "Ukjent",
 					uioEmail: account?.uioEmail,
 					studyProgram: await getStudyProgram(ctx, userId, account?.uioEmail),
 					image: user?.image,

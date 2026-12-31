@@ -16,7 +16,6 @@ export function buildCalendarProps(first: string, last: string, monthsClassName:
 		disableNavigation: true,
 		showOutsideDays: false,
 		ISOWeek: true,
-		locale: nb,
 		formatters: {
 			formatCaption: (month: Date) => capitalize(format(month, "LLLL", { locale: nb })),
 			formatWeekdayName: (weekday: Date) => format(weekday, "EEEEE", { locale: nb }),

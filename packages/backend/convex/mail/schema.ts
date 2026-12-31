@@ -24,6 +24,7 @@ export const mailSchema = {
 		...messageFields,
 		userId: v.id("users"),
 		version: v.number(),
+		copyTo: v.optional(v.string()),
 		approval: v.optional(approval),
 		sentEmailId: v.optional(v.id("emails")),
 	}),

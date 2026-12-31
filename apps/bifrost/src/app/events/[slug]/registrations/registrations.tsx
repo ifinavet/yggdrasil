@@ -48,9 +48,9 @@ export function Registrations({
 						description: getConvexErrorMessage(error),
 					});
 
-					postHog.captureException("bifrost-registration_delete_error", {
+					postHog.captureException(error, {
 						site: "bifrost",
-						error,
+						error_name: "bifrost-registration_delete_error",
 						registrationId,
 					});
 				});
@@ -81,9 +81,9 @@ export function Registrations({
 						description: getConvexErrorMessage(error),
 					});
 
-					postHog.captureException("bifrost-registration_update_error", {
+					postHog.captureException(error, {
 						site: "bifrost",
-						error,
+						error_name: "bifrost-registration_update_error",
 						registrationId,
 						newStatus,
 					});

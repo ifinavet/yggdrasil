@@ -49,7 +49,7 @@ describe("LinkPopover", () => {
 		["disabled inside a code block", codeBlock, "off", "true"],
 	])("is %s", (_, block, activeState, disabled) => {
 		const markup = renderPopover({ block });
-		expect(markup).toContain('aria-label="Link"');
+		expect(markup).toContain('aria-label="Lenke"');
 		expect(markup).toContain(`data-active-state="${activeState}"`);
 		expect(markup).toContain(`data-disabled="${disabled}"`);
 	});

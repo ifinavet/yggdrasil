@@ -16,7 +16,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { listContacts } from "../../companies/contacts";
 import { findCompanyLogoUrl } from "../../companies/helper";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { findUserAccount } from "../../iam/accounts";
+import { findContactEmail } from "../../iam/accounts";
 import { sanitizeRichText } from "../../jobListingOrders/sanitize";
 import { formatEmailAddress, NAVET_SENDER } from "../../lib/emailAddress";
 import { isValidEmailToken } from "../../lib/emailConfirmation";
@@ -82,13 +82,10 @@ export function serializeEventSnapshot(event: Doc<"events">) {
 export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const organizers = await getOrganizers(ctx, eventId);
 	const contacts = await Promise.all(
-		organizers.map(async (organizer) => {
-			const account = await findUserAccount(ctx, organizer.userId, organizer.email);
-			return {
-				...organizer,
-				email: account?.stage === "active" ? account.workspaceEmail : organizer.email,
-			};
-		}),
+		organizers.map(async (organizer) => ({
+			...organizer,
+			email: await findContactEmail(ctx, organizer.userId, organizer.email),
+		})),
 	);
 	const main = contacts.find((o) => o.role === "hovedansvarlig");
 	const internal = main ? await findInternalByUser(ctx, main.userId) : null;

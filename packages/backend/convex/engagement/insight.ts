@@ -984,32 +984,23 @@ export const revenue = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
-		const [
-			allEvents,
-			listings,
-			archivedListings,
-			budget,
-			openBudget,
-			invoiced,
-			declines,
-			products,
-		] = await Promise.all([
-			ctx.db
-				.query("events")
-				.withIndex("by_eventStart", (q) =>
-					q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
-				)
-				.order("desc")
-				.take(MAX_EVENTS),
-			loadPublishedListings(ctx, now),
-			loadArchivedListings(ctx),
-			buildBudget(ctx, getNextSemester(getLatestSemester(now)), now),
-			buildBudget(ctx, getLatestSemester(now), now),
-			sumInvoices(ctx, getLatestSemester(now), now),
-			loadSemesterDeclines(ctx),
-			ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS),
-		]);
-		const events = allEvents.filter((event) => event.published);
+		const [events, listings, archivedListings, budget, openBudget, invoiced, declines, products] =
+			await Promise.all([
+				ctx.db
+					.query("events")
+					.withIndex("by_eventStart", (q) =>
+						q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
+					)
+					.order("desc")
+					.take(MAX_EVENTS),
+				loadPublishedListings(ctx, now),
+				loadArchivedListings(ctx),
+				buildBudget(ctx, getNextSemester(getLatestSemester(now)), now),
+				buildBudget(ctx, getLatestSemester(now), now),
+				sumInvoices(ctx, getLatestSemester(now), now),
+				loadSemesterDeclines(ctx),
+				ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS),
+			]);
 		const companies = await loadCompanyInfo(ctx, [
 			...events.map((event) => event.hostingCompany),
 			...listings.map((listing) => listing.company),
@@ -1145,15 +1136,13 @@ async function loadBookedEvents(ctx: QueryCtx, target: CalendarSemester, now: nu
 			q.gte("eventStart", Math.max(start, now + 1)).lt("eventStart", end),
 		)
 		.take(MAX_EVENTS);
-	const published = events.filter((event) => event.published);
 	const companies = await loadCompanyInfo(
 		ctx,
-		published.map((event) => event.hostingCompany),
+		events.map((event) => event.hostingCompany),
 	);
-	return published.flatMap((event) => {
-		const [sale] = buildEventSales([event], companies);
-		return sale && !sale.excluded ? [{ priceOre: sale.revenueOre }] : [];
-	});
+	return buildEventSales(events, companies).flatMap(({ excluded, revenueOre }) =>
+		excluded ? [] : [{ priceOre: revenueOre }],
+	);
 }
 
 async function buildBudget(ctx: QueryCtx, target: CalendarSemester, now: number) {

@@ -18,6 +18,7 @@ const jobListingProduct = {
 	vatRate: 25,
 	sortOrder: 0,
 	active: true,
+	volumeTiers: [{ quantity: 1, totalPriceOre: 300_000 }],
 };
 
 async function createListingFixture() {

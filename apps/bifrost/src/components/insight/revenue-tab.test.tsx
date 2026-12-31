@@ -30,6 +30,10 @@ function render(
 	now: number,
 	next: Partial<RevenueData["budget"]>,
 	archivedRows: RevenueData["rows"] = [],
+	archivedListings: RevenueData["archivedListings"] = [
+		{ code: "H22", listingType: "Fulltid", quantity: 1 },
+		{ code: "H22", listingType: "Annet", quantity: 1 },
+	],
 ) {
 	const context: InsightContextValue = {
 		now,
@@ -65,10 +69,7 @@ function render(
 				isArchived: false,
 			})),
 		],
-		archivedListings: [
-			{ code: "H22", listingType: "Fulltid", quantity: 1 },
-			{ code: "H22", listingType: "Annet", quantity: 1 },
-		],
+		archivedListings,
 		budget: createBudget(next),
 		openBudget: createBudget({ target: { semester: "høst", year: 2026 } }),
 		declines: { semesters: [], complete: true },
@@ -142,7 +143,12 @@ describe("RevenueTab", () => {
 		expect(html).toContain("Tilbud uten svar");
 	});
 
-	it("captions both revenue charts once they hold archived prices", () => {
+	it.each([
+		{ name: "no imported data", hasPrices: false, hasListings: false, notes: [0, 0] },
+		{ name: "imported listings", hasPrices: false, hasListings: true, notes: [1, 0] },
+		{ name: "imported event prices", hasPrices: true, hasListings: false, notes: [0, 1] },
+		{ name: "both", hasPrices: true, hasListings: true, notes: [1, 1] },
+	])("explains $name once", ({ hasPrices, hasListings, notes }) => {
 		const archivedRow = {
 			soldAt: Date.UTC(2016, 8, 15),
 			code: "H16",
@@ -153,9 +159,18 @@ describe("RevenueTab", () => {
 			listingType: null,
 			isArchived: true,
 		};
-		const caption = "Inntektene fra arkivet er for det meste regnet av listeprisen";
-		expect(render(AFTER_AUTUMN, {})).not.toContain(caption);
-		expect(render(AFTER_AUTUMN, {}, [archivedRow]).split(caption)).toHaveLength(3);
+		const html = render(
+			AFTER_AUTUMN,
+			{},
+			hasPrices ? [archivedRow] : [],
+			hasListings ? undefined : [],
+		);
+		expect(
+			[
+				"Eldre annonser er importert fra Google Drive. Kildene var tvetydige, så prisene mangler og statistikken blir litt feil.",
+				"Inntektene fra eldre arrangementer er for det meste regnet av listeprisen den gangen, ikke av fakturaene.",
+			].map((text) => html.split(text).length - 1),
+		).toEqual(notes);
 	});
 
 	it.each([

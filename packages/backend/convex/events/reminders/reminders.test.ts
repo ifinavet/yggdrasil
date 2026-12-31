@@ -7,6 +7,7 @@ import {
 	type EventOverrides,
 	getRefusalMessage,
 	HOUR_IN_MS,
+	insertAccount,
 	insertEvent,
 	insertInternal,
 	insertMember,
@@ -331,6 +332,36 @@ describe("emailContext", () => {
 			},
 			recipients: [{ userId: registered._id, email: "registered@example.test" }],
 		});
+	});
+
+	it("uses the workspace address of the lead organizer without a position address", async () => {
+		const { t, eventId } = await setupEvent();
+		const lead = await insertUser(t, "lead@uio.example");
+		await insertAccount(t, lead._id, "lead@ifinavet.no");
+		await insertOrganizer(t, eventId, lead._id);
+
+		const context = await t.query(internal.events.reminders.queries.emailContext, { eventId });
+
+		expect(context?.signature.email).toBe("lead@ifinavet.no");
+	});
+
+	it("sends once to a registered organizer's workspace address", async () => {
+		const { t, eventId } = await setupEvent();
+		const organizer = await insertUser(t, "organizer@uio.example");
+		const workspaceLogin = await insertUser(t, "organizer@ifinavet.no");
+		const member = await insertUser(t, "member@uio.example");
+		await insertAccount(t, organizer._id, "organizer@ifinavet.no");
+		await insertAccount(t, member._id, "member@ifinavet.no");
+		await insertOrganizer(t, eventId, organizer._id, "medhjelper");
+		for (const { _id } of [organizer, workspaceLogin, member])
+			await insertRegistration(t, eventId, _id, "registered");
+
+		const context = await t.query(internal.events.reminders.queries.emailContext, { eventId });
+
+		expect(context?.recipients).toEqual([
+			{ userId: organizer._id, email: "organizer@ifinavet.no" },
+			{ userId: member._id, email: "member@uio.example" },
+		]);
 	});
 
 	it("falls back to Navet without a lead organizer", async () => {

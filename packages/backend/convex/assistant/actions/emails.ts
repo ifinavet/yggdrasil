@@ -10,7 +10,7 @@ const splitAddresses = (list = "") =>
 
 export const send: Action = defineAction({
 	description:
-		"Send en e-post til hvem som helst utenfor eller i Navet. Brukeren leser hele e-posten på kortet og sender den selv.",
+		"Send en e-post til hvem som helst utenfor eller i Navet. Brukeren leser hele e-posten på kortet og sender den selv. Brukeren får alltid blindkopi til sin egen adresse, så ikke legg den til.",
 	input: z.object({
 		to: addressList.describe(
 			"E-postadressene til mottakerne, med komma mellom. Bare adresser brukeren har gitt, eller som står i Bifrost.",

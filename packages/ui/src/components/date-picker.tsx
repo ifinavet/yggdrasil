@@ -6,7 +6,6 @@ import { Calendar } from "@workspace/ui/components/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { cn } from "@workspace/ui/lib/utils";
 import { parseISO } from "date-fns";
-import { nb } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import type { Matcher } from "react-day-picker";
@@ -70,7 +69,6 @@ export function DatePicker({
 				<Calendar
 					mode="single"
 					ISOWeek
-					locale={nb}
 					captionLayout="dropdown"
 					startMonth={startMonth}
 					endMonth={endMonth}

@@ -16,7 +16,7 @@ import z from "zod";
 
 const schema = z.object({
 	image: z
-		.instanceof(File)
+		.instanceof(File, { error: "Velg et bilde" })
 		.refine(
 			(file) => (LOGO_CONTENT_TYPES as readonly string[]).includes(file.type),
 			"Bildet må være av type JPEG, SVG, WebP eller PNG",

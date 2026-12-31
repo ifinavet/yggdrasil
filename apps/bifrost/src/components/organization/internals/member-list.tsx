@@ -1,5 +1,6 @@
 "use client";
 
+import { ACCESS_RIGHT_LABELS } from "@workspace/shared/constants";
 import { formatPhone } from "@workspace/shared/organization/contact";
 import { isBoardMember } from "@workspace/shared/organization/position";
 import { Box } from "@workspace/ui/components/box";
@@ -81,11 +82,11 @@ function MemberRow({
 						</span>
 					)}
 					{viewer.isAdmin && (
-						<span className="hidden w-32 flex-none items-center gap-2 pl-4 text-sm text-muted-foreground capitalize md:flex">
+						<span className="hidden w-44 flex-none items-center gap-2 pl-4 text-sm text-muted-foreground capitalize md:flex">
 							{!member.pending && (
 								<>
 									<LockKeyhole aria-hidden className="size-4 flex-none" />
-									{member.role ?? "Ingen"}
+									{member.role ? ACCESS_RIGHT_LABELS[member.role] : "Ingen"}
 								</>
 							)}
 						</span>

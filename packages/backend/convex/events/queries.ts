@@ -14,7 +14,7 @@ import {
 } from "../auth/accessRights";
 import { loadEventFeedbackStatus } from "../feedback/eventStatus";
 import { internalQuery, type QueryCtx, query } from "../functions";
-import { findUserAccount } from "../iam/accounts";
+import { findContactEmail } from "../iam/accounts";
 import { getPlanRights } from "../semesterPlanning/access";
 import { isArchivedEvent } from "./archive/helper";
 import { loadImportedOrganizers } from "./archive/organizers";
@@ -351,10 +351,7 @@ export async function getOrganizerEmails(
 	const addresses = await Promise.all(
 		organizers
 			.filter((organizer) => organizer.email)
-			.map(async (organizer) => {
-				const account = await findUserAccount(ctx, organizer.userId, organizer.email);
-				return account?.stage === "active" ? account.workspaceEmail : organizer.email;
-			}),
+			.map(({ userId, email }) => findContactEmail(ctx, userId, email)),
 	);
 	const excluded = new Set([except].flat().map((address) => normalizeEmail(address)));
 	return [...new Set(addresses)].filter(

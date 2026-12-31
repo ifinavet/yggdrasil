@@ -153,9 +153,11 @@ describe("access", () => {
 		expect(await listAreas(leader)).toEqual(
 			new Set([...internalAreas, "semesters", "applications", "boardMeetings"]),
 		);
-		expect(await listActionNames(intern.caller)).not.toContain("attendance.removePoint");
 		for (const { caller } of [intern, editor])
-			expect(await listActionNames(caller)).not.toContain("attendance.givePoints");
+			expect(await listActionNames(caller)).not.toContain("attendance.removePoint");
+		expect(await listActionNames(intern.caller)).toContain("attendance.setAttendance");
+		expect(await listActionNames(intern.caller)).not.toContain("attendance.givePoints");
+		expect(await listActionNames(editor.caller)).toContain("attendance.givePoints");
 		expect(await listActionNames(admin.caller)).toContain("attendance.removePoint");
 	});
 

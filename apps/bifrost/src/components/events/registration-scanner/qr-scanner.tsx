@@ -1,6 +1,8 @@
 "use client";
 
+import { Button } from "@workspace/ui/components/button";
 import { Scanner, type ScannerErrorKind } from "@yudiel/react-qr-scanner";
+import { useState } from "react";
 import { toast } from "sonner";
 
 const ERROR_MESSAGES: Record<ScannerErrorKind, string> = {
@@ -21,12 +23,15 @@ export default function QRScanner({
 }: Readonly<{
 	onDecodedAction: (text: string) => void;
 }>) {
+	const [isPaused, setIsPaused] = useState(false);
+
 	return (
 		<div className="grid max-w-[480px] gap-2">
 			<Scanner
 				formats={["qr_code"]}
 				constraints={{ facingMode: "environment" }}
-				components={{ finder: true, onOff: true }}
+				paused={isPaused}
+				components={{ finder: true }}
 				classNames={{
 					container: "relative aspect-square w-full overflow-hidden rounded-lg bg-black",
 					video: "h-full w-full object-cover",
@@ -35,8 +40,14 @@ export default function QRScanner({
 					const value = codes[0]?.rawValue;
 					if (value) onDecodedAction(value);
 				}}
-				onError={(error) => toast.error(ERROR_MESSAGES[error.kind])}
+				onError={(error) => {
+					setIsPaused(true);
+					toast.error(ERROR_MESSAGES[error.kind]);
+				}}
 			/>
+			<Button type="button" variant="outline" onClick={() => setIsPaused(!isPaused)}>
+				{isPaused ? "Slå på kameraet" : "Slå av kameraet"}
+			</Button>
 		</div>
 	);
 }

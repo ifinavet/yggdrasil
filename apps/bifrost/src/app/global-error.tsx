@@ -16,7 +16,7 @@ export default function GlobalError({
 	return (
 		<html lang="no">
 			<body>
-				<NextError statusCode={0} />
+				<NextError statusCode={0} title="Det oppstod en uventet feil" />
 			</body>
 		</html>
 	);

@@ -78,7 +78,6 @@ export function CalendarDialog({
 			}}
 		>
 			<DialogContent
-				closeLabel="Lukk"
 				aria-describedby={undefined}
 				className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
 			>
