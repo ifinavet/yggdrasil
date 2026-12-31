@@ -6,6 +6,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { adminRoles, internalRoles, requireRole } from "../auth/accessRights";
 import { deletionReceipt, softDelete } from "../deletions/softDelete";
 import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
+import { parseOrThrow } from "../lib/validators";
 
 type Contact = { name: string; email?: string; phone?: string };
 
@@ -77,8 +78,7 @@ export const save = mutation({
 	handler: async (ctx, { companyId, contactId, ...input }) => {
 		await requireRole(ctx, adminRoles);
 		if (!(await ctx.db.get(companyId))) throw new ConvexError("Fant ikke bedriften.");
-		const { data, error } = companyContactSchema.safeParse(input);
-		if (!data) throw new ConvexError(error.issues[0]?.message ?? "Ugyldig kontaktperson.");
+		const data = parseOrThrow(companyContactSchema, input, "Ugyldig kontaktperson.");
 
 		const contact = {
 			name: data.name,

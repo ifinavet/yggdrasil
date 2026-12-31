@@ -32,7 +32,7 @@ import {
 import { supersedePendingOffers } from "../offers/helper";
 import { applicationForm, rejectionReason } from "../schema";
 import { requireSemester } from "../semesters/helper";
-import { findCompanyProfile, requireApplication } from "./helper";
+import { findCompanyProfile, loadApplicationHistory, requireApplication } from "./helper";
 
 function requireActiveApplication(application: Doc<"companyApplications">): void {
 	if (!isActiveStatus(application.status)) {
@@ -180,14 +180,7 @@ export const remove = mutation({
 			throw new ConvexError("Søknaden er fakturert, så den kan ikke fjernes.");
 		}
 
-		const offers = await ctx.db
-			.query("companyApplicationOffers")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.collect();
-		const activity = await ctx.db
-			.query("companyApplicationActivity")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.collect();
+		const { offers, activity } = await loadApplicationHistory(ctx, applicationId);
 		return await softDelete(ctx, {
 			kind: "companyApplication",
 			actor: actor.userId,

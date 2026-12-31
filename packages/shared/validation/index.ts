@@ -16,6 +16,11 @@ export function buildEmailSchema(message: string) {
 	return z.email({ error: message }).max(254, message);
 }
 
+export const phoneSchema = z
+	.string()
+	.trim()
+	.regex(/^(\+?[\d ]{8,20})?$/, "Skriv et gyldig telefonnummer.");
+
 export function buildOrgNumberSchema(message: string) {
 	return z.string({ error: message }).regex(ORG_NUMBER_PATTERN, message);
 }

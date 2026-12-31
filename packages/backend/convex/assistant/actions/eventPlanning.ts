@@ -15,7 +15,14 @@ import {
 	serializeEventSnapshot,
 } from "../../events/planning/helpers";
 import type { QueryCtx } from "../../functions";
-import { type Action, buildTextInput, defineAction, listValues } from "./define";
+import {
+	type Action,
+	allowInternals,
+	buildTextInput,
+	defineAction,
+	emailInput,
+	listValues,
+} from "./define";
 import { countOffers, eventFields } from "./eventTargets";
 import {
 	eventTarget,
@@ -26,6 +33,7 @@ import {
 	formatDateTime,
 	formatHtml,
 	getEventPath,
+	MISSING_FOOD_ERROR,
 	updateDateTime,
 } from "./targets";
 
@@ -33,7 +41,6 @@ const CONTACT_STEP = EVENT_CHECKLIST.flatMap((phase) => [...phase.steps]).find(
 	({ id }) => id === "company-contact",
 );
 const { planning } = api.events;
-const isAllowed = () => true;
 
 async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const savedPlanning = await findEventPlanning(ctx, event._id);
@@ -62,10 +69,10 @@ export const sendInvitation: Action = defineAction({
 	input: z.object({
 		...eventTarget,
 		contactName: buildTextInput(150).optional(),
-		contactEmail: z.email().max(254).toLowerCase().optional(),
+		contactEmail: emailInput.optional(),
 		product: eventFields.product.optional(),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { contactName, contactEmail, product, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
 		const savedPlanning = await loadPlanning(ctx, event);
@@ -127,7 +134,7 @@ export const approvePlanning: Action = defineAction({
 		registrationDate: eventFields.registrationDate.optional(),
 		registrationTime: eventFields.registrationTime.optional(),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { food, registrationDate, registrationTime, ...target }) => {
 		const event = await findEvent(ctx, target, Date.now());
 		const currentPlanning = await findEventPlanning(ctx, event._id);
@@ -137,8 +144,7 @@ export const approvePlanning: Action = defineAction({
 			throw new ConvexError("Det finnes ingen svar fra bedriften som venter på godkjenning.");
 		const foodId = food ? (await findFoodItem(ctx, food))._id : event.foodItem;
 		const foodItem = foodId && (await ctx.db.get(foodId));
-		if (!foodItem)
-			throw new ConvexError("Arrangementet mangler mat. Spør brukeren hva som skal serveres.");
+		if (!foodItem) throw new ConvexError(MISSING_FOOD_ERROR);
 		const hasNewOpening = registrationDate !== undefined || registrationTime !== undefined;
 		if (!hasNewOpening && event.registrationOpens >= event.eventStart)
 			throw new ConvexError("Spør brukeren når påmeldingen skal åpne.");
@@ -202,7 +208,7 @@ export const resolveManually: Action = defineAction({
 		...eventTarget,
 		note: buildTextInput(2000).describe("Hvordan bedriften er fulgt opp."),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { note, ...target }) => {
 		const event = await findRecentEvent(ctx, target);
 		return {
@@ -224,7 +230,7 @@ export const reopenPlanning: Action = defineAction({
 	description:
 		"Åpne planleggingen med bedriften på nytt, så invitasjonen kan sendes en gang til. En lenke de har fått, slutter å virke.",
 	input: z.object(eventTarget),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, target) => {
 		const event = await findEvent(ctx, target, Date.now());
 		const currentPlanning = await findEventPlanning(ctx, event._id);

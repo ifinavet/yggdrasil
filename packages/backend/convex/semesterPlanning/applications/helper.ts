@@ -233,3 +233,18 @@ export async function requireValidHelpers(
 		}
 	}
 }
+
+export async function loadApplicationHistory(
+	ctx: QueryCtx,
+	applicationId: Id<"companyApplications">,
+) {
+	const offers = await ctx.db
+		.query("companyApplicationOffers")
+		.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+		.collect();
+	const activity = await ctx.db
+		.query("companyApplicationActivity")
+		.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
+		.collect();
+	return { offers, activity };
+}

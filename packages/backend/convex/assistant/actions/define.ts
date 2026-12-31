@@ -66,6 +66,8 @@ export function defineAction<Input>({
 	};
 }
 
+export const allowInternals = () => true;
+
 export type Action = ReturnType<typeof defineAction>;
 
 export const buildDeletionUndo = (receipt: DeletionReceipt | null): Undo =>
@@ -145,6 +147,8 @@ export function requirePersonMatch<Person extends { name: string }>(
 		ambiguousMessage,
 	);
 }
+
+export const emailInput = z.email().max(254).toLowerCase();
 
 export const buildTextInput = (maxLength: number) => z.string().trim().min(1).max(maxLength);
 

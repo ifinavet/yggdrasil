@@ -24,6 +24,7 @@ import {
 	validateRegistrationTime,
 } from "../helper";
 import { getSender } from "../planning/helpers";
+import { canManageRegistration } from "./access";
 import {
 	ATTENDANCE_POINTS,
 	formatAttendancePointsReason,
@@ -237,10 +238,7 @@ export const updateNote = mutation({
 			throw new ConvexError(`Registrering med ID ${id} ikke funnet.`);
 		}
 
-		const isOwner = registration.userId === user._id;
-		const isOrganizer = await isEventOrganizerOrAdmin(ctx, registration.eventId, user._id);
-
-		if (!isOwner && !isOrganizer) {
+		if (!(await canManageRegistration(ctx, registration, user._id))) {
 			throw new ConvexError("Unauthorized: Du kan ikke endre notatet til en annen bruker.");
 		}
 

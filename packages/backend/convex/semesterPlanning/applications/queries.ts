@@ -13,6 +13,7 @@ import {
 	findApplicationLogoUrl,
 	findCompanyProfile,
 	listApplicationsInSemester,
+	loadApplicationHistory,
 	loadApplicationTeam,
 	loadNavetTeam,
 	planRowValidator,
@@ -112,14 +113,7 @@ export const get = query({
 		await requireSemesterPlanner(ctx);
 
 		const application = await requireApplication(ctx, applicationId);
-		const offers = await ctx.db
-			.query("companyApplicationOffers")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.collect();
-		const activity = await ctx.db
-			.query("companyApplicationActivity")
-			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
-			.collect();
+		const { offers, activity } = await loadApplicationHistory(ctx, applicationId);
 		const company = await findCompanyProfile(ctx, application);
 		const updateRequest = await ctx.db
 			.query("companyUpdateRequests")

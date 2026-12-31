@@ -26,6 +26,7 @@ import { formatFullName } from "../../users/names";
 import { findStudentByUser, searchStudents } from "../../users/students/helper";
 import {
 	type Action,
+	allowInternals,
 	buildDeletionUndo,
 	buildTextInput,
 	dateInput,
@@ -40,7 +41,6 @@ import { eventTarget, findRecentEvent } from "./targets";
 const MAX_REGISTRATIONS = 1000;
 const POINT_NOTICE = "Studenten får e-post om prikken etter et døgn";
 
-const isAllowed = () => true;
 const student = buildTextInput(100).describe("Navnet på studenten.");
 const formatPoints = (count: number) => pluralize(count, "prikk", "prikker");
 const formatPoint = ({ severity, _creationTime }: Doc<"points">) =>
@@ -121,7 +121,7 @@ export const setAttendance: Action = defineAction({
 		student,
 		status: z.enum(["confirmed", "late", "no_show"]),
 	}),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { student, status, ...target }) => {
 		const event = await findRecentEvent(ctx, target);
 		if (status !== "confirmed" && event.eventStart > Date.now())
@@ -188,7 +188,7 @@ export const unregister: Action = defineAction({
 	description:
 		"Meld en student av et arrangement. Plassen går til den neste på ventelisten. Studenten får ingen prikk, med mindre brukeren melder av seg selv mindre enn 24 timer før start.",
 	input: z.object({ ...eventTarget, student }),
-	isAllowed,
+	isAllowed: allowInternals,
 	plan: async (ctx, { student, ...target }) => {
 		const event = await findRecentEvent(ctx, target);
 		const { registration, name } = await findRegistration(ctx, event, student);

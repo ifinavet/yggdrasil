@@ -3,15 +3,14 @@ import { resourceSchema } from "@workspace/shared/resources";
 import { buildNameKey } from "@workspace/shared/utils";
 import { z } from "zod";
 import { api } from "../../_generated/api";
-import type { Doc, Id } from "../../_generated/dataModel";
-import { editorRoles, hasUserRole } from "../../auth/accessRights";
+import type { Doc } from "../../_generated/dataModel";
+import { isEditor } from "../../auth/accessRights";
 import type { MutationCtx, QueryCtx } from "../../functions";
 import { type Action, defineAction, getChange, listValues, requireNameMatch } from "./define";
 import { buildArticleInput, createTextActions, textInput } from "./richText";
 import { getPublishState } from "./targets";
 
 const PLACE = "Ressurser";
-const isAllowed = (ctx: QueryCtx, userId: Id<"users">) => hasUserRole(ctx, userId, editorRoles);
 
 const { title, excerpt, tag, owner } = resourceSchema.shape;
 const articleInput = buildArticleInput(PLACE);
@@ -70,7 +69,7 @@ const saveArticle = (
 export const { replaceText, addText } = createTextActions({
 	place: PLACE,
 	advice: "Les artikkelen med read_document først.",
-	isAllowed,
+	isAllowed: isEditor,
 	findArticle,
 	getPath: getArticlePath,
 	saveContent: (ctx, resource, content) => saveArticle(ctx, resource, { content }),
@@ -86,7 +85,7 @@ export const create: Action = defineAction({
 		folder: folderInput,
 		isPublished: z.boolean().default(false),
 	}),
-	isAllowed,
+	isAllowed: isEditor,
 	plan: async (ctx, { title, excerpt, text, folder, isPublished }) => {
 		const { tag, label } = await resolveFolder(ctx, folder);
 		return {
@@ -116,7 +115,7 @@ export const update: Action = defineAction({
 		folder: folderInput.optional(),
 		owner: ownerInput.optional(),
 	}),
-	isAllowed,
+	isAllowed: isEditor,
 	plan: async (ctx, { article, folder, ...edits }) => {
 		const resource = await findArticle(ctx, article);
 		const { title, excerpt, owner } = { ...resource, ...edits };
@@ -140,7 +139,7 @@ export const update: Action = defineAction({
 export const setPublished: Action = defineAction({
 	description: "Publiser eller avpubliser en artikkel i Ressurser.",
 	input: z.object({ article: articleInput, isPublished: z.boolean() }),
-	isAllowed,
+	isAllowed: isEditor,
 	plan: async (ctx, { article, isPublished }) => {
 		const resource = await findArticle(ctx, article);
 		return {

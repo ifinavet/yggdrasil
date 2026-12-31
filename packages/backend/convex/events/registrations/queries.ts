@@ -17,6 +17,7 @@ import { findStudentByUser } from "../../users/students/helper";
 import { getEventByIdentifier, isEventOrganizerOrAdmin } from "../helper";
 import { attendanceStatusValidator, registrationStatusValidator } from "../schema";
 import { OFFER_ANSWER_WINDOW_MS } from "../waitlist/offer";
+import { canManageRegistration } from "./access";
 import { getRegistrantStatistics } from "./statistics";
 
 export const getByEventId = query({
@@ -153,9 +154,7 @@ export const getById = query({
 			throw new ConvexError(`Registrering med ID ${args.id} ikke funnet.`);
 		}
 
-		const isOwner = registration.userId === user._id;
-		const isOrganizer = await isEventOrganizerOrAdmin(ctx, registration.eventId, user._id);
-		if (!isOwner && !isOrganizer) {
+		if (!(await canManageRegistration(ctx, registration, user._id))) {
 			throw new ConvexError("Unauthorized: Du har ikke tilgang til denne registreringen.");
 		}
 

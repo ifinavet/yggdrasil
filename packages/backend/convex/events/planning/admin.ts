@@ -27,6 +27,7 @@ import {
 	getCapacityLimit,
 	loadPreparation,
 	parseAnswers,
+	queryUnresolvedEmails,
 	requireEvent,
 	requireReadySubmission,
 	serializeEnvelope,
@@ -62,13 +63,7 @@ export const get = query({
 					.take(30)
 			: [];
 		const unresolvedEmails = planning
-			? await ctx.db
-					.query("eventPlanningEmails")
-					.withIndex("by_planningId", (q) => q.eq("planningId", planning._id))
-					.filter((q) =>
-						q.and(q.neq(q.field("error"), undefined), q.eq(q.field("resolvedAt"), undefined)),
-					)
-					.take(20)
+			? await queryUnresolvedEmails(ctx, planning._id).take(20)
 			: [];
 		const emails = [
 			...new Map(

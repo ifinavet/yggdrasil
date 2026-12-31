@@ -78,18 +78,25 @@ export async function queueEventNotification(
 		await ctx.scheduler.runAfter(0, internal.events.slack.lifecycle.reconcile, {});
 }
 
+async function findFinishTimes(ctx: MutationCtx, event: Doc<"events">) {
+	const reportFinishedAt = await findFollowupEnd(ctx, event);
+	const planFinishedAt = await getPlanningFollowupTime(ctx, event);
+	return {
+		planFinishedAt,
+		finishedAt:
+			reportFinishedAt === null || planFinishedAt === null
+				? null
+				: Math.max(event.eventStart, reportFinishedAt, planFinishedAt),
+	};
+}
+
 async function isPastChannelNeeded(ctx: MutationCtx, event: Doc<"events">, now: number) {
 	if (event.eventStart > now) return true;
-	const reportFinished = await findFollowupEnd(ctx, event);
-	const planFinished = await getPlanningFollowupTime(ctx, event);
-	const finishedAt =
-		reportFinished === null || planFinished === null
-			? null
-			: Math.max(reportFinished, planFinished);
+	const { finishedAt, planFinishedAt } = await findFinishTimes(ctx, event);
 	const archiveDelay = EVENT_PLANNING.archiveDaysAfter * DAY_MS;
-	if (finishedAt !== null) return now < Math.max(event.eventStart, finishedAt) + archiveDelay;
+	if (finishedAt !== null) return now < finishedAt + archiveDelay;
 	return (
-		planFinished === null ||
+		planFinishedAt === null ||
 		now < event.eventStart + archiveDelay ||
 		(await findLatestCampaign(ctx, event._id)) !== null
 	);
@@ -246,13 +253,7 @@ async function buildEventContext(
 	channel: Doc<"companySemesterSlackChannels">,
 	now: number,
 ) {
-	const reportFollowup = await findFollowupEnd(ctx, event);
-	const planFollowup = await getPlanningFollowupTime(ctx, event);
-	const followup =
-		reportFollowup === null || planFollowup === null
-			? null
-			: Math.max(reportFollowup, planFollowup);
-	const finishedAt = followup === null ? null : Math.max(event.eventStart, followup);
+	const { finishedAt } = await findFinishTimes(ctx, event);
 	const organizers = await getOrganizers(ctx, event._id);
 	const members = organizers.flatMap((organizer) =>
 		organizer.slackUserId ? [organizer.slackUserId] : [],
@@ -268,7 +269,7 @@ async function buildEventContext(
 			"",
 			{ schedule: false },
 		);
-	if (event.eventStart > now || followup === null)
+	if (event.eventStart > now || finishedAt === null)
 		await Promise.all(
 			organizers
 				.filter((organizer) => !organizer.slackUserId)
@@ -311,7 +312,7 @@ async function buildEventContext(
 		actionable:
 			(event.eventStart > now &&
 				getEventPlanningTime(event.eventStart, EVENT_PLANNING.channelDaysBefore) <= now) ||
-			followup === null,
+			finishedAt === null,
 	};
 }
 

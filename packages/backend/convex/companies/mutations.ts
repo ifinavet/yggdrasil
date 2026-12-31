@@ -10,6 +10,7 @@ import { adminRoles, requireRole } from "../auth/accessRights";
 import { softDelete } from "../deletions/softDelete";
 import { internalMutation, type MutationCtx, mutation } from "../functions";
 import { getBifrostOrigin } from "../lib/origins";
+import { parseOrThrow } from "../lib/validators";
 import schema from "../schema";
 import { syncEventInvoice } from "../semesterPlanning/events";
 import { findApplicationForEvent } from "../semesterPlanning/planEvents/helper";
@@ -136,10 +137,7 @@ export const confirmSponsorStart = mutation({
 	returns: v.null(),
 	handler: async (ctx, { companyId, ...input }) => {
 		const user = await requireRole(ctx, adminRoles);
-		const parsed = sponsorStartSchema.safeParse(input);
-		if (!parsed.success)
-			throw new ConvexError(parsed.error.issues[0]?.message ?? "Ugyldig startdato.");
-		const { startDate, basis } = parsed.data;
+		const { startDate, basis } = parseOrThrow(sponsorStartSchema, input, "Ugyldig startdato.");
 		const company = await ctx.db.get(companyId);
 		if (!company) throw new ConvexError("Fant ikke bedriften.");
 		const from = convertOsloDateTime(startDate, "00:00");

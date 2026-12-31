@@ -2,6 +2,7 @@ import type { OrderedQuery } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { DataModel, Doc, Id } from "../_generated/dataModel";
 import { hasCurrentUserRole, internalRoles } from "../auth/accessRights";
+import { requireLogoUrl } from "../companies/helper";
 import { type QueryCtx, query } from "../functions";
 import { findListingContacts } from "./contacts";
 
@@ -148,19 +149,9 @@ async function loadCompany(ctx: QueryCtx, companyId: Id<"companies">) {
 	const company = await ctx.db.get(companyId);
 	if (!company) return null;
 
-	const logo = await ctx.db.get(company.logo);
-	if (!logo) {
-		throw new Error(`Company logo with ID ${company.logo} not found`);
-	}
-
-	const imageUrl = await ctx.storage.getUrl(logo.image);
-	if (!imageUrl) {
-		throw new Error(`Image URL for logo with ID ${logo.image} not found`);
-	}
-
 	return {
 		companyName: company.name || "Ukjent bedrift",
-		companyLogo: imageUrl,
+		companyLogo: await requireLogoUrl(ctx, company),
 		mainSponsor: company.mainSponsor,
 	};
 }

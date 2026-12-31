@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../functions";
-import { ensurePlanning, findEventPlanning } from "./helpers";
+import { ensurePlanning, findEventPlanning, queryUnresolvedEmails } from "./helpers";
 import { notifyPlanning } from "./notifications";
 
 export async function prepareDuePlanning(ctx: MutationCtx, event: Doc<"events">, now: number) {
@@ -78,13 +78,7 @@ export async function getPlanningFollowupTime(
 	if (!planning || planning.status === "manual" || planning.status === "closed")
 		return planning?.resolvedAt ?? event.eventStart;
 	if (planning.error) return null;
-	const failure = await ctx.db
-		.query("eventPlanningEmails")
-		.withIndex("by_planningId", (q) => q.eq("planningId", planning._id))
-		.filter((q) =>
-			q.and(q.neq(q.field("error"), undefined), q.eq(q.field("resolvedAt"), undefined)),
-		)
-		.first();
+	const failure = await queryUnresolvedEmails(ctx, planning._id).first();
 	if (failure) return null;
 	const submission = planning.latestSubmissionId
 		? await ctx.db.get(planning.latestSubmissionId)

@@ -16,6 +16,7 @@ import {
 	buildTextInput,
 	dateInput,
 	defineAction,
+	emailInput,
 	getChange,
 	listValues,
 	requireNameMatch,
@@ -25,7 +26,6 @@ import { companyInput, findCompany } from "./targets";
 
 const { mutations, contacts, billingAddresses } = api.companies;
 
-const emailInput = z.email().max(254).toLowerCase();
 const phoneInput = buildTextInput(20);
 const contactNameInput = companyContactSchema.shape.name;
 const addressInput = billingAddressSchema.shape.address.describe("Hele fakturaadressen.");
