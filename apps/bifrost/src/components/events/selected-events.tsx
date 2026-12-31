@@ -40,7 +40,7 @@ export default function SelectedEvents() {
 					description: error.message,
 				});
 
-				posthog.captureException(error, { site: "midgard" });
+				posthog.captureException(error, { site: "bifrost" });
 			});
 
 	return (
