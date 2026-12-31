@@ -32,7 +32,7 @@ export function DatePicker({
 	"aria-describedby"?: string;
 	disabledDays?: Matcher | Matcher[];
 }>) {
-	const [open, setOpen] = useState(false);
+	const [isOpen, setIsOpen] = useState(false);
 	const selected = value ? parseISO(value) : undefined;
 	const currentYear = new Date().getFullYear();
 	const startMonth = new Date(Math.min(currentYear - PAST_YEAR_COUNT, selected?.getFullYear() ?? currentYear), 0);
@@ -40,9 +40,9 @@ export function DatePicker({
 
 	return (
 		<Popover
-			open={open}
+			open={isOpen}
 			onOpenChange={(next) => {
-				setOpen(next);
+				setIsOpen(next);
 				if (!next) onBlur?.();
 			}}
 		>
@@ -76,7 +76,7 @@ export function DatePicker({
 					onSelect={(date) => {
 						if (!date) return;
 						onChange(toIsoDay(date));
-						setOpen(false);
+						setIsOpen(false);
 					}}
 				/>
 			</PopoverContent>

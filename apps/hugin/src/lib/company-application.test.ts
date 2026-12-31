@@ -48,7 +48,7 @@ function completeDraft(overrides: Partial<ApplicationDraft> = {}): ApplicationDr
 }
 
 const registeredProfile = { displayName: "Fjordkode", description: "<p>Betaling</p>" };
-const companyOnFile = {
+const registeredCompany = {
 	name: registeredProfile.displayName,
 	description: registeredProfile.description,
 };
@@ -120,7 +120,7 @@ describe("company application draft", () => {
 		["a yes", { companyCorrect: "yes" }, {}],
 	] as const)("checks a registered company with %s", (_case, review, expected) => {
 		const draft = createRegisteredDraft(review);
-		const errors = findDraftErrors(draft, undefined, companyOnFile);
+		const errors = findDraftErrors(draft, undefined, registeredCompany);
 		expect(errors).toEqual(expected);
 		expect(countAnsweredQuestions(errors)).toBe(
 			REQUIRED_QUESTIONS.length - (Object.keys(expected).length > 0 ? 1 : 0),
@@ -132,11 +132,11 @@ describe("company application draft", () => {
 			companyCorrect: "no",
 			companyChanges: { ...registeredProfile, displayName: "Fjordkode Norge", logo: "" },
 		});
-		expect(toSubmission(draft, companyOnFile).companyChanges).toEqual({
+		expect(toSubmission(draft, registeredCompany).companyChanges).toEqual({
 			displayName: "Fjordkode Norge",
 		});
 		expect(
-			toSubmission({ ...draft, companyCorrect: "yes" }, companyOnFile).companyChanges,
+			toSubmission({ ...draft, companyCorrect: "yes" }, registeredCompany).companyChanges,
 		).toBeUndefined();
 	});
 
@@ -283,11 +283,11 @@ describe("company application saved draft", () => {
 		const values = completeDraft();
 		saveDraft({ semesterId: "semester-1", submissionId: "submission-1", values });
 
-		const carried = loadDraft("semester-2");
+		const carriedDraft = loadDraft("semester-2");
 
-		expect(carried?.semesterId).toBe("semester-2");
-		expect(carried?.submissionId).not.toBe("submission-1");
-		expect(carried?.values).toEqual({ ...values, availableDates: [] });
+		expect(carriedDraft?.semesterId).toBe("semester-2");
+		expect(carriedDraft?.submissionId).not.toBe("submission-1");
+		expect(carriedDraft?.values).toEqual({ ...values, availableDates: [] });
 	});
 
 	it("keeps one draft per semester, so switching back brings the first one back untouched", () => {
@@ -432,16 +432,16 @@ describe("company application prices", () => {
 });
 
 describe("selectDraftSemesterId", () => {
-	const old = { _id: "old", applicationDeadline: "2026-04-01" };
+	const oldSemester = { _id: "old", applicationDeadline: "2026-04-01" };
 	const current = { _id: "new", applicationDeadline: "2026-12-01" };
 
 	it("opens the draft's semester while its deadline has not passed", () => {
-		expect(selectDraftSemesterId([old, current], "new", "2026-11-01")).toBe("new");
-		expect(selectDraftSemesterId([old, current], "old", "2026-04-01")).toBe("old");
+		expect(selectDraftSemesterId([oldSemester, current], "new", "2026-11-01")).toBe("new");
+		expect(selectDraftSemesterId([oldSemester, current], "old", "2026-04-01")).toBe("old");
 	});
 
 	it("does not reopen an old semester whose deadline has passed, or one that is closed", () => {
-		expect(selectDraftSemesterId([old, current], "old", "2026-11-01")).toBeNull();
+		expect(selectDraftSemesterId([oldSemester, current], "old", "2026-11-01")).toBeNull();
 		expect(selectDraftSemesterId([current], "gone", "2026-11-01")).toBeNull();
 		expect(selectDraftSemesterId([current], null, "2026-11-01")).toBeNull();
 	});

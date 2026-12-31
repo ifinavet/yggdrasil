@@ -17,7 +17,7 @@ import NavetLogo from "../../assets/navet/logo_n_blaa.webp";
 
 type ReportProps = Readonly<Pick<CompanyReportData, "report" | "answers">>;
 
-function buildContent({ report, answers, filters }: Readonly<CompanyReportData>): ReportContent {
+function buildReportContent({ report, answers, filters }: Readonly<CompanyReportData>): ReportContent {
 	const { registrants, totalResponses } = report;
 	const questions = totalResponses > 0 ? report.questions : [];
 	const workInterest = questions.find(({ key, type }) => key === "want_to_work" && type === "yesNo");
@@ -82,7 +82,7 @@ function ExportButton({ report, answers }: ReportProps) {
 	);
 }
 
-function ReportHeader({ report, answers, allowExport }: ReportProps & { allowExport: boolean }) {
+function ReportHeader({ report, answers, canExport }: ReportProps & { canExport: boolean }) {
 	const { companyLogoUrl, companyName, eventTitle } = report;
 	return (
 		<header>
@@ -99,7 +99,7 @@ function ReportHeader({ report, answers, allowExport }: ReportProps & { allowExp
 			<div className="flex items-start justify-between gap-4">
 				<Heading className="min-w-0 wrap-anywhere">{eventTitle}</Heading>
 				<div className="flex flex-none items-center gap-2">
-					{allowExport && <ExportButton report={report} answers={answers} />}
+					{canExport && <ExportButton report={report} answers={answers} />}
 					<Image
 						src={NavetLogo}
 						alt="Navet"
@@ -133,15 +133,15 @@ export function FeedbackReportView({
 	filters,
 	view: { topic, filterValues },
 	onViewChange,
-	allowExport = true,
+	canExport = true,
 }: Readonly<
 	CompanyReportData & {
 		view: ReportView;
 		onViewChange: (view: ReportView) => void;
-		allowExport?: boolean;
+		canExport?: boolean;
 	}
 >) {
-	const content = buildContent({ report, answers, filters });
+	const content = buildReportContent({ report, answers, filters });
 	const openTopic = topic && hasTopic(content, topic) ? topic : null;
 	const containerRef = useTopicFocus(openTopic);
 	return (
@@ -174,7 +174,7 @@ export function FeedbackReportView({
 					</>
 				) : (
 					<>
-						<ReportHeader report={report} answers={answers} allowExport={allowExport} />
+						<ReportHeader report={report} answers={answers} canExport={canExport} />
 						<ReportOverview
 							content={content}
 							onOpen={(nextTopic) => onViewChange({ topic: nextTopic, filterValues: {} })}

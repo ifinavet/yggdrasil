@@ -4,7 +4,7 @@ import { SegmentedControl, SegmentedControlItem } from "@workspace/ui/components
 import { cn } from "@workspace/ui/lib/utils";
 import type { ComponentProps } from "react";
 
-const ALL_ITEMS = "all";
+const ALL_VALUE = "all";
 
 export const FilterSegments = ({
 	options,
@@ -20,12 +20,12 @@ export const FilterSegments = ({
 	}
 >) => (
 	<SegmentedControl
-		value={value ?? ALL_ITEMS}
-		onValueChange={(nextValue) => onChange(nextValue === ALL_ITEMS ? undefined : nextValue)}
+		value={value ?? ALL_VALUE}
+		onValueChange={(nextValue) => onChange(nextValue === ALL_VALUE ? undefined : nextValue)}
 		className={cn("flex w-fit flex-wrap", className)}
 		{...controlProps}
 	>
-		{[{ value: ALL_ITEMS, label: "Alle" }, ...options].map((option) => (
+		{[{ value: ALL_VALUE, label: "Alle" }, ...options].map((option) => (
 			<SegmentedControlItem key={option.value} value={option.value} className="max-sm:min-w-11 max-sm:px-2">
 				{option.label}
 			</SegmentedControlItem>

@@ -36,12 +36,12 @@ export function AvailabilityFields({
 	return (
 		<div className="grid gap-2">
 			{dates.map(({ day, label }) => {
-				const times = windows.filter((window) => window.day === day);
-				const selected = times.length > 0;
-				const valid = hasValidHours(times, hours);
-				const next = findNextWindow(times, hours);
-				const add = () => {
-					if (next) updateDay(day, [...times, { day, ...next }]);
+				const dayWindows = windows.filter((window) => window.day === day);
+				const isSelected = dayWindows.length > 0;
+				const isValid = hasValidHours(dayWindows, hours);
+				const nextWindow = findNextWindow(dayWindows, hours);
+				const addWindow = () => {
+					if (nextWindow) updateDay(day, [...dayWindows, { day, ...nextWindow }]);
 				};
 				return (
 					<Box as="fieldset" tone="plain" key={day} className="min-w-0 rounded-xl px-4 py-3">
@@ -53,18 +53,18 @@ export function AvailabilityFields({
 							<Checkbox
 								id={`interview-day-${day}`}
 								aria-label={`Velg ${label}`}
-								checked={selected}
-								disabled={!selected && windows.length >= MAX_ADMISSION_AVAILABILITY_WINDOWS}
-								onCheckedChange={(checked) => (checked === true ? add() : updateDay(day, []))}
+								checked={isSelected}
+								disabled={!isSelected && windows.length >= MAX_ADMISSION_AVAILABILITY_WINDOWS}
+								onCheckedChange={(checked) => (checked === true ? addWindow() : updateDay(day, []))}
 							/>
 							{label}
 						</label>
-						{times.map((window, index) => {
+						{dayWindows.map((window, index) => {
 							const id = `time-${day}-${index}`;
-							const change = (key: "start" | "end", minutes: number) =>
+							const updateWindow = (key: "start" | "end", minutes: number) =>
 								updateDay(
 									day,
-									times.map((item) => (item === window ? { ...item, [key]: minutes } : item)),
+									dayWindows.map((item) => (item === window ? { ...item, [key]: minutes } : item)),
 								);
 							return (
 								<div className="mt-3 flex flex-wrap items-end gap-3" key={id}>
@@ -82,10 +82,10 @@ export function AvailabilityFields({
 												min={clock(hours.dayStart)}
 												max={clock(hours.dayEnd)}
 												value={Number.isFinite(window[key]) ? clock(window[key]) : ""}
-												aria-invalid={!valid}
+												aria-invalid={!isValid}
 												required
 												onChange={(event) =>
-													change(key, event.currentTarget.valueAsNumber / MINUTE_MS)
+													updateWindow(key, event.currentTarget.valueAsNumber / MINUTE_MS)
 												}
 											/>
 										</label>
@@ -98,7 +98,7 @@ export function AvailabilityFields({
 										onClick={() =>
 											updateDay(
 												day,
-												times.filter((item) => item !== window),
+												dayWindows.filter((item) => item !== window),
 											)
 										}
 									>
@@ -107,20 +107,22 @@ export function AvailabilityFields({
 								</div>
 							);
 						})}
-						{selected && !valid && (
+						{isSelected && !isValid && (
 							<p role="alert" className="mt-2 text-sm text-destructive">
 								Velg hele kvarter mellom {clock(hours.dayStart)} og {clock(hours.dayEnd)}. Slutt må
 								være etter start, og tidsrommene kan ikke overlappe.
 							</p>
 						)}
-						{selected && (
+						{isSelected && (
 							<ActionButton
 								hint="Legg til et nytt tidsrom på denne dagen."
-								disabled={!valid || !next || windows.length >= MAX_ADMISSION_AVAILABILITY_WINDOWS}
+								disabled={
+									!isValid || !nextWindow || windows.length >= MAX_ADMISSION_AVAILABILITY_WINDOWS
+								}
 								type="button"
 								variant="link"
 								className="mt-2 px-0"
-								onClick={add}
+								onClick={addWindow}
 							>
 								<Plus aria-hidden />
 								Legg til tidsrom
@@ -132,9 +134,9 @@ export function AvailabilityFields({
 		</div>
 	);
 }
-function findNextWindow(times: AvailabilityWindow[], hours: Hours) {
+function findNextWindow(windows: AvailabilityWindow[], hours: Hours) {
 	let start = hours.dayStart;
-	for (const time of [...times].sort((a, b) => a.start - b.start)) {
+	for (const time of [...windows].sort((a, b) => a.start - b.start)) {
 		if (time.start - start >= AVAILABILITY_INTERVAL_MINUTES)
 			return { start, end: Math.min(start + 60, time.start) };
 		start = Math.max(start, time.end);

@@ -288,7 +288,7 @@ export function AccessList({ overview }: Readonly<{ overview: AccessOverview }>)
 						<span>Trenger oppfølging</span>
 						<span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
 					</h3>
-					<Box as="ul" divided aria-labelledby="access-followup">
+					<Box as="ul" isDivided aria-labelledby="access-followup">
 						{expanded ? rows : rows.slice(0, shown)}
 					</Box>
 					{rows.length > shown && (

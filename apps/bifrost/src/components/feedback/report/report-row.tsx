@@ -1,6 +1,6 @@
 "use client";
 
-import { SegmentStrip } from "@workspace/ui/components/segment-strip";
+import { SegmentBar } from "@workspace/ui/components/segment-strip";
 import type { ReportRowContent } from "@workspace/ui/lib/report-rows";
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronRight, type LucideIcon } from "lucide-react";
@@ -37,7 +37,7 @@ export function ReportRow({
 				<span className={cn("text-sm wrap-anywhere", !isOpen && "line-clamp-2")}>{name}</span>
 				<span className="min-w-0 max-sm:order-last max-sm:col-span-3 max-sm:col-start-2">
 					{preview === undefined ? (
-						<SegmentStrip segments={segments} />
+						<SegmentBar segments={segments} />
 					) : (
 						<span className="block truncate text-sm text-muted-foreground">{preview}</span>
 					)}

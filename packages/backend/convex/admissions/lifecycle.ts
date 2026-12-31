@@ -1,4 +1,4 @@
-import { closeCounts } from "@workspace/shared/admissions";
+import { countCloseBlockers } from "@workspace/shared/admissions";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -19,13 +19,13 @@ export async function beginClose(
 	period: Doc<"admissionPeriods">,
 	isForced: boolean,
 	key: string,
-	expectedCounts?: ReturnType<typeof closeCounts>,
+	expectedCounts?: ReturnType<typeof countCloseBlockers>,
 	expectedReview?: string,
 ) {
 	const applications = await listSubmittedApplications(ctx, period._id);
 	const interviews = await listScheduledInterviews(ctx, period._id);
 	const now = Date.now();
-	const counts = closeCounts(applications, interviews, now);
+	const counts = countCloseBlockers(applications, interviews, now);
 	const { undecided, futureInterviews, unsentDecisions } = counts;
 	const pendingOffers = applications.filter((application) => application.offerStatus === "pending");
 	if (

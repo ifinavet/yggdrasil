@@ -109,11 +109,11 @@ function addChoiceAnswers(question: ReportQuestion, answer: FeedbackAnswers[stri
 	return textAnswers;
 }
 
-export function addResponseToReport(questions: ReportQuestion[], data: FeedbackAnswers) {
+export function addAnswersToReport(questions: ReportQuestion[], answers: FeedbackAnswers) {
 	const textAnswers: { fieldKey: string; text: string }[] = [];
 	for (const question of questions) {
 		const answer: FeedbackAnswers[string] | undefined = Object.getOwnPropertyDescriptor(
-			data,
+			answers,
 			question.key,
 		)?.value;
 		if (answer === undefined || answer === "" || (Array.isArray(answer) && answer.length === 0))

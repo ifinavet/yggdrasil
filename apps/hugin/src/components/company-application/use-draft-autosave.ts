@@ -7,11 +7,11 @@ export function useDraftAutosave(
 	draft: StoredDraft,
 	sent: { readonly current: boolean },
 ): () => void {
-	const latest = useRef(draft);
-	latest.current = draft;
+	const latestDraft = useRef(draft);
+	latestDraft.current = draft;
 
 	const flush = useCallback(() => {
-		if (!sent.current) saveDraft(latest.current);
+		if (!sent.current) saveDraft(latestDraft.current);
 	}, [sent]);
 
 	useEffect(() => {

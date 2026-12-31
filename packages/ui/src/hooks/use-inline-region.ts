@@ -3,9 +3,9 @@
 import { useEscape } from "@workspace/ui/hooks/use-escape";
 import { useEffect, useRef } from "react";
 
-const FIELDS =
+const FIELD_SELECTOR =
 	"input:not([type=hidden], [aria-hidden=true]), textarea, [role=combobox], [contenteditable=true]";
-const ACTIONS = "button:not(:disabled), a[href]";
+const ACTION_SELECTOR = "button:not(:disabled), a[href]";
 const FLOATING_BUTTON_CLEARANCE = "6rem";
 
 export function useInlineRegion<Region extends HTMLElement>(onClose: () => void) {
@@ -25,7 +25,7 @@ export function useInlineRegion<Region extends HTMLElement>(onClose: () => void)
 			element.scrollIntoView({ block: "nearest" });
 			element.addEventListener("submit", focusRegion);
 		}
-		const field = element?.querySelector<HTMLElement>(FIELDS);
+		const field = element?.querySelector<HTMLElement>(FIELD_SELECTOR);
 		if (field) field.focus({ preventScroll: true });
 		else focusRegion();
 		return () => {
@@ -33,7 +33,7 @@ export function useInlineRegion<Region extends HTMLElement>(onClose: () => void)
 			if (document.activeElement !== document.body) return;
 			const nextFocus = opener.current?.isConnected
 				? opener.current
-				: openerRow?.querySelector(ACTIONS);
+				: openerRow?.querySelector(ACTION_SELECTOR);
 			if (nextFocus instanceof HTMLElement) nextFocus.focus();
 		};
 	}, []);

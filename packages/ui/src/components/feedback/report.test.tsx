@@ -107,9 +107,9 @@ type PreviewProps = Partial<{
 	answers: ReportTextAnswer[];
 	filters: AnswerFilter[];
 	initialTopic: ReportTopic;
-	allowExport: boolean;
+	canExport: boolean;
 }>;
-function ReportPreview({ report, answers = ANSWERS, filters = [], initialTopic, allowExport }: PreviewProps) {
+function ReportPreview({ report, answers = ANSWERS, filters = [], initialTopic, canExport }: PreviewProps) {
 	const [view, setView] = useState<ReportView>({ ...CLOSED_VIEW, topic: initialTopic ?? null });
 	return (
 		<FeedbackReportView
@@ -118,7 +118,7 @@ function ReportPreview({ report, answers = ANSWERS, filters = [], initialTopic, 
 			filters={filters}
 			view={view}
 			onViewChange={setView}
-			allowExport={allowExport}
+			canExport={canExport}
 		/>
 	);
 }
@@ -309,10 +309,10 @@ describe("FeedbackReportView", () => {
 	});
 
 	it.each([
-		{ allowExport: true, count: 1 },
-		{ allowExport: false, count: 0 },
-	])("offers the export: $allowExport", async ({ allowExport, count }) => {
-		await render({ allowExport });
+		{ canExport: true, count: 1 },
+		{ canExport: false, count: 0 },
+	])("offers the export: $canExport", async ({ canExport, count }) => {
+		await render({ canExport });
 		expect(container.querySelectorAll("[aria-label='Last ned CSV']")).toHaveLength(count);
 	});
 });

@@ -381,10 +381,12 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	);
 }
 
-type ListingCount = Pick<CompanyStats, "own" | "listings">;
+type ListingCount = Pick<CompanyStats, "companyEvents" | "listings">;
 
-export function isListingCountUnknown({ own, listings }: ListingCount) {
-	return own.length > 0 && own.every(({ isArchived }) => isArchived) && !listings;
+export function isListingCountUnknown({ companyEvents, listings }: ListingCount) {
+	return (
+		companyEvents.length > 0 && companyEvents.every(({ isArchived }) => isArchived) && !listings
+	);
 }
 
 export function appendListingCount(text: string, count: ListingCount) {
@@ -393,7 +395,7 @@ export function appendListingCount(text: string, count: ListingCount) {
 
 export function isRevenueUnknown(stats: CompanyStats) {
 	return (
-		stats.own.every(({ isArchived, product }) => isArchived && !product) &&
+		stats.companyEvents.every(({ isArchived, product }) => isArchived && !product) &&
 		!stats.revenueOre &&
 		!hasRegisteredListings(stats)
 	);

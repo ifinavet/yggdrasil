@@ -25,7 +25,7 @@ import {
 } from "@/lib/company-application";
 import { COMPANY_APPLICATION_COPY as COPY } from "@/lib/company-application-questions";
 import { clearDraft, createSubmissionId, loadDraft } from "@/lib/company-application-storage";
-import type { CompanyOnFile } from "@/lib/company-changes";
+import type { RegisteredCompany } from "@/lib/company-changes";
 import { formatCompanyError, UNEXPECTED_COMPANY_ERROR } from "@/lib/company-error-message";
 import { focusQuestion } from "@/lib/focus-question";
 import { BillingQuestions } from "./billing-questions";
@@ -53,18 +53,18 @@ export function ApplicationForm({
 }>) {
 	const submit = useAction(api.semesterPlanning.applications.submit.submit);
 
-	const [initial] = useState(
+	const [initialDraft] = useState(
 		() =>
 			loadDraft(semester._id) ?? { submissionId: createSubmissionId(), values: createEmptyDraft() },
 	);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const honeypot = useRef<HTMLInputElement>(null);
 	const formElement = useRef<HTMLFormElement>(null);
-	const sent = useRef(false);
+	const isSent = useRef(false);
 
 	const semesterLabel = formatSemesterName(semester.term, semester.year);
 	const today = getOsloDay(Date.now());
-	const late = today > semester.applicationDeadline;
+	const isLate = today > semester.applicationDeadline;
 	const isRunningSemester = isSameSemester(getDayTerm(today), semester);
 
 	const eventProducts = useQuery(api.products.queries.listEvent);
@@ -72,18 +72,18 @@ export function ApplicationForm({
 		() => eventProducts?.filter((product) => product.active && product.unitPriceOre !== undefined),
 		[eventProducts],
 	);
-	const companyOnFile = useRef<CompanyOnFile | null>(null);
+	const registeredCompany = useRef<RegisteredCompany | null>(null);
 	const form = useApplicationForm({
-		companyOnFile,
-		defaultValues: initial.values,
+		registeredCompany,
+		defaultValues: initialDraft.values,
 		products,
 		onSubmit: async (application, draft) => {
-			const fail = (message: string) => {
+			const showSubmitError = (message: string) => {
 				setSubmitError(message);
 				toast.error(COPY.submit.failedTitle, { description: message });
 			};
 			setSubmitError(null);
-			if (!draft.company) return fail(UNEXPECTED_COMPANY_ERROR);
+			if (!draft.company) return showSubmitError(UNEXPECTED_COMPANY_ERROR);
 
 			try {
 				await submit({
@@ -104,54 +104,56 @@ export function ApplicationForm({
 							addressId: application.billing.addressId as Id<"billingAddresses"> | undefined,
 						},
 					},
-					submissionId: initial.submissionId,
+					submissionId: initialDraft.submissionId,
 					website: honeypot.current?.value || undefined,
 				});
 			} catch (error) {
-				return fail(formatCompanyError(error));
+				return showSubmitError(formatCompanyError(error));
 			}
 
-			sent.current = true;
+			isSent.current = true;
 			clearDraft(semester._id);
-			onSubmitted({ email: application.contact.email, submissionId: initial.submissionId });
+			onSubmitted({ email: application.contact.email, submissionId: initialDraft.submissionId });
 		},
 		onSubmitInvalid: (draft) => {
 			setSubmitError(null);
-			const first = findInvalidQuestion(findDraftErrors(draft, products, companyOnFile.current));
-			if (first) focusQuestion(formElement.current, first);
+			const invalidQuestion = findInvalidQuestion(
+				findDraftErrors(draft, products, registeredCompany.current),
+			);
+			if (invalidQuestion) focusQuestion(formElement.current, invalidQuestion);
 		},
 	});
 
 	const values = useSelector(form.store, (state) => state.values);
 	const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
-	const attempted = useSelector(form.store, (state) => state.submissionAttempts > 0);
+	const hasSubmitAttempt = useSelector(form.store, (state) => state.submissionAttempts > 0);
 
 	const companyId = values.company?.companyId;
 	const card = useQuery(
 		api.jobListingOrders.form.companyCard,
 		companyId ? { companyId: companyId as Id<"companies"> } : "skip",
 	);
-	companyOnFile.current = card ?? null;
+	registeredCompany.current = card ?? null;
 
 	const answered = useMemo(
 		() => countAnsweredQuestions(findDraftErrors(values, products, card)),
 		[values, products, card],
 	);
 	const missing = REQUIRED_QUESTIONS.length - answered;
-	const isWarningVisible = attempted && missing > 0;
+	const isWarningVisible = hasSubmitAttempt && missing > 0;
 
 	useEffect(() => {
-		const open = new Set(semester.dates);
+		const openDateSet = new Set(semester.dates);
 		const selectedDates = form.getFieldValue("availableDates");
-		const openDates = selectedDates.filter((date) => open.has(date));
+		const openDates = selectedDates.filter((date) => openDateSet.has(date));
 		if (openDates.length !== selectedDates.length) form.setFieldValue("availableDates", openDates);
 	}, [semester.dates, form]);
 
 	const draft = useMemo(
-		() => ({ semesterId: semester._id, submissionId: initial.submissionId, values }),
-		[semester._id, initial.submissionId, values],
+		() => ({ semesterId: semester._id, submissionId: initialDraft.submissionId, values }),
+		[semester._id, initialDraft.submissionId, values],
 	);
-	const flushDraft = useDraftAutosave(draft, sent);
+	const flushDraft = useDraftAutosave(draft, isSent);
 
 	return (
 		<>
@@ -162,7 +164,7 @@ export function ApplicationForm({
 				<Heading as="h1" size="xl" className="mt-0.5 text-primary">
 					{COPY.title}
 				</Heading>
-				<Deadline date={semester.applicationDeadline} late={late} />
+				<Deadline date={semester.applicationDeadline} isLate={isLate} />
 				{isRunningSemester && (
 					<Note tone="warn" className="mt-3.5">
 						{COPY.semester.current(
@@ -238,22 +240,22 @@ export function ApplicationForm({
 	);
 }
 
-function Deadline({ date, late }: Readonly<{ date: string; late: boolean }>) {
+function Deadline({ date, isLate }: Readonly<{ date: string; isLate: boolean }>) {
 	return (
 		<Box
 			className={cn(
 				"mt-3.5 flex gap-2.5 rounded-xl px-[14px] py-3",
-				late &&
+				isLate &&
 					"border-[color-mix(in_oklab,var(--warning)_45%,var(--border))] bg-[color-mix(in_oklab,var(--warning)_10%,var(--card))]",
 			)}
 		>
 			<CalendarClock aria-hidden className="mt-0.5 size-[18px] flex-none text-primary" />
 			<div className="min-w-0">
 				<p className="m-0 text-base tabular-nums">
-					{late ? COPY.deadlinePassed : COPY.deadline}{" "}
+					{isLate ? COPY.deadlinePassed : COPY.deadline}{" "}
 					<b className="font-bold text-primary">{formatDay(date, "dayMonthYear")}</b>
 				</p>
-				{late && <p className="m-0 mt-1 text-caption">{COPY.lateNotice}</p>}
+				{isLate && <p className="m-0 mt-1 text-caption">{COPY.lateNotice}</p>}
 			</div>
 		</Box>
 	);

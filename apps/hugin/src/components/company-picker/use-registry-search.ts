@@ -22,11 +22,11 @@ export type SearchState =
 export function useRegistrySearch(query: string): { search: SearchState; retry: () => void } {
 	const searchCompanies = useAction(api.semesterPlanning.registry.actions.searchCompanies);
 	const [search, setSearch] = useState<SearchState>({ status: "idle" });
-	const [attempt, setAttempt] = useState(0);
-	const latest = useRef(0);
+	const [retryCount, setRetryCount] = useState(0);
+	const latestRequestId = useRef(0);
 
 	useEffect(() => {
-		const request = ++latest.current;
+		const request = ++latestRequestId.current;
 		if (query.length < MIN_QUERY_LENGTH) {
 			setSearch({ status: "idle" });
 			return;
@@ -36,9 +36,9 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 		const runSearch = async () => {
 			try {
 				const hits = await searchCompanies({ query });
-				if (request === latest.current) setSearch({ status: "done", hits });
+				if (request === latestRequestId.current) setSearch({ status: "done", hits });
 			} catch (error) {
-				if (request === latest.current) {
+				if (request === latestRequestId.current) {
 					setSearch({ status: "error", message: formatCompanyError(error) });
 				}
 			}
@@ -47,7 +47,7 @@ export function useRegistrySearch(query: string): { search: SearchState; retry: 
 		const timer = window.setTimeout(() => void runSearch(), DEBOUNCE_MS);
 
 		return () => window.clearTimeout(timer);
-	}, [query, searchCompanies, attempt]);
+	}, [query, searchCompanies, retryCount]);
 
-	return { search, retry: () => setAttempt((count) => count + 1) };
+	return { search, retry: () => setRetryCount((count) => count + 1) };
 }

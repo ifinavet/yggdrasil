@@ -73,12 +73,12 @@ export default function EventPage(props: Props) {
 				</ResponsiveCenterContainer>
 			}
 		>
-			<Event {...props} />
+			<EventContent {...props} />
 		</Suspense>
 	);
 }
 
-async function Event({ params }: Props) {
+async function EventContent({ params }: Props) {
 	const { slug: identifier } = await params;
 
 	const token = await getAuthToken();

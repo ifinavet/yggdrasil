@@ -1,6 +1,6 @@
 import { JOB_TYPES, STUDY_PROGRAMS } from "@workspace/shared/constants";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
-import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
+import { addAnswersToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import {
 	countAccepted,
 	countApplicants,
@@ -922,7 +922,7 @@ async function insertFeedbackReport(
 	for (let index = 0; index < event.respondents; index++) {
 		const isGoodEvent = random.next() < event.goodShare;
 		const jobInterestShare = isGoodEvent ? 0.6 : 0.2;
-		addResponseToReport(questions, {
+		addAnswersToReport(questions, {
 			satisfaction: isGoodEvent ? random.drawItem([4, 5, 5]) : random.drawItem([2, 3, 3, 4]),
 			want_to_work: random.next() < jobInterestShare ? "ja" : "nei",
 			word_of_mouth: [random.drawItem(FEEDBACK_CHANNELS)],

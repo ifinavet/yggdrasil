@@ -23,14 +23,14 @@ export function useUndoableDelete() {
 				const { deletionId } = result;
 				const answeredAt = Date.now();
 				const isSlow = answeredAt - requestedAt >= SLOW_ANSWER_MS;
-				const latestExpiry = answeredAt + UNDO_WINDOW_MS;
+				const defaultExpiresAt = answeredAt + UNDO_WINDOW_MS;
 				showUndoToast({
 					message,
-					latestExpiry,
-					closerExpiry: isSlow
+					defaultExpiresAt,
+					serverExpiresAt: isSlow
 						? timeLeftToUndo({ deletionId }).then(
 								(timeLeft) => Date.now() + timeLeft,
-								() => latestExpiry,
+								() => defaultExpiresAt,
 							)
 						: undefined,
 					undo: () => undo({ deletionId }),

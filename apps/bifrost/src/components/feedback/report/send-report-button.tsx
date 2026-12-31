@@ -45,7 +45,7 @@ const ErrorText = ({ children }: Readonly<{ children: string }>) =>
 
 function RecipientForm({ report, track, onSent }: ReportProps & Readonly<{ onSent: () => void }>) {
 	const approve = useMutation(api.feedback.reports.mutations.approve);
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 	const isEmpty = report.totalResponses === 0;
 	const form = useForm({
 		defaultValues: { recipientEmail: report.recipientEmail },
@@ -73,7 +73,7 @@ function RecipientForm({ report, track, onSent }: ReportProps & Readonly<{ onSen
 			<form.Field name="recipientEmail">
 				{(field) => <TextField field={field} type="email" label="Mottaker" />}
 			</form.Field>
-			<Button type="submit" disabled={pending || isEmpty} className="sm:mt-7">
+			<Button type="submit" disabled={isPending || isEmpty} className="sm:mt-7">
 				<Send aria-hidden />
 				Godkjenn og send
 			</Button>
@@ -86,7 +86,7 @@ function RecipientForm({ report, track, onSent }: ReportProps & Readonly<{ onSen
 function SentDetails({ report, track }: ReportProps) {
 	const retry = useMutation(api.feedback.reports.mutations.retryDelivery);
 	const revoke = useMutation(api.feedback.reports.mutations.revoke);
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 	const target = { reportId: report._id, revision: report.revision };
 	return (
 		<div className="flex flex-wrap items-center gap-3">
@@ -99,7 +99,7 @@ function SentDetails({ report, track }: ReportProps) {
 			{report.deliveryStatus === "failed" && (
 				<Button
 					type="button"
-					disabled={pending}
+					disabled={isPending}
 					onClick={() => void run(() => retry(target), undefined, SAVE_ERROR)}
 				>
 					<RotateCw aria-hidden />
@@ -109,7 +109,7 @@ function SentDetails({ report, track }: ReportProps) {
 			<Button
 				type="button"
 				variant="outline"
-				disabled={pending}
+				disabled={isPending}
 				onClick={() =>
 					void run(
 						() => revoke(target),

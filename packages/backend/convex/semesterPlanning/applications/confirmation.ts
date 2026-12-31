@@ -4,7 +4,7 @@ import {
 	type ApplicationForm,
 	applicationFormSchema,
 	getStudentCapIssue,
-	MISSING_PRODUCT,
+	MISSING_PRODUCT_MESSAGE,
 } from "@workspace/shared/semester/application";
 import { createConfirmEmail } from "@workspace/shared/semester/confirm-email";
 import { formatOrderAlert } from "@workspace/shared/slack/alerts";
@@ -152,7 +152,7 @@ export const savePendingApplication = internalMutation({
 
 		const product = form.productId ? await ctx.db.get(form.productId) : null;
 		if (!product?.active || product.category !== "event" || product.unitPriceOre === undefined) {
-			throw new ConvexError(MISSING_PRODUCT);
+			throw new ConvexError(MISSING_PRODUCT_MESSAGE);
 		}
 		const capIssue = getStudentCapIssue(product, parsedForm.maxStudents);
 		if (capIssue) throw new ConvexError(capIssue);

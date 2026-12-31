@@ -56,7 +56,7 @@ export function AdmissionsDashboard() {
 	const [program, setProgram] = useState("");
 	const [year, setYear] = useState("");
 	const [fullscreen, setFullscreen] = useState(false);
-	const { pending: running, error, run } = useAsyncAction();
+	const { isPending: running, error, run } = useAsyncAction();
 	const [saving, setSaving] = useState<string[]>([]);
 	const [failedDecisions, setFailedDecisions] = useState<Record<string, string>>({});
 	const busy = running || saving.length > 0;

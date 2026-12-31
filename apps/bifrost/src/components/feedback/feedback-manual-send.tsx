@@ -13,7 +13,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 	const registrants = useQuery(api.feedback.manualSend.eligibility.listRegistrants, { eventId });
 	const send = useAction(api.feedback.manualSend.send.send);
 	const [selectedUserId, setSelectedUserId] = useState<Id<"users">>();
-	const { pending, run } = useAsyncAction(toast.error);
+	const { isPending, run } = useAsyncAction(toast.error);
 	const sendSelectedFeedback = async () => {
 		if (!selectedUserId) return;
 		await run(
@@ -41,7 +41,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 				searchPlaceholder="Søk etter deltaker"
 				emptyText="Fant ingen deltakere."
 			/>
-			<Button disabled={!selectedUserId || pending} onClick={() => void sendSelectedFeedback()}>
+			<Button disabled={!selectedUserId || isPending} onClick={() => void sendSelectedFeedback()}>
 				Send skjema
 			</Button>
 		</div>

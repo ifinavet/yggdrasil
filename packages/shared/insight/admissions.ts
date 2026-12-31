@@ -24,15 +24,17 @@ export function countApplicants(labels: readonly string[]): LabelCount[] {
 	const ranked = [...counts]
 		.map(([label, count]) => ({ label, count }))
 		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "nb"));
-	const shown = ranked.filter(({ count }) => count >= MIN_APPLICANT_GROUP);
-	let hidden = labels.length - shown.reduce((total, { count }) => total + count, 0);
-	while (hidden > 0 && hidden < MIN_APPLICANT_GROUP) {
-		const smallest = shown.pop();
+	const largeGroups = ranked.filter(({ count }) => count >= MIN_APPLICANT_GROUP);
+	let hiddenCount = labels.length - largeGroups.reduce((total, { count }) => total + count, 0);
+	while (hiddenCount > 0 && hiddenCount < MIN_APPLICANT_GROUP) {
+		const smallest = largeGroups.pop();
 		if (!smallest) return [];
-		hidden += smallest.count;
+		hiddenCount += smallest.count;
 	}
-	if (shown.length === 0) return [];
-	return hidden === 0 ? shown : [...shown, { label: OTHER_APPLICANTS, count: hidden }];
+	if (largeGroups.length === 0) return [];
+	return hiddenCount === 0
+		? largeGroups
+		: [...largeGroups, { label: OTHER_APPLICANTS, count: hiddenCount }];
 }
 
 export function mergeCounts(lists: readonly (readonly LabelCount[])[]): LabelCount[] {

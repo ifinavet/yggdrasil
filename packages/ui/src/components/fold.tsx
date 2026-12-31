@@ -3,7 +3,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-const VARIANTS = {
+const FOLD_VARIANTS = {
 	card: { root: "", summary: "min-h-11 gap-2 px-4 py-3 font-medium", content: "border-t" },
 	inline: {
 		root: "rounded-none border-0 text-muted-foreground text-sm",
@@ -23,9 +23,9 @@ export function Fold({
 	children: ReactNode;
 	className?: string;
 	open?: boolean;
-	variant?: keyof typeof VARIANTS;
+	variant?: keyof typeof FOLD_VARIANTS;
 }>) {
-	const { root, summary, content } = VARIANTS[variant];
+	const { root, summary, content } = FOLD_VARIANTS[variant];
 	return (
 		<Box
 			as="details"

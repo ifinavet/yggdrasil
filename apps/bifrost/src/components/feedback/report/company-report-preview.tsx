@@ -18,6 +18,6 @@ export function CompanyReportPreview({ reportId }: Readonly<{ reportId: Id<"feed
 			</div>
 		);
 	return (
-		<FeedbackReportView {...companyReport} view={view} onViewChange={setView} allowExport={false} />
+		<FeedbackReportView {...companyReport} view={view} onViewChange={setView} canExport={false} />
 	);
 }

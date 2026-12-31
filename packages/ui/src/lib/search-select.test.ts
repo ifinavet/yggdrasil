@@ -35,17 +35,17 @@ describe("filterSearchItems", () => {
 
 describe("createLatestGate", () => {
 	it("keeps only the newest request current", () => {
-		const nextRequest = createLatestGate();
-		const first = nextRequest();
+		const startRequest = createLatestGate();
+		const first = startRequest();
 		expect(first()).toBe(true);
 
-		const second = nextRequest();
+		const second = startRequest();
 		expect(first()).toBe(false);
 		expect(second()).toBe(true);
 	});
 
 	it("ignores a slow response that resolves after a newer one", async () => {
-		const nextRequest = createLatestGate();
+		const startRequest = createLatestGate();
 		const shown: string[] = [];
 		const respond = (isLatest: () => boolean, result: string, delay: number) =>
 			new Promise<void>((resolve) =>
@@ -55,8 +55,8 @@ describe("createLatestGate", () => {
 				}, delay),
 			);
 
-		const slow = respond(nextRequest(), "ol", 20);
-		const fast = respond(nextRequest(), "ola", 1);
+		const slow = respond(startRequest(), "ol", 20);
+		const fast = respond(startRequest(), "ola", 1);
 		await Promise.all([slow, fast]);
 
 		expect(shown).toEqual(["ola"]);

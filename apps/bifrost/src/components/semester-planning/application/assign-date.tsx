@@ -47,7 +47,7 @@ export function useAssignDate(
 ) {
 	const assignDate = useMutation(api.semesterPlanning.applications.mutations.assignDate);
 	const clearDate = useClearDate(application._id);
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 
 	const assign = useCallback(
 		(date: string | null) =>
@@ -67,7 +67,7 @@ export function useAssignDate(
 		[application._id, assignDate, clearDate, companyName, failureMessage, run],
 	);
 
-	return { assign, pending };
+	return { assign, pending: isPending };
 }
 
 type DateOption = {

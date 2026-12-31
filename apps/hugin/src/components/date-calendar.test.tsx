@@ -27,7 +27,7 @@ describe("DateCalendar", () => {
 					dates={DATES}
 					value={value}
 					onChange={onChange}
-					invalid={false}
+					isInvalid={false}
 					labelledBy="label"
 					{...(max === undefined ? {} : { max })}
 				/>,

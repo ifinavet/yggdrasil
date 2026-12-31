@@ -1,5 +1,5 @@
 import { feedbackFieldsSchema } from "@workspace/shared/feedback";
-import { addResponseToReport, createReportQuestions } from "@workspace/shared/feedback/report";
+import { addAnswersToReport, createReportQuestions } from "@workspace/shared/feedback/report";
 import { ConvexError, v } from "convex/values";
 import { resolveLogoUrl } from "../../companies/helper";
 import { getRegistrantStatistics } from "../../events/registrations/statistics";
@@ -35,7 +35,7 @@ export const getLiveReport = query({
 		if (!fields.success) throw new ConvexError("Skjemaversjonen er ugyldig.");
 		const questions = createReportQuestions(fields.data);
 		const answers = responses.flatMap((response) =>
-			addResponseToReport(questions, response.data).map((answer, index) => ({
+			addAnswersToReport(questions, response.data).map((answer, index) => ({
 				id: `${response._id}:${index}`,
 				...answer,
 				visible: true,

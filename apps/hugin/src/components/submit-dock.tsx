@@ -41,7 +41,7 @@ export function SubmitDock({
 					</span>
 				)}
 				<Button type="submit" disabled={isSubmitting || disabled} size="xl" className="flex-1">
-					<BusyLabel busy={isSubmitting} idle={label} busyText={busyLabel} />
+					<BusyLabel isBusy={isSubmitting} idle={label} busyText={busyLabel} />
 				</Button>
 			</div>
 		</div>

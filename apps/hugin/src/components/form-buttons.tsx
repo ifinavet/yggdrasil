@@ -1,11 +1,11 @@
 import { Spinner } from "@workspace/ui/components/spinner";
 
 export function BusyLabel({
-	busy,
+	isBusy,
 	idle,
 	busyText,
-}: Readonly<{ busy: boolean; idle: string; busyText: string }>) {
-	return busy ? (
+}: Readonly<{ isBusy: boolean; idle: string; busyText: string }>) {
+	return isBusy ? (
 		<span className="flex items-center">
 			<Spinner aria-hidden className="mr-2" />
 			{busyText}

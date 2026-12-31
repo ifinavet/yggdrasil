@@ -19,12 +19,12 @@ const COPY = COMPANY_OFFER_COPY.offer;
 export function AcceptOfferForm({
 	token,
 	offer,
-	onAskForNewDate,
+	onRequestNewDate,
 	onDecline,
 }: Readonly<{
 	token: string;
 	offer: KnownOffer;
-	onAskForNewDate: () => void;
+	onRequestNewDate: () => void;
 	onDecline: () => void;
 }>) {
 	const accept = useMutation(api.semesterPlanning.offers.mutations.accept);
@@ -87,12 +87,12 @@ export function AcceptOfferForm({
 
 			<div className="mt-5 grid gap-2.5">
 				<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
-					<BusyLabel busy={isSubmitting} idle={COPY.accept} busyText={COPY.accepting} />
+					<BusyLabel isBusy={isSubmitting} idle={COPY.accept} busyText={COPY.accepting} />
 				</Button>
 				<Button
 					type="button"
 					disabled={isSubmitting}
-					onClick={onAskForNewDate}
+					onClick={onRequestNewDate}
 					variant="outline"
 					size="xl"
 					className="w-full bg-card text-primary"

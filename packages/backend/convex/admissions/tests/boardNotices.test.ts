@@ -1,4 +1,4 @@
-import { closeCounts } from "@workspace/shared/admissions";
+import { countCloseBlockers } from "@workspace/shared/admissions";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { DAY_MS } from "@workspace/shared/time";
 import { expect, it } from "vitest";
@@ -84,7 +84,7 @@ async function createClosedIntake(ready: boolean, second = false) {
 		periodId,
 		force: true,
 		expectedReview: overview.closeReview,
-		expectedCounts: closeCounts(overview.candidates, [], Date.now()),
+		expectedCounts: countCloseBlockers(overview.candidates, [], Date.now()),
 	});
 	expect(await listAlertTexts(t)).toEqual([]);
 	await finishOperation(t, `close-archive:${periodId}`);

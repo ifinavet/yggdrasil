@@ -19,14 +19,14 @@ const Icon = {
 }
 
 export default function ThemeSwitcher() {
-	const [mounted, setMounted] = useState(false);
+	const [isMounted, setIsMounted] = useState(false);
 	const { theme = "system", setTheme } = useTheme();
 
 	useEffect(() => {
-		setMounted(true);
+		setIsMounted(true);
 	}, []);
 
-	if (!mounted) {
+	if (!isMounted) {
 		return null;
 	}
 

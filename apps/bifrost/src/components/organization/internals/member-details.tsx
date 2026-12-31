@@ -46,7 +46,7 @@ function ContactRow({
 	canEdit: boolean;
 	value?: string;
 	href?: string;
-	copy?: string;
+	copyableText?: string;
 	className?: string;
 }>) {
 	const save = useMutation(api.users.organization.contact.save);
@@ -56,7 +56,7 @@ function ContactRow({
 		<DetailRow
 			label={label}
 			value={value}
-			copy={value}
+			copyableText={value}
 			{...row}
 			renderEditor={
 				canEdit
@@ -204,13 +204,13 @@ function ManagementRows({
 							<DetailRow
 								label="Google Workspace"
 								value={getGoogleConnection(connections).text}
-								muted={!getGoogleConnection(connections).connected}
+								isMuted={!getGoogleConnection(connections).connected}
 								icon={<GoogleMark aria-hidden className="size-4 flex-none" />}
 							/>
 							<DetailRow
 								label="Slack"
 								value={getSlackConnection(connections).text}
-								muted={!getSlackConnection(connections).connected}
+								isMuted={!getSlackConnection(connections).connected}
 								icon={<SlackMark aria-hidden className="size-4 flex-none" />}
 							/>
 						</>
@@ -251,7 +251,7 @@ function DetailList({
 				{...editable}
 				field="phone"
 				value={phone}
-				copy={phone?.replaceAll(" ", "")}
+				copyableText={phone?.replaceAll(" ", "")}
 				href={`tel:${contact.phone}`}
 				className="text-lg tabular-nums"
 			/>
@@ -264,14 +264,14 @@ function DetailList({
 			<DetailRow
 				label="Navet-e-post"
 				value={member.email}
-				copy={member.email}
+				copyableText={member.email}
 				href={`mailto:${member.email}`}
 			/>
 			{!member.pending && member.positionEmail && (
 				<DetailRow
 					label="Verv-e-post"
 					value={member.positionEmail}
-					copy={member.positionEmail}
+					copyableText={member.positionEmail}
 					href={`mailto:${member.positionEmail}`}
 				/>
 			)}
@@ -279,7 +279,7 @@ function DetailList({
 			<DetailRow
 				label="UiO-e-post"
 				value={member.uioEmail}
-				copy={member.uioEmail}
+				copyableText={member.uioEmail}
 				href={`mailto:${member.uioEmail}`}
 				renderEditor={
 					isAdmin && !member.pending && !member.uioEmail
@@ -287,7 +287,7 @@ function DetailList({
 						: undefined
 				}
 			/>
-			<DetailRow label="Linje" value={member.studyProgram} copy={member.studyProgram} />
+			<DetailRow label="Linje" value={member.studyProgram} copyableText={member.studyProgram} />
 			<ContactRow {...editable} field="cardNumber" />
 			{!member.pending && (
 				<ManagementRows member={member} isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} />
@@ -356,7 +356,7 @@ export function MemberDetails({
 						title={`Fjerne ${member.fullName}?`}
 						description="Google-kontoen blir suspendert og tilgangen til Bifrost fjernes. Slack-kontoen må du deaktivere selv etterpå. Personen kan legges til igjen fra «Tidligere medlemmer»."
 						confirmLabel="Fjern"
-						destructive
+						isDestructive
 						onConfirm={remove}
 					/>
 				)}

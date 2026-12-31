@@ -1,4 +1,4 @@
-import { MISSING_PRODUCT } from "@workspace/shared/semester/application";
+import { MISSING_PRODUCT_MESSAGE } from "@workspace/shared/semester/application";
 import { MAX_OFFER_COMMENT_LENGTH, MAX_REQUESTED_DATES } from "@workspace/shared/semester/limits";
 import { ConvexError, v } from "convex/values";
 import { mutation } from "../../functions";
@@ -42,7 +42,7 @@ export const sendOffer = mutation({
 		if (latest?.status === "pending") return { offerId: latest._id, linkToken: latest.linkToken };
 
 		const product = await findProduct(ctx, application);
-		if (!product) throw new ConvexError(MISSING_PRODUCT);
+		if (!product) throw new ConvexError(MISSING_PRODUCT_MESSAGE);
 		const linkToken = generateLinkToken();
 		const offerId = await ctx.db.insert("companyApplicationOffers", {
 			applicationId,

@@ -1,6 +1,6 @@
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
-	addResponseToReport,
+	addAnswersToReport,
 	calculateHighlightTotals,
 	createReportQuestions,
 	type FeedbackReport,
@@ -24,7 +24,7 @@ function buildEmptyReport(): FeedbackReport {
 describe("report aggregation and CSV", () => {
 	it("counts all field types and separates every custom answer", () => {
 		const report = buildEmptyReport();
-		const text = addResponseToReport(report.questions, {
+		const text = addAnswersToReport(report.questions, {
 			satisfaction: 5,
 			impression: 4,
 			expectation: 3,
@@ -57,13 +57,13 @@ describe("report aggregation and CSV", () => {
 		const data = Object.create({ satisfaction: 5 });
 		data.word_of_mouth = [];
 		data.other = "";
-		expect(addResponseToReport(report.questions, data)).toEqual([]);
+		expect(addAnswersToReport(report.questions, data)).toEqual([]);
 		expect(report.questions.every((q) => q.answered === 0)).toBe(true);
 		expect(calculateHighlightTotals(report.questions)).toEqual(NO_HIGHLIGHTS);
 		report.questions = createReportQuestions([
 			{ key: "custom", label: "Custom", type: "options", required: false },
 		]);
-		expect(addResponseToReport(report.questions, { custom: ["unexpected"] })).toEqual([]);
+		expect(addAnswersToReport(report.questions, { custom: ["unexpected"] })).toEqual([]);
 		expect(calculateHighlightTotals(report.questions)).toEqual(NO_HIGHLIGHTS);
 	});
 	it("exports only visible values and protects formulas while preserving semicolons, quotes and newlines", () => {

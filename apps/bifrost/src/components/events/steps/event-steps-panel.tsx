@@ -41,7 +41,7 @@ export function EventSteps({
 	const delivery = useQuery(api.feedback.delivery.status.getEventFeedbackDelivery, { eventId });
 	const summary = useQuery(api.events.summary.get, { eventId });
 	const setStep = useMutation(api.events.mutations.setChecklistStep);
-	const { pending: isSaving, run } = useAsyncAction(toast.error);
+	const { isPending: isSaving, run } = useAsyncAction(toast.error);
 	const track = useEventTracking(eventId);
 	const isPlanningLoading = !event.externalEvent && planning === undefined;
 	if (isPlanningLoading || !reminder || delivery === undefined || !summary)

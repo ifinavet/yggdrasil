@@ -100,7 +100,7 @@ export function DeclineOfferForm({
 					size="xl"
 					className="w-full border-destructive/45 bg-card text-destructive"
 				>
-					<BusyLabel busy={isSubmitting} idle={COPY.send} busyText={COMPANY_OFFER_COPY.busy} />
+					<BusyLabel isBusy={isSubmitting} idle={COPY.send} busyText={COMPANY_OFFER_COPY.busy} />
 				</Button>
 				<Button
 					type="button"

@@ -65,7 +65,7 @@ function buildLetter({ kind, applicantName, application, periodTitle, interview 
 	const details = {
 		...props,
 		room: interview.room,
-		when: formatInterviewTime(interview.startAt),
+		interviewTime: formatInterviewTime(interview.startAt),
 		applicationUrl: url,
 		calendarUrl: buildInterviewCalendarUrl(interview),
 	};

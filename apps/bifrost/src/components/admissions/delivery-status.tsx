@@ -34,7 +34,7 @@ export function DeliveryStatus({
 	closing: boolean;
 }>) {
 	const retry = useMutation(api.admissions.delivery.workflow.retry);
-	const { pending: retrying, error, run } = useAsyncAction();
+	const { isPending: retrying, error, run } = useAsyncAction();
 	const failures = jobs
 		.filter((job) => job.state === "failed")
 		.map((job) => ({

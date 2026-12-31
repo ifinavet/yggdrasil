@@ -137,14 +137,14 @@ function ReviewedAnswersRow({
 	track,
 }: Readonly<{ report: PreparedReport; answers: ReportTextAnswer[]; track: Track }>) {
 	const setVisibility = useMutation(api.feedback.reports.mutations.setAnswerVisibility);
-	const { pending, run } = useAsyncAction((message) => toast.error(message));
+	const { isPending, run } = useAsyncAction((message) => toast.error(message));
 	return (
 		<AnswersRow
 			report={report}
 			answers={answers}
 			track={track}
 			controls={{
-				isLocked: pending || report.status === "approved",
+				isLocked: isPending || report.status === "approved",
 				onToggle: ({ id, visible }) =>
 					void run(
 						() =>
@@ -179,7 +179,7 @@ function StudiesRow({
 				<ResultBars results={studies.programs} />
 			</div>
 			<Fold variant="inline" title="Årstrinn">
-				<DegreeTable data={registrants} />
+				<DegreeTable registrants={registrants} />
 			</Fold>
 		</ReportRow>
 	);

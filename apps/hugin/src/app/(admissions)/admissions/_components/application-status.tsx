@@ -29,7 +29,7 @@ export function ApplicationStatus({
 	const reopen = useMutation(api.admissions.mutations.reopenApplication);
 	const cancelInterview = useMutation(api.admissions.mutations.cancelInterview);
 	const respondToOffer = useMutation(api.admissions.mutations.respondToOffer);
-	const { pending: busy, error: message, run } = useAsyncAction();
+	const { isPending: isBusy, error: message, run } = useAsyncAction();
 
 	function onReopen() {
 		return run(
@@ -52,12 +52,12 @@ export function ApplicationStatus({
 		);
 	}
 
-	function onReply(accept: boolean) {
+	function onReply(isAccepted: boolean) {
 		return run(
 			() =>
 				respondToOffer({
 					periodId: period._id,
-					accept,
+					accept: isAccepted,
 					expectedRevision: application.revision,
 				}),
 			undefined,
@@ -89,7 +89,7 @@ export function ApplicationStatus({
 							trigger={
 								<ActionButton
 									hint="Se hva som skjer når du takker ja, og bekreft svaret."
-									disabled={busy}
+									disabled={isBusy}
 								>
 									Takk ja
 								</ActionButton>
@@ -108,7 +108,7 @@ export function ApplicationStatus({
 								<ActionButton
 									hint="Du får bekrefte før du gir fra deg plassen."
 									variant="outline"
-									disabled={busy}
+									disabled={isBusy}
 								>
 									Takk nei
 								</ActionButton>
@@ -188,7 +188,7 @@ export function ApplicationStatus({
 							<ActionButton
 								hint="Du får bekrefte før intervjuet avlyses. Søknaden blir stående."
 								variant="outline"
-								disabled={busy}
+								disabled={isBusy}
 							>
 								Avlys intervjuet
 							</ActionButton>
@@ -219,7 +219,7 @@ export function ApplicationStatus({
 							<ActionButton
 								hint="Se hva som skjer før du gjør søknaden om til et utkast."
 								variant="outline"
-								disabled={busy}
+								disabled={isBusy}
 							>
 								Rediger søknaden
 							</ActionButton>
@@ -247,7 +247,7 @@ export function ApplicationStatus({
 							<ActionButton
 								hint="Les hva som skjer og bekreft før du trekker søknaden."
 								variant="outline"
-								disabled={busy}
+								disabled={isBusy}
 							>
 								Trekk søknaden
 							</ActionButton>
@@ -259,7 +259,7 @@ export function ApplicationStatus({
 								? "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Søknadsfristen er ute, så du kan ikke søke på nytt."
 								: "Du blir tatt ut av opptaket og et eventuelt intervju blir avlyst. Du kan søke på nytt før søknadsfristen."
 						}
-						destructive
+						isDestructive
 						confirmLabel="Ja, trekk søknaden"
 						cancelLabel="Behold søknaden"
 						error={message}

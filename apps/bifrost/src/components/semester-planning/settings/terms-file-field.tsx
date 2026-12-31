@@ -24,7 +24,7 @@ export function TermsFileField({
 		api.semesterPlanning.semesters.mutations.generateTermsUploadUrl,
 	);
 	const setTermsFile = useMutation(api.semesterPlanning.semesters.mutations.setTermsFile);
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 
 	const upload = (file: File) =>
 		run(
@@ -69,7 +69,7 @@ export function TermsFileField({
 				<FileButton
 					id="semester-terms"
 					accept="application/pdf"
-					disabled={locked || pending}
+					disabled={locked || isPending}
 					onSelect={(file) => void upload(file)}
 				>
 					{semester.termsFileId ? "Bytt PDF" : "Last opp PDF"}
@@ -79,7 +79,7 @@ export function TermsFileField({
 						type="button"
 						variant="ghost"
 						size="sm"
-						disabled={locked || pending}
+						disabled={locked || isPending}
 						onClick={() =>
 							void run(
 								() => setTermsFile({ semesterId: semester._id, fileId: null }),

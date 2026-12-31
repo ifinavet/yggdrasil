@@ -58,7 +58,7 @@ export function CompanyEntries<Entry extends { _id: string }>({
 				</LoadingRegion>
 			)}
 			{(isAdding || (entries && entries.length > 0)) && (
-				<Box as="ul" divided>
+				<Box as="ul" isDivided>
 					{isAdding && <li className="p-4">{renderForm(close)}</li>}
 					{entries?.map((entry) =>
 						entry._id === editing ? (

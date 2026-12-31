@@ -17,26 +17,26 @@ export function useSavedBilling(companyId: string | undefined) {
 }
 
 export function BillingAddressPicker({
-	saved = [],
+	savedAddresses = [],
 	value,
 	onChange,
 }: Readonly<{
-	saved?: readonly SavedBillingAddress[];
+	savedAddresses?: readonly SavedBillingAddress[];
 	value: string;
 	onChange: (addressId: string) => void;
 }>) {
 	const id = useId();
-	if (saved.length === 0) return null;
+	if (savedAddresses.length === 0) return null;
 	return (
 		<Box
 			as={RadioGroup}
-			divided
+			isDivided
 			aria-label={billingCopy.address}
 			value={value || NEW_ADDRESS}
 			onValueChange={(next) => onChange(next === NEW_ADDRESS ? "" : next)}
 			className="gap-0 rounded-xl"
 		>
-			{saved.map(({ _id, address, email }) => (
+			{savedAddresses.map(({ _id, address, email }) => (
 				<label key={_id} htmlFor={`${id}-${_id}`} className="flex cursor-pointer gap-3 p-4 text-sm">
 					<RadioGroupItem id={`${id}-${_id}`} value={_id} className="mt-0.5" />
 					<span className="min-w-0 wrap-anywhere">

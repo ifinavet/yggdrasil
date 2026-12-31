@@ -91,7 +91,7 @@ export function SendOffersButton({
 							dem også på hver søknad.
 						</DialogDescription>
 					</DialogHeader>
-					<Box as="ul" tone="plain" divided className="max-h-[60vh] overflow-y-auto">
+					<Box as="ul" tone="plain" isDivided className="max-h-[60vh] overflow-y-auto">
 						{made.map(({ application, date, url }) => (
 							<li key={application._id} className="grid gap-2 px-3 py-3 text-sm">
 								<div className="flex justify-between gap-3">

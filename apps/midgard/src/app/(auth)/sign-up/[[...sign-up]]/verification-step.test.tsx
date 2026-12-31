@@ -6,11 +6,11 @@ const SUBMIT = "Fullfør oppretting";
 const RETRY = "Prøv å opprette studentprofilen på nytt";
 
 it.each([
-	["waiting for the code", { loading: false, profileCreationFailed: false }, [[SUBMIT, true]]],
-	["verifying", { loading: true, profileCreationFailed: false }, [[SUBMIT, false]]],
+	["waiting for the code", { isLoading: false, isProfileCreationFailed: false }, [[SUBMIT, true]]],
+	["verifying", { isLoading: true, isProfileCreationFailed: false }, [[SUBMIT, false]]],
 	[
 		"after the student profile failed",
-		{ loading: false, profileCreationFailed: true },
+		{ isLoading: false, isProfileCreationFailed: true },
 		[
 			[RETRY, true],
 			[SUBMIT, true],

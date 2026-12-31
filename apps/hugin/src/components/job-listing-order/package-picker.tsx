@@ -40,25 +40,27 @@ export function PackagePicker({
 }>) {
 	const listings = useSelector(form.store, (state) => state.values.listings);
 	const startup = useSelector(form.store, (state) => state.values.startup);
-	const savedExtras = useRef<ListingValues[]>([]);
+	const additionalListings = useRef<ListingValues[]>([]);
 	const addButton = useRef<HTMLButtonElement>(null);
-	const multiple = listings.length > 1;
-	const offersStartup = product.startupPriceOre !== undefined;
+	const hasMultipleListings = listings.length > 1;
+	const hasStartupPrice = product.startupPriceOre !== undefined;
 
 	function updateListings(next: ListingValues[]) {
 		form.setFieldValue("listings", next);
 		form.setFieldValue("confirmAmount", false);
 	}
 
-	function setMultiple(value: string) {
+	function updateAdditionalListings(value: string) {
 		if (value === "yes") {
 			updateListings([
 				...listings.slice(0, 1),
-				...(savedExtras.current.length ? savedExtras.current : [createEmptyListing()]),
+				...(additionalListings.current.length
+					? additionalListings.current
+					: [createEmptyListing()]),
 			]);
-			savedExtras.current = [];
+			additionalListings.current = [];
 		} else {
-			savedExtras.current = listings.slice(1);
+			additionalListings.current = listings.slice(1);
 			updateListings(listings.slice(0, 1));
 		}
 	}
@@ -73,8 +75,8 @@ export function PackagePicker({
 				<FieldLabel id="order-more-listings">{packageCopy.multipleQuestion}</FieldLabel>
 				<SegmentedControl
 					aria-labelledby="order-more-listings"
-					value={multiple ? "yes" : "no"}
-					onValueChange={setMultiple}
+					value={hasMultipleListings ? "yes" : "no"}
+					onValueChange={updateAdditionalListings}
 					className="w-fit"
 				>
 					<SegmentedControlItem value="no" className="min-h-11 min-w-20 text-sm">
@@ -85,7 +87,7 @@ export function PackagePicker({
 					</SegmentedControlItem>
 				</SegmentedControl>
 			</div>
-			{multiple && (
+			{hasMultipleListings && (
 				<div className="flex min-w-0 flex-col gap-6">
 					{listings.slice(1).map((_, offset) => {
 						const index = offset + 1;
@@ -106,7 +108,7 @@ export function PackagePicker({
 												onClick={() => {
 													updateListings(listings.slice(0, -1));
 													requestAnimationFrame(() =>
-														multiple && index > 1
+														hasMultipleListings && index > 1
 															? addButton.current?.focus()
 															: document
 																	.getElementById("order-more-listings")
@@ -152,7 +154,7 @@ export function PackagePicker({
 				{(field) => <FieldError>{formatErrorText(field.state.meta.errors)}</FieldError>}
 			</form.Field>
 			<div className="flex flex-col gap-4 border-t pt-5">
-				{offersStartup && (
+				{hasStartupPrice && (
 					<form.Field name="startup">
 						{(field) => (
 							<div className="flex min-h-11 items-center gap-3">
@@ -173,7 +175,7 @@ export function PackagePicker({
 					<span>{packageCopy.total(listings.length)}</span>
 					<output className="text-xl font-semibold tabular-nums">
 						{formatNokFromOre(
-							calculateOrderPriceOre(product, listings.length, startup && offersStartup),
+							calculateOrderPriceOre(product, listings.length, startup && hasStartupPrice),
 						)}
 					</output>
 				</div>

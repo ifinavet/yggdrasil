@@ -112,7 +112,7 @@ async function loadSemesterRegistrants(
 		const attendedUserIds = hasNoShowUsers(stats) ? listAttendedUsers(stats) : null;
 		return [{ event, registrants: stats.registrants, attended: attendedUserIds }];
 	});
-	return { counted: eventRegistrants, complete: !uncounted.includes(true) };
+	return { counted: eventRegistrants, isComplete: !uncounted.includes(true) };
 }
 
 async function loadFirstStarts(ctx: QueryCtx, companyIds: Iterable<Id<"companies">>) {
@@ -460,11 +460,11 @@ async function toPrikkRows(ctx: QueryCtx, stored: readonly Doc<"points">[]) {
 
 function buildReachGroups(
 	population: Awaited<ReturnType<typeof loadStudentDirectory>>["population"],
-	{ counted, complete }: Awaited<ReturnType<typeof loadSemesterRegistrants>>,
+	{ counted, isComplete }: Awaited<ReturnType<typeof loadSemesterRegistrants>>,
 	prikkUsers: ReadonlySet<string>,
 ): ReachGroup[] {
 	const registered = new Set(counted.flatMap(({ registrants }) => registrants));
-	const getOutcome = calculateAttendanceOutcomes(counted, { complete });
+	const getOutcome = calculateAttendanceOutcomes(counted, { isComplete });
 	const groups = new Map<string, ReachGroup & { rank: number }>();
 	for (const student of population as readonly Doc<"students">[]) {
 		const cohort = getCohortLabel(student);

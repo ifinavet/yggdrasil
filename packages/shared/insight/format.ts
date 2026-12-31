@@ -1,6 +1,6 @@
 import { formatPercent } from "../products";
 
-const RATING = new Intl.NumberFormat("nb-NO", {
+const RATING_FORMAT = new Intl.NumberFormat("nb-NO", {
 	minimumFractionDigits: 1,
 	maximumFractionDigits: 1,
 });
@@ -10,5 +10,5 @@ export function formatShare(fraction: number) {
 }
 
 export function formatRating(value: number) {
-	return RATING.format(value);
+	return RATING_FORMAT.format(value);
 }

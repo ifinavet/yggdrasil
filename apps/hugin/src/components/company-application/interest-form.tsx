@@ -124,7 +124,7 @@ export function InterestForm() {
 			<ServerError message={serverError} />
 
 			<Button type="submit" disabled={isSubmitting} size="xl" className="w-full">
-				<BusyLabel busy={isSubmitting} idle={COPY.send} busyText={COPY.busy} />
+				<BusyLabel isBusy={isSubmitting} idle={COPY.send} busyText={COPY.busy} />
 			</Button>
 		</CompanyForm>
 	);

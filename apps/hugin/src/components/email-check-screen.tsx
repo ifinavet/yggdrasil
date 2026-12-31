@@ -17,10 +17,10 @@ export function EmailCheckScreen({
 	body,
 	onResend,
 }: Readonly<{ body: string; onResend: () => Promise<unknown> }>) {
-	const [pending, setPending] = useState(false);
+	const [isPending, setIsPending] = useState(false);
 	const [message, setMessage] = useState("");
 	async function resend() {
-		setPending(true);
+		setIsPending(true);
 		setMessage("");
 		try {
 			await onResend();
@@ -28,7 +28,7 @@ export function EmailCheckScreen({
 		} catch (error) {
 			setMessage(getConvexErrorMessage(error, copy.failed));
 		} finally {
-			setPending(false);
+			setIsPending(false);
 		}
 	}
 	return (
@@ -37,8 +37,8 @@ export function EmailCheckScreen({
 			title={copy.title}
 			body={body}
 			action={
-				<Button type="button" variant="outline" disabled={pending} onClick={() => void resend()}>
-					{pending ? copy.resending : copy.resend}
+				<Button type="button" variant="outline" disabled={isPending} onClick={() => void resend()}>
+					{isPending ? copy.resending : copy.resend}
 				</Button>
 			}
 			quiet={<output aria-live="polite">{message}</output>}

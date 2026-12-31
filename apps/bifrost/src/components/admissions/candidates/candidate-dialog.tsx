@@ -85,7 +85,7 @@ export function CandidateDialog({
 	const [suggestion, setSuggestion] = useState<TimeSuggestion>();
 	const [moveInterview, setMoveInterview] = useState(false);
 	const addNote = useMutation(api.admissions.mutations.addNote);
-	const { pending: isSavingNotes, error: noteError, run: saveNotes } = useAsyncAction();
+	const { isPending: isSavingNotes, error: noteError, run: saveNotes } = useAsyncAction();
 	const interview = candidate.interview;
 	const [, refreshTime] = useReducer((count: number) => count + 1, 0);
 	useEffect(

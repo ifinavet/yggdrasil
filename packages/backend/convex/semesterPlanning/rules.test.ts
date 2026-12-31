@@ -11,7 +11,7 @@ import {
 	convertOsloDateTime,
 	findFirstMissingTerm,
 	getDayTerm,
-	getFollowingTerm,
+	getNextTerm,
 	getOsloDay,
 	getUpcomingTerm,
 	isIsoDate,
@@ -143,7 +143,7 @@ describe("semester days", () => {
 			2026 * 2 + 1,
 			2027 * 2,
 		]);
-		expect(getFollowingTerm({ year: 2026, term: "autumn" })).toEqual({
+		expect(getNextTerm({ year: 2026, term: "autumn" })).toEqual({
 			year: 2027,
 			term: "spring",
 		});

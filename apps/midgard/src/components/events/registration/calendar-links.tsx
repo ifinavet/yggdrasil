@@ -13,7 +13,7 @@ import {
 import createCalendarEventIcs from "@/utils/ics-calendar-event";
 import type { PublishedEvent } from "@/utils/published-event";
 
-type Provider = "google" | "apple" | "outlook";
+type CalendarProvider = "google" | "apple" | "outlook";
 
 export default function CalendarLinks({
 	event,
@@ -22,7 +22,7 @@ export default function CalendarLinks({
 	event: PublishedEvent;
 	source: "registration-toast" | "edit-registration";
 }>) {
-	const postHog = usePostHog();
+	const posthog = usePostHog();
 
 	const calendarEvent: CalendarEvent = {
 		title: event.title,
@@ -31,8 +31,8 @@ export default function CalendarLinks({
 		url: `${MIDGARD_URL}${buildEventPath(event)}`,
 	};
 
-	const track = (provider: Provider) =>
-		postHog.capture("midgard_added-event-to-calendar", {
+	const track = (provider: CalendarProvider) =>
+		posthog.capture("midgard_added-event-to-calendar", {
 			site: "midgard",
 			eventId: event._id,
 			eventTitle: event.title,

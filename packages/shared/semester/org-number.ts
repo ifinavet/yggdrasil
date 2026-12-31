@@ -15,9 +15,9 @@ export function isValidOrgNumber(value: string): boolean {
 		0,
 	);
 	const remainder = sum % 11;
-	const check = remainder === 0 ? 0 : 11 - remainder;
+	const checkDigit = remainder === 0 ? 0 : 11 - remainder;
 
-	return check === Number(digits[8]);
+	return checkDigit === Number(digits[8]);
 }
 
 export function formatOrgNumber(orgNumber: string): string {

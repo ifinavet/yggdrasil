@@ -38,10 +38,10 @@ export {
 export {
 	calculateNextStudy,
 	clampStudyYear,
+	findProgramDegree,
 	findStudentProfileIssue,
 	listDegrees,
 	listYears,
-	pickFittingDegree,
 	refineStudentProfile,
 	type StudentProfile,
 } from "./students";

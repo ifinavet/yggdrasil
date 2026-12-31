@@ -1,10 +1,10 @@
-import { buildRoomKey, MIN_INTERVIEW_NOTICE_MS, overlapsLunch } from "@workspace/shared/admissions";
+import { buildRoomKey, isDuringLunch, MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
 import {
 	buildLocalWindow,
 	DAY_MS,
+	isOverlapping,
 	isWindowCovered,
 	MINUTE_MS,
-	overlaps,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -128,9 +128,9 @@ export function validateInterviewHours(startAt: number, period: Doc<"admissionPe
 	const meeting = { ...window, end: window.start + period.duration + period.buffer };
 	if (meeting.start < period.dayStart || meeting.end > period.dayEnd)
 		throw new ConvexError("Intervjutiden er utenfor arbeidsdagen.");
-	if (period.lunch && overlapsLunch(meeting))
+	if (period.lunch && isDuringLunch(meeting))
 		throw new ConvexError("Intervjutiden kolliderer med lunsjpausen.");
-	if (period.breaks.some((pause) => overlaps(pause, meeting)))
+	if (period.breaks.some((pause) => isOverlapping(pause, meeting)))
 		throw new ConvexError("Intervjutiden kolliderer med en pause.");
 	return window;
 }

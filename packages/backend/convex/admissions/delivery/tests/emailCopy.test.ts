@@ -9,7 +9,7 @@ const applicationUrl = "https://hugin.example.test/admissions";
 const interview = {
 	firstName: "Kari",
 	periodTitle: "Høstopptak",
-	when: "12. oktober kl. 10:00",
+	interviewTime: "12. oktober kl. 10:00",
 	room: "Beta",
 	applicationUrl,
 };
@@ -31,7 +31,7 @@ it.each([
 		AdmissionsCancellationEmail({
 			firstName: "Kari",
 			periodTitle: "Høstopptak",
-			when: "12. oktober kl. 10:00",
+			interviewTime: "12. oktober kl. 10:00",
 		}),
 	],
 	["rejection", AdmissionsRejectionEmail({ firstName: "Kari", periodTitle: "Høstopptak" })],

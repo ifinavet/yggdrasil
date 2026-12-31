@@ -4,7 +4,7 @@ import { orderBillingSchema } from "@workspace/shared/job-listing-orders";
 import {
 	applicationFormSchema,
 	getStudentCapIssue,
-	MISSING_PRODUCT,
+	MISSING_PRODUCT_MESSAGE,
 } from "@workspace/shared/semester/application";
 import { ESCAPE_ANSWERS, FOOD_PURCHASERS, VENUES } from "@workspace/shared/semester/labels";
 import { ORG_NUMBER_PATTERN } from "@workspace/shared/semester/org-number";
@@ -12,10 +12,10 @@ import { hasDeadlinePassed } from "@workspace/shared/time";
 import { convertEmptyToUndefined } from "@workspace/shared/utils";
 import { z } from "zod";
 import { COMPANY_APPLICATION_COPY } from "./company-application-questions";
-import { buildChangePayload, type CompanyOnFile } from "./company-changes";
+import { buildChangePayload, type RegisteredCompany } from "./company-changes";
 import { companyCopy } from "./job-listing-order/copy";
 
-const chosenCompanySchema = z.object({
+const draftCompanySchema = z.object({
 	orgNumber: z.string().regex(ORG_NUMBER_PATTERN),
 	name: z.string(),
 	organizationForm: z.string().optional(),
@@ -23,7 +23,7 @@ const chosenCompanySchema = z.object({
 	companyId: z.string().optional(),
 });
 
-export type ChosenCompany = z.infer<typeof chosenCompanySchema>;
+export type DraftCompany = z.infer<typeof draftCompanySchema>;
 
 const answer = z.string().catch("");
 
@@ -38,7 +38,7 @@ const companyProfileDraft = z
 	.catch(() => ({ ...emptyNewCompany }));
 
 export const applicationDraftSchema = z.object({
-	company: chosenCompanySchema.nullable().catch(null),
+	company: draftCompanySchema.nullable().catch(null),
 	newCompany: companyProfileDraft,
 	companyCorrect: buildChoiceSchema(["yes", "no"]),
 	companyChanges: companyProfileDraft,
@@ -133,13 +133,15 @@ export type SubmissionCandidate = { [K in keyof z.input<typeof applicationFormSc
 
 export function toSubmission(
 	draft: ApplicationDraft,
-	companyOnFile: CompanyOnFile | null = null,
+	registeredCompany: RegisteredCompany | null = null,
 ): SubmissionCandidate {
 	const students = parseStudentCount(draft.students);
 	return {
 		orgNumber: draft.company?.orgNumber ?? "",
 		newCompany: draft.company && !draft.company.companyId ? draft.newCompany : undefined,
-		companyChanges: draft.company?.companyId ? buildChangePayload(draft, companyOnFile) : undefined,
+		companyChanges: draft.company?.companyId
+			? buildChangePayload(draft, registeredCompany)
+			: undefined,
 		contact: {
 			name: draft.contact.name,
 			email: draft.contact.email.trim(),
@@ -187,7 +189,7 @@ export const TEXT_LIMITS = {
 	additionalInfo: requireMaxLength(shape.additionalInfo.unwrap()),
 };
 
-const FIELD_OF_SUBMISSION_KEY: Partial<Record<PropertyKey, DraftField>> = {
+const DRAFT_FIELD_BY_SUBMISSION_KEY: Partial<Record<PropertyKey, DraftField>> = {
 	orgNumber: "company",
 	minStudents: "students",
 	maxStudents: "students",
@@ -213,10 +215,10 @@ export type DraftErrors = Partial<Record<DraftField, string>>;
 
 function findSchemaErrors(
 	draft: ApplicationDraft,
-	companyOnFile: CompanyOnFile | null,
+	registeredCompany: RegisteredCompany | null,
 ): DraftErrors {
 	const errors: DraftErrors = {};
-	const result = applicationFormSchema.safeParse(toSubmission(draft, companyOnFile));
+	const result = applicationFormSchema.safeParse(toSubmission(draft, registeredCompany));
 	for (const { path, message } of result.error?.issues ?? []) {
 		const [key] = path;
 		if (key === undefined) continue;
@@ -224,7 +226,7 @@ function findSchemaErrors(
 			errors[path.join(".") as DraftField] ??= message;
 			continue;
 		}
-		const field = FIELD_OF_SUBMISSION_KEY[key] ?? key;
+		const field = DRAFT_FIELD_BY_SUBMISSION_KEY[key] ?? key;
 		if (field in draft) errors[field as DraftField] ??= message;
 	}
 	return errors;
@@ -233,15 +235,15 @@ function findSchemaErrors(
 export function findDraftErrors(
 	draft: ApplicationDraft,
 	products?: readonly OfferedProduct[],
-	companyOnFile: CompanyOnFile | null = null,
+	registeredCompany: RegisteredCompany | null = null,
 ): DraftErrors {
-	const errors = findSchemaErrors(draft, companyOnFile);
+	const errors = findSchemaErrors(draft, registeredCompany);
 
-	if (draft.company?.companyId && companyOnFile && !draft.companyCorrect)
+	if (draft.company?.companyId && registeredCompany && !draft.companyCorrect)
 		errors.companyCorrect = companyCopy.answerRequired;
 
 	if (products && !products.some(({ _id }) => _id === draft.productId))
-		errors.productId ??= MISSING_PRODUCT;
+		errors.productId ??= MISSING_PRODUCT_MESSAGE;
 	const studentIssue = findStudentCountIssue(draft, products ?? []);
 	if (studentIssue) errors.students = studentIssue;
 	const billing = orderBillingSchema.safeParse(toSubmission(draft).billing);
@@ -265,9 +267,9 @@ export function countAnsweredQuestions(errors: DraftErrors): number {
 export function validateApplicationDraft(
 	{ value }: { value: ApplicationDraft },
 	products?: readonly OfferedProduct[],
-	companyOnFile?: CompanyOnFile | null,
+	registeredCompany?: RegisteredCompany | null,
 ) {
-	const errors = findDraftErrors(value, products, companyOnFile);
+	const errors = findDraftErrors(value, products, registeredCompany);
 	return Object.keys(errors).length > 0 ? { fields: errors } : undefined;
 }
 

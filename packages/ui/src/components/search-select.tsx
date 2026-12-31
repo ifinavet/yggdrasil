@@ -30,7 +30,7 @@ type SearchState =
 	| { status: "done"; items: readonly SearchSelectItem[] }
 	| { status: "error" };
 
-type Source =
+type SearchSource =
 	| {
 			items: readonly SearchSelectItem[] | undefined;
 			search?: never;
@@ -42,7 +42,7 @@ type Source =
 			items?: never;
 	  };
 
-type Selection =
+type SearchSelection =
 	| {
 			multiple?: false;
 			value: string | null | undefined;
@@ -56,8 +56,8 @@ type Selection =
 			max?: number;
 	  };
 
-export type SearchSelectProps = Source &
-	Selection & {
+export type SearchSelectProps = SearchSource &
+	SearchSelection & {
 		id?: string;
 		"aria-label"?: string;
 		"aria-labelledby"?: string;
@@ -80,17 +80,17 @@ function useDebouncedSearch(
 	minQueryLength: number,
 ): SearchState {
 	const [state, setState] = useState<SearchState>({ status: "idle" });
-	const [nextRequest] = useState(createLatestGate);
+	const [startRequest] = useState(createLatestGate);
 	const searchRef = useRef(search);
 	useEffect(() => {
 		searchRef.current = search;
 	});
-	const enabled = search !== undefined;
+	const isSearchEnabled = search !== undefined;
 
 	useEffect(() => {
-		const isLatest = nextRequest();
+		const isLatest = startRequest();
 		const trimmed = query.trim();
-		if (!enabled || trimmed.length < minQueryLength) {
+		if (!isSearchEnabled || trimmed.length < minQueryLength) {
 			setState({ status: "idle" });
 			return;
 		}
@@ -107,7 +107,7 @@ function useDebouncedSearch(
 			);
 		}, DEBOUNCE_MS);
 		return () => clearTimeout(timer);
-	}, [query, enabled, minQueryLength, nextRequest]);
+	}, [query, isSearchEnabled, minQueryLength, startRequest]);
 
 	return state;
 }
@@ -138,14 +138,14 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 	} = props;
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
-	const searched = useDebouncedSearch(props.search, query, props.minQueryLength ?? 1);
+	const searchState = useDebouncedSearch(props.search, query, props.minQueryLength ?? 1);
 
-	let state: SearchState = searched;
+	let state: SearchState = searchState;
 	if (!props.search) {
 		state = props.items ? { status: "done", items: props.items } : { status: "loading" };
 	}
 	const loadedItems = state.status === "done" ? state.items : [];
-	const shown = props.search ? loadedItems : filterSearchItems(loadedItems, query);
+	const visibleItems = props.search ? loadedItems : filterSearchItems(loadedItems, query);
 
 	const selectedIds: readonly string[] = props.multiple ? props.value : [props.value ?? ""];
 	const isSelected = (itemId: string) => selectedIds.includes(itemId);
@@ -159,7 +159,7 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 			.join(", ") ||
 			null);
 
-	const toggleOpen = (next: boolean) => {
+	const handleOpenChange = (next: boolean) => {
 		setOpen(next);
 		if (!next) setQuery("");
 	};
@@ -174,25 +174,25 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 			return;
 		}
 		if (item.id !== props.value) props.onChange(item.id, item);
-		toggleOpen(false);
+		handleOpenChange(false);
 	};
 
-	const clear = () => {
+	const clearSelection = () => {
 		if (props.multiple) props.onChange([]);
 		else props.onChange(null, null);
-		toggleOpen(false);
+		handleOpenChange(false);
 	};
 
 	const createName = onCreate && state.status === "done" ? getCreatableName(loadedItems, query) : null;
-	const create = (name: string) => {
+	const createItem = (name: string) => {
 		onCreate?.(name);
-		toggleOpen(false);
+		handleOpenChange(false);
 	};
 
-	const message = formatStatusText(state, shown.length + (createName ? 1 : 0), emptyText);
+	const message = formatStatusText(state, visibleItems.length + (createName ? 1 : 0), emptyText);
 
 	return (
-		<Popover open={open} onOpenChange={toggleOpen}>
+		<Popover open={open} onOpenChange={handleOpenChange}>
 			<PopoverTrigger asChild>
 				<Button
 					id={id}
@@ -224,12 +224,12 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 						)}
 						<CommandGroup>
 							{clearLabel && hasSelection && (
-								<CommandItem value="__clear__" onSelect={clear} className="text-muted-foreground">
+								<CommandItem value="__clear__" onSelect={clearSelection} className="text-muted-foreground">
 									<span className="size-4" />
 									{clearLabel}
 								</CommandItem>
 							)}
-							{shown.map((item) => (
+							{visibleItems.map((item) => (
 								<CommandItem
 									key={item.id}
 									value={item.id}
@@ -261,7 +261,7 @@ export function SearchSelect(props: Readonly<SearchSelectProps>) {
 								</CommandItem>
 							))}
 							{createName && (
-								<CommandItem value="__create__" onSelect={() => create(createName)}>
+								<CommandItem value="__create__" onSelect={() => createItem(createName)}>
 									<Plus className="size-4" />
 									<span className="truncate">{createLabel(createName)}</span>
 								</CommandItem>

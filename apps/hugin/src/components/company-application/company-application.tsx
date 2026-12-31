@@ -21,11 +21,11 @@ import { InterestForm } from "./interest-form";
 
 export function CompanyApplication() {
 	const semesters = useQuery(api.semesterPlanning.semesters.queries.listOpenForApplications);
-	const [sent, setSent] = useState<SentApplication | null>(null);
+	const [sentApplication, setSentApplication] = useState<SentApplication | null>(null);
 	const resend = useAction(api.semesterPlanning.applications.submit.resendConfirmation);
 
-	if (sent) {
-		const { email, submissionId } = sent;
+	if (sentApplication) {
+		const { email, submissionId } = sentApplication;
 		return (
 			<EmailCheckScreen
 				body={COPY.checkEmail.body(email)}
@@ -59,7 +59,7 @@ export function CompanyApplication() {
 		);
 	}
 
-	return <OpenSemesters semesters={semesters} onSubmitted={setSent} />;
+	return <OpenSemesters semesters={semesters} onSubmitted={setSentApplication} />;
 }
 
 function OpenSemesters({
@@ -69,11 +69,11 @@ function OpenSemesters({
 	semesters: readonly OpenSemester[];
 	onSubmitted: (sent: SentApplication) => void;
 }>) {
-	const [chosenId, setChosenId] = useState<string | null>(() =>
+	const [selectedSemesterId, setSelectedSemesterId] = useState<string | null>(() =>
 		selectDraftSemesterId(semesters, loadDraftSemesterId(), getOsloDay(Date.now())),
 	);
 	const semester =
-		semesters.find((candidate) => candidate._id === chosenId) ??
+		semesters.find((candidate) => candidate._id === selectedSemesterId) ??
 		pickDefaultSemester(getOsloDay(Date.now()), semesters);
 	if (!semester) return null;
 
@@ -84,13 +84,13 @@ function OpenSemesters({
 			onSubmitted={onSubmitted}
 			renderSemesterPicker={
 				semesters.length > 1
-					? (saveDraftNow) => (
+					? (flushDraft) => (
 							<SemesterPicker
 								semesters={semesters}
 								value={semester._id}
 								onChange={(id) => {
-									saveDraftNow();
-									setChosenId(id);
+									flushDraft();
+									setSelectedSemesterId(id);
 								}}
 							/>
 						)

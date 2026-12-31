@@ -22,32 +22,32 @@ export function buildQuestionIds(name: string) {
 
 export function getQuestionDescriptionIds(
 	name: string,
-	{ hint = false, invalid = false }: { hint?: boolean; invalid?: boolean },
+	{ hasHint = false, isInvalid = false }: { hasHint?: boolean; isInvalid?: boolean },
 ): string | undefined {
 	const { hintId, errorId } = buildQuestionIds(name);
-	return cn(hint && hintId, invalid && errorId) || undefined;
+	return cn(hasHint && hintId, isInvalid && errorId) || undefined;
 }
 
 export function QuestionBlock({
 	name,
 	number,
 	label,
-	invalid,
+	isInvalid,
 	error,
 	hint,
 	labelTargetId,
-	optional,
+	optionalLabel,
 	className,
 	children,
 }: Readonly<{
 	name: string;
 	number: number;
 	label: string;
-	invalid: boolean;
+	isInvalid: boolean;
 	error?: string;
 	hint?: ReactNode;
 	labelTargetId?: string;
-	optional?: string;
+	optionalLabel?: string;
 	className?: string;
 	children: ReactNode;
 }>) {
@@ -57,7 +57,7 @@ export function QuestionBlock({
 	return (
 		<div
 			data-question={name}
-			data-invalid={invalid}
+			data-invalid={isInvalid}
 			className={cn("mt-[22px] scroll-mt-[56px] pt-[22px] first:mt-0 first:pt-2", className)}
 		>
 			<Prompt
@@ -65,12 +65,14 @@ export function QuestionBlock({
 				htmlFor={labelTargetId}
 				className={cn(
 					"mb-3 block text-base font-semibold",
-					invalid ? ERROR_TEXT : "text-foreground",
+					isInvalid ? ERROR_TEXT : "text-foreground",
 				)}
 			>
 				{number}. {label}
-				{optional && (
-					<span className="ml-1.5 text-caption font-normal text-muted-foreground">{optional}</span>
+				{optionalLabel && (
+					<span className="ml-1.5 text-caption font-normal text-muted-foreground">
+						{optionalLabel}
+					</span>
 				)}
 			</Prompt>
 			{hint && (

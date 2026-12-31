@@ -4,7 +4,7 @@ import type {
 } from "@workspace/shared/feedback/report";
 import { QUOTE_BOX } from "@workspace/ui/components/feedback/answer-list";
 import { DegreeDonut } from "@workspace/ui/components/feedback/degree-donut";
-import { SegmentStrip } from "@workspace/ui/components/segment-strip";
+import { SegmentBar } from "@workspace/ui/components/segment-strip";
 import { Heading } from "@workspace/ui/components/title";
 import {
 	type AnswerGroup,
@@ -63,7 +63,7 @@ export const RowValue = ({
 	</span>
 );
 
-const QuestionStrips = ({ questions }: Readonly<{ questions: readonly ReportQuestion[] }>) => (
+const QuestionBars = ({ questions }: Readonly<{ questions: readonly ReportQuestion[] }>) => (
 	<ul className="grid gap-4">
 		{questions.map((question) => {
 			const { value, unit, segments } = buildQuestionRow(question);
@@ -75,7 +75,7 @@ const QuestionStrips = ({ questions }: Readonly<{ questions: readonly ReportQues
 						</span>
 						<RowValue value={value} unit={unit} />
 					</span>
-					<SegmentStrip segments={segments} />
+					<SegmentBar segments={segments} />
 				</li>
 			);
 		})}
@@ -84,7 +84,7 @@ const QuestionStrips = ({ questions }: Readonly<{ questions: readonly ReportQues
 
 function WorkInterest({ question }: Readonly<{ question: ReportQuestion }>) {
 	const { value, unit, segments } = buildQuestionRow(question);
-	const interested = Number(value);
+	const interestedCount = Number(value);
 	return (
 		<section className="grid content-start gap-4">
 			<div className="flex min-h-11 items-center justify-between gap-4">
@@ -94,14 +94,14 @@ function WorkInterest({ question }: Readonly<{ question: ReportQuestion }>) {
 				<RowValue value={value} unit={unit} />
 			</div>
 			{question.answered > MAX_DOTS ? (
-				<SegmentStrip segments={segments} />
+				<SegmentBar segments={segments} />
 			) : (
 				<span aria-hidden className="flex flex-wrap gap-1.5">
 					{Array.from({ length: question.answered }, (_, index) => (
 						<span
 							key={index}
 							className={
-								index < interested
+								index < interestedCount
 									? "size-3.5 rounded-full bg-primary-text"
 									: "size-3.5 rounded-full bg-primary-text/15"
 							}
@@ -136,7 +136,7 @@ export function ReportOverview({
 			)}
 			{ratings.length > 0 && (
 				<TopicSection topic="ratings" onOpen={onOpen}>
-					<QuestionStrips questions={ratings} />
+					<QuestionBars questions={ratings} />
 				</TopicSection>
 			)}
 			{workInterest && <WorkInterest question={workInterest} />}
@@ -158,7 +158,7 @@ export function ReportOverview({
 			)}
 			{choices.length > 0 && (
 				<TopicSection topic="choices" onOpen={onOpen}>
-					<QuestionStrips questions={choices} />
+					<QuestionBars questions={choices} />
 				</TopicSection>
 			)}
 		</div>

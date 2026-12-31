@@ -149,7 +149,7 @@ export function ProposalCard({ proposalId }: Readonly<{ proposalId: ProposalId }
 					confirmLabel={
 						destructiveLabel ?? (email ? PROPOSAL_TEXTS.sendEmail : PROPOSAL_TEXTS.confirm)
 					}
-					destructive={destructiveLabel !== undefined}
+					isDestructive={destructiveLabel !== undefined}
 					disabled={isSaving}
 					onConfirm={confirmProposal}
 					onClose={cancelProposal}

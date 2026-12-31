@@ -13,8 +13,8 @@ import {
 	clampStudyYear,
 	DEGREE_TYPES,
 	DEGREE_YEARS,
+	findProgramDegree,
 	listDegrees,
-	pickFittingDegree,
 	STUDY_PROGRAMS,
 } from "@workspace/shared/constants";
 import { getConvexErrorMessage } from "@workspace/shared/utils";
@@ -67,11 +67,11 @@ function ClerkSignUpPage() {
 	const { isSignedIn } = useAuth();
 	const { isLoaded, signUp, setActive } = useSignUp();
 	const { isAuthenticated } = useConvexAuth();
-	const postHog = usePostHog();
+	const posthog = usePostHog();
 
 	const [errors, setErrors] = useState<SignUpError[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [verifying, setVerifying] = useState(false);
+	const [isLoading, setIsLoading] = useState(false);
+	const [isVerifying, setIsVerifying] = useState(false);
 	const [pendingSignUp, setPendingSignUp] = useState<PendingSignUp | null>(null);
 	const [hasSignUpFailed, setHasSignUpFailed] = useState(false);
 
@@ -96,7 +96,7 @@ function ClerkSignUpPage() {
 
 			try {
 				setErrors([]);
-				setLoading(true);
+				setIsLoading(true);
 				await signUp.create({
 					firstName: value.firstName.trimEnd(),
 					lastName: value.lastName.trimEnd(),
@@ -108,11 +108,11 @@ function ClerkSignUpPage() {
 					strategy: "email_code",
 				});
 
-				setVerifying(true);
+				setIsVerifying(true);
 			} catch (error) {
 				setErrors(parseSignUpErrors(error));
 			} finally {
-				setLoading(false);
+				setIsLoading(false);
 			}
 		},
 	});
@@ -131,7 +131,7 @@ function ClerkSignUpPage() {
 				setErrors([]);
 				setPendingSignUp(null);
 
-				postHog.capture("midgard-student-sign-up", {
+				posthog.capture("midgard-student-sign-up", {
 					studyProgram: pendingSignUp.student.studyProgram,
 					degree: pendingSignUp.student.degree,
 					year: pendingSignUp.student.year,
@@ -149,19 +149,19 @@ function ClerkSignUpPage() {
 					),
 				]);
 				setHasSignUpFailed(true);
-				setLoading(false);
+				setIsLoading(false);
 			} finally {
 				isCreatingStudent.current = false;
 			}
 		};
 
 		void createStudentProfile();
-	}, [isAuthenticated, pendingSignUp, hasSignUpFailed, createStudent, postHog, router]);
+	}, [isAuthenticated, pendingSignUp, hasSignUpFailed, createStudent, posthog, router]);
 
 	const retryProfileCreation = () => {
 		setErrors([]);
 		setHasSignUpFailed(false);
-		setLoading(true);
+		setIsLoading(true);
 	};
 
 	useEffect(() => {
@@ -184,7 +184,7 @@ function ClerkSignUpPage() {
 
 		try {
 			setErrors([]);
-			setLoading(true);
+			setIsLoading(true);
 			const signUpAttempt = await signUp.attemptEmailAddressVerification({
 				code,
 			});
@@ -194,7 +194,7 @@ function ClerkSignUpPage() {
 					createSignUpError("verification_failed", "Verifisering mislyktes. Vennligst prøv igjen."),
 				]);
 				console.error("Verification failed", signUpAttempt);
-				setLoading(false);
+				setIsLoading(false);
 				return;
 			}
 
@@ -205,7 +205,7 @@ function ClerkSignUpPage() {
 						"Bruker kunne ikke opprettes. Vennligst prøv igjen.",
 					),
 				]);
-				setLoading(false);
+				setIsLoading(false);
 				return;
 			}
 
@@ -228,7 +228,7 @@ function ClerkSignUpPage() {
 		} catch (error) {
 			setErrors(parseSignUpErrors(error));
 			setPendingSignUp(null);
-			setLoading(false);
+			setIsLoading(false);
 		}
 	};
 
@@ -237,12 +237,12 @@ function ClerkSignUpPage() {
 		return null;
 	}
 
-	if (verifying) {
+	if (isVerifying) {
 		return (
 			<VerificationStep
 				errors={errors}
-				loading={loading}
-				profileCreationFailed={hasSignUpFailed}
+				isLoading={isLoading}
+				isProfileCreationFailed={hasSignUpFailed}
 				onVerify={verifyEmail}
 				onRetryProfileCreation={retryProfileCreation}
 			/>
@@ -336,7 +336,7 @@ function ClerkSignUpPage() {
 							name="studyProgram"
 							listeners={{
 								onChange: ({ value }) => {
-									const degree = pickFittingDegree(value, signUpForm.getFieldValue("degree"));
+									const degree = findProgramDegree(value, signUpForm.getFieldValue("degree"));
 									signUpForm.setFieldValue("degree", degree);
 									signUpForm.setFieldValue(
 										"year",
@@ -417,7 +417,7 @@ function ClerkSignUpPage() {
 					</a>
 				</small>
 
-				<Button type="submit" className="text-primary-foreground" disabled={loading}>
+				<Button type="submit" className="text-primary-foreground" disabled={isLoading}>
 					Opprett ny bruker
 				</Button>
 			</form>

@@ -44,7 +44,7 @@ export function CompanyOffer({
 					<AcceptOfferForm
 						token={token}
 						offer={offer}
-						onAskForNewDate={() => setStep("new-date")}
+						onRequestNewDate={() => setStep("new-date")}
 						onDecline={() => setStep("decline")}
 					/>
 				);

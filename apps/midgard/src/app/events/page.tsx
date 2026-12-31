@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export default function EventsPage() {
 	return (
 		<Suspense fallback={<EventsFallback />}>
-			<Events />
+			<EventsContent />
 		</Suspense>
 	);
 }
@@ -45,10 +45,10 @@ function EventsFallback() {
 	);
 }
 
-async function Events() {
-	const pathname = (await headers()).get("x-searchParams");
+async function EventsContent() {
+	const searchParamsHeader = (await headers()).get("x-searchParams");
 	let searchParams: URLSearchParams | undefined;
-	if (pathname) searchParams = new URLSearchParams(pathname);
+	if (searchParamsHeader) searchParams = new URLSearchParams(searchParamsHeader);
 	const isExternalEvents = searchParams?.get("external") === "true";
 
 	const events = await fetchQuery(api.events.queries.getCurrentSemester, {
@@ -61,13 +61,13 @@ async function Events() {
 		(a, b) => MONTH_NAMES.indexOf(a.toLowerCase()) - MONTH_NAMES.indexOf(b.toLowerCase()),
 	);
 
-	const currentMonth = findNextEventMonth(events, now) ?? formatOsloMonthName(now);
+	const nextEventMonth = findNextEventMonth(events, now) ?? formatOsloMonthName(now);
 	const selectedMonth = searchParams?.get("month")?.toLowerCase();
 
 	const activeMonth =
-		[selectedMonth, currentMonth].find((month) => month && months.includes(month)) ??
+		[selectedMonth, nextEventMonth].find((month) => month && months.includes(month)) ??
 		months[0] ??
-		currentMonth;
+		nextEventMonth;
 
 	const { upcoming, past } = splitUpcomingPast(events[activeMonth] ?? [], now);
 
@@ -78,7 +78,7 @@ async function Events() {
 				aria-hidden="true"
 			/>
 			<div className="relative z-10 grid gap-4">
-				<Title underline={false} className="mb-0">
+				<Title hasUnderline={false} className="mb-0">
 					Arrangementer
 				</Title>
 				<Heading as="h3" className="text-center text-foreground/80">

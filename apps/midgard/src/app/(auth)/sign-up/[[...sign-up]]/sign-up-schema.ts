@@ -24,6 +24,6 @@ export const signUpFormSchema = studySchema
 
 export type SignUpFormSchema = z.infer<typeof signUpFormSchema>;
 
-export const verifyingSchema = z.object({
+export const verificationSchema = z.object({
 	code: z.string().min(6, "Verifiseringkode må være 6 tegn"),
 });

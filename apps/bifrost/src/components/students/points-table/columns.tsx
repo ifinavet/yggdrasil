@@ -57,7 +57,7 @@ export const createColumns = (
 					title="Slette prikken?"
 					description="Slettingen loggføres."
 					confirmLabel="Slett"
-					destructive
+					isDestructive
 					onConfirm={() => onDelete(row.original.pointId)}
 				/>
 			);

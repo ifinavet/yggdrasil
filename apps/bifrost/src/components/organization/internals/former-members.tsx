@@ -60,7 +60,7 @@ function FormerMemberList(entry: EntryProps) {
 				Den som legges til igjen, får tilbake kontaktinfoen sin. Den slettes{" "}
 				{FORMER_MEMBER_RETENTION_YEARS} år etter at personen ble fjernet.
 			</p>
-			<Box as="ul" divided>
+			<Box as="ul" isDivided>
 				{members.map((member) => (
 					<FormerMemberRow key={member._id} member={member} {...entry} />
 				))}

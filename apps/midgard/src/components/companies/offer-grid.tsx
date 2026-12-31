@@ -15,7 +15,7 @@ const EXTERNAL_EVENT_FORM_LINK = (
 	</a>
 );
 
-const LAST_ITEM_SUFFIX: Partial<Record<ProductCategory, ReactNode>> = {
+const CATEGORY_SUFFIX: Partial<Record<ProductCategory, ReactNode>> = {
 	external_event: EXTERNAL_EVENT_FORM_LINK,
 };
 
@@ -31,7 +31,7 @@ export default async function OfferGrid() {
 				<ProductOfferCard
 					key={product._id}
 					product={product}
-					lastItemSuffix={LAST_ITEM_SUFFIX[product.category]}
+					lastItemSuffix={CATEGORY_SUFFIX[product.category]}
 				/>
 			))}
 		</div>
