@@ -11,7 +11,14 @@ import {
 	loadDeliveryContext,
 	stageOperation,
 } from "../../../test/admissions-workflow";
-import { asUser, grantRole, insertUser, setup, type TestBackend } from "../../../test/fixtures";
+import {
+	asUser,
+	grantRole,
+	insertMember,
+	insertUser,
+	setup,
+	type TestBackend,
+} from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
@@ -73,8 +80,7 @@ async function insertFailedArchive(
 it("preserves closing data while a failed archive still needs retry", async () => {
 	vi.useFakeTimers();
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const applicant = await insertUser(t, "applicant@uio.no");
 	const { periodId, applicationId } = await seedClosingPeriod(
 		t,
@@ -131,8 +137,7 @@ it("rechecks a failed archive at retention and then purges closing data", async 
 it("waits for a failed interview cancellation before queueing archive", async () => {
 	vi.useFakeTimers();
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const applicant = await insertUser(t, "applicant@uio.no");
 	const { periodId, applicationId } = await seedClosingPeriod(
 		t,
@@ -233,8 +238,7 @@ it("keeps closing data until an already-running decision and reminder settle", a
 
 it("sends a declined-offer notice before archiving the channel during close", async () => {
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const applicant = await insertUser(t, "applicant@uio.no");
 	const { periodId, applicationId } = await t.run(async (ctx) => {
 		const now = Date.now();

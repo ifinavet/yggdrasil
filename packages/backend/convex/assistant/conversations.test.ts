@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
+	insertMember,
 	insertUser,
 	setup,
 	skipDelays,
@@ -19,8 +19,7 @@ const answer = { text: "Et fond.", sources: [] };
 const answered = { questionId: "q1", answer };
 
 async function setupIntern(t: TestBackend, email: string) {
-	const user = await insertUser(t, email);
-	await grantRole(t, user._id, "internal");
+	const user = await insertMember(t, "internal", email);
 	return { userId: user._id, intern: asUser(t, user) };
 }
 
@@ -79,8 +78,7 @@ describe("saved conversations", () => {
 
 	it("keeps everyone else out, also other internals and admins", async () => {
 		const { t, intern, other } = await setupTwo();
-		const admin = await insertUser(t, "admin@ifinavet.no");
-		await grantRole(t, admin._id, "super-admin");
+		const admin = await insertMember(t, "super-admin", "admin@ifinavet.no");
 		const { conversationId } = await intern.mutation(save, { question: "Hei", ...answered });
 		for (const caller of [other, asUser(t, admin)]) {
 			expect(await caller.query(list, {})).toEqual([]);

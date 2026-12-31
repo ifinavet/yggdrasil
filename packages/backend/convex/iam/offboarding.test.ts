@@ -3,6 +3,7 @@ import {
 	asUser,
 	getRefusalMessage,
 	grantRole,
+	insertMember,
 	insertUser,
 	setup,
 	type TestBackend,
@@ -173,8 +174,7 @@ describe("the Slack deactivation checklist", () => {
 
 describe("the access overview", () => {
 	it("is only for admins", async () => {
-		const member = await insertUser(t, "intern@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "intern@ifinavet.no");
 
 		await expect(asUser(t, member).query(api.iam.queries.overview, {})).rejects.toThrow();
 	});

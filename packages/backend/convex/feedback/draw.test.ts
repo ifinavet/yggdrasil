@@ -5,6 +5,7 @@ import {
 	grantRole,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertUser,
 	setup,
 } from "../../test/fixtures";
@@ -17,8 +18,7 @@ const autumn = { semester: "høst", year: 2026 } as const;
 
 async function createDrawTester() {
 	const { t, companyId } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 
 	const createClosedCampaign = async (start: string) => {
 		const eventStart = Date.parse(start);
@@ -134,8 +134,7 @@ describe("draw candidates", () => {
 		"leaves out the %s role",
 		async (role) => {
 			const { t, createClosedCampaign, invite, loadCandidateUsernames } = await createDrawTester();
-			const member = await insertUser(t, "member@uio.no");
-			await grantRole(t, member._id, role);
+			const member = await insertMember(t, role, "member@uio.no");
 			const { campaignId } = await createClosedCampaign("2026-10-01T16:00:00Z");
 			await invite(campaignId, member._id);
 			expect(await loadCandidateUsernames()).toEqual([]);
@@ -228,8 +227,7 @@ describe("winner draw", () => {
 		const { t, client, students } = await createDrawScenario();
 		await client.mutation(drawWinner, autumn);
 		const { winner } = await client.query(overview, autumn);
-		const secondAdmin = await insertUser(t, "other@example.test");
-		await grantRole(t, secondAdmin._id, "super-admin");
+		const secondAdmin = await insertMember(t, "super-admin", "other@example.test");
 		for (const caller of [client, asUser(t, secondAdmin)])
 			expect(await getRefusalMessage(caller.mutation(drawWinner, autumn))).toContain(
 				"allerede trukket",

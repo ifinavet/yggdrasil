@@ -10,6 +10,7 @@ import {
 	getRefusalMessage,
 	grantRole,
 	insertInternal,
+	insertMember,
 	insertStudent,
 	insertUser,
 	setup,
@@ -195,8 +196,7 @@ describe("starting onboarding", () => {
 	});
 
 	it("refuses members without an admin role", async () => {
-		const member = await insertUser(t, "intern@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "intern@ifinavet.no");
 
 		await expect(
 			asUser(t, member).mutation(api.iam.mutations.startOnboarding, newMember),
@@ -479,16 +479,14 @@ describe("starting onboarding", () => {
 	});
 
 	it("lets only a super-admin add someone who already holds an admin role", async () => {
-		const formerBoardMember = await insertUser(t, newMember.uioEmail);
-		await grantRole(t, formerBoardMember._id, "admin");
+		const formerBoardMember = await insertMember(t, "admin", newMember.uioEmail);
 
 		await expect(
 			asUser(t, admin).mutation(api.iam.mutations.startOnboarding, newMember),
 		).rejects.toThrow(/Unauthorized/);
 		expect(await t.run((ctx) => ctx.db.query("memberAccounts").collect())).toHaveLength(0);
 
-		const superAdmin = await insertUser(t, "web@ifinavet.no");
-		await grantRole(t, superAdmin._id, "super-admin");
+		const superAdmin = await insertMember(t, "super-admin", "web@ifinavet.no");
 		const { accountId } = await asUser(t, superAdmin).mutation(
 			api.iam.mutations.startOnboarding,
 			newMember,
@@ -652,8 +650,7 @@ describe("linking the UiO and ifinavet logins", () => {
 	it("follows role changes on the promoted user", async () => {
 		const { student, workspaceUser } = await promoteStudent();
 
-		const superAdmin = await insertUser(t, "web@ifinavet.no");
-		await grantRole(t, superAdmin._id, "super-admin");
+		const superAdmin = await insertMember(t, "super-admin", "web@ifinavet.no");
 		await asUser(t, superAdmin).mutation(api.auth.accessRights.upsertAccessRights, {
 			userId: student._id,
 			role: "admin",

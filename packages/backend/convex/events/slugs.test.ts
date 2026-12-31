@@ -3,14 +3,13 @@ import {
 	asUser,
 	DAY_IN_MS,
 	type EventOverrides,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertFoodItem,
 	insertInternal,
+	insertMember,
 	insertRegistration,
 	insertSemester,
-	insertUser,
 	present,
 	setup,
 	type TestBackend,
@@ -29,8 +28,7 @@ afterEach(() => vi.useRealTimers());
 
 async function createSlugScenario() {
 	const { t, companyId } = await setup({ transactionLimits: true });
-	const user = await insertUser(t, "admin@example.test");
-	await grantRole(t, user._id, "admin");
+	const user = await insertMember(t, "admin", "admin@example.test");
 	await insertInternal(t, user._id, "Bedriftskontakt");
 	const admin = asUser(t, user);
 	const foodItem = await insertFoodItem(t);

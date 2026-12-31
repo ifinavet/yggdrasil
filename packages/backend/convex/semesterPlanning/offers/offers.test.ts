@@ -5,11 +5,10 @@ import {
 	asUser,
 	getProductId,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertInternal,
+	insertMember,
 	insertSemester,
-	insertUser,
 	listActivity,
 	loadApplication,
 	setup,
@@ -22,8 +21,7 @@ const offers = api.semesterPlanning.offers;
 
 async function setupOffer() {
 	const { t } = await setup();
-	const editorUser = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editorUser._id, "editor");
+	const editorUser = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editorUser._id, "Bedriftskontakt");
 	const semesterId = await insertSemester(t, {
 		status: "open",
@@ -163,8 +161,7 @@ describe("send", () => {
 
 	it("is editor-only", async () => {
 		const { t, applicationId } = await setupOffer();
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 
 		expect(
 			await getRefusalMessage(
@@ -397,8 +394,7 @@ describe("confirmManually", () => {
 	it("refuses internal members who are not editors", async () => {
 		const { t, applicationId, editor } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
-		const member = await insertUser(t, "ola@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "ola@ifinavet.no");
 
 		expect(
 			await getRefusalMessage(
@@ -490,8 +486,7 @@ describe("declineManually", () => {
 	it("refuses an unknown reason code, and a reason from a member who is not an editor", async () => {
 		const { t, applicationId, editor } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 
 		await expect(
 			editor.mutation(offers.mutations.declineManually, {
@@ -553,8 +548,7 @@ describe("declineManually", () => {
 	it("refuses internal members who are not editors", async () => {
 		const { t, applicationId, editor } = await setupOffer();
 		await sendAndGetToken(editor, applicationId);
-		const member = await insertUser(t, "ola@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "ola@ifinavet.no");
 
 		expect(
 			await getRefusalMessage(

@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
-	insertUser,
+	insertMember,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -13,8 +12,7 @@ import { api } from "../_generated/api";
 
 async function createCompanyAdmin() {
 	const { t, companyId } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	return { t, companyId, admin: asUser(t, admin) };
 }
 

@@ -5,10 +5,10 @@ import {
 	DAY_IN_MS,
 	endUndoWindow,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertPendingApplication,
 	insertSemester,
@@ -28,8 +28,7 @@ const mutations = api.semesterPlanning.semesters.mutations;
 const queries = api.semesterPlanning.semesters.queries;
 
 async function createEditor(t: TestBackend) {
-	const editor = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editor._id, "editor");
+	const editor = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editor._id, "Bedriftskontakt");
 	return asUser(t, editor);
 }
@@ -108,8 +107,7 @@ describe("create", () => {
 
 	it("refuses internal members who are not editors", async () => {
 		const { t } = await setup();
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 
 		const message = await getRefusalMessage(
 			asUser(t, member).mutation(mutations.create, { year: 2027, term: "spring" }),
@@ -351,8 +349,7 @@ describe("finalizePlan", () => {
 	it("refuses members who are not editors", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { defaultEventStartTime: "16:15" });
-		const member = await insertUser(t, "ola@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "ola@ifinavet.no");
 
 		const message = await getRefusalMessage(
 			asUser(t, member).mutation(mutations.finalizePlan, { semesterId }),
@@ -390,8 +387,7 @@ describe("finalizePlan", () => {
 		const { t, companyId } = await setup();
 		const [responsible, helper] = await Promise.all(
 			["emil@ifinavet.no", "ida@ifinavet.no"].map(async (email) => {
-				const user = await insertUser(t, email);
-				await grantRole(t, user._id, "internal");
+				const user = await insertMember(t, "internal", email);
 				return user;
 			}),
 		);
@@ -853,8 +849,7 @@ describe("deleteSemester", () => {
 	it("refuses members who are not editors", async () => {
 		const { t } = await setup();
 		const semesterId = await insertSemester(t, { status: "draft" });
-		const member = await insertUser(t, "per@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "per@ifinavet.no");
 
 		await expect(
 			asUser(t, member).mutation(mutations.deleteSemester, { semesterId }),
@@ -947,8 +942,7 @@ describe("queries", () => {
 		expect(await getRefusalMessage(t.query(queries.list, {}))).toContain("innlogget");
 		expect(await getRefusalMessage(t.query(queries.get, { semesterId }))).toContain("innlogget");
 
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 		const { semester, dates, finalizedByName } = await asUser(t, member).query(queries.get, {
 			semesterId,
 		});
@@ -959,11 +953,10 @@ describe("queries", () => {
 
 	it("get names who finished the plan", async () => {
 		const { t } = await setup();
-		const member = await insertUser(t, "medlem@ifinavet.no", {
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no", {
 			firstName: "Emil",
 			lastName: "Moe",
 		});
-		await grantRole(t, member._id, "internal");
 		const semesterId = await insertSemester(t, {
 			planFinalizedAt: Date.now(),
 			planFinalizedBy: member._id,
@@ -978,8 +971,7 @@ describe("queries", () => {
 		await insertSemester(t, { year: 2026, term: "spring" });
 		await insertSemester(t, { year: 2026, term: "autumn" });
 		await insertSemester(t, { year: 2027, term: "spring" });
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 
 		const semesters = await asUser(t, member).query(queries.list, {});
 		expect(semesters.map((semester) => `${semester.term} ${semester.year}`)).toEqual([

@@ -6,6 +6,7 @@ import {
 	DAY_IN_MS,
 	grantRole,
 	insertInternal,
+	insertMember,
 	insertUser,
 	setup,
 	type TestBackend,
@@ -164,8 +165,7 @@ describe("former members", () => {
 	});
 
 	it.each(["internal", "editor"] as const)("is closed to %s", async (role) => {
-		const caller = await insertUser(t, `${role}@ifinavet.no`);
-		await grantRole(t, caller._id, role);
+		const caller = await insertMember(t, role, `${role}@ifinavet.no`);
 		await expect(list(caller)).rejects.toThrow("Unauthorized");
 		await expect(t.query(former.list, {})).rejects.toThrow();
 	});

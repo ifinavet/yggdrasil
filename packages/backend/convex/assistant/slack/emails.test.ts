@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupSlack } from "../../../test/assistantSlack";
-import { grantRole, insertUser, present } from "../../../test/fixtures";
+import { insertMember, present } from "../../../test/fixtures";
 import {
 	CONTACT_ADDRESS,
 	captureEmails,
@@ -102,8 +102,7 @@ describe("Slack email card", () => {
 
 	it("refuses a click from a colleague", async () => {
 		const slack = await setupEmailCard();
-		const colleague = await insertUser(slack.t, "ola@ifinavet.no");
-		await grantRole(slack.t, colleague._id, "super-admin");
+		const _colleague = await insertMember(slack.t, "super-admin", "ola@ifinavet.no");
 		slack.directory.slackUsers.push({ id: "U2", email: "ola@ifinavet.no", name: "Ola Lie" });
 		await slack.click("confirm", present(slack.card), "U2");
 		expect(slack.sent).toEqual([]);

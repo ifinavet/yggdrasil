@@ -7,6 +7,7 @@ import {
 	getRefusalMessage,
 	grantRole,
 	insertEvent,
+	insertMember,
 	insertOrganizer,
 	insertUser,
 	setup,
@@ -29,8 +30,7 @@ const buildPrice = (overrides: Partial<ArchivedPrice> = {}): ArchivedPrice => ({
 
 async function setupPrices() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "admin@example.test");
-	await grantRole(t, user._id, "admin");
+	const user = await insertMember(t, "admin", "admin@example.test");
 	const admin = asUser(t, user);
 	const productId = await t.run((ctx) => ctx.db.insert("products", eventProduct));
 	const insertArchivedEvent = (overrides: EventOverrides = {}) =>

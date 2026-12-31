@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { asUser, grantRole, insertUser, setup } from "../../test/fixtures";
+import { asUser, insertMember, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 
 async function setupHistory() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "history@example.test");
-	await grantRole(t, user._id, "internal");
+	const user = await insertMember(t, "internal", "history@example.test");
 	const client = asUser(t, user);
 	const listing = {
 		title: "Utvikler",

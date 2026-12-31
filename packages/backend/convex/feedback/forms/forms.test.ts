@@ -5,6 +5,7 @@ import {
 	grantRole,
 	insertEvent,
 	insertFoodItem,
+	insertMember,
 	insertUser,
 	setup,
 } from "../../../test/fixtures";
@@ -16,8 +17,7 @@ const feedbackQueries = api.feedback.forms.queries;
 const paginationOptions = { cursor: null, numItems: 2 };
 async function setupFormManagement() {
 	const { t: backend, companyId } = await setup();
-	const user = await insertUser(backend, "owner@example.test");
-	await grantRole(backend, user._id, "super-admin");
+	const user = await insertMember(backend, "super-admin", "owner@example.test");
 	const superAdminClient = asUser(backend, user);
 	const eventId = await insertEvent(backend, companyId);
 	const formId = await superAdminClient.mutation(feedbackMutations.saveDraft, {
@@ -229,8 +229,7 @@ describe("feedback form management", () => {
 	it("refuses a non-admin caller of setHidden", async () => {
 		const { backend, superAdminClient, formId } = await setupFormManagement();
 		await superAdminClient.mutation(feedbackMutations.publish, { formId });
-		const user = await insertUser(backend, "editor-user@example.test");
-		await grantRole(backend, user._id, "editor");
+		const user = await insertMember(backend, "editor", "editor-user@example.test");
 		await expect(
 			asUser(backend, user).mutation(feedbackMutations.setHidden, { formId, isHidden: true }),
 		).rejects.toThrow("Unauthorized");
@@ -304,8 +303,7 @@ describe("feedback form management", () => {
 		async (role) => {
 			const { backend, superAdminClient, formId, eventId } = await setupFormManagement();
 			const versionId = await superAdminClient.mutation(feedbackMutations.publish, { formId });
-			const user = await insertUser(backend, `${role}@example.test`);
-			await grantRole(backend, user._id, role);
+			const user = await insertMember(backend, role, `${role}@example.test`);
 			const requestClient = asUser(backend, user);
 			expect(
 				(
@@ -336,8 +334,7 @@ describe("feedback form management", () => {
 	);
 	it("lets an admin edit, publish and read drafts", async () => {
 		const { backend, formId } = await setupFormManagement();
-		const user = await insertUser(backend, "admin-user@example.test");
-		await grantRole(backend, user._id, "admin");
+		const user = await insertMember(backend, "admin", "admin-user@example.test");
 		const adminClient = asUser(backend, user);
 		await adminClient.mutation(feedbackMutations.saveDraft, {
 			formId,

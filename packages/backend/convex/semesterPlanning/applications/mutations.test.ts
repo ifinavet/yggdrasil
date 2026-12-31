@@ -10,6 +10,7 @@ import {
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertRegistration,
 	insertSemester,
@@ -28,8 +29,7 @@ const mutations = api.semesterPlanning.applications.mutations;
 
 async function createPlanningFixture() {
 	const { t, companyId } = await setup();
-	const editorUser = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editorUser._id, "editor");
+	const editorUser = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editorUser._id, "Bedriftskontakt");
 	const semesterId = await insertSemester(t, { status: "open" });
 	await getProductId(t, "regularEvent");
@@ -265,8 +265,7 @@ describe("assignDate", () => {
 
 	it("is editor-only", async () => {
 		const { t, semesterId } = await createPlanningFixture();
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 		const applicationId = await insertApplication(t, semesterId);
 
 		const message = await getRefusalMessage(
@@ -315,8 +314,7 @@ describe("reject, withdraw and reopen", () => {
 	it("refuses an unknown reason code, and a reason from a member who is not an editor", async () => {
 		const { t, semesterId, editor } = await createPlanningFixture();
 		const applicationId = await insertApplication(t, semesterId);
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 
 		await expect(
 			// biome-ignore lint/suspicious/noExplicitAny: an unknown code is the case under test.
@@ -464,8 +462,7 @@ describe("reject, withdraw and reopen", () => {
 describe("updatePlanningDetails", () => {
 	it("saves the kontaktperson and notes, and clears notes with an empty string", async () => {
 		const { t, semesterId, editor } = await createPlanningFixture();
-		const member = await insertUser(t, "emil@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "emil@ifinavet.no");
 		const applicationId = await insertApplication(t, semesterId, { internalNotes: "Gammelt" });
 
 		await editor.mutation(mutations.updatePlanningDetails, {
@@ -502,8 +499,7 @@ describe("updatePlanningDetails", () => {
 		const { t, semesterId, editor } = await createPlanningFixture();
 		const helpers = [];
 		for (const email of ["a@ifinavet.no", "b@ifinavet.no", "c@ifinavet.no"]) {
-			const user = await insertUser(t, email);
-			await grantRole(t, user._id, "internal");
+			const user = await insertMember(t, "internal", email);
 			helpers.push(user._id);
 		}
 		const [first, second, third] = helpers as [Id<"users">, Id<"users">, Id<"users">];
@@ -553,8 +549,7 @@ describe("updatePlanningDetails", () => {
 
 	it("changes the team on the event once it exists, and saves notes", async () => {
 		const { t, semesterId, editor, companyId } = await createPlanningFixture();
-		const member = await insertUser(t, "emil@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "emil@ifinavet.no");
 		const eventId = await t.run((ctx) =>
 			ctx.db.insert("events", {
 				title: "Fjordkode",
@@ -592,8 +587,7 @@ describe("updatePlanningDetails", () => {
 
 	it("refuses one person in two team roles", async () => {
 		const { t, semesterId, editor } = await createPlanningFixture();
-		const member = await insertUser(t, "emil@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "emil@ifinavet.no");
 		const applicationId = await insertApplication(t, semesterId);
 
 		for (const changes of [
@@ -760,8 +754,7 @@ describe("remove", () => {
 
 	it("requires an editor", async () => {
 		const { t, semesterId } = await createPlanningFixture();
-		const member = await insertUser(t, "ola@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "ola@ifinavet.no");
 		const applicationId = await insertApplication(t, semesterId, { status: "withdrawn" });
 
 		expect(
@@ -866,8 +859,7 @@ describe("updateDetails", () => {
 	it("refuses internal members who are not editors", async () => {
 		const { t, semesterId } = await createPlanningFixture();
 		const applicationId = await insertApplication(t, semesterId);
-		const member = await insertUser(t, "medlem@ifinavet.no");
-		await grantRole(t, member._id, "internal");
+		const member = await insertMember(t, "internal", "medlem@ifinavet.no");
 
 		expect(
 			await getRefusalMessage(

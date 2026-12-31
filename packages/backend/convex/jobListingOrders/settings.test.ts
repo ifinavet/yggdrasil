@@ -1,12 +1,11 @@
 import { JOB_LISTING_ORDER_DEFAULTS } from "@workspace/shared/job-listing-orders";
 import { describe, expect, it } from "vitest";
-import { asUser, grantRole, insertUser, setup } from "../../test/fixtures";
+import { asUser, insertMember, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 async function createRoleClient(role: "admin" | "editor") {
 	const { t } = await setup();
-	const user = await insertUser(t, `${role}@example.test`);
-	await grantRole(t, user._id, role);
+	const user = await insertMember(t, role, `${role}@example.test`);
 	return asUser(t, user);
 }
 

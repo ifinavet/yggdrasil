@@ -1,17 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createBoardMember } from "../../test/boardMembers";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
-	insertInternal,
+	insertMember,
 	insertSemester,
 	insertUser,
 	setup,
-	type TestBackend,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import type { AccessRole } from "../auth/accessRights";
 
 const { meetings, settings } = api.boardMeetings;
 const NOW = "2027-01-08T12:00:00Z";
@@ -35,16 +33,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function createMember(t: TestBackend, email: string, position: string, role: AccessRole) {
-	const user = await insertUser(t, email);
-	await grantRole(t, user._id, role);
-	await insertInternal(t, user._id, position);
-	return asUser(t, user);
-}
-
 async function setupBoard() {
 	const { t } = await setup();
-	const board = await createMember(t, "leder@ifinavet.no", "Leder", "internal");
+	const board = await createBoardMember(t, "leder@ifinavet.no", "Leder", "internal");
 	return { t, board };
 }
 
@@ -67,8 +58,8 @@ describe("access", () => {
 		const plan = { date: "2027-02-01", time: "08:00", room: "Awk" };
 		const outsider = await insertUser(t, "student@uio.no");
 		const outsiders = [
-			await createMember(t, "intern@ifinavet.no", "Intern", "internal"),
-			await createMember(t, "admin@ifinavet.no", "Intern", "admin"),
+			await createBoardMember(t, "intern@ifinavet.no", "Intern", "internal"),
+			await createBoardMember(t, "admin@ifinavet.no", "Intern", "admin"),
 			asUser(t, outsider),
 			t,
 		];
@@ -94,8 +85,7 @@ describe("access", () => {
 
 	it("lets board members and super-admins in", async () => {
 		const { t, board } = await setupBoard();
-		const web = await insertUser(t, "web@ifinavet.no");
-		await grantRole(t, web._id, "super-admin");
+		const web = await insertMember(t, "super-admin", "web@ifinavet.no");
 		expect(await board.query(settings.get, {})).toBeNull();
 		expect(await asUser(t, web).query(api.boardMeetings.access.canManage, {})).toBe(true);
 	});

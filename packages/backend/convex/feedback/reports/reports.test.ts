@@ -16,6 +16,7 @@ import {
 	grantRole,
 	insertApplication,
 	insertEvent,
+	insertMember,
 	insertOrganizer,
 	insertRegistration,
 	insertSemester,
@@ -38,8 +39,7 @@ const token = "a".repeat(43);
 const paginationOpts = { cursor: null, numItems: 100 };
 async function createReportFixture(count = 2) {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "admin@example.test");
-	await grantRole(t, user._id, "super-admin");
+	const user = await insertMember(t, "super-admin", "admin@example.test");
 	const client = asUser(t, user);
 	const formId = await client.mutation(api.feedback.forms.mutations.saveDraft, {
 		name: "Feedback",

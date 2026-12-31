@@ -7,7 +7,7 @@ import {
 	loadOperations,
 	loadPeriodOperations,
 } from "../../../test/admissions-workflow";
-import { asUser, grantRole, insertStudent, insertUser, setup } from "../../../test/fixtures";
+import { asUser, insertMember, insertStudent, insertUser, setup } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
@@ -30,12 +30,9 @@ async function createTestUsers(t: Awaited<ReturnType<typeof setup>>["t"]) {
 	await insertStudent(t, student._id);
 	const otherStudent = await insertUser(t, "other@uio.no");
 	await insertStudent(t, otherStudent._id);
-	const board = await insertUser(t, "board@example.test");
-	await grantRole(t, board._id, "internal");
-	const secondBoard = await insertUser(t, "second-board@example.test");
-	await grantRole(t, secondBoard._id, "internal");
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const board = await insertMember(t, "internal", "board@example.test");
+	const secondBoard = await insertMember(t, "internal", "second-board@example.test");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	return {
 		student: asUser(t, student),
 		otherStudent: asUser(t, otherStudent),

@@ -4,7 +4,7 @@ import { api, internal } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { actionInput } from "../convex/assistant/schema";
 import type { AccessRole } from "../convex/auth/accessRights";
-import { asUser, grantRole, insertInternal, insertUser, setup, type TestBackend } from "./fixtures";
+import { asUser, insertInternal, insertMember, setup, type TestBackend } from "./fixtures";
 
 type Input = Infer<typeof actionInput>;
 
@@ -40,8 +40,7 @@ export const buildCodeArchive = (files: Readonly<Record<string, string>>) =>
 
 export async function setupIntern() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "intern@ifinavet.no");
-	await grantRole(t, user._id, "internal");
+	const user = await insertMember(t, "internal", "intern@ifinavet.no");
 	return { t, companyId, user, intern: asUser(t, user) };
 }
 
@@ -65,8 +64,9 @@ export async function setupMember(
 	t: TestBackend,
 	{ position = "Intern", role = "internal" as AccessRole, firstName = "Test" } = {},
 ) {
-	const user = await insertUser(t, `${firstName}-${position}-${role}@ifinavet.no`, { firstName });
-	await grantRole(t, user._id, role);
+	const user = await insertMember(t, role, `${firstName}-${position}-${role}@ifinavet.no`, {
+		firstName,
+	});
 	await insertInternal(t, user._id, position);
 	const caller = asUser(t, user);
 	const propose = (action: string, input: Input) =>

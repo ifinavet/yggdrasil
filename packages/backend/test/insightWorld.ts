@@ -3,8 +3,8 @@ import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { RegistrationChange } from "../convex/engagement/schema";
 import {
 	asUser,
-	grantRole,
 	insertEvent,
+	insertMember,
 	insertStudent,
 	insertUser,
 	setup,
@@ -92,8 +92,7 @@ export async function buildWorld() {
 		ctx.db.insert("companies", { ...fields, orgNumber: 222222222, name: "Gamma" }),
 	);
 
-	const intern = await insertUser(t, "intern@example.com");
-	await grantRole(t, intern._id, "internal");
+	const intern = await insertMember(t, "internal", "intern@example.com");
 
 	const profiles: Array<[UserName, Partial<Doc<"students">>?]> = [
 		["u1", { degree: "Bachelor", year: 2 }],

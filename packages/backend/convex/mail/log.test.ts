@@ -1,7 +1,7 @@
 import type { EmailEvent, EmailId } from "@convex-dev/resend";
 import { MINUTE_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { grantRole, insertUser, runLive, setup, type TestBackend } from "../../test/fixtures";
+import { insertMember, runLive, setup, type TestBackend } from "../../test/fixtures";
 import {
 	buildEmailCallback,
 	buildLoggedEmail,
@@ -115,8 +115,7 @@ describe("deleted company", () => {
 		const { t, companyId } = await setup();
 		await insertContact(t, companyId);
 		await insertEmail(t);
-		const admin = await insertUser(t, "admin@ifinavet.no");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@ifinavet.no");
 		const caller = t.withIdentity({ subject: admin.externalId });
 		await caller.mutation(api.companies.mutations.remove, { id: companyId });
 		const emails = await caller.query(internal.assistant.emailSearch.search, { isChannel: false });

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertEvent,
+	insertMember,
 	insertSemester,
 	insertUser,
 	setup,
@@ -15,8 +15,7 @@ import { resolveEventSemester } from "../semesterPlanning/semesters/helper";
 describe("company history", () => {
 	it("combines company records in timestamp order with their saved statuses and links", async () => {
 		const { t, companyId } = await setup();
-		const admin = await insertUser(t, "admin@example.test");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.test");
 		const semesterId = await insertSemester(t);
 		const applicationId = await insertApplication(t, semesterId, {
 			orgNumber: "123456789",
@@ -331,8 +330,7 @@ describe("company history", () => {
 
 	it("returns no history for a removed company", async () => {
 		const { t, companyId } = await setup();
-		const admin = await insertUser(t, "admin@example.test");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.test");
 		const student = await insertUser(t, "student@example.test");
 		expect(
 			await getRefusalMessage(

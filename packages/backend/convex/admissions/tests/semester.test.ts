@@ -1,6 +1,6 @@
 import { DAY_MS } from "@workspace/shared/time";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { asUser, grantRole, insertUser, setup, type TestBackend } from "../../../test/fixtures";
+import { asUser, insertMember, setup, type TestBackend } from "../../../test/fixtures";
 import { api } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
@@ -13,13 +13,11 @@ async function createSemesterBoard() {
 	const { t } = await setup();
 	const interviewers = await Promise.all(
 		["one@example.test", "two@example.test"].map(async (email) => {
-			const user = await insertUser(t, email);
-			await grantRole(t, user._id, "internal");
+			const user = await insertMember(t, "internal", email);
 			return { userId: user._id, selectedCalendarIds: [] };
 		}),
 	);
-	const user = await insertUser(t, "admin@example.test");
-	await grantRole(t, user._id, "super-admin");
+	const user = await insertMember(t, "super-admin", "admin@example.test");
 	const admin = asUser(t, user);
 	const create = (year: number, term: "spring" | "autumn") =>
 		admin.mutation(api.admissions.mutations.createPeriod, {

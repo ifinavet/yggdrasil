@@ -4,7 +4,7 @@ import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { Operation } from "../convex/admissions/delivery/workflow";
 import { findCurrentInterview } from "../convex/admissions/queries";
 import { findFirstOperation } from "./admissions-workflow";
-import { asUser, grantRole, insertUser, setup, type TestBackend } from "./fixtures";
+import { asUser, insertMember, insertUser, setup, type TestBackend } from "./fixtures";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -130,8 +130,7 @@ export function findApplicationInterview(
 
 export async function createPeriodFixture(overrides: Parameters<typeof buildPeriodFields>[1] = {}) {
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const now = Date.now();
 	const periodId = await t.run((ctx) =>
 		ctx.db.insert("admissionPeriods", buildPeriodFields(admin._id, overrides, now)),

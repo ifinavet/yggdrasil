@@ -161,6 +161,17 @@ export async function grantRole(
 	return await t.run((ctx) => ctx.db.insert("accessRights", { userId, role }));
 }
 
+export async function insertMember(
+	t: TestBackend,
+	role: AccessRole,
+	email: string,
+	overrides?: Parameters<typeof insertUser>[2],
+): Promise<TestUser> {
+	const user = await insertUser(t, email, overrides);
+	await grantRole(t, user._id, role);
+	return user;
+}
+
 export async function insertFoodItem(t: TestBackend, slug: FoodItem = "pizza") {
 	return await t.run((ctx) => ensureBuiltInFoodItem(ctx, slug));
 }
@@ -364,10 +375,8 @@ export function asUser(t: TestBackend, user: TestUser) {
 
 export async function setupAdminAndEditor() {
 	const { t, companyId } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
-	const editor = await insertUser(t, "editor@example.test");
-	await grantRole(t, editor._id, "editor");
+	const admin = await insertMember(t, "admin", "admin@example.test");
+	const editor = await insertMember(t, "editor", "editor@example.test");
 	return { t, companyId, admin: asUser(t, admin), editor: asUser(t, editor) };
 }
 

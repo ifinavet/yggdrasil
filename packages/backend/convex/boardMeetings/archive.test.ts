@@ -1,18 +1,16 @@
 import { getMeetingSemester } from "@workspace/shared/board-meetings";
 import type { WithoutSystemFields } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createBoardMember } from "../../test/boardMembers";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
-	insertInternal,
 	insertUser,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import type { AccessRole } from "../auth/accessRights";
 
 const { archive, meetings } = api.boardMeetings;
 const buildDocId = (number: number) => `document-${String(number).padStart(20, "0")}`;
@@ -25,16 +23,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function createMember(t: TestBackend, email: string, position: string, role: AccessRole) {
-	const user = await insertUser(t, email);
-	await grantRole(t, user._id, role);
-	await insertInternal(t, user._id, position);
-	return asUser(t, user);
-}
-
 async function setupArchive() {
 	const { t } = await setup();
-	return { t, board: await createMember(t, "leder@ifinavet.no", "Leder", "internal") };
+	return { t, board: await createBoardMember(t, "leder@ifinavet.no", "Leder", "internal") };
 }
 
 describe("getMeetingSemester", () => {
@@ -54,8 +45,8 @@ describe("archive access", () => {
 		const { t } = await setupArchive();
 		const archiveId = await insert(t, { date: "2026-11-24", docId: buildDocId(1) });
 		const outsiders = [
-			await createMember(t, "intern@ifinavet.no", "Intern", "internal"),
-			await createMember(t, "admin@ifinavet.no", "Intern", "admin"),
+			await createBoardMember(t, "intern@ifinavet.no", "Intern", "internal"),
+			await createBoardMember(t, "admin@ifinavet.no", "Intern", "admin"),
 			asUser(t, await insertUser(t, "student@uio.no")),
 			t,
 		];

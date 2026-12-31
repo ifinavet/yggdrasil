@@ -4,7 +4,7 @@ import {
 	asUser,
 	DAY_IN_MS,
 	getRefusalMessage,
-	grantRole,
+	insertMember,
 	insertUser,
 	setup,
 } from "../../test/fixtures";
@@ -22,8 +22,7 @@ const jobListingProduct = {
 
 async function createListingFixture() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "internal@example.test");
-	await grantRole(t, user._id, "admin");
+	const user = await insertMember(t, "admin", "internal@example.test");
 	return { t, companyId, client: asUser(t, user) };
 }
 

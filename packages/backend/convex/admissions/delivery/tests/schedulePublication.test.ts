@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { buildApplicationFields, buildPeriodFields } from "../../../../test/admissions-fixtures";
 import { loadOperationArgs, loadOperations } from "../../../../test/admissions-workflow";
 import { createCalendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
-import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
+import { asUser, insertMember, insertUser, setup } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 import * as config from "../../../iam/config";
 import * as google from "../../../iam/googleCalendar";
@@ -55,12 +55,10 @@ it("generates and publishes ten interviews through the delivery actions", async 
 		});
 
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const interviewers = await Promise.all(
 		["one@ifinavet.no", "two@ifinavet.no"].map(async (email) => {
-			const user = await insertUser(t, email);
-			await grantRole(t, user._id, "internal");
+			const user = await insertMember(t, "internal", email);
 			return { ...user, email };
 		}),
 	);

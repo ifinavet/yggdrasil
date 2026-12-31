@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asUser, DAY_IN_MS, grantRole, insertUser, present, setup } from "../../test/fixtures";
+import { asUser, DAY_IN_MS, insertMember, present, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
@@ -20,8 +20,7 @@ const buildListing = (company: Id<"companies">) => ({
 
 async function createContactsFixture() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "admin@example.test");
-	await grantRole(t, user._id, "super-admin");
+	const user = await insertMember(t, "super-admin", "admin@example.test");
 	const admin = asUser(t, user);
 	const create = (contacts: { contactId?: string; name: string; phone?: string }[]) =>
 		admin.mutation(mutations.create, { ...buildListing(companyId), contacts });

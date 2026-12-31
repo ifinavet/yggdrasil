@@ -11,7 +11,7 @@ import {
 	insertInterview,
 } from "../../../test/admissions-fixtures";
 import { loadOperationArgs, stageOperation } from "../../../test/admissions-workflow";
-import { asUser, getRefusalMessage, grantRole, insertUser } from "../../../test/fixtures";
+import { asUser, getRefusalMessage, insertMember, insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
 async function createMixedSchedule() {
@@ -129,8 +129,7 @@ it("assigns an existing extra room to a draft", async () => {
 
 it("refuses publication by members who are not admins, also of an unknown period", async () => {
 	const { t, periodId } = await createMixedSchedule();
-	const member = await insertUser(t, "editor@ifinavet.no");
-	await grantRole(t, member._id, "editor");
+	const member = await insertMember(t, "editor", "editor@ifinavet.no");
 	const publish = () =>
 		getRefusalMessage(
 			asUser(t, member).mutation(api.admissions.mutations.publish, {

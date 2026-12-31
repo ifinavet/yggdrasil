@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertInternal,
+	insertMember,
 	insertPosition,
 	insertUser,
 	setup,
@@ -21,8 +21,7 @@ async function insertInternalMember(
 	position: string,
 	role: AccessRole = "internal",
 ) {
-	const user = await insertUser(t, email);
-	await grantRole(t, user._id, role);
+	const user = await insertMember(t, role, email);
 	const internalId = await insertInternal(t, user._id, position);
 	return { ...user, internalId };
 }
@@ -44,8 +43,7 @@ describe("semester plan access", () => {
 		const leader = await insertInternalMember(t, "leder@ifinavet.no", "Leder");
 		const editor = await insertInternalMember(t, "editor@ifinavet.no", "Intern", "editor");
 		const admin = await insertInternalMember(t, "admin@ifinavet.no", "Intern", "admin");
-		const superAdmin = await insertUser(t, "web@ifinavet.no");
-		await grantRole(t, superAdmin._id, "super-admin");
+		const superAdmin = await insertMember(t, "super-admin", "web@ifinavet.no");
 		const personal = await insertUser(t, "kari.nordmann@uio.no");
 		await t.run((ctx) =>
 			ctx.db.insert("memberAccounts", {
@@ -66,8 +64,7 @@ describe("semester plan access", () => {
 		await expect(createSemester(t, leader)).resolves.toBeDefined();
 		const roleless = await insertUser(t, "uten-rolle@ifinavet.no");
 		await insertInternal(t, roleless._id, "Leder");
-		const oldGroup = await insertUser(t, "gruppe@ifinavet.no");
-		await grantRole(t, oldGroup._id, "internal");
+		const oldGroup = await insertMember(t, "internal", "gruppe@ifinavet.no");
 		await insertInternal(t, oldGroup._id, "Intern");
 
 		for (const user of [editor, admin, roleless, oldGroup]) {
@@ -95,8 +92,7 @@ describe("semester plan access", () => {
 	it("follows the board position when someone is appointed and steps down", async () => {
 		const { t } = await setup();
 		const admin = await insertInternalMember(t, "admin@ifinavet.no", "Intern", "admin");
-		const superAdmin = await insertUser(t, "web@ifinavet.no");
-		await grantRole(t, superAdmin._id, "super-admin");
+		const superAdmin = await insertMember(t, "super-admin", "web@ifinavet.no");
 		await insertPosition(t, "Leder");
 		const { upsertBoardMember, vacatePosition } = api.users.organization.mutations;
 		const appointment = {

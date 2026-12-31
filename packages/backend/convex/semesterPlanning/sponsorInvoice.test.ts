@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertSemester,
-	insertUser,
 	setup,
 } from "../../test/fixtures";
 import { api } from "../_generated/api";
@@ -16,11 +15,9 @@ import { syncEventInvoice } from "./events";
 async function createConfirmedFixture({ mainSponsor }: { mainSponsor: boolean }) {
 	const { t, companyId } = await setup();
 	await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: 924773189, mainSponsor }));
-	const editorUser = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editorUser._id, "editor");
+	const editorUser = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editorUser._id, "Bedriftskontakt");
-	const adminUser = await insertUser(t, "cfo@ifinavet.no");
-	await grantRole(t, adminUser._id, "admin");
+	const adminUser = await insertMember(t, "admin", "cfo@ifinavet.no");
 	const semesterId = await insertSemester(t, { status: "open", defaultEventStartTime: "16:15" });
 	await t.run(async (ctx) => {
 		for (const date of ["2027-02-09", "2027-02-16"]) {

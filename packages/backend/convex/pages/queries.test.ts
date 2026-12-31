@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
+	insertMember,
 	insertUser,
 	setup,
 	type TestBackend,
@@ -10,8 +10,7 @@ import {
 import { api } from "../_generated/api";
 
 async function asInternal(t: TestBackend) {
-	const internal = await insertUser(t, "intern@example.com");
-	await grantRole(t, internal._id, "internal");
+	const internal = await insertMember(t, "internal", "intern@example.com");
 	return asUser(t, internal);
 }
 

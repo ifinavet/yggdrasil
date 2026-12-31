@@ -3,11 +3,11 @@ import {
 	asUser,
 	getProductId,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertFoodItem,
 	insertInternal,
+	insertMember,
 	insertSemester,
 	insertUser,
 	setup,
@@ -21,8 +21,7 @@ const REGISTRATION_OPENS = EVENT_START - 7 * 86_400_000;
 
 async function createEditorEvent() {
 	const { t, companyId } = await setup();
-	const editor = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editor._id, "editor");
+	const editor = await insertMember(t, "editor", "kari@ifinavet.no");
 	await insertInternal(t, editor._id, "Bedriftskontakt");
 	const eventId = await insertEvent(t, companyId, {
 		eventStart: EVENT_START,

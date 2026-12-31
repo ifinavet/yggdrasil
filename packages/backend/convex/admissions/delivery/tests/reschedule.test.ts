@@ -12,7 +12,7 @@ import {
 	loadOperations,
 } from "../../../../test/admissions-workflow";
 import { createCalendarProvider, GOOGLE_CONFIG } from "../../../../test/calendarProvider";
-import { asUser, grantRole, insertUser, setup } from "../../../../test/fixtures";
+import { asUser, insertMember, insertUser, setup } from "../../../../test/fixtures";
 import { api, internal } from "../../../_generated/api";
 import type { Id } from "../../../_generated/dataModel";
 import * as config from "../../../iam/config";
@@ -98,12 +98,10 @@ const day = "2026-10-12";
 
 async function createQueuedInterview() {
 	const { t } = await setup();
-	const admin = await insertUser(t, "admin@example.test");
-	await grantRole(t, admin._id, "admin");
+	const admin = await insertMember(t, "admin", "admin@example.test");
 	const interviewers = await Promise.all(
 		["one@ifinavet.no", "two@ifinavet.no", "three@ifinavet.no"].map(async (email) => {
-			const user = await insertUser(t, email);
-			await grantRole(t, user._id, "internal");
+			const user = await insertMember(t, "internal", email);
 			return { ...user, email };
 		}),
 	);

@@ -6,14 +6,13 @@ import {
 	endUndoWindow,
 	getProductId,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertSemester,
 	insertStudent,
-	insertUser,
 	listActivity,
 	loadApplication,
 	runLive,
@@ -41,16 +40,14 @@ afterEach(() => {
 
 async function plan(options?: Parameters<typeof setup>[0]) {
 	const { t, companyId } = await setup(options);
-	const editorUser = await insertUser(t, "kari@ifinavet.no");
-	await grantRole(t, editorUser._id, "internal");
+	const editorUser = await insertMember(t, "internal", "kari@ifinavet.no");
 	await insertInternal(t, editorUser._id, "Leder");
 	await t.run(async (ctx) => {
 		for (const row of await ctx.db.query("internals").collect()) {
 			await ctx.db.patch(row._id, { semesterPlanAccess: true });
 		}
 	});
-	const member = await insertUser(t, "ola@ifinavet.no");
-	await grantRole(t, member._id, "internal");
+	const member = await insertMember(t, "internal", "ola@ifinavet.no");
 	const semesterId = await insertSemester(t, { status: "draft" });
 	await t.run((ctx) => ctx.db.insert("semesterDates", { semesterId, date: DAY }));
 	return {

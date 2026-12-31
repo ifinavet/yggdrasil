@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
+	insertMember,
 	insertUser,
 	present,
 	setup,
@@ -87,8 +87,7 @@ describe("job listing queries withhold the sold product", () => {
 
 	it("still returns the product to an internal", async () => {
 		const { t, listingId } = await insertListingWithProduct();
-		const internal = await insertUser(t, "intern@example.com");
-		await grantRole(t, internal._id, "internal");
+		const internal = await insertMember(t, "internal", "intern@example.com");
 		const internalClient = asUser(t, internal);
 
 		const listingDetails = await internalClient.query(api.jobListings.queries.getById, {
@@ -104,8 +103,7 @@ describe("job listing queries withhold the sold product", () => {
 describe("job listings of a deleted company", () => {
 	it("are left out of every list and closed to visitors, without breaking the rest", async () => {
 		const { t, listingId } = await insertListingWithProduct();
-		const user = await insertUser(t, "admin@example.com");
-		await grantRole(t, user._id, "admin");
+		const user = await insertMember(t, "admin", "admin@example.com");
 		const admin = asUser(t, user);
 		const otherId = await t.run(async (ctx) => {
 			const { _id, _creationTime, ...listing } = present(await ctx.db.get(listingId));

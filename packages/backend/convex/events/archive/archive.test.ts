@@ -5,6 +5,7 @@ import {
 	asUser,
 	grantRole,
 	insertEvent,
+	insertMember,
 	insertOrganizer,
 	insertRegistration,
 	insertStudent,
@@ -55,8 +56,7 @@ const buildArchive = (overrides: Partial<EventArchive> = {}): EventArchive => ({
 
 async function setupArchive() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "admin@example.test");
-	await grantRole(t, user._id, "admin");
+	const user = await insertMember(t, "admin", "admin@example.test");
 	const admin = asUser(t, user);
 	const importArchive = (archive: unknown) =>
 		admin.action(archiveApi.import.importArchive, { archive });

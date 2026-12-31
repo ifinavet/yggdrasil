@@ -4,7 +4,7 @@ import {
 } from "@workspace/shared/job-listing-orders";
 import { convertOsloDateTime, getLatestListingDeadline } from "@workspace/shared/time";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asUser, grantRole, HOUR_IN_MS, insertUser, setup } from "../../test/fixtures";
+import { asUser, HOUR_IN_MS, insertMember, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 const listing = {
@@ -45,8 +45,7 @@ describe("order deadlines", () => {
 		const now = convertOsloDateTime("2026-09-30", "12:00");
 		vi.setSystemTime(now - HOUR_IN_MS);
 		const { t, companyId } = await setup();
-		const admin = await insertUser(t, "admin@example.test");
-		await grantRole(t, admin._id, "admin");
+		const admin = await insertMember(t, "admin", "admin@example.test");
 		const orderId = await t.run(async (ctx) => {
 			const productId = await ctx.db.insert("products", {
 				name: "Annonse",

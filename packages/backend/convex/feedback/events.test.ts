@@ -1,13 +1,12 @@
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import { describe, expect, it } from "vitest";
-import { asUser, grantRole, insertEvent, insertUser, setup } from "../../test/fixtures";
+import { asUser, insertEvent, insertMember, insertUser, setup } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import { internalRoles } from "../auth/accessRights";
 
 async function setupSettings() {
 	const { t: backend, companyId } = await setup();
-	const user = await insertUser(backend, "settings-owner@example.test");
-	await grantRole(backend, user._id, "super-admin");
+	const user = await insertMember(backend, "super-admin", "settings-owner@example.test");
 	const client = asUser(backend, user);
 	const eventId = await insertEvent(backend, companyId);
 	const formId = await client.mutation(api.feedback.forms.mutations.saveDraft, {
@@ -97,8 +96,7 @@ describe("event feedback settings", () => {
 	});
 	it.each(internalRoles)("allows %s to read and update settings", async (role) => {
 		const { backend, eventId } = await setupSettings();
-		const user = await insertUser(backend, `${role}@example.test`);
-		await grantRole(backend, user._id, role);
+		const user = await insertMember(backend, role, `${role}@example.test`);
 		const client = asUser(backend, user);
 		await client.mutation(updateEventFeedbackSettings, { eventId, enabled: false });
 		expect((await client.query(getEventFeedbackSettings, { eventId })).enabled).toBe(false);

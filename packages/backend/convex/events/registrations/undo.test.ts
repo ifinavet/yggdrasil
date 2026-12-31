@@ -14,6 +14,7 @@ import {
 	insertRegistration,
 	insertStudent,
 	insertUser,
+	listRegistrationLog,
 	listScheduledRecipients,
 	loadEventRegistrations,
 	setup,
@@ -62,15 +63,6 @@ type World = Awaited<ReturnType<typeof createFullEvent>>;
 
 const leave = ({ t, leavingId }: World, as: TestUser) =>
 	asUser(t, as).mutation(unregister, { id: leavingId });
-
-function listRegistrationLog({ t, eventId }: World) {
-	return t.run((ctx) =>
-		ctx.db
-			.query("registrationLog")
-			.withIndex("by_eventId_and_at", (q) => q.eq("eventId", eventId))
-			.collect(),
-	);
-}
 
 function getEventStats({ t, eventId }: World) {
 	return t.run((ctx) =>
@@ -526,13 +518,13 @@ describe("the registration log", () => {
 		const { t, leaving } = world;
 
 		const { deletionId } = await leave(world, leaving);
-		expect(await listRegistrationLog(world)).toMatchObject([
+		expect(await listRegistrationLog(world.t, world.eventId)).toMatchObject([
 			{ userId: leaving._id, change: "unregistered", fromStatus: "registered" },
 		]);
 		expect(await getEventStats(world)).toMatchObject({ registered: 0, lateUnregistrations: 1 });
 
 		await asUser(t, leaving).mutation(undo, { deletionId });
-		expect(await listRegistrationLog(world)).toEqual([]);
+		expect(await listRegistrationLog(world.t, world.eventId)).toEqual([]);
 		expect(await getEventStats(world)).toMatchObject({ registered: 1, lateUnregistrations: 0 });
 	});
 
@@ -549,9 +541,8 @@ describe("the registration log", () => {
 
 		await asUser(t, leaving).mutation(undo, { deletionId });
 
-		expect((await listRegistrationLog(world)).map(({ change }) => change)).toEqual([
-			"unregistered",
-			"registered",
-		]);
+		expect((await listRegistrationLog(world.t, world.eventId)).map(({ change }) => change)).toEqual(
+			["unregistered", "registered"],
+		);
 	});
 });

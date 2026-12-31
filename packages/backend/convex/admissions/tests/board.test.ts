@@ -10,7 +10,7 @@ import {
 	loadOperations,
 	stageOperation,
 } from "../../../test/admissions-workflow";
-import { asUser, grantRole, insertUser } from "../../../test/fixtures";
+import { asUser, insertMember, insertUser } from "../../../test/fixtures";
 import { api, internal } from "../../_generated/api";
 
 afterEach(() => vi.restoreAllMocks());
@@ -57,8 +57,7 @@ it("requires admin and a current revision for valid settings changes", async () 
 
 it("commits team and settings atomically once and ignores an unchanged resave", async () => {
 	const { t, admin, periodId } = await createBoardFixture();
-	const helper = await insertUser(t, "atomic-helper@ifinavet.no");
-	await grantRole(t, helper._id, "internal");
+	const helper = await insertMember(t, "internal", "atomic-helper@ifinavet.no");
 	const interviewers = [
 		{ userId: admin._id, selectedCalendarIds: ["primary"] },
 		{ userId: helper._id, selectedCalendarIds: ["primary"] },
@@ -155,8 +154,7 @@ it("bulk room changes affect only selected interviews and reject empty rooms", a
 
 it("saves calendar selections only for eligible interviewers and rejects stale updates", async () => {
 	const { t, admin, student, periodId } = await createBoardFixture();
-	const helper = await insertUser(t, "helper@ifinavet.no");
-	await grantRole(t, helper._id, "internal");
+	const helper = await insertMember(t, "internal", "helper@ifinavet.no");
 	const args = {
 		periodId,
 		expectedRevision: 0,

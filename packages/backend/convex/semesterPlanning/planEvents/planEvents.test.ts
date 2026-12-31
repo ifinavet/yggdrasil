@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
 	insertEvent,
 	insertInternal,
+	insertMember,
 	insertOrganizer,
 	insertSemester,
 	insertUser,
@@ -28,14 +28,15 @@ const AUTUMN = {
 
 async function setupPlan() {
 	const { t, companyId } = await setup();
-	const editorUser = await insertUser(t, "kari@ifinavet.no", {
+	const editorUser = await insertMember(t, "editor", "kari@ifinavet.no", {
 		firstName: "Kari",
 		lastName: "Nordmann",
 	});
-	await grantRole(t, editorUser._id, "editor");
 	await insertInternal(t, editorUser._id, "Bedriftskontakt");
-	const member = await insertUser(t, "ola@ifinavet.no", { firstName: "Ola", lastName: "Hansen" });
-	await grantRole(t, member._id, "internal");
+	const member = await insertMember(t, "internal", "ola@ifinavet.no", {
+		firstName: "Ola",
+		lastName: "Hansen",
+	});
 	const semesterId = await insertSemester(t, AUTUMN);
 	return { t, companyId, semesterId, editorUser, editor: asUser(t, editorUser), member };
 }

@@ -5,6 +5,7 @@ import {
 	getRefusalMessage,
 	grantRole,
 	insertInternal,
+	insertMember,
 	insertUser,
 	setup,
 	type TestBackend,
@@ -224,8 +225,7 @@ describe("adding a UiO address to an existing internal member", () => {
 	});
 
 	it("never passes super-admin on to a linked login", async () => {
-		const superAdmin = await insertUser(t, "sjef@uio.no");
-		await grantRole(t, superAdmin._id, "super-admin");
+		const superAdmin = await insertMember(t, "super-admin", "sjef@uio.no");
 		await insertInternalGroup(t, "Styret");
 
 		await asUser(t, superAdmin).mutation(api.iam.mutations.startOnboarding, {
@@ -253,8 +253,7 @@ describe("adding a UiO address to an existing internal member", () => {
 		["Leder", "super-admin", true],
 		["Intern", "editor", false],
 	] as const)("lets an admin link %s with role %s", async (position, role, isAdmin) => {
-		const member = await insertUser(t, "per.hansen@ifinavet.no");
-		await grantRole(t, member._id, role);
+		const member = await insertMember(t, role, "per.hansen@ifinavet.no");
 		const internalId = await insertInternal(t, member._id, position);
 		const uioLogin = await insertUser(t, "perha@uio.no");
 

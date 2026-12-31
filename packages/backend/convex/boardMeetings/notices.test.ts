@@ -5,8 +5,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertInternal,
+	insertMember,
 	insertPosition,
 	insertUser,
 	setup,
@@ -139,8 +139,7 @@ async function setupNotices(now: string) {
 	];
 	const users = [];
 	for (const { email, firstName, position, rank } of people) {
-		const user = await insertUser(t, email, { firstName });
-		await grantRole(t, user._id, "internal");
+		const user = await insertMember(t, "internal", email, { firstName });
 		await insertInternal(t, user._id, position, {
 			positionId: await insertPosition(t, position, { rank }),
 		});
@@ -515,8 +514,7 @@ describe("reading minutes", () => {
 		const { t, archived, calls } = await setupMinutes();
 		const outsiders = [t, asUser(t, await insertUser(t, "student@uio.no"))];
 		for (const role of ["internal", "admin"] as const) {
-			const user = await insertUser(t, `${role}@ifinavet.no`);
-			await grantRole(t, user._id, role);
+			const user = await insertMember(t, role, `${role}@ifinavet.no`);
 			await insertInternal(t, user._id, "Intern");
 			outsiders.push(asUser(t, user));
 		}

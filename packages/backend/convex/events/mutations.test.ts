@@ -3,9 +3,9 @@ import {
 	asUser,
 	endUndoWindow,
 	getRegistrationStatus,
-	grantRole,
 	insertEvent,
 	insertFoodItem,
+	insertMember,
 	insertRegistration,
 	insertUser,
 	listScheduledRecipients,
@@ -19,8 +19,7 @@ const eventMutations = internal.events.mutations;
 
 async function createAdminSetup() {
 	const { t, companyId } = await setup();
-	const user = await insertUser(t, "internal@example.test");
-	await grantRole(t, user._id, "admin");
+	const user = await insertMember(t, "admin", "internal@example.test");
 	const foodItem = await insertFoodItem(t);
 	return { t, companyId, foodItem, client: asUser(t, user) };
 }

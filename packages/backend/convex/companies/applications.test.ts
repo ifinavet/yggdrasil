@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
 	asUser,
 	getRefusalMessage,
-	grantRole,
 	insertApplication,
+	insertMember,
 	insertSemester,
-	insertUser,
 	setup,
 	uploadLogo,
 } from "../../test/fixtures";
@@ -17,8 +16,7 @@ const ORG_NUMBER = 924773189;
 async function createApplicationFixture(orgNumber?: number) {
 	const { t, companyId } = await setup();
 	if (orgNumber) await t.run((ctx) => ctx.db.patch(companyId, { orgNumber }));
-	const user = await insertUser(t, "admin@ifinavet.no");
-	await grantRole(t, user._id, "super-admin");
+	const user = await insertMember(t, "super-admin", "admin@ifinavet.no");
 	const applicationId = await insertApplication(t, await insertSemester(t));
 	const logo = await t.run(async (ctx) => (await ctx.db.get(companyId))?.logo);
 	if (!logo) throw new Error("Missing logo");
