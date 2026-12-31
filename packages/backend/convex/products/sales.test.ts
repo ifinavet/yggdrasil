@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getRefusalMessage, setup } from "../../test/fixtures";
 import { eventProduct } from "../../test/products";
-import type { Id } from "../_generated/dataModel";
-import {
-	findActiveProduct,
-	resolveEventProduct,
-	resolveJobListingProduct,
-	toProductSnapshot,
-} from "./sales";
+import { api } from "../_generated/api";
+import { resolveEventProduct, resolveJobListingProduct, toProductSnapshot } from "./sales";
 
 describe("toProductSnapshot", () => {
 	it("captures the id, name and price of a product", async () => {
@@ -78,33 +73,33 @@ describe("resolveEventProduct", () => {
 	});
 });
 
-describe("findActiveProduct", () => {
-	it("returns the first active product in a category", async () => {
-		const { t } = await setup();
-		await t.run((ctx) => ctx.db.insert("products", { ...eventProduct, active: false }));
-		const activeId = await t.run((ctx) =>
-			ctx.db.insert("products", { ...eventProduct, name: "Aktivt", sortOrder: 1 }),
-		);
-		const activeProduct = await t.run((ctx) => findActiveProduct(ctx, "event"));
-		expect(activeProduct?._id).toBe(activeId);
-	});
-
-	it("returns null without an active product in the category", async () => {
-		const { t } = await setup();
-		await t.run((ctx) => ctx.db.insert("products", { ...eventProduct, active: false }));
-		const activeProduct = await t.run((ctx) => findActiveProduct(ctx, "event"));
-		expect(activeProduct).toBeNull();
-	});
-});
-
 describe("resolveJobListingProduct", () => {
-	it("snapshots the active job listing product", async () => {
+	const listingProduct = {
+		...eventProduct,
+		category: "job_listing" as const,
+		volumeTiers: [{ quantity: 1, totalPriceOre: 300_000 }],
+	};
+
+	it("snapshots the product the order form offers", async () => {
 		const { t } = await setup();
-		const productId: Id<"products"> = await t.run((ctx) =>
-			ctx.db.insert("products", { ...eventProduct, category: "job_listing", name: "Annonse" }),
-		);
-		const fields = await t.run((ctx) => resolveJobListingProduct(ctx));
-		expect(fields).toEqual({
+		const productId = await t.run(async (ctx) => {
+			await ctx.db.insert("products", { ...listingProduct, name: "Bakerst", sortOrder: 4 });
+			await ctx.db.insert("products", { ...listingProduct, name: "Arkivert", active: false });
+			await ctx.db.insert("products", { ...listingProduct, volumeTiers: [], sortOrder: 1 });
+			await ctx.db.insert("products", {
+				...listingProduct,
+				volumeTiers: undefined,
+				sortOrder: 2,
+			});
+			await ctx.db.insert("products", eventProduct);
+			return await ctx.db.insert("products", {
+				...listingProduct,
+				name: "Annonse",
+				sortOrder: 3,
+			});
+		});
+
+		expect(await t.run((ctx) => resolveJobListingProduct(ctx))).toEqual({
 			product: {
 				productId,
 				name: "Annonse",
@@ -112,11 +107,19 @@ describe("resolveJobListingProduct", () => {
 				vatRate: eventProduct.vatRate,
 			},
 		});
+		expect(await t.query(api.jobListingOrders.form.product, {})).toMatchObject({ _id: productId });
 	});
 
-	it("returns nothing without an active job listing product", async () => {
+	it.each([
+		["no product", null],
+		["only an archived product", { active: false }],
+		["only a product without prices", { volumeTiers: undefined }],
+		["only an event product", { category: "event" as const }],
+	])("returns nothing with %s", async (_, overrides) => {
 		const { t } = await setup();
-		const fields = await t.run((ctx) => resolveJobListingProduct(ctx));
-		expect(fields).toEqual({});
+		if (overrides)
+			await t.run((ctx) => ctx.db.insert("products", { ...listingProduct, ...overrides }));
+		expect(await t.run((ctx) => resolveJobListingProduct(ctx))).toEqual({});
+		expect(await t.query(api.jobListingOrders.form.product, {})).toBeNull();
 	});
 });

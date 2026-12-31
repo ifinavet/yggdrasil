@@ -1,20 +1,10 @@
 import { getLogoProblem } from "@workspace/shared/logo";
 import { ConvexError, v } from "convex/values";
 import { findCompanyLogoUrl } from "../companies/helper";
-import { mutation, type QueryCtx, query } from "../functions";
+import { mutation, query } from "../functions";
+import { findListingProduct } from "../products/sales";
 import { volumeTier } from "../products/schema";
 import { orderRateLimiter } from "./rateLimits";
-
-export async function findListingProduct(ctx: QueryCtx) {
-	const active = await ctx.db
-		.query("products")
-		.withIndex("by_active_and_sortOrder", (q) => q.eq("active", true))
-		.take(100);
-	return (
-		active.find((product) => product.category === "job_listing" && !!product.volumeTiers?.length) ??
-		null
-	);
-}
 
 export const companyCard = query({
 	args: { companyId: v.id("companies") },

@@ -1,7 +1,7 @@
-import { isEventProduct, type ProductCategory } from "@workspace/shared/products";
+import { isEventProduct } from "@workspace/shared/products";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../functions";
+import type { MutationCtx, QueryCtx } from "../functions";
 import { MAX_PRODUCTS } from "./helpers";
 import type { ProductSnapshot } from "./schema";
 
@@ -33,15 +33,19 @@ export async function resolveEventProduct(
 	return { product: toProductSnapshot(product), productGuessed: undefined };
 }
 
-export async function findActiveProduct(ctx: MutationCtx, category: ProductCategory) {
-	const candidates = await ctx.db
+export async function findListingProduct(ctx: QueryCtx) {
+	const activeProducts = await ctx.db
 		.query("products")
-		.withIndex("by_category", (q) => q.eq("category", category))
+		.withIndex("by_active_and_sortOrder", (q) => q.eq("active", true))
 		.take(MAX_PRODUCTS);
-	return candidates.find((product) => product.active) ?? null;
+	return (
+		activeProducts.find(
+			(product) => product.category === "job_listing" && !!product.volumeTiers?.length,
+		) ?? null
+	);
 }
 
 export async function resolveJobListingProduct(ctx: MutationCtx): Promise<SoldProduct> {
-	const product = await findActiveProduct(ctx, "job_listing");
+	const product = await findListingProduct(ctx);
 	return product ? { product: toProductSnapshot(product) } : {};
 }
