@@ -77,7 +77,7 @@ export const getBoard = query({
 				group: await findGroupName(ctx, member),
 				positionEmail: position.email,
 				rank: position.rank,
-				fullName: (user && `${user.firstName} ${user.lastName}`) ?? "Styremedlem",
+				fullName: (user && formatFullName(user)) ?? "Styremedlem",
 				email: user?.email ?? BOARD_CONTACT_EMAIL,
 				image: user?.image,
 			})),
@@ -109,7 +109,7 @@ export const getById = query({
 		return {
 			...internal,
 			group: await findGroupName(ctx, internal),
-			fullName: `${user.firstName} ${user.lastName}`,
+			fullName: formatFullName(user),
 			email: user.email,
 			image: user.image,
 			accessRights: rights?.role,
@@ -133,7 +133,7 @@ export const getAll = query({
 					position: (await loadHeldPosition(ctx, member)).name,
 					group: await findGroupName(ctx, member),
 					semesterPlanAccess,
-					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
+					fullName: user ? formatFullName(user) : "Ukjent, Error",
 				};
 			}),
 		);
@@ -200,7 +200,7 @@ export const getAllInternals = query({
 					termEndsOn,
 					pending: false as const,
 					contact: contact ?? {},
-					fullName: user ? `${user.firstName} ${user.lastName}` : "Ukjent, Error",
+					fullName: user ? formatFullName(user) : "Ukjent, Error",
 					email: account?.workspaceEmail ?? user?.email ?? "Ukjent, Error",
 					uioEmail: account?.uioEmail,
 					studyProgram: await getStudyProgram(ctx, userId, account?.uioEmail),

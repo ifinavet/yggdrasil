@@ -5,6 +5,7 @@ import {
 	isValidContactEmail,
 	type PlanningAnswers,
 } from "@workspace/shared/events/planning";
+import { getEmailDomain } from "@workspace/shared/iam";
 import {
 	convertOsloDateTime,
 	DATE_PATTERNS,
@@ -100,8 +101,7 @@ export async function getSender(ctx: QueryCtx, eventId: Id<"events">) {
 	const internal = main ? await findInternalByUser(ctx, main.userId) : null;
 	const position = internal && (await loadHeldPosition(ctx, internal));
 	const verifiedDomain = process.env.PLANNING_VERIFIED_SENDER_DOMAIN?.trim().toLowerCase();
-	const isSenderVerified =
-		main && verifiedDomain && main.email.split("@")[1]?.toLowerCase() === verifiedDomain;
+	const isSenderVerified = main && verifiedDomain && getEmailDomain(main.email) === verifiedDomain;
 	return {
 		from: isSenderVerified ? formatEmailAddress(main.name, main.email) : `Navet <${INFO_EMAIL}>`,
 		cc: [...new Set(contacts.map((o) => o.email).filter(Boolean))],

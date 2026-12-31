@@ -1,4 +1,5 @@
 import { sponsorStartSchema } from "@workspace/shared/organization/sponsor-start";
+import { escapeSlack } from "@workspace/shared/slack/alerts";
 import { SYSTEM_ALERTS_CHANNEL } from "@workspace/shared/slack/channels";
 import { convertOsloDateTime } from "@workspace/shared/time";
 import { ConvexError, v } from "convex/values";
@@ -188,16 +189,12 @@ export const updateMainSponsor = mutation({
 		if (previousMainSponsor) await syncSponsorInvoices(ctx, previousMainSponsor._id, now);
 		await syncSponsorInvoices(ctx, id, from);
 		const origin = getBifrostOrigin();
-		const name = company.name
-			.replaceAll("&", "&amp;")
-			.replaceAll("<", "&lt;")
-			.replaceAll(">", "&gt;");
 		await ctx.scheduler.runAfter(0, internal.iam.notifications.sendMessage, {
 			channel: SYSTEM_ALERTS_CHANNEL,
 			clientMsgId: `main-sponsor-${id}-${Date.now()}`,
 			text: [
 				"🎉🥳💸💰 *Ny hovedsponsor!*",
-				`*Bedrift:* ${name}`,
+				`*Bedrift:* ${escapeSlack(company.name)}`,
 				`<${origin}/companies/${id}|Åpne bedriftsprofilen>`,
 			].join("\n"),
 		});

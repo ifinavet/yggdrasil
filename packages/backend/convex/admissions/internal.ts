@@ -13,6 +13,7 @@ import { findWorkspaceEmail } from "../iam/accounts";
 import { enqueueSystemMessage } from "../iam/notifications";
 import { isEmailDeliveryFailure } from "../lib/emailDelivery";
 import { getBifrostOrigin } from "../lib/origins";
+import { formatFullName } from "../users/names";
 import { findOfferedGroup } from "../users/organization/membership";
 import { type Operation, startDelivery } from "./delivery/workflow";
 import { beginClose, finishClose, purgeBatch as purgeRecordsBatch } from "./lifecycle";
@@ -111,7 +112,7 @@ export const deliveryContext = internalQuery({
 						? {
 								userId,
 								email: await findWorkspaceEmail(ctx, user),
-								name: `${user.firstName} ${user.lastName}`.trim(),
+								name: formatFullName(user),
 							}
 						: null;
 				}),
@@ -132,7 +133,7 @@ export const deliveryContext = internalQuery({
 					? {
 							userId: application.userId,
 							email: applicantUser.email,
-							name: `${applicantUser.firstName} ${applicantUser.lastName}`.trim(),
+							name: formatFullName(applicantUser),
 						}
 					: null,
 			interviewers: people.filter((person) => interviewerIds.includes(person.userId)),
@@ -400,7 +401,7 @@ export const previewContext = internalQuery({
 		return {
 			adminEmail: admin.email,
 			recipient: applicant.email,
-			applicantName: `${applicant.firstName} ${applicant.lastName}`.trim(),
+			applicantName: formatFullName(applicant),
 			periodTitle: period.title,
 			application: {
 				decision: application.decision,

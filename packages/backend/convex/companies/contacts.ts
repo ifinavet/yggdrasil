@@ -1,4 +1,5 @@
 import { companyContactSchema } from "@workspace/shared/companies/contact";
+import { normalizeEmail } from "@workspace/shared/iam";
 import { buildNameKey } from "@workspace/shared/utils";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -9,7 +10,7 @@ import { type MutationCtx, mutation, type QueryCtx, query } from "../functions";
 type Contact = { name: string; email?: string; phone?: string };
 
 function cleanContact({ name, ...input }: Contact): Contact {
-	const email = input.email?.trim().toLowerCase();
+	const email = input.email && normalizeEmail(input.email);
 	const phone = input.phone?.trim();
 	return { name: name.trim(), ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
 }

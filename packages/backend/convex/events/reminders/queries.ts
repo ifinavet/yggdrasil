@@ -6,6 +6,7 @@ import { internalRoles, requireRole } from "../../auth/accessRights";
 import { getCurrentUser } from "../../auth/currentUser";
 import { internalQuery, type QueryCtx, query } from "../../functions";
 import { getMidgardOrigin } from "../../lib/origins";
+import { formatFullName } from "../../users/names";
 import { loadHeldPosition } from "../../users/organization/heldPosition";
 import { findInternalByUser } from "../../users/organization/helper";
 import { findLeadOrganizer, getEventByIdentifier } from "../helper";
@@ -30,7 +31,7 @@ export const getEventReminders = query({
 			sendable: event.published && !event.externalEvent && event.eventStart > Date.now(),
 			info,
 			approvedAt: reminder?.queuedAt ?? null,
-			approvedBy: approver ? `${approver.firstName} ${approver.lastName}` : null,
+			approvedBy: approver ? formatFullName(approver) : null,
 			delivered: reminder ? await hasDeliveredReviewedReminder(ctx, eventId) : false,
 		};
 	},
@@ -132,7 +133,7 @@ async function buildReminderSignature(ctx: QueryCtx, eventId: Id<"events">): Pro
 	const internal = await findInternalByUser(ctx, user._id);
 	const position = internal && (await loadHeldPosition(ctx, internal));
 	return {
-		name: `${user.firstName} ${user.lastName}`,
+		name: formatFullName(user),
 		position: position?.name,
 		email: position?.email ?? user.email,
 	};

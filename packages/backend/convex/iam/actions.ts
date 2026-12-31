@@ -9,6 +9,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { type ActionCtx, internalAction } from "../functions";
 import { transactionalEmail } from "../lib/transactionalEmail";
+import { formatFullName } from "../users/names";
 import {
 	getWorkspaceDomain,
 	isDirectoryDisabled,
@@ -53,7 +54,7 @@ class UnconfirmedGoogleAccount extends Error {
 
 function formatUnconfirmedMessage(account: Account, owner: string) {
 	const holder = owner ? ` med navnet ${owner}` : "";
-	return `${account.workspaceEmail} finnes allerede i Google Workspace${holder}. Bruk den bare hvis den tilhører ${account.firstName} ${account.lastName}.`;
+	return `${account.workspaceEmail} finnes allerede i Google Workspace${holder}. Bruk den bare hvis den tilhører ${formatFullName(account)}.`;
 }
 
 function describe(error: unknown) {
@@ -70,7 +71,7 @@ function normalizeName(name: string) {
 }
 
 export function isSamePerson(existing: GoogleUser, account: Account) {
-	return normalizeName(existing.name) === normalizeName(`${account.firstName} ${account.lastName}`);
+	return normalizeName(existing.name) === normalizeName(formatFullName(account));
 }
 
 async function loadAccount(

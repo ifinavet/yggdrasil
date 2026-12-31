@@ -10,6 +10,7 @@ import {
 	getCurrentUserOrThrow,
 } from "../../auth/currentUser";
 import { query } from "../../functions";
+import { formatFullName } from "../../users/names";
 import { isOnBoard } from "../../users/organization/heldPosition";
 import { findCallerInternal } from "../../users/organization/helper";
 import { findStudentByUser } from "../../users/students/helper";
@@ -45,7 +46,7 @@ export const getByEventId = query({
 				return {
 					...registration,
 					studentId: student?._id,
-					userName: user ? `${user.firstName} ${user.lastName}` : "Ukjent bruker",
+					userName: user ? formatFullName(user) : "Ukjent bruker",
 					userEmail: user ? user.email : "Ukjent e-post",
 				};
 			}),
