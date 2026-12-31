@@ -21,10 +21,10 @@ import { useMutation } from "convex/react";
 import { Archive, Link2, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { formatMoment, formatShortDay, formatShortDayTitle } from "../format";
+import { formatShortDay, formatShortDayTitle, formatTimestamp } from "../format";
 import { buildOfferEmail, buildOfferUrl, OfferLink } from "../offer-link";
 import { StatusIcon } from "../status-badge";
-import { AssignDateBox, useAssignDate } from "./assign-date";
+import { AssignDatePanel, useAssignDate } from "./assign-date";
 import { getActorName } from "./history-card";
 import {
 	type ApplicationDetails,
@@ -53,21 +53,21 @@ export function StatusCard({
 	const answer = selection?.status === status ? selection.answer : undefined;
 
 	const sendOffer = useMutation(api.semesterPlanning.offers.mutations.sendOffer);
-	const reopen = useMutation(api.semesterPlanning.applications.mutations.reopen);
-	const { pending, run } = useRunMutation();
-	const { assign, pending: assigning } = useAssignDate(application, companyName);
+	const reopenApplication = useMutation(api.semesterPlanning.applications.mutations.reopen);
+	const { isPending, run } = useRunMutation();
+	const { assign, pending: isAssigning } = useAssignDate(application, companyName);
 
 	const offer = findLatestOffer(offers);
 	const requestedDates = getRequestedDates(application, offer);
 
 	const canAssign = canAssignDate(application, context.semester);
 	const isSemesterClosed = context.semester.status === "closed";
-	const assigned = application.assignedDate;
+	const assignedDate = application.assignedDate;
 
 	const closeAnswer = () =>
 		setSelection((current) => (current === selection ? undefined : current));
 
-	const act = (
+	const renderActionButton = (
 		label: string,
 		onClick: () => void,
 		variant: "default" | "outline" | "ghost",
@@ -77,7 +77,7 @@ export function StatusCard({
 			key={label}
 			size="sm"
 			variant={variant}
-			disabled={pending || assigning}
+			disabled={isPending || isAssigning}
 			onClick={onClick}
 		>
 			{Icon && <Icon />}
@@ -93,7 +93,7 @@ export function StatusCard({
 			key={label}
 			size="sm"
 			variant={variant}
-			disabled={pending || assigning}
+			disabled={isPending || isAssigning}
 			aria-expanded={answer === target}
 			onClick={() => setSelection(answer === target ? undefined : { answer: target, status })}
 		>
@@ -105,7 +105,7 @@ export function StatusCard({
 			key="withdraw"
 			details={details}
 			companyName={companyName}
-			disabled={pending || assigning}
+			disabled={isPending || isAssigning}
 		/>
 	);
 	const rejectButton = renderAnswerButton("Avslå", "reject");
@@ -114,10 +114,10 @@ export function StatusCard({
 	let actions: (ReactNode | false)[];
 	switch (status) {
 		case "applied":
-			actions = assigned
+			actions = assignedDate
 				? [
 						!isSemesterClosed &&
-							act(
+							renderActionButton(
 								"Lag tilbud",
 								() =>
 									void run(
@@ -130,7 +130,8 @@ export function StatusCard({
 								"default",
 								Link2,
 							),
-						!isSemesterClosed && act("Fjern dato", () => void assign(null), "outline"),
+						!isSemesterClosed &&
+							renderActionButton("Fjern dato", () => void assign(null), "outline"),
 						withdrawButton,
 					]
 				: [
@@ -161,11 +162,11 @@ export function StatusCard({
 			break;
 		default:
 			actions = [
-				act(
+				renderActionButton(
 					"Gjenåpne",
 					() =>
 						void run(
-							() => reopen({ applicationId: application._id }),
+							() => reopenApplication({ applicationId: application._id }),
 							() => toast.success("Søknaden er gjenåpnet som «Søkt»."),
 						),
 					"outline",
@@ -196,7 +197,7 @@ export function StatusCard({
 				</Note>
 
 				{canAssign && answer === "assign" && (
-					<AssignDateBox
+					<AssignDatePanel
 						application={application}
 						companyName={companyName}
 						context={context}
@@ -205,18 +206,18 @@ export function StatusCard({
 					/>
 				)}
 				{answer === "reject" && (
-					<RejectBox
+					<RejectForm
 						application={application}
 						companyName={companyName}
-						run={run}
+						runMutation={run}
 						onClose={closeAnswer}
 					/>
 				)}
 				{answer === "confirm" && (
-					<ConfirmOfferBox application={application} run={run} onClose={closeAnswer} />
+					<ConfirmOfferForm application={application} runMutation={run} onClose={closeAnswer} />
 				)}
 				{answer === "decline" && (
-					<DeclineBox application={application} run={run} onClose={closeAnswer} />
+					<DeclineForm application={application} runMutation={run} onClose={closeAnswer} />
 				)}
 
 				{status === "offer_sent" && offer?.status === "pending" && (
@@ -227,18 +228,18 @@ export function StatusCard({
 	);
 }
 
-type AnswerBoxProps = Readonly<{
+type AnswerFormProps = Readonly<{
 	application: ApplicationDetails["application"];
-	run: ReturnType<typeof useRunMutation>["run"];
+	runMutation: ReturnType<typeof useRunMutation>["run"];
 	onClose: () => void;
 }>;
 
-function RejectBox({
+function RejectForm({
 	application,
 	companyName,
-	run,
+	runMutation,
 	onClose,
-}: AnswerBoxProps & Readonly<{ companyName: string }>) {
+}: AnswerFormProps & Readonly<{ companyName: string }>) {
 	const reject = useMutation(api.semesterPlanning.applications.mutations.reject);
 	const [reason, setReason] = useState<RejectionReason>();
 
@@ -248,10 +249,10 @@ function RejectBox({
 			description="Bedriften får ikke e-post om dette. Et tilbud som er opprettet, slutter å virke. Du kan gjenåpne søknaden senere."
 			comment={{ label: "Kommentar (valgfritt)" }}
 			confirmLabel="Avslå søknaden"
-			destructive
+			isDestructive
 			onClose={onClose}
 			onConfirm={(comment) =>
-				run(
+				runMutation(
 					() => reject({ applicationId: application._id, comment, reason }),
 					() => {
 						toast.success("Søknaden er avslått.");
@@ -270,16 +271,17 @@ function RejectBox({
 	);
 }
 
-function ConfirmOfferBox({ application, run, onClose }: AnswerBoxProps) {
+function ConfirmOfferForm({ application, runMutation, onClose }: AnswerFormProps) {
 	const confirmManually = useMutation(api.semesterPlanning.offers.mutations.confirmManually);
-	const assigned = application.assignedDate;
+	const assignedDate = application.assignedDate;
 
 	return (
 		<ConfirmBox
 			title="Marker som bekreftet"
 			description={[
 				"Bruk dette når bedriften har svart ja utenfor lenken, for eksempel på e-post.",
-				assigned && `${capitalize(formatDay(assigned, "longNoYear"))} blir bekreftet og låst.`,
+				assignedDate &&
+					`${capitalize(formatDay(assignedDate, "longNoYear"))} blir bekreftet og låst.`,
 			]
 				.filter(Boolean)
 				.join(" ")}
@@ -290,7 +292,7 @@ function ConfirmOfferBox({ application, run, onClose }: AnswerBoxProps) {
 			confirmLabel="Marker som bekreftet"
 			onClose={onClose}
 			onConfirm={(comment) =>
-				run(
+				runMutation(
 					() => confirmManually({ applicationId: application._id, comment: comment ?? "" }),
 					() => toast.success("Søknaden er bekreftet manuelt."),
 				)
@@ -299,17 +301,17 @@ function ConfirmOfferBox({ application, run, onClose }: AnswerBoxProps) {
 	);
 }
 
-function DeclineBox({ application, run, onClose }: AnswerBoxProps) {
+function DeclineForm({ application, runMutation, onClose }: AnswerFormProps) {
 	const declineManually = useMutation(api.semesterPlanning.offers.mutations.declineManually);
 	const [reason, setReason] = useState<DeclineReason>();
-	const assigned = application.assignedDate;
+	const assignedDate = application.assignedDate;
 
 	return (
 		<ConfirmBox
 			title="Bedriften takket nei"
 			description={[
 				"Bruk dette når bedriften har takket nei utenfor lenken, for eksempel på e-post.",
-				assigned && `${capitalize(formatDay(assigned, "longNoYear"))} blir ledig igjen.`,
+				assignedDate && `${capitalize(formatDay(assignedDate, "longNoYear"))} blir ledig igjen.`,
 				"Du kan gjenåpne søknaden senere.",
 			]
 				.filter(Boolean)
@@ -321,7 +323,7 @@ function DeclineBox({ application, run, onClose }: AnswerBoxProps) {
 			confirmLabel="Marker som avslått av bedriften"
 			onClose={onClose}
 			onConfirm={(comment) =>
-				run(
+				runMutation(
 					() => declineManually({ applicationId: application._id, comment: comment ?? "", reason }),
 					() => {
 						toast.success("Søknaden er markert som avslått av bedriften.");
@@ -347,17 +349,17 @@ function ConfirmedMessage({
 	details: ApplicationDetails;
 	confirmedChange: ReturnType<typeof findLastStatusChange>;
 }>) {
-	const assigned = details.application.assignedDate;
-	const date = assigned ? (
+	const assignedDate = details.application.assignedDate;
+	const date = assignedDate ? (
 		<>
-			Bekreftet <b>{formatDay(assigned, "longNoYear")}</b>
+			Bekreftet <b>{formatDay(assignedDate, "longNoYear")}</b>
 		</>
 	) : (
 		"Bekreftet"
 	);
 	if (!confirmedChange) return <>{date}.</>;
 
-	const confirmedDay = formatMoment(confirmedChange._creationTime, "longDay");
+	const confirmedDay = formatTimestamp(confirmedChange._creationTime, "longDay");
 	const confirmationVerb = confirmedChange.actor === "company" ? "godtok" : "markert som bekreftet";
 	return (
 		<>
@@ -399,21 +401,21 @@ function StatusMessage({
 	requestedDates: string[];
 }>) {
 	const { application, activity } = details;
-	const assigned = application.assignedDate;
+	const assignedDate = application.assignedDate;
 
 	switch (application.status) {
 		case "applied": {
-			if (assigned) {
+			if (assignedDate) {
 				return (
 					<>
-						Datoen er <b>{formatDay(assigned, "longNoYear")}</b>. Lag tilbudet, så får du en lenke å
-						sende til bedriften.
+						Datoen er <b>{formatDay(assignedDate, "longNoYear")}</b>. Lag tilbudet, så får du en
+						lenke å sende til bedriften.
 					</>
 				);
 			}
-			const free = collectFreeDates(context);
+			const freeDates = collectFreeDates(context);
 			const checked = application.availableDates.length;
-			const open = application.availableDates.filter((date) => free.has(date)).length;
+			const open = application.availableDates.filter((date) => freeDates.has(date)).length;
 			return (
 				<>
 					Ingen dato er valgt ennå. {companyName} krysset av {pluralize(checked, "dato", "datoer")},
@@ -424,9 +426,9 @@ function StatusMessage({
 		case "offer_sent":
 			return (
 				<>
-					Tilbudet gjelder <b>{assigned ? formatDay(assigned, "longNoYear") : "datoen"}</b>. Bifrost
-					sender det ikke, så send lenken under til {application.contact.name} fra e-posten din.
-					Bedriften svarer i lenken.
+					Tilbudet gjelder <b>{assignedDate ? formatDay(assignedDate, "longNoYear") : "datoen"}</b>.
+					Bifrost sender det ikke, så send lenken under til {application.contact.name} fra e-posten
+					din. Bedriften svarer i lenken.
 				</>
 			);
 		case "new_date_requested": {
@@ -476,12 +478,14 @@ function ClosedMessage({
 		status !== "rejected" && assignedDate && !context.companyByDate.has(assignedDate)
 			? assignedDate
 			: undefined;
-	const closerName = closingChange && getActorName(closingChange, application, context.memberNames);
+	const closedByName =
+		closingChange && getActorName(closingChange, application, context.memberNames);
 
 	return (
 		<>
 			{status === "withdrawn" ? "Arkivert" : "Avslått"}
-			{closingChange && ` ${formatMoment(closingChange._creationTime, "longDay")} av ${closerName}`}
+			{closingChange &&
+				` ${formatTimestamp(closingChange._creationTime, "longDay")} av ${closedByName}`}
 			{closingChange?.comment ? `: «${closingChange.comment}»` : "."}
 			{freedDate && (
 				<>
@@ -500,10 +504,10 @@ export function WithdrawButton({
 }: Readonly<{ details: ApplicationDetails; companyName: string; disabled?: boolean }>) {
 	const { application } = details;
 	const { status } = application;
-	const assigned = application.assignedDate;
+	const assignedDate = application.assignedDate;
 	const withdraw = useMutation(api.semesterPlanning.applications.mutations.withdraw);
 	const undoableDelete = useUndoableDelete();
-	const { pending, run } = useRunMutation();
+	const { isPending, run } = useRunMutation();
 
 	return (
 		<ConfirmButton
@@ -512,7 +516,7 @@ export function WithdrawButton({
 					hint="Arkiver søknaden. Du kan gjenåpne den senere."
 					size="icon-sm"
 					variant="ghost"
-					disabled={disabled || pending}
+					disabled={disabled || isPending}
 					aria-label="Arkiver søknad"
 				>
 					<Archive aria-hidden />
@@ -521,8 +525,8 @@ export function WithdrawButton({
 			title={`Arkivere søknaden fra ${companyName}?`}
 			description={
 				<>
-					{assigned && isActiveStatus(status)
-						? `${formatShortDayTitle(assigned)} blir ledig igjen. `
+					{assignedDate && isActiveStatus(status)
+						? `${formatShortDayTitle(assignedDate)} blir ledig igjen. `
 						: ""}
 					Lenken i et tilbud som er opprettet slutter å virke, og bedriften får ikke e-post om
 					dette.
@@ -543,8 +547,8 @@ export function WithdrawButton({
 					(deletion) => {
 						if (deletion) return;
 						toast.success(
-							assigned
-								? `Søknaden er arkivert. ${formatShortDay(assigned)} er ledig igjen.`
+							assignedDate
+								? `Søknaden er arkivert. ${formatShortDay(assignedDate)} er ledig igjen.`
 								: "Søknaden er arkivert.",
 						);
 					},

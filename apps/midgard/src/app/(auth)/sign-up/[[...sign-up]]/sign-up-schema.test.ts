@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signUpFormSchema, verifyingSchema } from "./sign-up-schema";
+import { signUpFormSchema, verificationSchema } from "./sign-up-schema";
 
 const valid = {
 	firstName: "Ola",
@@ -65,8 +65,8 @@ describe("signUpFormSchema", () => {
 
 describe("verifyingSchema", () => {
 	it("needs all six characters of the code", () => {
-		expect(verifyingSchema.safeParse({ code: "123456" }).success).toBe(true);
-		expect(verifyingSchema.safeParse({ code: "12345" }).error?.issues[0]?.message).toBe(
+		expect(verificationSchema.safeParse({ code: "123456" }).success).toBe(true);
+		expect(verificationSchema.safeParse({ code: "12345" }).error?.issues[0]?.message).toBe(
 			"Verifiseringkode må være 6 tegn",
 		);
 	});

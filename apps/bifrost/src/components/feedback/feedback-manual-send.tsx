@@ -2,9 +2,9 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import { getConvexErrorMessage } from "@workspace/shared/utils";
 import { Button } from "@workspace/ui/components/button";
 import { SearchSelect } from "@workspace/ui/components/search-select";
+import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
 import { useAction, useQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,19 +13,17 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 	const registrants = useQuery(api.feedback.manualSend.eligibility.listRegistrants, { eventId });
 	const send = useAction(api.feedback.manualSend.send.send);
 	const [selectedUserId, setSelectedUserId] = useState<Id<"users">>();
-	const [sending, setSending] = useState(false);
+	const { isPending, run } = useAsyncAction(toast.error);
 	const sendSelectedFeedback = async () => {
 		if (!selectedUserId) return;
-		setSending(true);
-		try {
-			const name = await send({ eventId, userId: selectedUserId });
-			toast.success(`Sendte skjema til ${name}`);
-			setSelectedUserId(undefined);
-		} catch (error) {
-			toast.error(getConvexErrorMessage(error, "Kunne ikke sende skjema"));
-		} finally {
-			setSending(false);
-		}
+		await run(
+			() => send({ eventId, userId: selectedUserId }),
+			(name) => {
+				toast.success(`Sendte skjema til ${name}`);
+				setSelectedUserId(undefined);
+			},
+			"Kunne ikke sende skjema",
+		);
 	};
 	return (
 		<div className="flex flex-col items-start gap-3">
@@ -43,7 +41,7 @@ export function FeedbackManualSend({ eventId }: Readonly<{ eventId: Id<"events">
 				searchPlaceholder="Søk etter deltaker"
 				emptyText="Fant ingen deltakere."
 			/>
-			<Button disabled={!selectedUserId || sending} onClick={() => void sendSelectedFeedback()}>
+			<Button disabled={!selectedUserId || isPending} onClick={() => void sendSelectedFeedback()}>
 				Send skjema
 			</Button>
 		</div>

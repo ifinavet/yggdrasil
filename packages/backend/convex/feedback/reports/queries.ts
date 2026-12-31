@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { query } from "../../functions";
 import { findLatestCampaign } from "../delivery/campaigns";
 import { canViewReport, requireReportAccess } from "./access";
+import { loadCompanyReport } from "./company";
 import { findCampaignReport } from "./helpers";
 
 export const getEventReport = query({
@@ -27,6 +28,15 @@ export const getEventReport = query({
 					}
 				: null,
 		};
+	},
+});
+
+export const getCompanyReport = query({
+	args: { reportId: v.id("feedbackReports") },
+	handler: async (ctx, { reportId }) => {
+		await requireReportAccess(ctx);
+		const report = await ctx.db.get(reportId);
+		return report && (await loadCompanyReport(ctx, report));
 	},
 });
 

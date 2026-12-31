@@ -67,7 +67,7 @@ const saveArticle = (
 	});
 
 export const { replaceText, addText } = createTextActions({
-	place: PLACE,
+	areaName: PLACE,
 	advice: "Les artikkelen med read_document først.",
 	isAllowed: isEditor,
 	findArticle,

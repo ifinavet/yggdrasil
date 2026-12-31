@@ -45,34 +45,34 @@ export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>)
 
 	if (!resources || !favorites) return <ResourcesSkeleton />;
 
-	const searching = hasSearchWords(search);
+	const isSearching = hasSearchWords(search);
 	const isShown = (resource: Doc<"resources">) => {
-		if (!searching) return !folder || getFolderName(resource) === folder;
+		if (!isSearching) return !folder || getFolderName(resource) === folder;
 		const { title, excerpt, tag = "", content } = resource;
 		return matchesSearch([title, excerpt, tag, content.replaceAll(HTML_TAG, " ")], search);
 	};
-	const showCards = (shown: Doc<"resources">[]) =>
-		shown.map((resource) => <ResourceCard key={resource._id} resource={resource} />);
+	const showCards = (visibleResources: Doc<"resources">[]) =>
+		visibleResources.map((resource) => <ResourceCard key={resource._id} resource={resource} />);
 
 	const folders = [...resources.groupedByTag].sort((a, b) => compareFolders(a.tag, b.tag));
 	const showFolder = ({ tag, resources }: (typeof folders)[number]) => (
 		<FolderCard key={tag} name={tag} count={resources.length} />
 	);
 	const favoriteIds = new Set(favorites.resources.map(({ _id }) => _id));
-	const sortFavorites = (shown: Doc<"resources">[]) => [
-		...shown.filter(({ _id }) => favoriteIds.has(_id)),
-		...shown.filter(({ _id }) => !favoriteIds.has(_id)),
+	const sortFavorites = (visibleResources: Doc<"resources">[]) => [
+		...visibleResources.filter(({ _id }) => favoriteIds.has(_id)),
+		...visibleResources.filter(({ _id }) => !favoriteIds.has(_id)),
 	];
 	const groups = folders
-		.filter(({ tag }) => searching || tag === folder)
+		.filter(({ tag }) => isSearching || tag === folder)
 		.map(({ tag, resources }) => ({
 			tag,
-			shown: sortFavorites(searching ? resources.filter(isShown) : resources),
+			visibleResources: sortFavorites(isSearching ? resources.filter(isShown) : resources),
 		}))
-		.filter(({ shown }) => shown.length > 0);
-	const showsFolders = !searching && !folder;
+		.filter(({ visibleResources }) => visibleResources.length > 0);
+	const isShowingFolders = !isSearching && !folder;
 	const unpublished = resources.unpublishedResources.filter(
-		(resource) => isShown(resource) && !(showsFolders && favoriteIds.has(resource._id)),
+		(resource) => isShown(resource) && !(isShowingFolders && favoriteIds.has(resource._id)),
 	);
 
 	return (
@@ -84,28 +84,28 @@ export default function ResourcesGrid({ folder }: Readonly<{ folder?: string }>)
 				className="sm:w-96"
 			/>
 
-			{showsFolders && favorites.folders.length + favorites.resources.length > 0 && (
+			{isShowingFolders && favorites.folders.length + favorites.resources.length > 0 && (
 				<Section title="Favoritter">
 					{folders.filter(({ tag }) => favorites.folders.includes(tag)).map(showFolder)}
 					{showCards(favorites.resources)}
 				</Section>
 			)}
 
-			{showsFolders && favorites.folders.length < folders.length && (
+			{isShowingFolders && favorites.folders.length < folders.length && (
 				<Section title="Mapper">
 					{folders.filter(({ tag }) => !favorites.folders.includes(tag)).map(showFolder)}
 				</Section>
 			)}
 
-			{!showsFolders && groups.length + unpublished.length === 0 && (
+			{!isShowingFolders && groups.length + unpublished.length === 0 && (
 				<EmptyState title="Ingen treff">
-					{searching ? "Prøv færre eller andre ord." : "Det er ingen ressurser i denne mappen."}
+					{isSearching ? "Prøv færre eller andre ord." : "Det er ingen ressurser i denne mappen."}
 				</EmptyState>
 			)}
 
-			{groups.map(({ tag, shown }) => (
+			{groups.map(({ tag, visibleResources }) => (
 				<Section key={tag} title={tag} description={getFolderDetails(tag).description}>
-					{showCards(shown)}
+					{showCards(visibleResources)}
 				</Section>
 			))}
 

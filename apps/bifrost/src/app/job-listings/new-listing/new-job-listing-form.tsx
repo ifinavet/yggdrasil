@@ -31,9 +31,9 @@ export default function NewJobListingForm() {
 
 	const posthog = usePostHog();
 
-	const createJobListingMutation = useMutation(api.jobListings.mutations.create);
+	const createJobListing = useMutation(api.jobListings.mutations.create);
 	const handleSubmit = (values: JobListingFormValues, published: boolean) => {
-		return createJobListingMutation(toJobListingMutationArgs(values, published))
+		return createJobListing(toJobListingMutationArgs(values, published))
 			.then(() => {
 				toast.success("Stillingsannonse opprettet!", {
 					description: `Annonse opprettet ${formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime)}`,

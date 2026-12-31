@@ -84,8 +84,8 @@ async function hasPublishTrace(ctx: MutationCtx, event: Doc<"events">): Promise<
 
 async function canKeepSlug(ctx: MutationCtx, event: Doc<"events">, slug: string): Promise<boolean> {
 	if (slug === event._id) return false;
-	const holder = (await findEventBySlug(ctx, slug)) ?? (await findAnyEventBySlug(ctx, slug));
-	if (holder?._id !== event._id) return false;
+	const slugOwner = (await findEventBySlug(ctx, slug)) ?? (await findAnyEventBySlug(ctx, slug));
+	if (slugOwner?._id !== event._id) return false;
 	return !PLACEHOLDER_SLUG.test(slug) || (await hasPublishTrace(ctx, event));
 }
 

@@ -25,11 +25,11 @@ export function listContacts(ctx: QueryCtx, companyId: Id<"companies">) {
 
 function findMatchingContact(contacts: Doc<"companyContacts">[], { name, email }: Contact) {
 	const namesakes = contacts.filter(
-		(known) => !(known.email && email) && buildNameKey(known.name) === buildNameKey(name),
+		(contact) => !(contact.email && email) && buildNameKey(contact.name) === buildNameKey(name),
 	);
 	return (
-		contacts.find((known) => email && known.email === email) ??
-		namesakes.find((known) => !known.email) ??
+		contacts.find((contact) => email && contact.email === email) ??
+		namesakes.find((contact) => !contact.email) ??
 		namesakes[0]
 	);
 }
@@ -78,12 +78,12 @@ export const save = mutation({
 	handler: async (ctx, { companyId, contactId, ...input }) => {
 		await requireRole(ctx, adminRoles);
 		if (!(await ctx.db.get(companyId))) throw new ConvexError("Fant ikke bedriften.");
-		const data = parseOrThrow(companyContactSchema, input, "Ugyldig kontaktperson.");
+		const contactInput = parseOrThrow(companyContactSchema, input, "Ugyldig kontaktperson.");
 
 		const contact = {
-			name: data.name,
-			email: data.email || undefined,
-			phone: data.phone || undefined,
+			name: contactInput.name,
+			email: contactInput.email || undefined,
+			phone: contactInput.phone || undefined,
 		};
 		const contacts = await listContacts(ctx, companyId);
 		if (contactId && !contacts.some(({ _id }) => _id === contactId)) {

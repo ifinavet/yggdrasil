@@ -1,10 +1,9 @@
-import { cn } from "@workspace/ui/lib/utils";
 import Image from "next/image";
 import NavetNCircle from "@/assets/navet/navet-n-circle.webp";
 
-export default function InformationGrid({ className }: Readonly<{ className?: string }>) {
+export default function InformationGrid() {
 	return (
-		<div className={cn(className, "grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-16")}>
+		<div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-16">
 			<GridEntry>
 				Hvert arrangement blir organisert og koordinert av én hovedansvarlig og to medhjelpere fra
 				Navet, i samarbeid med en eller flere representanter fra bedriften.

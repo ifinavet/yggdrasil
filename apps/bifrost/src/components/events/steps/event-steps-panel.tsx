@@ -41,7 +41,7 @@ export function EventSteps({
 	const delivery = useQuery(api.feedback.delivery.status.getEventFeedbackDelivery, { eventId });
 	const summary = useQuery(api.events.summary.get, { eventId });
 	const setStep = useMutation(api.events.mutations.setChecklistStep);
-	const { pending: isSaving, run } = useAsyncAction(toast.error);
+	const { isPending: isSaving, run } = useAsyncAction(toast.error);
 	const track = useEventTracking(eventId);
 	const isPlanningLoading = !event.externalEvent && planning === undefined;
 	if (isPlanningLoading || !reminder || delivery === undefined || !summary)
@@ -55,16 +55,16 @@ export function EventSteps({
 		summary,
 		now,
 	});
-	const toggleTask = (stepId: ChecklistStep, completed: boolean) =>
+	const toggleTask = (stepId: ChecklistStep, isCompleted: boolean) =>
 		void run(
-			() => setStep({ eventId, stepId, completed }),
-			() => track("step_ticked", { task: stepId, isCompleted: completed }),
+			() => setStep({ eventId, stepId, completed: isCompleted }),
+			() => track("step_ticked", { task: stepId, isCompleted }),
 			"Kunne ikke lagre avkryssingen.",
 		);
 	const controls = {
 		eventId,
 		now,
-		completed: getCompletedSteps(event),
+		completedTasks: getCompletedSteps(event),
 		helpersLabel: formatHelperConfirmation(
 			event.organizers.filter(({ role }) => role === "medhjelper").map(({ name }) => name),
 		),

@@ -25,7 +25,7 @@ export function PlanTab({
 	semester,
 	canEdit,
 }: Readonly<{ semester: Doc<"semesters">; canEdit: boolean }>) {
-	const past = hasSemesterEnded(semester, Date.now());
+	const hasEnded = hasSemesterEnded(semester, Date.now());
 	const semesterArgs = { semesterId: semester._id };
 	const [filter, setFilter] = useState<PlanFilter>(NO_FILTER);
 	const details = useQuery(api.semesterPlanning.semesters.queries.get, semesterArgs);
@@ -36,12 +36,12 @@ export function PlanTab({
 		canEdit ? semesterArgs : "skip",
 	);
 
-	const loading = !events || !details || !rows || (canEdit && !applications);
+	const isLoading = !events || !details || !rows || (canEdit && !applications);
 	const dates = details?.dates ?? [];
-	const days = loading ? [] : buildPlanDays(dates, rows, applications, events);
-	const shown = filterPlanDays(past ? days.filter((day) => day.kind !== "free") : days, filter);
-	const hasApplications = !past || !!rows?.length;
-	const editable = canEdit && !past && semester.status !== "closed";
+	const days = isLoading ? [] : buildPlanDays(dates, rows, applications, events);
+	const shown = filterPlanDays(hasEnded ? days.filter((day) => day.kind !== "free") : days, filter);
+	const hasApplications = !hasEnded || !!rows?.length;
+	const isEditable = canEdit && !hasEnded && semester.status !== "closed";
 
 	return (
 		<div className="grid min-w-0 gap-4">
@@ -52,21 +52,21 @@ export function PlanTab({
 					onFilterChange={setFilter}
 					hasStatuses={hasApplications}
 				/>
-				{editable && <AddPlanEventButton semester={semester} />}
+				{isEditable && <AddPlanEventButton semester={semester} />}
 			</SemesterActions>
 
-			{loading ? (
+			{isLoading ? (
 				<LoadingRegion label="Laster planen">
 					<ListSkeleton rows={6} />
 				</LoadingRegion>
 			) : (
 				<PlanBody
-					past={past}
+					hasEnded={hasEnded}
 					hasEntries={!!rows?.length || events.length > 0}
 					deadline={semester.applicationDeadline}
 					days={shown}
 					showContactDetails={canEdit && hasApplications}
-					editable={editable}
+					isEditable={isEditable}
 				/>
 			)}
 		</div>
@@ -74,21 +74,21 @@ export function PlanTab({
 }
 
 function PlanBody({
-	past,
+	hasEnded,
 	hasEntries,
 	deadline,
 	days,
 	showContactDetails,
-	editable,
+	isEditable,
 }: Readonly<{
-	past: boolean;
+	hasEnded: boolean;
 	hasEntries: boolean;
 	deadline: string | undefined;
 	days: PlanDay[];
 	showContactDetails: boolean;
-	editable: boolean;
+	isEditable: boolean;
 }>) {
-	if (past && !hasEntries) {
+	if (hasEnded && !hasEntries) {
 		return <EmptyState title="Ingen søknader eller arrangementer ennå" />;
 	}
 
@@ -98,7 +98,7 @@ function PlanBody({
 				<EmptyState title="Ingen søknader eller arrangementer ennå">
 					Alle datoene under er ledige.
 					{deadline && ` Søknadsfrist ${formatDay(deadline, "long")}.`}
-					{editable && " Arrangementer som allerede er i kalenderen kan legges til i planen."}
+					{isEditable && " Arrangementer som allerede er i kalenderen kan legges til i planen."}
 				</EmptyState>
 			)}
 
@@ -111,10 +111,18 @@ function PlanBody({
 					) : (
 						<>
 							<div className="hidden overflow-x-auto md:block">
-								<PlanTable days={days} showContactDetails={showContactDetails} canEdit={editable} />
+								<PlanTable
+									days={days}
+									showContactDetails={showContactDetails}
+									canEdit={isEditable}
+								/>
 							</div>
 							<div className="md:hidden">
-								<PlanCards days={days} showContactDetails={showContactDetails} canEdit={editable} />
+								<PlanCards
+									days={days}
+									showContactDetails={showContactDetails}
+									canEdit={isEditable}
+								/>
 							</div>
 						</>
 					)}

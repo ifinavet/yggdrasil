@@ -1,4 +1,4 @@
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Note } from "@workspace/ui/components/note";
 import { copyText } from "@workspace/ui/lib/copy-text";
@@ -22,9 +22,9 @@ export function DeliveryIssue({
 	candidate?: Candidate;
 	onOpen: (id: string) => void;
 }>) {
-	const delayed = delivery.status === "delayed";
+	const isDelayed = delivery.status === "delayed";
 	return (
-		<Note tone={delayed ? "warn" : "bad"}>
+		<Note tone={isDelayed ? "warn" : "bad"}>
 			<div className="grid gap-1">
 				<div>
 					<strong>{mailSubjects[delivery.kind]}</strong>{" "}
@@ -43,7 +43,7 @@ export function DeliveryIssue({
 				{candidate && (
 					<>
 						<p>
-							{delayed
+							{isDelayed
 								? "Hvis det haster, kontakt søkeren gjennom en annen bekreftet kanal."
 								: "Kontakt søkeren gjennom en annen bekreftet kanal."}{" "}
 							Del bare lenken til Hugin. Søkeren må logge inn for å se søknaden.

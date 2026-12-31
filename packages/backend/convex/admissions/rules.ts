@@ -1,10 +1,10 @@
-import { buildRoomKey, MIN_INTERVIEW_NOTICE_MS, overlapsLunch } from "@workspace/shared/admissions";
+import { buildRoomKey, isDuringLunch, MIN_INTERVIEW_NOTICE_MS } from "@workspace/shared/admissions";
 import {
 	buildLocalWindow,
 	DAY_MS,
+	isOverlapping,
 	isWindowCovered,
 	MINUTE_MS,
-	overlaps,
 } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -26,7 +26,7 @@ export function findDueBoardReminder(period: Doc<"admissionPeriods">, now: numbe
 	if (now - period.applicationEndAt <= DAY_MS) return "deadline";
 }
 
-export function acceptsApplications(period: Doc<"admissionPeriods">, now: number) {
+export function isAcceptingApplications(period: Doc<"admissionPeriods">, now: number) {
 	return (
 		(period.status === "open" || period.status === "published") &&
 		period.applicationStartAt <= now &&
@@ -128,9 +128,9 @@ export function validateInterviewHours(startAt: number, period: Doc<"admissionPe
 	const meeting = { ...window, end: window.start + period.duration + period.buffer };
 	if (meeting.start < period.dayStart || meeting.end > period.dayEnd)
 		throw new ConvexError("Intervjutiden er utenfor arbeidsdagen.");
-	if (period.lunch && overlapsLunch(meeting))
+	if (period.lunch && isDuringLunch(meeting))
 		throw new ConvexError("Intervjutiden kolliderer med lunsjpausen.");
-	if (period.breaks.some((pause) => overlaps(pause, meeting)))
+	if (period.breaks.some((pause) => isOverlapping(pause, meeting)))
 		throw new ConvexError("Intervjutiden kolliderer med en pause.");
 	return window;
 }
@@ -138,13 +138,13 @@ export function validateInterviewHours(startAt: number, period: Doc<"admissionPe
 export function validateInterviewWindow(
 	startAt: number,
 	period: Doc<"admissionPeriods">,
-	app: Doc<"admissionApplications">,
+	application: Doc<"admissionApplications">,
 	isManuallyConfirmed = false,
 ) {
 	const window = validateInterviewHours(startAt, period);
 	if (
-		app.status !== "submitted" ||
-		(!isWindowCovered(app.availability, window) && !isManuallyConfirmed)
+		application.status !== "submitted" ||
+		(!isWindowCovered(application.availability, window) && !isManuallyConfirmed)
 	)
 		throw new ConvexError("Søkeren er ikke tilgjengelig på dette tidspunktet.");
 }
@@ -185,43 +185,43 @@ export function isSameInterviewSchedule(
 export function assertNoScheduleConflicts(
 	scheduled: Pick<Doc<"admissionInterviews">, "startAt" | "endAt" | "room" | "interviewerIds">[],
 	buffer: number,
-	fixedCount = 0,
-	roomsOnly = false,
+	pinnedCount = 0,
+	isRoomsOnly = false,
 ) {
-	const conflict = scheduled.some((assignment, index) =>
+	const hasConflict = scheduled.some((assignment, index) =>
 		scheduled.slice(index + 1).some((other, nextIndex) => {
 			const otherIndex = index + 1 + nextIndex;
-			if (index < fixedCount && otherIndex < fixedCount) return false;
-			const roomOverlap =
+			if (index < pinnedCount && otherIndex < pinnedCount) return false;
+			const hasRoomOverlap =
 				other.startAt < assignment.endAt &&
 				assignment.startAt < other.endAt &&
 				buildRoomKey(other.room) === buildRoomKey(assignment.room);
-			const panelOverlap =
-				!roomsOnly &&
+			const hasPanelOverlap =
+				!isRoomsOnly &&
 				other.startAt < assignment.endAt + buffer * MINUTE_MS &&
 				assignment.startAt < other.endAt + buffer * MINUTE_MS &&
 				other.interviewerIds.some((id) => assignment.interviewerIds.includes(id));
-			return roomOverlap || panelOverlap;
+			return hasRoomOverlap || hasPanelOverlap;
 		}),
 	);
-	if (conflict)
+	if (hasConflict)
 		throw new ConvexError(
-			roomsOnly
+			isRoomsOnly
 				? "Rommet er allerede i bruk av et annet intervju på samme tid."
 				: "Intervjuer eller rom er allerede opptatt i denne tiden.",
 		);
 }
 
-export function hasReply(app: Doc<"admissionApplications">) {
+export function hasReply(application: Doc<"admissionApplications">) {
 	return (
-		app.decisionQueuedAt !== undefined ||
-		app.decisionSentAt !== undefined ||
-		app.offerStatus !== "none"
+		application.decisionQueuedAt !== undefined ||
+		application.decisionSentAt !== undefined ||
+		application.offerStatus !== "none"
 	);
 }
 
-export function canWithdraw(app: Doc<"admissionApplications">) {
-	return app.status === "submitted" && !hasReply(app);
+export function canWithdraw(application: Doc<"admissionApplications">) {
+	return application.status === "submitted" && !hasReply(application);
 }
 
 export function requireReconciledInterview(interview: Doc<"admissionInterviews">) {

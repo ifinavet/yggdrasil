@@ -7,7 +7,7 @@ import {
 	getSourceLogoProblem,
 } from "@workspace/shared/logo";
 import { beforeAll, describe, expect, it } from "vitest";
-import { initLogoCodecsForNode } from "../test/init-logo-codecs";
+import { initNodeLogoCodecs } from "../test/init-logo-codecs";
 import { logoCodecs } from "./logo-codecs";
 import { compressLogo, LogoCompressionError, type RasterLogoContentType } from "./logo-compression";
 
@@ -62,7 +62,7 @@ async function getRejectionReason(promise: Promise<unknown>): Promise<string> {
 	return (error as LogoCompressionError).message;
 }
 
-beforeAll(initLogoCodecsForNode);
+beforeAll(initNodeLogoCodecs);
 
 describe("logo rules", () => {
 	it("accepts every supported format within the storage limit", () => {

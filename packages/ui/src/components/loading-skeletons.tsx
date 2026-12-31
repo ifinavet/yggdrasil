@@ -96,7 +96,7 @@ export function ListSkeleton({
 	className,
 }: Readonly<{ rows?: number; className?: string }>) {
 	return (
-		<Box divided className={className}>
+		<Box isDivided className={className}>
 			{buildPlaceholderKeys("list-row", rows).map((key) => (
 				<div key={key} className="space-y-2 p-4">
 					<Skeleton className="h-5 w-1/2" />

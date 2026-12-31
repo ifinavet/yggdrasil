@@ -223,13 +223,13 @@ export const onEmailEvent = internalMutation({
 		});
 		const invite = await ctx.db.get(delivery.inviteId);
 		if (!invite) return;
-		const statusFields = {
+		const inviteFlagByEvent = {
 			"email.sent": "sent",
 			"email.delivered": "delivered",
 			"email.bounced": "bounced",
 			"email.complained": "complained",
 		} as const;
-		const field = statusFields[event.type as keyof typeof statusFields];
+		const field = inviteFlagByEvent[event.type as keyof typeof inviteFlagByEvent];
 		if (!field || invite[field]) return;
 		await ctx.db.patch(invite._id, { [field]: true });
 		if (field === "bounced" || field === "complained")

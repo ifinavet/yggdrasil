@@ -9,7 +9,7 @@ import {
 	insertEvent,
 	insertSemester,
 	insertUser,
-	present,
+	requireValue,
 	runLive,
 	setup,
 	setupAdminAndEditor,
@@ -223,7 +223,9 @@ describe("the planning form", () => {
 describe("an event that gets another host company", () => {
 	async function replaceHost(t: TestBackend, eventId: Id<"events">) {
 		return await t.run(async (ctx) => {
-			const { _id, _creationTime, ...company } = present(await ctx.db.query("companies").first());
+			const { _id, _creationTime, ...company } = requireValue(
+				await ctx.db.query("companies").first(),
+			);
 			const hostingCompany = await ctx.db.insert("companies", {
 				...company,
 				name: "Ny bedrift",

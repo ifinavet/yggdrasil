@@ -1,24 +1,13 @@
-import { writtenFieldKeys } from "@workspace/shared/feedback";
+import { textFieldKeys } from "@workspace/shared/feedback";
 import { v } from "convex/values";
-import type { Id } from "../_generated/dataModel";
 import { requireReportAccess } from "../feedback/reports/access";
+import { shuffleAnswers } from "../feedback/reports/helpers";
 import { createEventAnonymizer } from "../feedback/reports/names";
 import { internalQuery } from "../functions";
-import { hashSha256 } from "../lib/tokens";
 import { MIN_GROUP_FOR_ANONYMITY } from "./anonymity";
 
 const MAX_STORED_ANSWERS = 1000;
 const MAX_ANSWER_LENGTH = 300;
-
-async function shuffleAnswers<Answer extends Readonly<{ _id: Id<"feedbackReportAnswers"> }>>(
-	answers: readonly Answer[],
-) {
-	const hashed = await Promise.all(
-		answers.map(async (answer) => ({ answer, hash: await hashSha256(answer._id) })),
-	);
-	hashed.sort((a, b) => a.hash.localeCompare(b.hash));
-	return hashed.map(({ answer }) => answer);
-}
 
 const shortenAnswer = (text: string) =>
 	text.length > MAX_ANSWER_LENGTH ? `${text.slice(0, MAX_ANSWER_LENGTH)}…` : text;
@@ -49,15 +38,13 @@ export const list = internalQuery({
 				.withIndex("by_reportId_and_visible", (q) => q.eq("reportId", reportId).eq("visible", true))
 				.take(MAX_STORED_ANSWERS + 1),
 		]);
-		const hasUnreadAnswers = storedAnswers.length > MAX_STORED_ANSWERS;
+		const hasMoreAnswers = storedAnswers.length > MAX_STORED_ANSWERS;
 		const shuffledAnswers = await shuffleAnswers(storedAnswers.slice(0, MAX_STORED_ANSWERS));
 		return report.questions
-			.filter(({ key }) => writtenFieldKeys.has(key))
+			.filter(({ key }) => textFieldKeys.has(key))
 			.map(({ key, label }) => {
 				const answers = shuffledAnswers.filter(({ fieldKey }) => fieldKey === key);
-				const leftOut = hasUnreadAnswers
-					? ("ukjent" as const)
-					: Math.max(answers.length - limit, 0);
+				const leftOut = hasMoreAnswers ? ("ukjent" as const) : Math.max(answers.length - limit, 0);
 				return {
 					question: label,
 					answers: answers.slice(0, limit).map(({ text }) => shortenAnswer(anonymize(text))),

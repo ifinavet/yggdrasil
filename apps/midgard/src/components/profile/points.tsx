@@ -23,7 +23,7 @@ export default async function Points({ className }: Readonly<{ className?: strin
 	const token = await getAuthToken();
 	const points = await fetchQuery(api.points.queries.getCurrentStudentsPoints, {}, { token });
 
-	const numberOfPoints = sumPoints(points ?? []);
+	const totalPoints = sumPoints(points ?? []);
 
 	return (
 		<Box
@@ -33,17 +33,17 @@ export default async function Points({ className }: Readonly<{ className?: strin
 			<div className="grid gap-6">
 				<div className="flex w-full justify-center gap-4">
 					{Array.from({ length: POINT_LIMIT }).map((_, index) => {
-						const idx = index + 1;
+						const position = index + 1;
 						return (
 							<div
-								key={`point-${idx}`}
-								className={`aspect-square h-full min-h-16 w-full max-w-16 rounded-full ${idx <= numberOfPoints ? "bg-primary dark:bg-primary-light" : "bg-border"}`}
+								key={`point-${position}`}
+								className={`aspect-square h-full min-h-16 w-full max-w-16 rounded-full ${position <= totalPoints ? "bg-primary dark:bg-primary-light" : "bg-border"}`}
 							/>
 						);
 					})}
 				</div>
 				<p className="text-sm tracking-normal text-muted-foreground">
-					{getPointsText(numberOfPoints)}
+					{getPointsText(totalPoints)}
 				</p>
 				{points && points.length > 0 && (
 					<ul className="grid gap-3">

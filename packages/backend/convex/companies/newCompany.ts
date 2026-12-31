@@ -20,30 +20,30 @@ export async function requireCompanyProfile(
 
 export async function registerCompany(
 	ctx: MutationCtx,
-	draft: Infer<typeof newCompany>,
+	company: Infer<typeof newCompany>,
 ): Promise<Id<"companies">> {
-	const orgNumber = Number(draft.orgNumber);
+	const orgNumber = Number(company.orgNumber);
 	const registered = await findCompanyByOrgNumber(ctx, orgNumber);
 	if (registered) return registered._id;
-	const companyId = await insertCompany(ctx, draft);
+	const companyId = await insertCompany(ctx, company);
 	await linkApplications(ctx, { _id: companyId, orgNumber });
 	return companyId;
 }
 
 export async function insertCompany(
 	ctx: MutationCtx,
-	draft: Infer<typeof newCompany>,
+	company: Infer<typeof newCompany>,
 	importKey?: string,
 ): Promise<Id<"companies">> {
 	const logo = await ctx.db.insert("companyLogos", {
-		name: `${draft.displayName} logo`,
-		image: draft.logo,
+		name: `${company.displayName} logo`,
+		image: company.logo,
 	});
 	return await ctx.db.insert("companies", {
-		orgNumber: Number(draft.orgNumber),
-		name: draft.displayName,
-		registryName: draft.registryName,
-		description: draft.description,
+		orgNumber: Number(company.orgNumber),
+		name: company.displayName,
+		registryName: company.registryName,
+		description: company.description,
 		mainSponsor: false,
 		logo,
 		importKey,

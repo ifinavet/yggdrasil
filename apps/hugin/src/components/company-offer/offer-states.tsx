@@ -82,14 +82,14 @@ export function NewDateRequested({
 	offer,
 	onDecline,
 }: Readonly<{ offer: KnownOffer; onDecline: () => void }>) {
-	const requested = offer.requestedDates ?? [];
+	const requestedDates = offer.requestedDates ?? [];
 
 	return (
 		<>
 			<StateHeading tone="info" icon={<CalendarClock />} title={COPY.newDateTitle}>
-				{requested.length > 0 && (
+				{requestedDates.length > 0 && (
 					<>
-						{COPY.requestedDatesLabel} {renderOrList(requested.map(formatSentenceDay))}.{" "}
+						{COPY.requestedDatesLabel} {renderOrList(requestedDates.map(formatSentenceDay))}.{" "}
 					</>
 				)}
 				{COPY.newDateBody}

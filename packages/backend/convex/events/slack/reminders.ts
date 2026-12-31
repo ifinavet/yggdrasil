@@ -36,7 +36,7 @@ type FactsLoader<Facts> = (
 type ReminderDefinition<Facts> = {
 	name: string;
 	audience: "leads" | "organizers";
-	scold?: boolean;
+	isScolding?: boolean;
 	steps: (input: ReminderInput) => ReminderStep<Facts>[] | Promise<ReminderStep<Facts>[]>;
 } & ([Facts] extends [undefined] ? { facts?: FactsLoader<Facts> } : { facts: FactsLoader<Facts> });
 
@@ -45,7 +45,7 @@ export type Reminder = {
 	at: number;
 	text: string;
 	audience: "leads" | "organizers";
-	scold: boolean;
+	isScolding: boolean;
 };
 
 export type OrganizerReminder = {
@@ -71,13 +71,13 @@ export function defineReminder<Facts = undefined>(
 				at: step.at,
 				text: step.text(facts, input.event),
 				audience: definition.audience,
-				scold: definition.scold ?? false,
+				isScolding: definition.isScolding ?? false,
 			};
 		},
 	};
 }
 
-const practical = defineReminder({
+const practicalReminder = defineReminder({
 	name: "practical",
 	audience: "leads",
 	steps: ({ event }) => [
@@ -175,16 +175,16 @@ const unfinishedChecklist = defineReminder<string[]>({
 const getAttendanceOpeningTime = ({ event, campaign }: ReminderInput) =>
 	campaign?.opensAt ?? getFeedbackOpening(event.eventStart);
 
-const registerAttendance = (event: Doc<"events">) =>
+const formatAttendanceLink = (event: Doc<"events">) =>
 	`<${buildEventUrl(event)}/registrations|Registrer oppmøtet>, og gi "Ikke møtt" til dem som ikke kom.`;
 
 const formatMissingAttendanceWarning = (missing: number, event: Doc<"events">) =>
-	`🚨🚨 Oppmøtet for ${missing} påmeldte er FORTSATT ikke registrert! De får ikke skjemaet før dere fikser det, så fiks det nå. ${registerAttendance(event)}`;
+	`🚨🚨 Oppmøtet for ${missing} påmeldte er FORTSATT ikke registrert! De får ikke skjemaet før dere fikser det, så fiks det nå. ${formatAttendanceLink(event)}`;
 
 const missingAttendance = defineReminder<number>({
 	name: "missing-attendance",
 	audience: "leads",
-	scold: true,
+	isScolding: true,
 	steps: (input) => {
 		const opensAt = getAttendanceOpeningTime(input);
 		return [
@@ -192,7 +192,7 @@ const missingAttendance = defineReminder<number>({
 				at: opensAt - HOUR_MS,
 				until: opensAt,
 				text: (missing, event) =>
-					`🚨 Dere har ikke registrert oppmøte for ${missing} påmeldte! Skjemaet går ut om en time, og bare til dem som er registrert som møtt. ${registerAttendance(event)}`,
+					`🚨 Dere har ikke registrert oppmøte for ${missing} påmeldte! Skjemaet går ut om en time, og bare til dem som er registrert som møtt. ${formatAttendanceLink(event)}`,
 			},
 			{ id: "followup-1", at: opensAt + 4 * HOUR_MS, text: formatMissingAttendanceWarning },
 			{
@@ -204,14 +204,14 @@ const missingAttendance = defineReminder<number>({
 				id: "followup-3",
 				at: getFeedbackRoundTime(opensAt, 2),
 				text: (missing, event) =>
-					`😠😠😠 Siste påminnelse! ${missing} påmeldte mangler fortsatt oppmøte, og de får ikke skjemaet før dere registrerer det. Kom igjen! ${registerAttendance(event)}`,
+					`😠😠😠 Siste påminnelse! ${missing} påmeldte mangler fortsatt oppmøte, og de får ikke skjemaet før dere registrerer det. Kom igjen! ${formatAttendanceLink(event)}`,
 			},
 			{
 				id: "followup-4",
 				at: getFeedbackRoundTime(opensAt, 3),
 				until: input.campaign?.closesAt,
 				text: (missing, event) =>
-					`🤖🚨 Nå er det nok. ${missing} påmeldte mangler fortsatt oppmøte. Jeg har startet 3D-printeren på Sonen og printer meg en robotkropp, og så kommer jeg og finner deg på IFI hvis du ikke fikser dette ASAP. ${registerAttendance(event)}`,
+					`🤖🚨 Nå er det nok. ${missing} påmeldte mangler fortsatt oppmøte. Jeg har startet 3D-printeren på Sonen og printer meg en robotkropp, og så kommer jeg og finner deg på IFI hvis du ikke fikser dette ASAP. ${formatAttendanceLink(event)}`,
 			},
 		];
 	},
@@ -281,7 +281,7 @@ const reminderReview = defineReminder({
 
 export const ORGANIZER_REMINDERS = [
 	reminderReview,
-	practical,
+	practicalReminder,
 	expenses,
 	missingText,
 	promotion,

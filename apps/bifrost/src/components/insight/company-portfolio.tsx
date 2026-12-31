@@ -24,10 +24,10 @@ const MAP_LEFT = 76;
 const MAP_RIGHT = 28;
 const MAP_TOP = 14;
 const MAP_BOTTOM = 34;
-const LABELLED_BY_REVENUE = 3;
-const LABELLED_BY_DEMAND = 2;
+const REVENUE_LABEL_COUNT = 3;
+const DEMAND_LABEL_COUNT = 2;
 const REVENUE_STEP_ORE = 10_000_000;
-const SHOWN_COMPANIES = 8;
+const VISIBLE_COMPANY_COUNT = 8;
 const LABEL_GAP_X = 140;
 const LABEL_GAP_Y = 16;
 
@@ -36,7 +36,7 @@ function CompanyDot({
 	cx,
 	cy,
 	label,
-	anchorEnd,
+	isAnchoredEnd,
 	href,
 	onPick,
 }: Readonly<{
@@ -44,7 +44,7 @@ function CompanyDot({
 	cx: number;
 	cy: number;
 	label: boolean;
-	anchorEnd: boolean;
+	isAnchoredEnd: boolean;
 	href: string;
 	onPick: (companyId: string) => void;
 }>) {
@@ -80,9 +80,9 @@ function CompanyDot({
 			/>
 			{label && (
 				<text
-					x={anchorEnd ? cx - 9 : cx + 9}
+					x={isAnchoredEnd ? cx - 9 : cx + 9}
 					y={cy + 4}
-					textAnchor={anchorEnd ? "end" : "start"}
+					textAnchor={isAnchoredEnd ? "end" : "start"}
 					className="fill-foreground text-xs"
 				>
 					{stats.company.name}
@@ -109,48 +109,52 @@ export function CompanyMap({
 	toHref: (companyId: string) => string;
 	onPick: (companyId: string) => void;
 }>) {
-	const phone = useIsPhone();
-	const shown = stats.filter(
+	const isPhone = useIsPhone();
+	const plottedStats = stats.filter(
 		(entry) => !entry.company.mainSponsor && entry.events > 0 && entry.demand !== null,
 	);
-	if (shown.length < 2) return null;
-	const width = phone ? 360 : 1000;
-	const height = phone ? 260 : 320;
-	const left = phone ? 58 : MAP_LEFT;
+	if (plottedStats.length < 2) return null;
+	const width = isPhone ? 360 : 1000;
+	const height = isPhone ? 260 : 320;
+	const left = isPhone ? 58 : MAP_LEFT;
 	const xMax = calculateCeiling(
-		Math.max(...shown.map((entry) => entry.revenueOre)) * 1.08,
+		Math.max(...plottedStats.map((entry) => entry.revenueOre)) * 1.08,
 		REVENUE_STEP_ORE,
 	);
 	const yMax = calculateCeiling(
-		Math.max(100, ...shown.map((entry) => (entry.demand ?? 0) * 100)) * 1.08,
+		Math.max(100, ...plottedStats.map((entry) => (entry.demand ?? 0) * 100)) * 1.08,
 		50,
 	);
 	const x = (ore: number) => left + (ore / xMax) * (width - left - MAP_RIGHT);
 	const y = (share: number) =>
 		MAP_TOP + (1 - (share * 100) / yMax) * (height - MAP_TOP - MAP_BOTTOM);
-	const averageRevenue = shown.reduce((total, entry) => total + entry.revenueOre, 0) / shown.length;
-	const candidates = phone
+	const averageRevenue =
+		plottedStats.reduce((total, entry) => total + entry.revenueOre, 0) / plottedStats.length;
+	const candidates = isPhone
 		? []
 		: [
-				...[...shown].sort((a, b) => b.revenueOre - a.revenueOre).slice(0, LABELLED_BY_REVENUE),
-				...[...shown]
+				...[...plottedStats]
+					.sort((a, b) => b.revenueOre - a.revenueOre)
+					.slice(0, REVENUE_LABEL_COUNT),
+				...[...plottedStats]
 					.sort((a, b) => (b.demand ?? 0) - (a.demand ?? 0))
-					.slice(0, LABELLED_BY_DEMAND),
-				...[...shown]
+					.slice(0, DEMAND_LABEL_COUNT),
+				...[...plottedStats]
 					.sort((a, b) => (a.demand ?? 0) - (b.demand ?? 0))
-					.slice(0, LABELLED_BY_DEMAND),
+					.slice(0, DEMAND_LABEL_COUNT),
 			];
-	const placed: { x: number; y: number }[] = [];
-	const labelled = new Set<string>();
+	const labelPoints: { x: number; y: number }[] = [];
+	const labeledIds = new Set<string>();
 	for (const entry of candidates) {
 		const point = { x: x(entry.revenueOre), y: y(entry.demand ?? 0) };
-		const crowded = placed.some(
-			(other) =>
-				Math.abs(other.y - point.y) < LABEL_GAP_Y && Math.abs(other.x - point.x) < LABEL_GAP_X,
+		const isCrowded = labelPoints.some(
+			(placedPoint) =>
+				Math.abs(placedPoint.y - point.y) < LABEL_GAP_Y &&
+				Math.abs(placedPoint.x - point.x) < LABEL_GAP_X,
 		);
-		if (crowded || labelled.has(entry.company.companyId)) continue;
-		placed.push(point);
-		labelled.add(entry.company.companyId);
+		if (isCrowded || labeledIds.has(entry.company.companyId)) continue;
+		labelPoints.push(point);
+		labeledIds.add(entry.company.companyId);
 	}
 	const xTicks = [0, xMax / 2, xMax];
 	const yTicks = [0, yMax / 2, yMax];
@@ -164,13 +168,13 @@ export function CompanyMap({
 			]}
 			table={
 				<InsightTable
-					head={[
+					headings={[
 						{ label: "Bedrift" },
-						{ label: "Inntekt", right: true },
-						{ label: "Etterspørsel", right: true },
-						{ label: "Arrangementer", right: true },
+						{ label: "Inntekt", isRightAligned: true },
+						{ label: "Etterspørsel", isRightAligned: true },
+						{ label: "Arrangementer", isRightAligned: true },
 					]}
-					rows={[...shown]
+					rows={[...plottedStats]
 						.sort((a, b) => b.revenueOre - a.revenueOre)
 						.map((entry) => [
 							entry.company.name,
@@ -248,7 +252,7 @@ export function CompanyMap({
 							strokeDasharray="4 3"
 						/>
 					)}
-					{shown.map((entry) => {
+					{plottedStats.map((entry) => {
 						const cx = x(entry.revenueOre);
 						return (
 							<CompanyDot
@@ -256,8 +260,8 @@ export function CompanyMap({
 								stats={entry}
 								cx={cx}
 								cy={y(entry.demand ?? 0)}
-								label={labelled.has(entry.company.companyId)}
-								anchorEnd={cx > width * 0.75}
+								label={labeledIds.has(entry.company.companyId)}
+								isAnchoredEnd={cx > width * 0.75}
 								href={toHref(entry.company.companyId)}
 								onPick={onPick}
 							/>
@@ -275,35 +279,35 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 		.sort((a, b) => b.revenueOre - a.revenueOre);
 	if (ranked.length === 0) return null;
 	const total = ranked.reduce((sum, entry) => sum + entry.revenueOre, 0);
-	const rest = ranked.slice(SHOWN_COMPANIES);
+	const smallerCompanies = ranked.slice(VISIBLE_COMPANY_COUNT);
 	const rows = [
-		...ranked.slice(0, SHOWN_COMPANIES).map((entry) => ({
+		...ranked.slice(0, VISIBLE_COMPANY_COUNT).map((entry) => ({
 			key: entry.company.companyId,
 			name: entry.company.name,
 			ore: entry.revenueOre,
 			detail: appendListingCount(`${formatCount(entry.events)} arrangementer`, entry),
 		})),
-		...(rest.length > 0
+		...(smallerCompanies.length > 0
 			? [
 					{
 						key: "rest",
-						name: `${rest.length} andre bedrifter`,
-						ore: rest.reduce((sum, entry) => sum + entry.revenueOre, 0),
-						detail: rest.map((entry) => entry.company.name).join(", "),
+						name: `${smallerCompanies.length} andre bedrifter`,
+						ore: smallerCompanies.reduce((sum, entry) => sum + entry.revenueOre, 0),
+						detail: smallerCompanies.map((entry) => entry.company.name).join(", "),
 					},
 				]
 			: []),
 	];
-	const biggest = Math.max(...rows.map((row) => row.ore));
+	const maxOre = Math.max(...rows.map((row) => row.ore));
 	return (
 		<InsightPanel
 			title="Inntekt per bedrift"
 			table={
 				<InsightTable
-					head={[
+					headings={[
 						{ label: "Bedrift" },
-						{ label: "Inntekt", right: true },
-						{ label: "Andel", right: true },
+						{ label: "Inntekt", isRightAligned: true },
+						{ label: "Andel", isRightAligned: true },
 					]}
 					rows={ranked.map((entry) => [
 						entry.company.name,
@@ -319,7 +323,7 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 					id: row.key,
 					label: row.name,
 					value: formatNokFromOre(row.ore),
-					width: row.ore / biggest,
+					width: row.ore / maxOre,
 					detail: (
 						<>
 							<div>
@@ -335,27 +339,27 @@ export function RevenueByCompany({ stats }: Readonly<{ stats: readonly CompanySt
 }
 
 export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats[] }>) {
-	const hosting = stats.filter((entry) => entry.events > 0);
-	if (hosting.length === 0) return null;
+	const hostingStats = stats.filter((entry) => entry.events > 0);
+	if (hostingStats.length === 0) return null;
 	const buckets = TENURE_LABELS.map((label) => ({ label, names: [] as string[] }));
-	for (const entry of hosting) {
+	for (const entry of hostingStats) {
 		buckets[getTenureBucket(entry.semesters)]?.names.push(entry.company.name);
 	}
-	const biggest = Math.max(1, ...buckets.map((bucket) => bucket.names.length));
+	const maxNameCount = Math.max(1, ...buckets.map((bucket) => bucket.names.length));
 	return (
 		<InsightPanel
 			title="Semestre med arrangement per bedrift"
 			table={
 				<InsightTable
-					head={[
+					headings={[
 						{ label: "Semestre" },
-						{ label: "Bedrifter", right: true },
-						{ label: "Andel", right: true },
+						{ label: "Bedrifter", isRightAligned: true },
+						{ label: "Andel", isRightAligned: true },
 					]}
 					rows={buckets.map((bucket) => [
 						bucket.label,
 						bucket.names.length,
-						formatShare(bucket.names.length / hosting.length),
+						formatShare(bucket.names.length / hostingStats.length),
 					])}
 				/>
 			}
@@ -365,12 +369,12 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 				rows={buckets.map((bucket) => ({
 					label: bucket.label,
 					value: formatCount(bucket.names.length),
-					width: bucket.names.length / biggest,
+					width: bucket.names.length / maxNameCount,
 					detail: (
 						<>
 							<div>
 								{formatCount(bucket.names.length)} bedrifter,{" "}
-								{formatShare(bucket.names.length / hosting.length)}
+								{formatShare(bucket.names.length / hostingStats.length)}
 							</div>
 							{bucket.names.length > 0 && <TipMuted>{bucket.names.join(", ")}</TipMuted>}
 						</>
@@ -381,10 +385,12 @@ export function CompanyTenure({ stats }: Readonly<{ stats: readonly CompanyStats
 	);
 }
 
-type ListingCount = Pick<CompanyStats, "own" | "listings">;
+type ListingCount = Pick<CompanyStats, "companyEvents" | "listings">;
 
-export function isListingCountUnknown({ own, listings }: ListingCount) {
-	return own.length > 0 && own.every(({ isArchived }) => isArchived) && !listings;
+export function isListingCountUnknown({ companyEvents, listings }: ListingCount) {
+	return (
+		companyEvents.length > 0 && companyEvents.every(({ isArchived }) => isArchived) && !listings
+	);
 }
 
 export function appendListingCount(text: string, count: ListingCount) {
@@ -393,7 +399,7 @@ export function appendListingCount(text: string, count: ListingCount) {
 
 export function isRevenueUnknown(stats: CompanyStats) {
 	return (
-		stats.own.every(({ isArchived, product }) => isArchived && !product) &&
+		stats.companyEvents.every(({ isArchived, product }) => isArchived && !product) &&
 		!stats.revenueOre &&
 		!hasRegisteredListings(stats)
 	);
@@ -406,31 +412,31 @@ export function Revenue({ stats }: Readonly<{ stats: CompanyStats }>) {
 	return formatNokFromOre(stats.revenueOre);
 }
 
-const SHOWN_TARGETS = 8;
+const VISIBLE_TARGET_COUNT = 8;
 
 export function OutboundTargets({
 	targets,
-	targetName,
+	targetSemesterName,
 }: Readonly<{
 	targets: readonly OutboundTarget[];
-	targetName: string;
+	targetSemesterName: string;
 }>) {
-	const [showAll, setShowAll] = useState(false);
+	const [isAllShown, setIsAllShown] = useState(false);
 	if (targets.length === 0) return null;
-	const shown = showAll ? targets : targets.slice(0, SHOWN_TARGETS);
+	const visibleTargets = isAllShown ? targets : targets.slice(0, VISIBLE_TARGET_COUNT);
 	return (
 		<InsightPanel
-			title={`Bør kontaktes før ${targetName}`}
+			title={`Bør kontaktes før ${targetSemesterName}`}
 			alwaysShowControls
 			controls={
-				targets.length > SHOWN_TARGETS && (
+				targets.length > VISIBLE_TARGET_COUNT && (
 					<Button
 						type="button"
 						variant="link"
 						size="inline"
-						onClick={() => setShowAll((value) => !value)}
+						onClick={() => setIsAllShown((value) => !value)}
 					>
-						{showAll ? "Vis færre" : `Vis alle ${targets.length}`}
+						{isAllShown ? "Vis færre" : `Vis alle ${targets.length}`}
 					</Button>
 				)
 			}
@@ -445,7 +451,7 @@ export function OutboundTargets({
 					</tr>
 				</thead>
 				<tbody>
-					{shown.map(({ stats, reasons }) => (
+					{visibleTargets.map(({ stats, reasons }) => (
 						<tr
 							key={stats.company.companyId}
 							className="border-b last:border-b-0 hover:bg-muted/60"

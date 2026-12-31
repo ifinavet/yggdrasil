@@ -30,21 +30,21 @@ const REASON_LABELS: Record<DeclineReason, string> = {
 type DeclineRow = {
 	key: string;
 	label: string;
-	known: boolean;
+	isKnown: boolean;
 	count: (counts: DeclineCounts) => number;
 };
 
 const REASON_ROWS: readonly DeclineRow[] = DECLINE_REASONS.map((reason) => ({
 	key: reason,
 	label: REASON_LABELS[reason],
-	known: true,
+	isKnown: true,
 	count: (counts) => counts.reasons[reason],
 }));
 
 const UNKNOWN_ROW: DeclineRow = {
 	key: "unknown",
 	label: "Ingen grunn registrert",
-	known: false,
+	isKnown: false,
 	count: (counts) => counts.withoutReason,
 };
 
@@ -62,15 +62,15 @@ function sortNewestSemesters(semesters: readonly SemesterDeclines[]) {
 		.sort((a, b) => getSemesterOrder(b.semester) - getSemesterOrder(a.semester));
 }
 
-function CompanyDots({ count, known }: Readonly<{ count: number; known: boolean }>) {
+function CompanyDots({ count, isKnown }: Readonly<{ count: number; isKnown: boolean }>) {
 	return (
 		<div aria-hidden className="flex flex-wrap gap-1">
 			{Array.from({ length: count }, (_, index) => `dot-${index}`).map((key) => (
 				<i
 					key={key}
-					className={cn("size-3 rounded-full", !known && "border-2")}
+					className={cn("size-3 rounded-full", !isKnown && "border-2")}
 					style={
-						known ? { background: PRIMARY_SERIES_COLOR } : { borderColor: PRIMARY_SERIES_COLOR }
+						isKnown ? { background: PRIMARY_SERIES_COLOR } : { borderColor: PRIMARY_SERIES_COLOR }
 					}
 				/>
 			))}
@@ -78,21 +78,21 @@ function CompanyDots({ count, known }: Readonly<{ count: number; known: boolean 
 	);
 }
 
-export function declineBreakdown(
+export function buildDeclineBreakdown(
 	{ semesters: declines, complete }: { semesters: readonly SemesterDeclines[]; complete: boolean },
 	scope: SemesterScope,
 ): Breakdown {
-	const all = scope === "all";
-	const scopedDeclines = all
+	const isAllScope = scope === "all";
+	const scopedDeclines = isAllScope
 		? declines
 		: declines.filter((entry) => entry.code === formatSemesterCode(scope));
 	const total = sumDeclines(scopedDeclines);
 	const rows = listVisibleRows(total);
 	const semesters = sortNewestSemesters(scopedDeclines);
-	const title = all
+	const title = isAllScope
 		? "Hvorfor takket bedrifter nei til bedpres?"
 		: `Hvorfor takket bedrifter nei til bedpres ${formatInsightSemester(scope).toLowerCase()}?`;
-	const incomplete = !complete && (
+	const incompleteNote = !complete && (
 		<p className="px-4 pb-4 max-md:px-3">
 			Bare de nyeste avslagene er med, så eldre semestre kan mangle noen.
 		</p>
@@ -104,21 +104,21 @@ export function declineBreakdown(
 			body: (
 				<>
 					<p className="px-4 pt-1 pb-4 max-md:px-3">Vi har ikke registrert at noen takket nei.</p>
-					{incomplete}
+					{incompleteNote}
 				</>
 			),
 			table: null,
 		};
 	}
-	const companies = rows.reduce((sum, row) => sum + row.count(total), 0);
+	const companyCount = rows.reduce((sum, row) => sum + row.count(total), 0);
 	return {
 		key: "takket-nei",
 		title,
 		legend: [
 			{
-				name: all ? "Én bedrift i ett semester" : "Én bedrift",
+				name: isAllScope ? "Én bedrift i ett semester" : "Én bedrift",
 				color: PRIMARY_SERIES_COLOR,
-				mark: rows.some((row) => row.known) ? "dot" : "hollow",
+				mark: rows.some((row) => row.isKnown) ? "dot" : "hollow",
 			},
 		],
 		body: (
@@ -132,7 +132,7 @@ export function declineBreakdown(
 							tip={
 								<div>
 									<b className="font-semibold">{row.label}</b>
-									{all &&
+									{isAllScope &&
 										semesters
 											.filter(({ counts }) => row.count(counts) > 0)
 											.map(({ counts, semester }) => (
@@ -142,13 +142,13 @@ export function declineBreakdown(
 											))}
 									<div>
 										<TipMuted>
-											{row.count(total)} av {companies} som takket nei
+											{row.count(total)} av {companyCount} som takket nei
 										</TipMuted>
 									</div>
 								</div>
 							}
 						>
-							<CompanyDots count={row.count(total)} known={row.known} />
+							<CompanyDots count={row.count(total)} isKnown={row.isKnown} />
 						</RowShell>
 					))}
 				</Rows>
@@ -159,24 +159,24 @@ export function declineBreakdown(
 						nei før det, vet vi ikke hvorfor.
 					</p>
 				)}
-				{incomplete}
+				{incompleteNote}
 			</>
 		),
 		table: (
 			<InsightTable
-				head={[
+				headings={[
 					{ label: "Grunn" },
-					...(all
+					...(isAllScope
 						? semesters.map(({ semester }) => ({
 								label: formatInsightSemester(semester),
-								right: true,
+								isRightAligned: true,
 							}))
 						: []),
-					{ label: all ? "Sammen" : "Bedrifter", right: true },
+					{ label: isAllScope ? "Sammen" : "Bedrifter", isRightAligned: true },
 				]}
 				rows={rows.map((row) => [
 					row.label,
-					...(all ? semesters.map(({ counts }) => row.count(counts)) : []),
+					...(isAllScope ? semesters.map(({ counts }) => row.count(counts)) : []),
 					row.count(total),
 				])}
 			/>

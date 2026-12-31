@@ -108,7 +108,7 @@ describe("searchCompanies", () => {
 
 	it("says «try again» when brreg is down", async () => {
 		const { t } = await setup();
-		stubRegistries({ brregDown: true });
+		stubRegistries({ isBrregDown: true });
 
 		const message = await getRefusalMessage(
 			t.action(actions.searchCompanies, { query: "fjordkode" }),

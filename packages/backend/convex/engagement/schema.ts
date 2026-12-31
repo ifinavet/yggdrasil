@@ -27,7 +27,7 @@ export function isActiveRule(rule: string): rule is AlertRule {
 	return (ALERT_RULES as readonly string[]).includes(rule);
 }
 
-export const eventNumberFields = {
+export const eventStatsFields = {
 	eventId: v.id("events"),
 	eventStart: v.number(),
 	participationLimit: v.number(),
@@ -84,7 +84,7 @@ export const engagementSchema = {
 		.index("by_eventId_and_at", ["eventId", "at"])
 		.index("by_registrationId_and_at", ["registrationId", "at"]),
 
-	eventStats: defineTable({ ...eventNumberFields, ...eventFactFields })
+	eventStats: defineTable({ ...eventStatsFields, ...eventFactFields })
 		.index("by_eventId", ["eventId"])
 		.index("by_eventStart", ["eventStart"]),
 

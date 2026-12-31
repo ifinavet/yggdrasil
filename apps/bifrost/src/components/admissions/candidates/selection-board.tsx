@@ -13,12 +13,12 @@ import {
 } from "../model";
 export function SelectionBoard({
 	candidates,
-	saving = [],
+	savingIds = [],
 	onSelect,
 	onDecisionChange,
 }: Readonly<{
 	candidates: Candidate[];
-	saving?: string[];
+	savingIds?: string[];
 	onSelect: (id: string) => void;
 	onDecisionChange: (id: string, decision: Decision) => void;
 }>) {
@@ -51,8 +51,8 @@ export function SelectionBoard({
 								tone="plain"
 								className="admissions-candidate bg-background p-3"
 								key={c._id}
-								aria-busy={saving.includes(c._id)}
-								draggable={!isDecisionLocked(c) && !saving.includes(c._id)}
+								aria-busy={savingIds.includes(c._id)}
+								draggable={!isDecisionLocked(c) && !savingIds.includes(c._id)}
 								onDragStart={() => {
 									dragging.current = c._id;
 								}}
@@ -76,7 +76,7 @@ export function SelectionBoard({
 								</ActionButton>
 								<DecisionSelect
 									candidate={c}
-									disabled={saving.includes(c._id)}
+									disabled={savingIds.includes(c._id)}
 									onChange={(value) => onDecisionChange(c._id, value)}
 									aria-label={`Flytt ${c.name}`}
 									className="mt-3 w-full"

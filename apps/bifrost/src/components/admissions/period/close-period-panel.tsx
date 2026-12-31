@@ -2,7 +2,7 @@
 
 import { api } from "@workspace/backend/convex/api";
 import type { Id } from "@workspace/backend/convex/dataModel";
-import type { closeCounts } from "@workspace/shared/admissions";
+import type { countCloseBlockers } from "@workspace/shared/admissions";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { ConfirmBox } from "@workspace/ui/components/confirm-box";
@@ -11,7 +11,7 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { MailReview, type Review } from "../mail-review";
 
-export function ClosePeriodBox({
+export function ClosePeriodPanel({
 	periodId,
 	expectedReview,
 	counts,
@@ -22,18 +22,18 @@ export function ClosePeriodBox({
 }: Readonly<{
 	periodId: Id<"admissionPeriods">;
 	expectedReview: string;
-	counts: ReturnType<typeof closeCounts>;
+	counts: ReturnType<typeof countCloseBlockers>;
 	cancellations: Review["candidates"];
 	unanswered: Review["candidates"];
 	onCancel: () => void;
 	onPeriodClosed: () => void;
 }>) {
 	const close = useMutation(api.admissions.mutations.closePeriod);
-	const [confirmedReview, setConfirmedReview] = useState<string>();
+	const [confirmedReviewKey, setConfirmedReviewKey] = useState<string>();
 	const [isPreviewing, setIsPreviewing] = useState(false);
 	const { error, run } = useAsyncAction();
 	const review = JSON.stringify([expectedReview, counts]);
-	const isConfirmed = confirmedReview === review;
+	const isConfirmed = confirmedReviewKey === review;
 	const isForceRequired = Object.values(counts).some((count) => count > 0);
 
 	return (
@@ -44,7 +44,7 @@ export function ClosePeriodBox({
 				description="Alle søknader, utkast og notater slettes permanent. Ventende tilbud trekkes tilbake og kommende intervjuer avlyses."
 				confirmLabel="Bekreft avslutning"
 				cancelLabel="Behold opptaket"
-				destructive
+				isDestructive
 				disabled={isForceRequired && !isConfirmed}
 				error={error}
 				onClose={onCancel}
@@ -103,7 +103,7 @@ export function ClosePeriodBox({
 							aria-label="Jeg vil avslutte opptaket nå selv om dette ikke er avklart"
 							checked={isConfirmed}
 							onCheckedChange={(checked) =>
-								setConfirmedReview(checked === true ? review : undefined)
+								setConfirmedReviewKey(checked === true ? review : undefined)
 							}
 						/>
 						<span>Jeg vil avslutte opptaket nå selv om dette ikke er avklart.</span>

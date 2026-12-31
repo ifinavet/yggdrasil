@@ -17,19 +17,19 @@ export function MultipleOptionsCard({
 	number,
 	label,
 	options,
-	allowOther = true,
+	hasOtherOption = true,
 }: Readonly<{
 	field: AnyFieldApi;
 	number: number;
 	label: string;
 	options: readonly string[];
-	allowOther?: boolean;
+	hasOtherOption?: boolean;
 }>) {
-	const invalid = isFieldInvalid(field);
+	const isInvalid = isFieldInvalid(field);
 	const values = (field.state.value ?? []) as string[];
 	const otherValue = values.find((value) => !options.includes(value));
 
-	const [otherChecked, setOtherChecked] = useState(otherValue !== undefined);
+	const [isOtherChecked, setIsOtherChecked] = useState(otherValue !== undefined);
 	const [otherText, setOtherText] = useState(otherValue ?? "");
 
 	const { promptId, errorId } = buildQuestionIds(field.name);
@@ -64,7 +64,7 @@ export function MultipleOptionsCard({
 	};
 
 	const toggleOtherAnswer = (checked: boolean) => {
-		setOtherChecked(checked);
+		setIsOtherChecked(checked);
 
 		if (checked) {
 			if (otherText.trim().length > 0) field.pushValue(otherText);
@@ -80,12 +80,12 @@ export function MultipleOptionsCard({
 			name={field.name}
 			number={number}
 			label={label}
-			invalid={invalid}
+			isInvalid={isInvalid}
 			error={formatFieldError(field)}
 		>
 			<fieldset
 				aria-labelledby={promptId}
-				aria-describedby={invalid ? errorId : undefined}
+				aria-describedby={isInvalid ? errorId : undefined}
 				className="m-0 grid gap-2 border-0 p-0"
 			>
 				{options.map((option, index) => {
@@ -124,36 +124,36 @@ export function MultipleOptionsCard({
 					);
 				})}
 
-				{allowOther && (
+				{hasOtherOption && (
 					<label
 						htmlFor={`${field.name}_other`}
 						className={cn(
 							ROW_CLASS,
-							otherChecked
+							isOtherChecked
 								? "border-[color-mix(in_oklab,var(--primary)_32%,var(--input))] bg-[color-mix(in_oklab,var(--primary-light)_62%,var(--card))] dark:bg-accent"
 								: "border-input bg-card",
 						)}
 					>
 						<Checkbox
 							id={`${field.name}_other`}
-							checked={otherChecked}
+							checked={isOtherChecked}
 							onCheckedChange={(next) => toggleOtherAnswer(next === true)}
 							className="peer sr-only"
 						/>
 						<span
 							className={cn(
 								BOX_CLASS,
-								otherChecked
+								isOtherChecked
 									? "border-primary bg-primary text-primary-foreground"
 									: "border-input bg-white text-transparent",
 							)}
 						>
 							<Check className="size-3.5" strokeWidth={3.2} />
 						</span>
-						<span className={cn("text-base", otherChecked && "font-semibold")}>Annet</span>
+						<span className={cn("text-base", isOtherChecked && "font-semibold")}>Annet</span>
 					</label>
 				)}
-				{allowOther && otherChecked && (
+				{hasOtherOption && isOtherChecked && (
 					<div className="mt-2 ml-[34px]">
 						<Textarea
 							rows={1}

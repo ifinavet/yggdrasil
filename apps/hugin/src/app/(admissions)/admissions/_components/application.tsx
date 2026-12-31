@@ -1,20 +1,22 @@
 "use client";
 import { api } from "@workspace/backend/convex/api";
-import { getMidgardUrl } from "@workspace/shared/constants/hugin-url";
+import { getMidgardUrl } from "@workspace/shared/constants/app-urls";
 import { getOsloDay, getUpcomingTerm } from "@workspace/shared/time";
 import { ActionButton } from "@workspace/ui/components/action-button";
 import { Spinner } from "@workspace/ui/components/spinner";
-
+import { usePeriodRefresh } from "@workspace/ui/hooks/use-period-refresh";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ApplicationForm } from "./application-form";
 import { ApplicationNotice, ApplicationStatus } from "./application-status";
 
-type Context = NonNullable<FunctionReturnType<typeof api.admissions.queries.applicationContext>>;
-export type InitialApplication = Context["application"];
-export type Period = Context["period"];
+type ApplicationContext = NonNullable<
+	FunctionReturnType<typeof api.admissions.queries.applicationContext>
+>;
+export type InitialApplication = ApplicationContext["application"];
+export type Period = ApplicationContext["period"];
 
 export default function AdmissionsApplication() {
 	const [reapply, setReapply] = useState<string>();
@@ -22,19 +24,7 @@ export default function AdmissionsApplication() {
 	const context = useQuery(api.admissions.queries.applicationContext, { now: currentTime });
 	const profile = useQuery(api.users.students.queries.getCurrent, { allowMissing: true });
 	const period = context?.period;
-	useEffect(() => {
-		if (!period) return;
-		const boundary =
-			currentTime < period.applicationStartAt
-				? period.applicationStartAt
-				: period.applicationEndAt + 1;
-		if (boundary <= currentTime) return;
-		const timer = window.setTimeout(
-			() => setCurrentTime(Date.now()),
-			Math.min(boundary - currentTime, 2_147_483_647),
-		);
-		return () => window.clearTimeout(timer);
-	}, [currentTime, period]);
+	usePeriodRefresh(period, currentTime, setCurrentTime);
 
 	if (context === undefined || profile === undefined) return <ApplicationLoading />;
 	if (

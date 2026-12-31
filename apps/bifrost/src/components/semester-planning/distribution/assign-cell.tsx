@@ -16,26 +16,26 @@ import type { DragEvent } from "react";
 import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
 import { useAssignDate } from "../application/assign-date";
-import { clearConsequence, moveConsequence } from "../application/model";
+import { describeClearConsequence, describeMoveConsequence } from "../application/model";
 import { formatShortDay, getDayOfMonth } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";
 import type { CellKind } from "./cell-kind";
 import { CELL_KIND_CLASSES, CHIP_BASE, DROP_TARGET } from "./cell-styles";
 
-export type DragState = { applicationId: string; from: string } | null;
+export type DragState = { applicationId: string; fromDate: string } | null;
 
 function CellMark({
 	kind,
 	status,
 	date,
-	highlighted = false,
-	dropTarget = false,
+	isHighlighted = false,
+	isDropTarget = false,
 }: Readonly<{
 	kind: CellKind | null;
 	status: Doc<"companyApplications">["status"];
 	date: string;
-	highlighted?: boolean;
-	dropTarget?: boolean;
+	isHighlighted?: boolean;
+	isDropTarget?: boolean;
 }>) {
 	if (kind === "got") {
 		return (
@@ -47,7 +47,11 @@ function CellMark({
 	}
 	return (
 		<span
-			className={cn(CHIP_BASE, CELL_KIND_CLASSES[kind], (highlighted || dropTarget) && DROP_TARGET)}
+			className={cn(
+				CHIP_BASE,
+				CELL_KIND_CLASSES[kind],
+				(isHighlighted || isDropTarget) && DROP_TARGET,
+			)}
 		>
 			{getDayOfMonth(date)}
 		</span>
@@ -99,23 +103,24 @@ export function AssignCell({
 		"Kunne ikke endre datoen. Prøv igjen.",
 	);
 
-	const isOwn = kind === "got";
+	const isAssigned = kind === "got";
 	const fullDay = formatDay(date, "long");
 	const day = formatDay(date, "longNoYear");
-	const ticked = application.availableDates.includes(date);
-	const consequence = moveConsequence(application);
+	const isAvailable = application.availableDates.includes(date);
+	const consequence = describeMoveConsequence(application);
 
-	const draggable = isOwn;
-	const dropTarget = drag?.applicationId === application._id && (kind === "can" || kind === "req");
+	const isDraggable = isAssigned;
+	const isDropTarget =
+		drag?.applicationId === application._id && (kind === "can" || kind === "req");
 
-	const move = async (from: string) => {
+	const moveApplication = async (fromDate: string) => {
 		try {
 			await assignDate({ applicationId: application._id, date });
 			toast.success(`${name} er flyttet til ${formatShortDay(date)}.`, {
 				action: {
 					label: <UndoLabel />,
 					onClick: () => {
-						assignDate({ applicationId: application._id, date: from }).catch((error) =>
+						assignDate({ applicationId: application._id, date: fromDate }).catch((error) =>
 							toast.error(getConvexErrorMessage(error, "Kunne ikke angre. Prøv igjen.")),
 						);
 					},
@@ -128,31 +133,31 @@ export function AssignCell({
 
 	const drop = (event: DragEvent<HTMLButtonElement>) => {
 		event.preventDefault();
-		const from = drag?.from;
+		const fromDate = drag?.fromDate;
 		onDragChange(null);
-		if (!dropTarget || !from) return;
+		if (!isDropTarget || !fromDate) return;
 		if (consequence) onOpenChange(true);
-		else void move(from);
+		else void moveApplication(fromDate);
 	};
 
 	const submit = async () => {
-		if (await assign(isOwn ? null : date)) onOpenChange(false);
+		if (await assign(isAssigned ? null : date)) onOpenChange(false);
 	};
 
 	let note: string;
-	let warning = false;
-	if (isOwn) {
-		note = clearConsequence(application);
+	let hasWarning = false;
+	if (isAssigned) {
+		note = describeClearConsequence(application);
 	} else if (kind === "req") {
 		note = "Datoen er ledig, og bedriften har bedt om den.";
-	} else if (ticked) {
+	} else if (isAvailable) {
 		note = "Datoen er ledig, og de har krysset den av.";
 	} else {
 		note = "Bedriften har ikke krysset av denne datoen.";
-		warning = true;
+		hasWarning = true;
 	}
-	const sourceDate =
-		!isOwn && application.assignedDate
+	const moveNote =
+		!isAssigned && application.assignedDate
 			? [` Flyttes fra ${formatShortDay(application.assignedDate)}.`, consequence]
 					.join(" ")
 					.trimEnd()
@@ -163,17 +168,17 @@ export function AssignCell({
 			<PopoverTrigger asChild>
 				<button
 					type="button"
-					aria-label={isOwn ? `Fjern ${fullDay} fra ${name}` : `Velg ${fullDay} for ${name}`}
-					title={isOwn ? `${STATUS_LABELS[application.status]}. Dra for å flytte.` : undefined}
-					draggable={draggable}
+					aria-label={isAssigned ? `Fjern ${fullDay} fra ${name}` : `Velg ${fullDay} for ${name}`}
+					title={isAssigned ? `${STATUS_LABELS[application.status]}. Dra for å flytte.` : undefined}
+					draggable={isDraggable}
 					onDragStart={(event) => {
 						event.dataTransfer.effectAllowed = "move";
 						event.dataTransfer.setData("text/plain", application._id);
-						onDragChange({ applicationId: application._id, from: date });
+						onDragChange({ applicationId: application._id, fromDate: date });
 					}}
 					onDragEnd={() => onDragChange(null)}
 					onDragOver={(event) => {
-						if (dropTarget) {
+						if (isDropTarget) {
 							event.preventDefault();
 							event.dataTransfer.dropEffect = "move";
 						}
@@ -181,26 +186,27 @@ export function AssignCell({
 					onDrop={drop}
 					className={cn(
 						"group block w-full rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring",
-						draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+						isDraggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
 					)}
 				>
 					<CellMark
 						kind={kind}
 						status={application.status}
 						date={date}
-						highlighted={open && !isOwn}
-						dropTarget={dropTarget}
+						isHighlighted={open && !isAssigned}
+						isDropTarget={isDropTarget}
 					/>
 				</button>
 			</PopoverTrigger>
 			<PopoverContent className="w-[268px] rounded-[10px] px-3.5 py-3" align="center">
-				<p className="text-sm font-semibold">{isOwn ? `Fjerne ${day}?` : `Velge ${day}?`}</p>
+				<p className="text-sm font-semibold">{isAssigned ? `Fjerne ${day}?` : `Velge ${day}?`}</p>
 				<p className="mt-1 text-caption text-muted-foreground">
 					{name} · {matchRowProduct(products, application)?.name.toLowerCase()},{" "}
-					{formatStudentRange(application.minStudents, application.maxStudents)}. {!warning && note}
-					{sourceDate}
+					{formatStudentRange(application.minStudents, application.maxStudents)}.{" "}
+					{!hasWarning && note}
+					{moveNote}
 				</p>
-				{warning && (
+				{hasWarning && (
 					<p className="mt-1.5 flex gap-1.5 text-caption font-medium text-foreground">
 						<TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-attention" aria-hidden />
 						{note}
@@ -213,7 +219,7 @@ export function AssignCell({
 						disabled={pending}
 						onClick={() => void submit()}
 					>
-						{isOwn ? "Fjern" : "Velg"}
+						{isAssigned ? "Fjern" : "Velg"}
 					</Button>
 					<Button
 						size="sm"

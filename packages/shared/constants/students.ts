@@ -11,9 +11,9 @@ export function listDegrees(program: string): readonly Degree[] {
 	return isStudyProgram(program) ? PROGRAM_DEGREES[program] : DEGREE_TYPES;
 }
 
-export function pickFittingDegree(program: string, degree: Degree) {
-	const allowed = listDegrees(program);
-	return allowed.includes(degree) ? degree : (allowed[0] as Degree);
+export function findProgramDegree(program: string, degree: Degree) {
+	const programDegrees = listDegrees(program);
+	return programDegrees.includes(degree) ? degree : (programDegrees[0] as Degree);
 }
 
 export function clampStudyYear(degree: Degree, year: number) {
@@ -29,7 +29,7 @@ export function listYears(degree: Degree) {
 export type StudentProfile = { studyProgram: string; degree: Degree; year: number };
 
 export function calculateNextStudy({ studyProgram, degree, year }: StudentProfile): StudentProfile {
-	const next = pickFittingDegree(studyProgram, NEXT_DEGREE[degree] ?? degree);
+	const next = findProgramDegree(studyProgram, NEXT_DEGREE[degree] ?? degree);
 	return { studyProgram, degree: next, year: clampStudyYear(next, year + 1) };
 }
 

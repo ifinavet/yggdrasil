@@ -22,28 +22,29 @@ export function CompanyPlanning() {
 	return <Planning key={token} token={token} />;
 }
 function Planning({ token }: Readonly<{ token: string }>) {
-	const load = useMutation(api.events.planning.public.get);
-	const [data, setData] = useState<FunctionReturnType<typeof api.events.planning.public.get>>();
-	const [loadError, setLoadError] = useState(false);
+	const loadPlanning = useMutation(api.events.planning.public.get);
+	const [planning, setPlanning] =
+		useState<FunctionReturnType<typeof api.events.planning.public.get>>();
+	const [hasLoadError, setHasLoadError] = useState(false);
 	useEffect(() => {
-		let active = true;
-		void load({ token }).then(
+		let isActive = true;
+		void loadPlanning({ token }).then(
 			(value) => {
-				if (active) setData(value);
+				if (isActive) setPlanning(value);
 			},
 			() => {
-				if (active) setLoadError(true);
+				if (isActive) setHasLoadError(true);
 			},
 		);
 		return () => {
-			active = false;
+			isActive = false;
 		};
-	}, [load, token]);
+	}, [loadPlanning, token]);
 	const resend = useMutation(api.events.planning.public.resend);
 	const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
-	const [sent, setSent] = useState(false);
+	const [isSent, setIsSent] = useState(false);
 	const [lastAnswers, setLastAnswers] = useState<PlanningAnswers>();
-	if (loadError)
+	if (hasLoadError)
 		return (
 			<FormStatePanel
 				title="Kunne ikke hente skjemaet"
@@ -51,9 +52,9 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				action={<Button onClick={() => window.location.reload()}>Last inn på nytt</Button>}
 			/>
 		);
-	if (data === undefined) return <output>Henter arrangementet …</output>;
-	if (!data) return <Unavailable />;
-	const organizerEmail = data.organizerEmail || COMPANY_CONTACT_EMAIL;
+	if (planning === undefined) return <output>Henter arrangementet …</output>;
+	if (!planning) return <Unavailable />;
+	const organizerEmail = planning.organizerEmail || COMPANY_CONTACT_EMAIL;
 	const contact = (
 		<p className="text-sm text-muted-foreground">
 			Spørsmål?{" "}
@@ -66,10 +67,10 @@ function Planning({ token }: Readonly<{ token: string }>) {
 		<div className="mx-auto w-full max-w-[65ch] py-5 sm:py-8">
 			<header className="mb-8 space-y-5">
 				<div className="flex items-center gap-4">
-					<CompanyLogo name={data.companyName} url={data.logoUrl} size="xl" />
-					<p className="min-w-0 text-xl font-semibold break-words">{data.companyName}</p>
+					<CompanyLogo name={planning.companyName} url={planning.logoUrl} size="xl" />
+					<p className="min-w-0 text-xl font-semibold break-words">{planning.companyName}</p>
 				</div>
-				{!sent && (
+				{!isSent && (
 					<Heading as="h1" size="3xl">
 						Planlegg bedriftspresentasjon
 					</Heading>
@@ -77,33 +78,33 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				<div className="flex flex-wrap gap-3">
 					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
-							<time dateTime={data.eventDate}>{formatDay(data.eventDate, "long")}</time>
+							<time dateTime={planning.eventDate}>{formatDay(planning.eventDate, "long")}</time>
 						</p>
 					</div>
 					<div className="rounded-lg bg-info-surface px-4 py-3 text-info-surface-foreground">
 						<p className="font-semibold">
-							{formatSemesterLabel(getEventSemester(data.eventStart))}
+							{formatSemesterLabel(getEventSemester(planning.eventStart))}
 						</p>
 					</div>
 				</div>
 				{contact}
-				{!sent && (
+				{!isSent && (
 					<p className="rounded-lg bg-muted p-4 text-base leading-7 text-foreground">
 						Send inn det dere vet nå. Etter at dere har bekreftet via e-post, kan dere bruke samme
 						lenke for å endre og utfylle svarene senere.
 					</p>
 				)}
 			</header>
-			{sent ? (
+			{isSent ? (
 				<>
 					<EmailCheckScreen
-						body={`Vi har sendt en lenke til ${data.contactEmail}. Bekreft e-posten for å sende opplysningene til Navet.`}
+						body={`Vi har sendt en lenke til ${planning.contactEmail}. Bekreft e-posten for å sende opplysningene til Navet.`}
 						onResend={() => resend({ token, submissionId })}
 					/>
 					<Button
 						variant="ghost"
 						onClick={() => {
-							setSent(false);
+							setIsSent(false);
 							setSubmissionId(crypto.randomUUID());
 						}}
 					>
@@ -114,23 +115,23 @@ function Planning({ token }: Readonly<{ token: string }>) {
 				<CompanyAnswers
 					token={token}
 					submissionId={submissionId}
-					revision={data.revision}
-					initial={lastAnswers ?? data.answers}
-					capacityLimit={data.capacityLimit}
-					productId={data.productId}
+					revision={planning.revision}
+					initialAnswers={lastAnswers ?? planning.answers}
+					capacityLimit={planning.capacityLimit}
+					productId={planning.productId}
 					onSent={(answers) => {
 						setLastAnswers(answers);
-						setSent(true);
+						setIsSent(true);
 					}}
 				/>
 			)}
-			{data.organizers.length > 0 && (
+			{planning.organizers.length > 0 && (
 				<section className="mt-12 space-y-5" aria-labelledby="organizers-heading">
 					<Heading size="lg" id="organizers-heading">
 						Kontaktpersoner fra Navet
 					</Heading>
 					<ul className="grid gap-6 sm:grid-cols-2">
-						{[...data.organizers]
+						{[...planning.organizers]
 							.sort(
 								(a, b) => Number(b.role === "hovedansvarlig") - Number(a.role === "hovedansvarlig"),
 							)
@@ -161,7 +162,7 @@ function CompanyAnswers({
 	token,
 	submissionId,
 	revision,
-	initial,
+	initialAnswers,
 	capacityLimit,
 	productId,
 	onSent,
@@ -169,7 +170,7 @@ function CompanyAnswers({
 	token: string;
 	submissionId: string;
 	revision: number;
-	initial: PlanningAnswers;
+	initialAnswers: PlanningAnswers;
 	capacityLimit: number;
 	productId?: Id<"products">;
 	onSent: (answers: PlanningAnswers) => void;
@@ -180,7 +181,7 @@ function CompanyAnswers({
 	return (
 		<EventPlanningForm
 			searchAddresses={searchAddresses}
-			initial={initial}
+			initial={initialAnswers}
 			capacityLimit={capacityLimit}
 			productId={productId}
 			products={useQuery(api.products.queries.listEvent) ?? []}
@@ -206,7 +207,7 @@ function Unavailable() {
 }
 export function ConfirmPlanning() {
 	const token = useEmailLinkToken();
-	const confirm = useMutation(api.events.planning.public.confirm);
+	const confirmPlanning = useMutation(api.events.planning.public.confirm);
 	const [state, setState] = useState("idle");
 	if (token === undefined) return null;
 	if (!token) return <Unavailable />;
@@ -229,7 +230,7 @@ export function ConfirmPlanning() {
 	const submit = async () => {
 		setState("pending");
 		try {
-			setState((await confirm({ token })).state);
+			setState((await confirmPlanning({ token })).state);
 		} catch {
 			setState("error");
 		}

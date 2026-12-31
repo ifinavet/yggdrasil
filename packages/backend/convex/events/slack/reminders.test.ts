@@ -13,7 +13,7 @@ const buildReminder = (stepList = steps, facts: number | null = 3) =>
 	defineReminder<number>({
 		name: "chain",
 		audience: "leads",
-		scold: true,
+		isScolding: true,
 		steps: () => stepList,
 		facts: () => facts,
 	});
@@ -38,7 +38,7 @@ describe("defineReminder", () => {
 			at: 200,
 			text: "second 3",
 			audience: "leads",
-			scold: true,
+			isScolding: true,
 		});
 	});
 
@@ -64,7 +64,7 @@ describe("defineReminder", () => {
 		});
 		expect(await reminder.findDueNotice(buildReminderInput(10))).toMatchObject({
 			key: "plain",
-			scold: false,
+			isScolding: false,
 		});
 	});
 });

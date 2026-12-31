@@ -5,7 +5,7 @@ import { EmailButton, EmailLayout } from "../components/email-layout.js";
 export default function AdmissionsInterviewEmail({
 	firstName,
 	periodTitle,
-	when,
+	interviewTime,
 	room,
 	applicationUrl,
 	calendarUrl,
@@ -15,7 +15,7 @@ export default function AdmissionsInterviewEmail({
 }: Readonly<{
 	firstName: string;
 	periodTitle: string;
-	when: string;
+	interviewTime: string;
 	room: string;
 	applicationUrl: string;
 	calendarUrl?: string;
@@ -25,7 +25,7 @@ export default function AdmissionsInterviewEmail({
 }>) {
 	const variant =
 		(reminder && "reminder") || (isRoomOnlyChange && "room") || (changed && "changed") || "invite";
-	const copy = {
+	const messages = {
 		reminder: {
 			preview: "Påminnelse om intervju",
 			intro: `Dette er en påminnelse om intervjuet ditt for ${periodTitle}.`,
@@ -44,11 +44,14 @@ export default function AdmissionsInterviewEmail({
 		},
 	}[variant];
 	return (
-		<EmailLayout preview={`${copy.preview} for ${periodTitle}`} contactEmail={EVENT_CONTACT_EMAIL}>
+		<EmailLayout
+			preview={`${messages.preview} for ${periodTitle}`}
+			contactEmail={EVENT_CONTACT_EMAIL}
+		>
 			<Text>{`Hei ${firstName},`}</Text>
-			<Text>{copy.intro}</Text>
+			<Text>{messages.intro}</Text>
 			<Section style={{ backgroundColor: "#f6f7f9", padding: "16px" }}>
-				<Text>{`Tid: ${when}`}</Text>
+				<Text>{`Tid: ${interviewTime}`}</Text>
 				<Text>
 					Sted: Institutt for informatikk (IFI), <Link href={IFI_MAP_URL}>{IFI_ADDRESS}</Link>
 				</Text>

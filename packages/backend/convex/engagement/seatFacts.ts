@@ -51,9 +51,9 @@ export async function computeSeatFacts(
 			.filter((row) => row.attendanceStatus === "no_show")
 			.map((row) => row.userId),
 	};
-	const logged = event.registrationOpens >= REGISTRATION_LOG_START;
-	const reminded = event.eventStart >= REMINDER_LOG_START;
-	if (!logged) return base;
+	const hasRegistrationLog = event.registrationOpens >= REGISTRATION_LOG_START;
+	const hasReminderLog = event.eventStart >= REMINDER_LOG_START;
+	if (!hasRegistrationLog) return base;
 
 	const entriesByUser = new Map<Id<"users">, SeatEntry[]>();
 	for (const entry of history.entries) {
@@ -77,7 +77,7 @@ export async function computeSeatFacts(
 			(entry) => entry.change === "unregistered" && entry.fromStatus === "pending",
 		).length,
 	];
-	if (!reminded)
+	if (!hasReminderLog)
 		return { ...base, leadTimeBuckets: lead, seatPathBuckets: gotSeat, offerOutcomes: offers };
 
 	const earlyHolderIds = new Set(

@@ -10,12 +10,20 @@ import {
 	reportAccessDeniedMessage,
 } from "@workspace/shared/feedback/report";
 import { pluralize } from "@workspace/shared/utils";
+import { type AnswerControls, AnswerList } from "@workspace/ui/components/feedback/answer-list";
 import DegreeTable from "@workspace/ui/components/feedback/degree-table";
 import { Fold } from "@workspace/ui/components/fold";
 import { Note } from "@workspace/ui/components/note";
+import { ResultBars } from "@workspace/ui/components/result-bars";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Heading } from "@workspace/ui/components/title";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
+import {
+	buildQuestionResults,
+	buildQuestionRow,
+	groupAnswers,
+	summarizeStudies,
+} from "@workspace/ui/lib/report-rows";
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
 import {
 	Building2,
@@ -31,7 +39,6 @@ import {
 	Target,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ResultBars } from "@/components/common/result-bars";
 import { useEventTracking } from "@/components/events/use-event-tracking";
 import { CreateReportNowButton } from "../create-report-now-button";
 import {
@@ -40,15 +47,8 @@ import {
 	formatDeliverySchedule,
 } from "../feedback-delivery-status";
 import { REPORT_STATUS_LABELS } from "../status-labels";
-import { type AnswerControls, AnswerList } from "./answer-list";
 import { ReportMenu } from "./report-menu";
 import { ReportRow } from "./report-row";
-import {
-	buildQuestionResults,
-	buildQuestionRow,
-	groupAnswers,
-	summarizeStudies,
-} from "./report-rows";
 import { REPORT_LAYOUT, ReportRowsSkeleton } from "./report-skeleton";
 import { SendReportButton } from "./send-report-button";
 import { type PreparedReport, type ReportState, useEventReport } from "./use-event-report";
@@ -68,8 +68,8 @@ const TYPE_ICONS: Record<ReportQuestion["type"], LucideIcon> = {
 	text: MessageCircle,
 };
 
-const isScale = ({ type }: ReportQuestion) => type === "rating" || type === "yesNo";
-const isOptions = ({ type }: ReportQuestion) => type === "options";
+const isScaleQuestion = ({ type }: ReportQuestion) => type === "rating" || type === "yesNo";
+const isOptionsQuestion = ({ type }: ReportQuestion) => type === "options";
 
 function countResponses(state: ReportState) {
 	if ("report" in state) return state.report.totalResponses;
@@ -105,7 +105,7 @@ function QuestionRow({ question, track }: Readonly<{ question: ReportQuestion; t
 	);
 }
 
-function AnswersRow({
+function TextAnswersRow({
 	report,
 	answers,
 	controls,
@@ -137,14 +137,14 @@ function ReviewedAnswersRow({
 	track,
 }: Readonly<{ report: PreparedReport; answers: ReportTextAnswer[]; track: Track }>) {
 	const setVisibility = useMutation(api.feedback.reports.mutations.setAnswerVisibility);
-	const { pending, run } = useAsyncAction((message) => toast.error(message));
+	const { isPending, run } = useAsyncAction((message) => toast.error(message));
 	return (
-		<AnswersRow
+		<TextAnswersRow
 			report={report}
 			answers={answers}
 			track={track}
 			controls={{
-				isLocked: pending || report.status === "approved",
+				isLocked: isPending || report.status === "approved",
 				onToggle: ({ id, visible }) =>
 					void run(
 						() =>
@@ -179,7 +179,7 @@ function StudiesRow({
 				<ResultBars results={studies.programs} />
 			</div>
 			<Fold variant="inline" title="Årstrinn">
-				<DegreeTable data={registrants} />
+				<DegreeTable registrants={registrants} />
 			</Fold>
 		</ReportRow>
 	);
@@ -194,20 +194,20 @@ function ReportRows({
 	const report = "report" in state && state.report.totalResponses > 0 ? state.report : null;
 	return (
 		<ul>
-			{report?.questions.filter(isScale).map((question) => (
+			{report?.questions.filter(isScaleQuestion).map((question) => (
 				<QuestionRow key={question.key} question={question} track={track} />
 			))}
 			{report && state.kind === "review" && (
 				<ReviewedAnswersRow report={state.report} answers={state.answers} track={track} />
 			)}
 			{report && (state.kind === "live" || state.kind === "closed") && (
-				<AnswersRow report={report} answers={state.answers} track={track} />
+				<TextAnswersRow report={report} answers={state.answers} track={track} />
 			)}
 			<StudiesRow
 				registrants={"report" in state ? (state.report.registrants ?? registrants) : registrants}
 				track={track}
 			/>
-			{report?.questions.filter(isOptions).map((question) => (
+			{report?.questions.filter(isOptionsQuestion).map((question) => (
 				<QuestionRow key={question.key} question={question} track={track} />
 			))}
 		</ul>
@@ -257,9 +257,7 @@ export function EventReport({
 							onClosed={() => track("report_closed_early")}
 						/>
 					)}
-					{state.kind === "review" && (
-						<SendReportButton report={state.report} answers={state.answers} track={track} />
-					)}
+					{state.kind === "review" && <SendReportButton report={state.report} track={track} />}
 				</div>
 			</header>
 			{delivery && <FeedbackDeliveryNotes delivery={delivery} />}

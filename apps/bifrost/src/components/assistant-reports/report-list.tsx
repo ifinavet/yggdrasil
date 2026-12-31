@@ -17,7 +17,7 @@ const REPORTED_AT_PATTERN = `${DATE_PATTERNS.shortDateWithYear}, ${DATE_PATTERNS
 
 function ReportItem({ report, isHandled }: Readonly<{ report: Report; isHandled: boolean }>) {
 	const setHandled = useMutation(api.assistant.reports.setHandled);
-	const { pending, run } = useAsyncAction(toast.error);
+	const { isPending, run } = useAsyncAction(toast.error);
 	const { reportId, reportedAt, comment, question, ...answer } = report;
 	return (
 		<Box as="li" className="grid grid-cols-1 gap-3 p-4 text-sm">
@@ -28,7 +28,7 @@ function ReportItem({ report, isHandled }: Readonly<{ report: Report; isHandled:
 				<Button
 					variant="outline"
 					size="sm"
-					disabled={pending}
+					disabled={isPending}
 					onClick={() =>
 						void run(
 							() => setHandled({ reportId, isHandled: !isHandled }),

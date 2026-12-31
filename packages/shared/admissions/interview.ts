@@ -1,4 +1,4 @@
-import { getHuginUrl } from "../constants/hugin-url";
+import { getHuginUrl } from "../constants/app-urls";
 import { IFI_ADDRESS } from "../constants/urls";
 import { buildGoogleCalendarUrl } from "../time";
 

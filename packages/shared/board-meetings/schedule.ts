@@ -32,18 +32,18 @@ export function suggestDates(
 	date: string,
 	{
 		today,
-		taken,
-		collision,
+		meetingDates,
+		findCollision,
 	}: Readonly<{
 		today: string;
-		taken: readonly string[];
-		collision: (date: string) => string | undefined;
+		meetingDates: readonly string[];
+		findCollision: (date: string) => string | undefined;
 	}>,
 ): string[] {
-	const crowded = new Set(
-		taken.flatMap((other) =>
+	const blockedDates = new Set(
+		meetingDates.flatMap((meetingDate) =>
 			Array.from({ length: 2 * MIN_MEETING_GAP_DAYS - 1 }, (_, index) =>
-				addIsoDays(other, index - MIN_MEETING_GAP_DAYS + 1),
+				addIsoDays(meetingDate, index - MIN_MEETING_GAP_DAYS + 1),
 			),
 		),
 	);
@@ -52,8 +52,8 @@ export function suggestDates(
 			(option) =>
 				option > today &&
 				!isWeekend(parseISO(option)) &&
-				!crowded.has(option) &&
-				!collision(option),
+				!blockedDates.has(option) &&
+				!findCollision(option),
 		)
 		.slice(0, MAX_SUGGESTIONS)
 		.sort((a, b) => a.localeCompare(b));

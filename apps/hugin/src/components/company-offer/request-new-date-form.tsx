@@ -82,7 +82,7 @@ export function RequestNewDateForm({
 										value={field.state.value}
 										onChange={field.handleChange}
 										onBlur={field.handleBlur}
-										invalid={Boolean(error)}
+										isInvalid={Boolean(error)}
 										labelledBy={DATES_LABEL_ID}
 										describedBy={error ? DATES_ERROR_ID : undefined}
 										max={MAX_REQUESTED_DATES}

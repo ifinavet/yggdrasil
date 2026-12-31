@@ -26,7 +26,7 @@ import {
 import { FINANCE_ROUTES } from "@/components/finance/finance-routes";
 import { ArchiveNote } from "./archive-note";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
-import { declineBreakdown } from "./decline-reasons";
+import { buildDeclineBreakdown } from "./decline-reasons";
 import { calculateCeiling } from "./format";
 import { buildTrendColumns, getScopeCode, useInsight } from "./insight-context";
 import { InsightTable, type Legend } from "./insight-panel";
@@ -94,7 +94,7 @@ function formatSignedNok(ore: number) {
 
 function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 	const tip = useTip();
-	const high = budget.offerHighOre - budget.offerLowOre;
+	const offerRangeOre = budget.offerHighOre - budget.offerLowOre;
 	const total = budget.confirmedOre + budget.offerHighOre;
 	const scale = (ore: number) => `${(ore / Math.max(1, total)) * 100}%`;
 	const formatPriceRange = (low: number, upper: number) =>
@@ -131,16 +131,16 @@ function Budget({ budget }: Readonly<{ budget: RevenueData["budget"] }>) {
 						</div>,
 					)}
 				/>
-				{high > 0 && (
+				{offerRangeOre > 0 && (
 					<i
 						className="block rounded-r-[3px] outline-none"
 						style={{
-							width: scale(high),
+							width: scale(offerRangeOre),
 							background: `repeating-linear-gradient(45deg, ${INSIGHT_LIGHT_COLOR} 0 2px, var(--card) 2px 6px)`,
 						}}
 						{...tip(
 							<div>
-								<b className="font-semibold">Opptil {formatNokFromOre(high)} til</b>
+								<b className="font-semibold">Opptil {formatNokFromOre(offerRangeOre)} til</b>
 								<div>Tilbud med ulik pris konkurrerer om {budget.competingDates.join(", ")}</div>
 							</div>,
 						)}
@@ -210,12 +210,12 @@ export function buildRevenueTrend(
 	budgets: readonly RevenueData["budget"][],
 	productNames: readonly string[],
 ) {
-	const perCode = new Map<string, number>();
-	const perProduct = new Map<string, number>();
+	const oreByCode = new Map<string, number>();
+	const oreByProduct = new Map<string, number>();
 	for (const row of rows) {
-		perCode.set(row.code, (perCode.get(row.code) ?? 0) + row.ore);
+		oreByCode.set(row.code, (oreByCode.get(row.code) ?? 0) + row.ore);
 		const key = `${row.code}|${row.product}`;
-		perProduct.set(key, (perProduct.get(key) ?? 0) + row.ore);
+		oreByProduct.set(key, (oreByProduct.get(key) ?? 0) + row.ore);
 	}
 	const productColors = buildProductColors(
 		productNames,
@@ -223,24 +223,24 @@ export function buildRevenueTrend(
 	);
 	const soldNames = new Set(rows.map((row) => row.product));
 	const archivedCodes = new Set(rows.filter((row) => row.isArchived).map((row) => row.code));
-	const totals = columns.map((column) => (perCode.get(column.code) ?? 0) / 100);
+	const totals = columns.map((column) => (oreByCode.get(column.code) ?? 0) / 100);
 	const budgetBySemester = new Map(
 		budgets.map((budget) => [formatSemesterCode(budget.target), budget]),
 	);
-	const listAheadValues = (ore: (budget: RevenueData["budget"]) => number) =>
+	const listForecastValues = (ore: (budget: RevenueData["budget"]) => number) =>
 		columns.map((column) => {
 			const budget = budgetBySemester.get(column.code);
 			return budget && ore(budget) > 0 ? ore(budget) / 100 : null;
 		});
-	const booked = listAheadValues((budget) => budget.bookedOre);
-	const offered = listAheadValues((budget) => budget.offerLowOre);
+	const booked = listForecastValues((budget) => budget.bookedOre);
+	const offered = listForecastValues((budget) => budget.offerLowOre);
 	const ceiling = Math.max(
 		1,
 		...totals.map((total, index) => total + (booked[index] ?? 0) + (offered[index] ?? 0)),
 	);
 	const trend = {
 		columns,
-		ahead: [
+		forecast: [
 			{
 				key: "booked",
 				name: "Bekreftet, ikke holdt ennå",
@@ -255,7 +255,7 @@ export function buildRevenueTrend(
 				values: offered,
 			},
 		],
-		bases: columns.map((column) => {
+		basisLabels: columns.map((column) => {
 			if (archivedCodes.has(column.code)) return ARCHIVED_PRICES_TEXT;
 			const waiting = budgetBySemester.get(column.code)?.waiting ?? 0;
 			if (waiting === 0) return null;
@@ -267,7 +267,7 @@ export function buildRevenueTrend(
 				key: name,
 				name,
 				color,
-				values: columns.map((column) => (perProduct.get(`${column.code}|${name}`) ?? 0) / 100),
+				values: columns.map((column) => (oreByProduct.get(`${column.code}|${name}`) ?? 0) / 100),
 			})),
 		topLabels: totals.map((total) => (total === 0 ? null : formatKroner(total))),
 		compactTopLabels: {
@@ -322,7 +322,11 @@ function buildProductChangeBreakdown(
 		),
 		table: (
 			<InsightTable
-				head={[{ label: "Produkt" }, { label: "Endring", right: true }, { label: "Solgt" }]}
+				headings={[
+					{ label: "Produkt" },
+					{ label: "Endring", isRightAligned: true },
+					{ label: "Solgt" },
+				]}
 				rows={[
 					...changeRows.map((row) => [
 						row.product,
@@ -367,11 +371,11 @@ function buildRevenueBreakdown(
 		),
 		table: (
 			<InsightTable
-				head={[
+				headings={[
 					{ label: head },
-					{ label: "Solgt", right: true },
-					{ label: "Andel", right: true },
-					...(valueHead ? [{ label: valueHead, right: true }] : []),
+					{ label: "Solgt", isRightAligned: true },
+					{ label: "Andel", isRightAligned: true },
+					...(valueHead ? [{ label: valueHead, isRightAligned: true }] : []),
 				]}
 				rows={rows.map((row) => [
 					row.label,
@@ -386,13 +390,13 @@ function buildRevenueBreakdown(
 
 function buildInvoicedBreakdown(
 	invoiced: RevenueData["invoiced"],
-	openName: string,
+	openSemesterName: string,
 ): Breakdown | null {
 	const invoicedTotal = invoiced.sentOre + invoiced.pendingOre;
 	if (invoiced.sent + invoiced.pending === 0) return null;
 	return {
 		key: "fakturert",
-		title: `${openName}, fakturert og ikke fakturert`,
+		title: `${openSemesterName}, fakturert og ikke fakturert`,
 		legend: [
 			{ name: "Fakturert", color: PRIMARY_SERIES_COLOR },
 			{ name: "Ikke fakturert", color: INSIGHT_ACCENT_COLOR },
@@ -400,10 +404,10 @@ function buildInvoicedBreakdown(
 		body: <Invoiced invoiced={invoiced} />,
 		table: (
 			<InsightTable
-				head={[
+				headings={[
 					{ label: "Status" },
-					{ label: "Fakturaer", right: true },
-					{ label: "Beløp", right: true },
+					{ label: "Fakturaer", isRightAligned: true },
+					{ label: "Beløp", isRightAligned: true },
 				]}
 				rows={[
 					["Fakturert", invoiced.sent, formatNokFromOre(invoiced.sentOre)],
@@ -446,7 +450,7 @@ function buildBudgetBreakdown(budget: RevenueData["budget"]): Breakdown | null {
 		),
 		table: (
 			<InsightTable
-				head={[{ label: "Grunnlag" }, { label: "Verdi", right: true }]}
+				headings={[{ label: "Grunnlag" }, { label: "Verdi", isRightAligned: true }]}
 				rows={[
 					["Bekreftet", formatNokFromOre(budget.confirmedOre)],
 					[
@@ -466,17 +470,17 @@ function buildBudgetBreakdown(budget: RevenueData["budget"]): Breakdown | null {
 }
 
 export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
-	const { now, semesters, scope, season, open, running, params } = useInsight();
+	const { now, semesters, scope, season, open, isRunning, params } = useInsight();
 	const seasonFilter = useSeasonFilter();
-	const columns = buildTrendColumns(semesters, running);
+	const columns = buildTrendColumns(semesters, isRunning);
 	const { target } = data.budget;
-	const nextColumn = {
+	const targetColumn = {
 		code: formatSemesterCode(target),
 		name: formatInsightSemester(target),
 		season: target.semester,
 		open: false,
 	};
-	const hasNext = data.budget.applications > 0 || data.budget.confirmedEvents > 0;
+	const hasTargetBudget = data.budget.applications > 0 || data.budget.confirmedEvents > 0;
 	const lastYearCutoff = getSameDateLastYear(now);
 	const lastYearSemester = getInsightSemester(lastYearCutoff);
 	const lastYearRows = lastYearSemester
@@ -484,7 +488,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		: [];
 	const { trend, ceiling } = buildRevenueTrend(
 		data.rows,
-		hasNext ? [...columns, nextColumn] : columns,
+		hasTargetBudget ? [...columns, targetColumn] : columns,
 		lastYearSemester
 			? { ore: sumRevenueOre(lastYearRows), code: formatSemesterCode(lastYearSemester) }
 			: null,
@@ -504,7 +508,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				values: averages.map((entry) => entry?.value ?? null),
 			},
 		],
-		bases: averages.map((entry) => (entry ? `${entry.count} arrangementer` : null)),
+		basisLabels: averages.map((entry) => (entry ? `${entry.count} arrangementer` : null)),
 		lastYear: lastYearAverage ? { value: lastYearAverage.value, name: "Snittpris" } : null,
 	};
 	const listingRows: ListingRow[] = [
@@ -530,12 +534,12 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		lastYear: lastYearSemester ? { value: lastYearListings, name: "Stillingsannonser" } : null,
 	};
 
-	const compared = scope === "all" ? open : scope;
-	const isComparedSemesterOpen = running && isSameSemester(compared, open);
-	const previous = { semester: compared.semester, year: compared.year - 1 };
+	const comparedSemester = scope === "all" ? open : scope;
+	const isComparedSemesterOpen = isRunning && isSameSemester(comparedSemester, open);
+	const previous = { semester: comparedSemester.semester, year: comparedSemester.year - 1 };
 	const currentRows = selectSoldRows(
 		data.rows,
-		formatSemesterCode(compared),
+		formatSemesterCode(comparedSemester),
 		isComparedSemesterOpen ? now : Number.POSITIVE_INFINITY,
 	);
 	const previousRows = selectSoldRows(
@@ -584,7 +588,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 			<TrendPanel
 				title="Inntekt eks. mva. per semester"
 				kind="bar"
-				stacked
+				isStacked
 				data={trend}
 				max={calculateCeiling(Math.max(ceiling, trend.lastYear?.value ?? 0) * 1.15, 50_000)}
 				format={formatKroner}
@@ -617,19 +621,19 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					format={formatKroner}
 					selectedCode={getScopeCode(scope)}
 					season={season}
-					half
+					isHalfWidth
 					lastYearLabel="Samme dato i fjor"
 				/>
 				<TrendPanel
 					title="Stillingsannonser solgt per semester"
 					kind="bar"
-					stacked
+					isStacked
 					data={listingTrend}
 					max={calculateCeiling(Math.max(1, ...listings, lastYearListings) * 1.2, 4)}
 					format={formatCount}
 					selectedCode={getScopeCode(scope)}
 					season={season}
-					half
+					isHalfWidth
 					lastYearLabel="Samme dato i fjor"
 				/>
 			</div>
@@ -640,7 +644,7 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					change,
 					budgetBreakdown,
 					invoicedBreakdown,
-					declineBreakdown(data.declines, scope),
+					buildDeclineBreakdown(data.declines, scope),
 				]}
 				by={params.get("by")}
 				onSelectionChange={(by) => params.update({ by })}

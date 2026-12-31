@@ -96,11 +96,13 @@ function ConfirmLink<Query extends LinkQuery>({
 	backToForm,
 	Receipt,
 }: Readonly<LinkProps<Query> & { token: string; backToForm: ReactNode }>) {
-	const current = useQuery(link as LinkQuery, { token }) as FunctionReturnType<Query> | undefined;
+	const linkStatus = useQuery(link as LinkQuery, { token }) as
+		| FunctionReturnType<Query>
+		| undefined;
 	const runConfirm = useMutation(confirm);
 	const [attempt, setAttempt] = useState<Attempt<LinkReceipt<Query>>>({ state: "idle" });
 	const result: Attempt<LinkReceipt<Query>> =
-		attempt.state === "idle" && current && current.state !== "pending" ? current : attempt;
+		attempt.state === "idle" && linkStatus && linkStatus.state !== "pending" ? linkStatus : attempt;
 
 	const onConfirm = async () => {
 		setAttempt({ state: "confirming" });
@@ -111,7 +113,7 @@ function ConfirmLink<Query extends LinkQuery>({
 		}
 	};
 
-	if (current === undefined) return null;
+	if (linkStatus === undefined) return null;
 	if (result.state === "confirmed") return <Receipt receipt={result.receipt} token={token} />;
 	if (result.state === "expired" || result.state === "invalid") {
 		return <FormStatePanel {...copy[result.state]} action={backToForm} />;

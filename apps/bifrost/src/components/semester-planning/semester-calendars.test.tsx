@@ -1,7 +1,7 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { AssignDateBox } from "./application/assign-date";
+import { AssignDatePanel } from "./application/assign-date";
 import type { Application, SemesterContext } from "./application/model";
 import { SemesterDates } from "./settings/semester-dates";
 
@@ -27,10 +27,10 @@ const context = {
 } as unknown as SemesterContext;
 
 const renderSemesterDates = (locked: boolean) =>
-	renderToStaticMarkup(<SemesterDates dates={dates} locked={locked} />);
+	renderToStaticMarkup(<SemesterDates dates={dates} isLocked={locked} />);
 const renderDatePicker = () =>
 	renderToStaticMarkup(
-		<AssignDateBox
+		<AssignDatePanel
 			application={application}
 			companyName="Solvik AS"
 			context={context}

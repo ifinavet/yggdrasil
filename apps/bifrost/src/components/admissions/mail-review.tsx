@@ -12,11 +12,11 @@ import { toast } from "sonner";
 import type { Candidate } from "./model";
 
 const preview = api.admissions.delivery.actions.preview;
-type Kind = FunctionArgs<typeof preview>["kind"];
+type MailKind = FunctionArgs<typeof preview>["kind"];
 type Mail = FunctionReturnType<typeof preview>;
 export type Review = {
 	candidates: Pick<Candidate, "_id" | "revision" | "name" | "decision" | "email">[];
-	kind: Exclude<Kind, "welcome" | "reminder">;
+	kind: Exclude<MailKind, "welcome" | "reminder">;
 	room?: string;
 	startAt?: number;
 	title: string;
@@ -29,14 +29,14 @@ export function MailReview({
 	onClose,
 	error,
 }: Readonly<{ review: Review; onClose: () => void; error?: string }>) {
-	const load = useAction(preview);
-	const [selected, setSelected] = useState(0);
-	const [kind, setKind] = useState<Kind>(review.kind);
+	const loadPreview = useAction(preview);
+	const [selectedIndex, setSelectedIndex] = useState(0);
+	const [kind, setKind] = useState<MailKind>(review.kind);
 	const [mail, setMail] = useState<Mail>();
-	const [failure, setFailure] = useState(false);
-	const [retry, setRetry] = useState(0);
-	const [testing, setTesting] = useState(false);
-	const candidate = review.candidates[selected];
+	const [hasFailed, setHasFailed] = useState(false);
+	const [retryCount, setRetryCount] = useState(0);
+	const [isTesting, setIsTesting] = useState(false);
+	const candidate = review.candidates[selectedIndex];
 	const applicationId = candidate?._id;
 	const expectedRevision = candidate?.revision;
 	const { room, startAt } = review;
@@ -44,34 +44,34 @@ export function MailReview({
 		if (!applicationId || expectedRevision === undefined) return;
 		let active = true;
 		setMail(undefined);
-		setFailure(false);
-		void load({ applicationId, expectedRevision, kind, room, startAt }).then(
+		setHasFailed(false);
+		void loadPreview({ applicationId, expectedRevision, kind, room, startAt }).then(
 			(result) => {
 				if (active) setMail(result);
 			},
 			() => {
-				if (active) setFailure(true);
+				if (active) setHasFailed(true);
 			},
 		);
 		return () => {
 			active = false;
 		};
-	}, [load, applicationId, expectedRevision, kind, room, startAt, retry]);
+	}, [loadPreview, applicationId, expectedRevision, kind, room, startAt, retryCount]);
 	if (!candidate) return null;
 	async function sendTest() {
 		if (!applicationId || expectedRevision === undefined) return;
-		setTesting(true);
+		setIsTesting(true);
 		try {
-			await load({ applicationId, expectedRevision, kind, room, startAt, test: true });
+			await loadPreview({ applicationId, expectedRevision, kind, room, startAt, test: true });
 			toast.success("Test lagt i kø til din egen adresse");
 		} catch {
 			toast.error("Kunne ikke sende testmeldingen.");
 		} finally {
-			setTesting(false);
+			setIsTesting(false);
 		}
 	}
-	const welcome = review.kind === "decision" && candidate.decision === "accepted";
-	const reminder = review.kind === "invite" || review.kind === "move" || review.kind === "room";
+	const isWelcome = review.kind === "decision" && candidate.decision === "accepted";
+	const isReminder = review.kind === "invite" || review.kind === "move" || review.kind === "room";
 	return (
 		<ConfirmDialog
 			confirmHint={review.description}
@@ -80,7 +80,7 @@ export function MailReview({
 			description={review.description}
 			confirmLabel={review.label}
 			error={error}
-			disabled={!mail || mail.recipient !== candidate.email || testing || kind !== review.kind}
+			disabled={!mail || mail.recipient !== candidate.email || isTesting || kind !== review.kind}
 			onConfirm={review.submit}
 		>
 			<div className="grid max-h-[52dvh] min-w-0 gap-3 overflow-y-auto text-sm">
@@ -89,9 +89,9 @@ export function MailReview({
 						<label htmlFor="mail-recipient">Mottaker</label>
 						<OptionSelect
 							id="mail-recipient"
-							value={selected}
+							value={selectedIndex}
 							onChange={(index) => {
-								setSelected(index);
+								setSelectedIndex(index);
 								setKind(review.kind);
 							}}
 							options={review.candidates.map((_, index) => index)}
@@ -103,7 +103,7 @@ export function MailReview({
 						/>
 					</div>
 				)}
-				{(welcome || reminder) && (
+				{(isWelcome || isReminder) && (
 					<div className="grid gap-1">
 						<label htmlFor="mail-kind">E-posttype</label>
 						<OptionSelect
@@ -112,13 +112,13 @@ export function MailReview({
 							onChange={setKind}
 							options={[
 								review.kind,
-								...(welcome ? ["welcome" as const] : []),
-								...(reminder ? ["reminder" as const] : []),
+								...(isWelcome ? ["welcome" as const] : []),
+								...(isReminder ? ["reminder" as const] : []),
 							]}
 							optionLabel={(option) => {
 								if (option === "welcome") return "Velkomstmelding ved opprettelse av konto";
 								if (option === "reminder") return "Automatisk påminnelse";
-								return welcome ? "Tilbud" : "Intervju";
+								return isWelcome ? "Tilbud" : "Intervju";
 							}}
 						/>
 					</div>
@@ -131,14 +131,14 @@ export function MailReview({
 				{kind === "reminder" && (
 					<p>Påminnelser sendes automatisk. Velg Intervju for å fortsette.</p>
 				)}
-				{failure && (
+				{hasFailed && (
 					<div role="alert">
 						Kunne ikke vise e-posten. Kontroller at søknaden fortsatt er uendret.{" "}
 						<ActionButton
 							hint="Hent en ny forhåndsvisning uten å sende e-post."
 							type="button"
 							variant="outline"
-							onClick={() => setRetry(retry + 1)}
+							onClick={() => setRetryCount(retryCount + 1)}
 						>
 							Prøv igjen
 						</ActionButton>
@@ -161,14 +161,14 @@ export function MailReview({
 							hint="Send bare denne e-posten til din egen adresse."
 							variant="outline"
 							type="button"
-							disabled={testing}
+							disabled={isTesting}
 							onClick={() => void sendTest()}
 						>
 							Send test til meg
 						</ActionButton>
 					</>
 				)}
-				{!mail && !failure && (
+				{!mail && !hasFailed && (
 					<LoadingRegion label="Henter e-post" className="grid gap-3">
 						<TextSkeleton lines={2} />
 						<Skeleton className="h-[30dvh]" />

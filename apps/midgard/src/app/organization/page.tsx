@@ -19,7 +19,7 @@ const SOCIAL_LINKS = [
 	["https://github.com/ifinavet", "Github"],
 ] as const;
 
-const INTERN_GROUPS = [
+const INTERNAL_GROUPS = [
 	[
 		"Interngruppen",
 		"I interngruppen så organiserer vi alle Navets interne arrangementer. Vi planlegger internkveldene og de større avsluttningene på slutten av hvert semester. Vi jobber på for at alle i Navet skal ha det så bra som mulig (og gøy som mulig).",
@@ -109,7 +109,7 @@ export default async function OrganizationPage() {
 					}
 					aside={<Image src={Navet} alt="Navet Logo" className="h-full rounded-lg object-cover" />}
 				/>
-				<FlowyLine className="w-full stroke-8 text-primary" curveHeight={-300} />
+				<CurveLine className="w-full stroke-8 text-primary" curveHeight={-300} />
 				<div aria-description="Livet som intern">
 					<Heading as="h3" size="4xl" className="text-primary">
 						Livet som intern
@@ -135,14 +135,14 @@ export default async function OrganizationPage() {
 						</div>
 					</div>
 					<div className="grid justify-center gap-12 sm:grid-cols-2 lg:grid-cols-3">
-						{INTERN_GROUPS.map(([name, description]) => (
-							<InternGroup key={name} name={name}>
+						{INTERNAL_GROUPS.map(([name, description]) => (
+							<InternalGroup key={name} name={name}>
 								<p className="leading-7 not-first:mt-4">{description}</p>
-							</InternGroup>
+							</InternalGroup>
 						))}
 					</div>
 				</div>
-				<FlowyLine className="w-full stroke-8 text-primary" curveHeight={250} />
+				<CurveLine className="w-full stroke-8 text-primary" curveHeight={250} />
 				<div aria-description="Styret">
 					<Heading as="h3" size="4xl" className="mb-4 text-primary">
 						Styret
@@ -165,18 +165,14 @@ export default async function OrganizationPage() {
 	);
 }
 
-function FlowyLine({
+function CurveLine({
 	className = "text-highlight stroke-6",
 	curveHeight = 160,
-	baseHeight = 160,
 }: Readonly<{
 	className?: string;
 	curveHeight?: number;
-	baseHeight?: number;
 }>) {
-	const pathData = `M0,${baseHeight} C360,${baseHeight + curveHeight} 1080,${
-		baseHeight - curveHeight
-	} 1440,${baseHeight}`;
+	const curvePath = `M0,160 C360,${160 + curveHeight} 1080,${160 - curveHeight} 1440,160`;
 
 	return (
 		<div className="flex h-32 w-full items-center justify-center">
@@ -187,23 +183,15 @@ function FlowyLine({
 				xmlns="http://www.w3.org/2000/svg"
 			>
 				<title>Flowy Line</title>
-				<path fill="none" stroke="currentColor" d={pathData} />
+				<path fill="none" stroke="currentColor" d={curvePath} />
 			</svg>
 		</div>
 	);
 }
 
-function InternGroup({
-	name,
-	className,
-	children,
-}: Readonly<{
-	name: string;
-	className?: string;
-	children: React.ReactNode;
-}>) {
+function InternalGroup({ name, children }: Readonly<{ name: string; children: React.ReactNode }>) {
 	return (
-		<div className={cn("flex min-w-48 flex-col", className)}>
+		<div className="flex min-w-48 flex-col">
 			<Heading
 				as="h4"
 				className="border-b-2 border-primary text-primary dark:border-primary-foreground"

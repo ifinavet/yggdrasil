@@ -15,7 +15,7 @@ import { useMutation } from "convex/react";
 import { LockKeyhole, Trash2 } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
 import { toast } from "sonner";
-import { boardMemberSchema } from "@/constants/schemas/boardmember-form-schema";
+import { boardMemberSchema } from "@/constants/schemas/board-member-form-schema";
 import { AddUioEmail } from "./add-uio-email";
 import { GoogleMark, SlackMark } from "./brand-marks";
 import { getGoogleConnection, getSlackConnection } from "./connections";
@@ -29,7 +29,7 @@ import {
 	findContactIssue,
 	type Member,
 } from "./members";
-import { NameEditor } from "./name-choice";
+import { NameEditor } from "./name-editor";
 import { PositionActions } from "./position-actions";
 
 export type Viewer = Readonly<{ isAdmin: boolean; isSuperAdmin: boolean }>;
@@ -46,7 +46,7 @@ function ContactRow({
 	canEdit: boolean;
 	value?: string;
 	href?: string;
-	copy?: string;
+	copyableText?: string;
 	className?: string;
 }>) {
 	const save = useMutation(api.users.organization.contact.save);
@@ -56,7 +56,7 @@ function ContactRow({
 		<DetailRow
 			label={label}
 			value={value}
-			copy={value}
+			copyableText={value}
 			{...row}
 			renderEditor={
 				canEdit
@@ -89,7 +89,7 @@ function PositionRow({
 	label: string;
 	canEdit: boolean;
 	value?: string;
-	muted?: boolean;
+	isMuted?: boolean;
 }> &
 	Pick<FieldEditorProps, "input">) {
 	const saveBoardMember = useMutation(api.users.organization.mutations.upsertBoardMember);
@@ -132,28 +132,28 @@ function ManagementRows({
 	const updateGroup = useMutation(api.users.organization.mutations.updateInternal);
 	const updateRole = useMutation(api.auth.accessRights.upsertAccessRights);
 	const { connections } = member;
-	const onBoard = isBoardMember(member);
-	const positionRow = { member, canEdit: isSuperAdmin };
+	const isOnBoard = isBoardMember(member);
+	const positionRowProps = { member, canEdit: isSuperAdmin };
 
 	return (
 		<>
-			{isAdmin && onBoard && (
+			{isAdmin && isOnBoard && (
 				<>
-					<PositionRow {...positionRow} field="position" label="Verv" />
+					<PositionRow {...positionRowProps} field="position" label="Verv" />
 					{member.termStartsOn && (
 						<DetailRow label="Verv fra" value={formatDay(member.termStartsOn, "numeric")} />
 					)}
 					<PositionRow
-						{...positionRow}
+						{...positionRowProps}
 						field="termEndsOn"
 						label="Verv til"
 						value={member.termEndsOn ? formatDay(member.termEndsOn, "numeric") : "Uten sluttdato"}
-						muted={!member.termEndsOn}
+						isMuted={!member.termEndsOn}
 						input={{ type: "date", autoComplete: "off" }}
 					/>
 				</>
 			)}
-			{isAdmin && !onBoard && (
+			{isAdmin && !isOnBoard && (
 				<DetailRow
 					label="Gruppe"
 					value={member.group}
@@ -168,8 +168,8 @@ function ManagementRows({
 					)}
 				/>
 			)}
-			{onBoard && (isSuperAdmin || member.group !== BOARD_SECTION) && (
-				<PositionRow {...positionRow} field="group" label="Gruppe" />
+			{isOnBoard && (isSuperAdmin || member.group !== BOARD_SECTION) && (
+				<PositionRow {...positionRowProps} field="group" label="Gruppe" />
 			)}
 			{isAdmin && (
 				<>
@@ -204,13 +204,13 @@ function ManagementRows({
 							<DetailRow
 								label="Google Workspace"
 								value={getGoogleConnection(connections).text}
-								muted={!getGoogleConnection(connections).connected}
+								isMuted={!getGoogleConnection(connections).isConnected}
 								icon={<GoogleMark aria-hidden className="size-4 flex-none" />}
 							/>
 							<DetailRow
 								label="Slack"
 								value={getSlackConnection(connections).text}
-								muted={!getSlackConnection(connections).connected}
+								isMuted={!getSlackConnection(connections).isConnected}
 								icon={<SlackMark aria-hidden className="size-4 flex-none" />}
 							/>
 						</>
@@ -243,20 +243,20 @@ function DetailList({
 }>) {
 	const { contact } = member;
 	const phone = contact.phone && formatPhone(contact.phone);
-	const editable = { member, canEdit: canEditContact(member, isAdmin) };
+	const contactRowProps = { member, canEdit: canEditContact(member, isAdmin) };
 
 	return (
 		<dl className="grid grid-cols-1 px-4 pb-2 sm:grid-cols-2 sm:gap-x-8 xl:grid-cols-3">
 			<ContactRow
-				{...editable}
+				{...contactRowProps}
 				field="phone"
 				value={phone}
-				copy={phone?.replaceAll(" ", "")}
+				copyableText={phone?.replaceAll(" ", "")}
 				href={`tel:${contact.phone}`}
 				className="text-lg tabular-nums"
 			/>
 			<ContactRow
-				{...editable}
+				{...contactRowProps}
 				field="birthDate"
 				value={contact.birthDate && formatDay(contact.birthDate, "numeric")}
 				className="tabular-nums"
@@ -264,31 +264,35 @@ function DetailList({
 			<DetailRow
 				label="Navet-e-post"
 				value={member.email}
-				copy={member.email}
+				copyableText={member.email}
 				href={`mailto:${member.email}`}
 			/>
 			{!member.pending && member.positionEmail && (
 				<DetailRow
 					label="Verv-e-post"
 					value={member.positionEmail}
-					copy={member.positionEmail}
+					copyableText={member.positionEmail}
 					href={`mailto:${member.positionEmail}`}
 				/>
 			)}
-			<ContactRow {...editable} field="privateEmail" href={`mailto:${contact.privateEmail}`} />
+			<ContactRow
+				{...contactRowProps}
+				field="privateEmail"
+				href={`mailto:${contact.privateEmail}`}
+			/>
 			<DetailRow
 				label="UiO-e-post"
 				value={member.uioEmail}
-				copy={member.uioEmail}
+				copyableText={member.uioEmail}
 				href={`mailto:${member.uioEmail}`}
 				renderEditor={
 					isAdmin && !member.pending && !member.uioEmail
-						? (close) => <AddUioEmail internalId={member._id} onClose={close} />
+						? (close) => <AddUioEmail memberId={member._id} onClose={close} />
 						: undefined
 				}
 			/>
-			<DetailRow label="Linje" value={member.studyProgram} copy={member.studyProgram} />
-			<ContactRow {...editable} field="cardNumber" />
+			<DetailRow label="Linje" value={member.studyProgram} copyableText={member.studyProgram} />
+			<ContactRow {...contactRowProps} field="cardNumber" />
 			{!member.pending && (
 				<ManagementRows member={member} isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} />
 			)}
@@ -303,7 +307,7 @@ export function MemberDetails({
 	member: Member;
 	viewer: Viewer;
 }>) {
-	const removeInternal = useMutation(api.users.organization.mutations.removeInternal);
+	const removeMember = useMutation(api.users.organization.mutations.removeInternal);
 	const undoableDelete = useUndoableDelete();
 	const postHog = usePostHog();
 
@@ -312,7 +316,7 @@ export function MemberDetails({
 		try {
 			await undoableDelete(
 				`${member.fullName} er fjernet. Google-kontoen suspenderes. Husk å deaktivere Slack-kontoen.`,
-				() => removeInternal({ id: member._id }),
+				() => removeMember({ id: member._id }),
 			);
 			postHog.capture("delete-internal-member", { internalId: member._id });
 			return true;
@@ -356,7 +360,7 @@ export function MemberDetails({
 						title={`Fjerne ${member.fullName}?`}
 						description="Google-kontoen blir suspendert og tilgangen til Bifrost fjernes. Slack-kontoen må du deaktivere selv etterpå. Personen kan legges til igjen fra «Tidligere medlemmer»."
 						confirmLabel="Fjern"
-						destructive
+						isDestructive
 						onConfirm={remove}
 					/>
 				)}

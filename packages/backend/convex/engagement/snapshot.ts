@@ -16,13 +16,13 @@ import {
 	COMPANY_BASELINE,
 	calculateMedianCurve,
 	calculateSeatDelta,
-	classify,
+	classifyEngagement,
 	computeProgress,
 	type ForecastTimeline,
 	filterRecentUnregistrations,
 	projectFill,
 } from "./metrics";
-import { loadEventNumbers } from "./stats";
+import { loadEventStats } from "./stats";
 
 export const MAX_REGISTRATIONS_PER_EVENT = 1000;
 const PAST_EVENTS_FOR_BASELINE = 60;
@@ -41,33 +41,33 @@ export async function listNewLogEntries(ctx: QueryCtx, eventId: Id<"events">, si
 		.take(MAX_LOG_ENTRIES);
 }
 
-export async function loadPastCurves(ctx: QueryCtx, before: number) {
-	const past = await ctx.db
+export async function loadPastCurves(ctx: QueryCtx, until: number) {
+	const pastEvents = await ctx.db
 		.query("events")
 		.withIndex("by_eventStart", (q) =>
-			q.gte("eventStart", UNREGISTRATION_HISTORY_START).lt("eventStart", before),
+			q.gte("eventStart", UNREGISTRATION_HISTORY_START).lt("eventStart", until),
 		)
 		.order("desc")
 		.take(PAST_EVENTS_FOR_BASELINE);
-	return await loadCurves(ctx, past.filter(hasComparableHistory));
+	return await loadCurves(ctx, pastEvents.filter(hasComparableHistory));
 }
 
-export async function loadCompanyCurves(ctx: QueryCtx, companyId: Id<"companies">, before: number) {
-	const comparable: Doc<"events">[] = [];
+export async function loadCompanyCurves(ctx: QueryCtx, companyId: Id<"companies">, until: number) {
+	const comparableEvents: Doc<"events">[] = [];
 	for (const event of await ctx.db
 		.query("events")
 		.withIndex("by_hostingCompany_and_eventStart", (q) =>
 			q
 				.eq("hostingCompany", companyId)
 				.gte("eventStart", UNREGISTRATION_HISTORY_START)
-				.lt("eventStart", before),
+				.lt("eventStart", until),
 		)
 		.order("desc")
 		.take(PAST_EVENTS_FOR_BASELINE)) {
-		if (hasComparableHistory(event)) comparable.push(event);
-		if (comparable.length === COMPANY_BASELINE.size) break;
+		if (hasComparableHistory(event)) comparableEvents.push(event);
+		if (comparableEvents.length === COMPANY_BASELINE.size) break;
 	}
-	return await loadCurves(ctx, comparable);
+	return await loadCurves(ctx, comparableEvents);
 }
 
 export function createBaseline(
@@ -76,39 +76,43 @@ export function createBaseline(
 	companyCurves: readonly PastCurve[] = [],
 	timeline?: ForecastTimeline,
 ) {
-	const hasMatchingReminders = (past: PastCurve) =>
-		past.timeline?.remindersEnabled === undefined ||
+	const hasMatchingReminders = (pastEvent: PastCurve) =>
+		pastEvent.timeline?.remindersEnabled === undefined ||
 		timeline?.remindersEnabled === undefined ||
-		past.timeline.remindersEnabled === timeline.remindersEnabled;
-	const scaleAlignedCurve = (past: PastCurve) => {
+		pastEvent.timeline.remindersEnabled === timeline.remindersEnabled;
+	const scaleAlignedCurve = (pastEvent: PastCurve) => {
 		const curve =
-			timeline && past.timeline ? alignCurve(past.curve, past.timeline, timeline) : past.curve;
-		return curve.map((fill) => Math.min(1, fill * (past.limit / limit)));
+			timeline && pastEvent.timeline
+				? alignCurve(pastEvent.curve, pastEvent.timeline, timeline)
+				: pastEvent.curve;
+		return curve.map((fill) => Math.min(1, fill * (pastEvent.limit / limit)));
 	};
 	const matchingCompanyCurves = companyCurves
 		.filter(hasMatchingReminders)
 		.slice(0, COMPANY_BASELINE.size);
-	const ownIds = new Set(matchingCompanyCurves.map((past) => past.eventId));
+	const companyEventIds = new Set(matchingCompanyCurves.map((pastEvent) => pastEvent.eventId));
 	const pool = pastCurves
-		.filter((past) => hasMatchingReminders(past) && !ownIds.has(past.eventId))
+		.filter(
+			(pastEvent) => hasMatchingReminders(pastEvent) && !companyEventIds.has(pastEvent.eventId),
+		)
 		.slice(0, BASELINE_SIZE);
 	const poolCurve = calculateMedianCurve(pool.map(scaleAlignedCurve));
-	const ownCurve = calculateMedianCurve(matchingCompanyCurves.map(scaleAlignedCurve));
+	const companyCurve = calculateMedianCurve(matchingCompanyCurves.map(scaleAlignedCurve));
 	const size = pool.length + matchingCompanyCurves.length;
-	if (ownCurve && matchingCompanyCurves.length >= MIN_FORECAST_EVENTS)
-		return { curve: ownCurve, size: matchingCompanyCurves.length };
-	if (!ownCurve) return poolCurve && { curve: poolCurve, size };
-	if (!poolCurve) return { curve: ownCurve, size };
+	if (companyCurve && matchingCompanyCurves.length >= MIN_FORECAST_EVENTS)
+		return { curve: companyCurve, size: matchingCompanyCurves.length };
+	if (!companyCurve) return poolCurve && { curve: poolCurve, size };
+	if (!poolCurve) return { curve: companyCurve, size };
 	const weight =
 		matchingCompanyCurves.length / (matchingCompanyCurves.length + COMPANY_BASELINE.poolWeight);
-	const curve = ownCurve.map(
+	const curve = companyCurve.map(
 		(value, step) => weight * value + (1 - weight) * (poolCurve[step] as number),
 	);
 	return { curve, size };
 }
 
 export async function loadLiveState(ctx: QueryCtx, event: Doc<"events">, now: number) {
-	const stats = await loadEventNumbers(ctx, event, Number.POSITIVE_INFINITY);
+	const stats = await loadEventStats(ctx, event, Number.POSITIVE_INFINITY);
 	const recentLog = await listNewLogEntries(ctx, event._id, now - DAY_MS);
 	const unregistrations = filterRecentUnregistrations(recentLog, now);
 	return {
@@ -116,7 +120,7 @@ export async function loadLiveState(ctx: QueryCtx, event: Doc<"events">, now: nu
 		waitlist: stats.waitlist,
 		unregistrations,
 		delta24h: calculateSeatDelta(recentLog),
-		status: classify({
+		status: classifyEngagement({
 			now,
 			timeline: event,
 			limit: event.participationLimit,
@@ -158,12 +162,12 @@ export async function buildSnapshot(
 }
 
 export async function listUpcomingEvents(ctx: QueryCtx, now: number, limit: number) {
-	const eligible: Doc<"events">[] = [];
+	const upcomingEvents: Doc<"events">[] = [];
 	for await (const event of ctx.db
 		.query("events")
 		.withIndex("by_eventStart", (q) => q.gte("eventStart", now))) {
-		if (isComparable(event)) eligible.push(event);
-		if (eligible.length === limit) break;
+		if (isComparable(event)) upcomingEvents.push(event);
+		if (upcomingEvents.length === limit) break;
 	}
-	return eligible;
+	return upcomingEvents;
 }

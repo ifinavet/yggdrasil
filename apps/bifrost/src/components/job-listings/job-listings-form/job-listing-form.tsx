@@ -39,13 +39,13 @@ export default function JobListingForm({
 		Boolean,
 	);
 	const [isDeleting, startDeleting] = useTransition();
-	const publishing = useRef(true);
+	const isPublishing = useRef(true);
 	const form = useForm({
 		defaultValues,
 		validators: {
 			onSubmit: ({ formApi }) =>
 				formApi.parseValuesWithSchema(
-					buildJobListingFormSchema(publishing.current ? latestDeadline : undefined),
+					buildJobListingFormSchema(isPublishing.current ? latestDeadline : undefined),
 				),
 		},
 		...buildFormSubmitOptions({
@@ -58,7 +58,7 @@ export default function JobListingForm({
 		<form
 			onSubmit={(event) =>
 				void handleFormSubmit(event, () => {
-					publishing.current = true;
+					isPublishing.current = true;
 					return form.handleSubmit({ submitAction: "primary" });
 				})
 			}
@@ -173,7 +173,7 @@ export default function JobListingForm({
 								});
 								return;
 							}
-							publishing.current = submitAction === "primary";
+							isPublishing.current = submitAction === "primary";
 							void form.handleSubmit({ submitAction });
 						}}
 						primary={{ label: "Lagre og publiser", icon: <Send /> }}

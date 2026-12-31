@@ -28,7 +28,7 @@ const AnswerChart = dynamic(() => import("./answer-chart").then((module) => modu
 	loading: () => <Skeleton className="h-64" />,
 });
 
-const MAIL = /^```.*\n((?:Emne|Subject):[\s\S]*?)(?:^```[ \t]*$|(?![\s\S]))/im;
+const MAIL_DRAFT_PATTERN = /^```.*\n((?:Emne|Subject):[\s\S]*?)(?:^```[ \t]*$|(?![\s\S]))/im;
 
 export function renderAnswerText(text: string, sources: Sources) {
 	return renderMarkdown(text).replaceAll(/<[^<>]*>| ?\[(\d+)\]/g, (mark, number) => {
@@ -71,7 +71,7 @@ export function Answer({
 	action,
 }: Readonly<{ answer: AssistantAnswer; isDraft?: boolean; action?: ReactNode }>) {
 	const parts = text
-		.split(MAIL)
+		.split(MAIL_DRAFT_PATTERN)
 		.map((part, index) => ({ id: index, part, isMail: index % 2 === 1 }));
 	return (
 		<div className="grid grid-cols-1 gap-2.5">

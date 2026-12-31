@@ -2,7 +2,7 @@ import {
 	type ApplicationForm,
 	applicationEditSchema,
 	getStudentCapIssue,
-	MISSING_PRODUCT,
+	MISSING_PRODUCT_MESSAGE,
 } from "@workspace/shared/semester/application";
 import { isActiveStatus } from "@workspace/shared/semester/labels";
 import { MAX_INTERNAL_NOTES_LENGTH } from "@workspace/shared/semester/limits";
@@ -58,13 +58,13 @@ async function setAssignedDate(
 		await ctx.db.patch(application._id, { assignedDate: date });
 	}
 
-	const loggedDate = date ?? application.assignedDate;
+	const activityDate = date ?? application.assignedDate;
 	await logApplicationActivity(
 		ctx,
 		application._id,
 		date ? "date_assigned" : "date_cleared",
 		actor,
-		loggedDate ? { date: loggedDate } : {},
+		activityDate ? { date: activityDate } : {},
 	);
 	return deletion;
 }
@@ -253,13 +253,13 @@ async function buildEditedBilling(
 	ctx: MutationCtx,
 	application: Doc<"companyApplications">,
 	input: ApplicationForm["billing"],
-	hostId?: Id<"companies">,
+	hostCompanyId?: Id<"companies">,
 ) {
-	const companyId = hostId ?? (await findCompanyProfile(ctx, application))?._id;
+	const companyId = hostCompanyId ?? (await findCompanyProfile(ctx, application))?._id;
 	const { addressId } = application.billing;
 	const billing = await linkBilling(ctx, companyId, input, addressId);
 	if (billing.addressId !== addressId) await dropUnclaimedAddress(ctx, addressId);
-	return hostId ? await claimBilling(ctx, hostId, billing) : billing;
+	return hostCompanyId ? await claimBilling(ctx, hostCompanyId, billing) : billing;
 }
 
 export const updateDetails = mutation({
@@ -287,7 +287,7 @@ export const updateDetails = mutation({
 		const application = await requireApplication(ctx, applicationId);
 
 		const product = await ctx.db.get(details.productId ?? application.productId);
-		if (product?.category !== "event") throw new ConvexError(MISSING_PRODUCT);
+		if (product?.category !== "event") throw new ConvexError(MISSING_PRODUCT_MESSAGE);
 		const { consent, ...form } = parseOrThrow(
 			applicationEditSchema,
 			{

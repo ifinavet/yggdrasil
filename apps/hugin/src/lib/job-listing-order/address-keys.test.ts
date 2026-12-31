@@ -2,9 +2,9 @@ import { getAddressKeyTarget, isHighlightMoveKey } from "@workspace/ui/lib/addre
 import { describe, expect, it } from "vitest";
 
 const createKeyEvent = (name: string, ctrlKey = false) => ({ key: name, ctrlKey });
-const open = { open: true, navigated: false };
-const navigated = { open: true, navigated: true };
-const closed = { open: false, navigated: false };
+const open = { open: true, hasNavigated: false };
+const navigated = { open: true, hasNavigated: true };
+const closed = { open: false, hasNavigated: false };
 
 describe("getAddressKeyTarget", () => {
 	it("keeps Enter in the input until the user has moved through the suggestions", () => {

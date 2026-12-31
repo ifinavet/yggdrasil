@@ -7,7 +7,12 @@ import { type QueryCtx, query } from "../../functions";
 import schema from "../../schema";
 import { formatFullName } from "../../users/names";
 import { semesterTerm } from "../schema";
-import { acceptsApplications, buildTermsLink, listSemesterDates, requireSemester } from "./helper";
+import {
+	buildTermsLink,
+	isAcceptingApplications,
+	listSemesterDates,
+	requireSemester,
+} from "./helper";
 
 const MAX_SEMESTERS = 100;
 
@@ -40,17 +45,17 @@ export const listOpenForApplications = query({
 	returns: v.array(openSemesterValidator),
 	handler: async (ctx) => {
 		const today = getOsloDay(Date.now());
-		const open = await ctx.db
+		const openSemesters = await ctx.db
 			.query("semesters")
 			.withIndex("by_status", (q) => q.eq("status", "open"))
 			.take(MAX_SEMESTERS);
-		const accepting = open
+		const acceptingSemesters = openSemesters
 			.filter(
 				(semester): semester is Doc<"semesters"> & { applicationDeadline: string } =>
-					semester.applicationDeadline !== undefined && acceptsApplications(semester, today),
+					semester.applicationDeadline !== undefined && isAcceptingApplications(semester, today),
 			)
 			.sort(compareSemesters);
-		return Promise.all(accepting.map((semester) => toOpenSemester(ctx, semester)));
+		return Promise.all(acceptingSemesters.map((semester) => toOpenSemester(ctx, semester)));
 	},
 });
 

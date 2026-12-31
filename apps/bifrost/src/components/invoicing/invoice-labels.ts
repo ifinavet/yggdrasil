@@ -23,7 +23,7 @@ export function parseInvoiceView(value: string | null): InvoiceView {
 	return INVOICE_VIEWS.find(({ key }) => key === value)?.key ?? "ready";
 }
 
-export function groupPending(invoices: readonly InvoiceSummary[], now: number) {
+export function groupPendingInvoices(invoices: readonly InvoiceSummary[], now: number) {
 	const isUpcoming = (invoice: InvoiceSummary) => invoice.serviceAt > now && !invoice.issue;
 	return {
 		ready: invoices.filter((invoice) => !isUpcoming(invoice)),
@@ -53,8 +53,11 @@ export function sumInvoicesByProduct(invoices: readonly InvoiceSummary[]) {
 
 export function listInvoiceSemesters(now: number): CalendarSemester[] {
 	const latest = getEventSemester(now);
-	const first = getEventSemester(INVOICE_START);
-	return listPreviousSemesters(latest, getSemesterOrder(latest) - getSemesterOrder(first) + 1);
+	const firstSemester = getEventSemester(INVOICE_START);
+	return listPreviousSemesters(
+		latest,
+		getSemesterOrder(latest) - getSemesterOrder(firstSemester) + 1,
+	);
 }
 
 export function selectInvoiceSemester(

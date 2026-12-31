@@ -12,7 +12,7 @@ import {
 	listRegistrationLog,
 	listScheduledRecipients,
 	listStatusEmails,
-	present,
+	requireValue,
 	setup,
 	type TestBackend,
 } from "../../../test/fixtures";
@@ -107,7 +107,7 @@ describe("checkPendingRegistrations", () => {
 				.withIndex("by_email", (q) => q.eq("email", "venter@example.com"))
 				.unique(),
 		);
-		const { _id: userId } = present(waiting);
+		const { _id: userId } = requireValue(waiting);
 		await insertAccount(t, userId, "venter@ifinavet.no");
 		await insertOrganizer(t, eventId, userId, "medhjelper");
 

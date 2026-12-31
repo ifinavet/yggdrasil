@@ -24,5 +24,5 @@ export default function EditCompanyPage(props: Props) {
 async function EditCompany({ params }: Props) {
 	const { slug: id } = await params;
 
-	return <EditCompanyForm company_id={id} />;
+	return <EditCompanyForm companyId={id} />;
 }

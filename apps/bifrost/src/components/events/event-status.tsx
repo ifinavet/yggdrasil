@@ -8,6 +8,7 @@ import { BarTrack } from "@workspace/ui/components/bar-track";
 import { Button } from "@workspace/ui/components/button";
 import { FeatureGate } from "@workspace/ui/components/feature-gate";
 import { Fold } from "@workspace/ui/components/fold";
+import { type ResultBar, ResultBars } from "@workspace/ui/components/result-bars";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
 import { useQuery } from "convex/react";
@@ -18,7 +19,6 @@ import type { ComponentProps } from "react";
 import { useAssistant } from "@/components/assistant/assistant-provider";
 import { MUTED_SERIES_COLOR } from "@/components/common/chart-colors";
 import { IconLink } from "@/components/common/icon-link";
-import { type Result, ResultBars } from "@/components/common/result-bars";
 import { useMinute } from "@/hooks/use-minute";
 import { SignupCurve } from "./signup-curve";
 import type { EventData } from "./steps/event-steps-panel";
@@ -146,13 +146,13 @@ const calculateTurnout = (event: Turnout | null) =>
 const calculateRatingShare = (rating: number | null | undefined) =>
 	rating != null ? rating / MAX_RATING : undefined;
 
-const buildCountResult = (label: string, count: number, total: number): Result => ({
+const buildCountResult = (label: string, count: number, total: number): ResultBar => ({
 	label,
 	value: `${count} av ${total}`,
 	share: calculateShare(count, total),
 });
 
-const buildRatingResult = (rating: number): Result => ({
+const buildRatingResult = (rating: number): ResultBar => ({
 	label: "Fornøydhet",
 	value: `${formatRating(rating)} av ${MAX_RATING}`,
 	share: rating / MAX_RATING,
@@ -161,8 +161,8 @@ const buildRatingResult = (rating: number): Result => ({
 function listResults(
 	{ registered, attended, report, previous }: EventSummary,
 	delivery: FunctionReturnType<typeof api.feedback.delivery.status.getEventFeedbackDelivery>,
-): Result[] {
-	const results: Result[] = [];
+): ResultBar[] {
+	const results: ResultBar[] = [];
 	if (attended !== null)
 		results.push({
 			...buildCountResult("Oppmøte", attended, registered),
@@ -189,8 +189,8 @@ function listPreviousResults({
 	rating,
 	workInterest,
 	employmentAnswers,
-}: PreviousEvent): Result[] {
-	const results: Result[] = [];
+}: PreviousEvent): ResultBar[] {
+	const results: ResultBar[] = [];
 	if (attended !== null) results.push(buildCountResult("Oppmøte", attended, registered));
 	if (rating !== null) results.push(buildRatingResult(rating));
 	if (employmentAnswers > 0)
@@ -244,7 +244,7 @@ function PreviousDetails({
 			<div className="w-full">
 				<ResultBars results={listPreviousResults(previous)} color={MUTED_SERIES_COLOR} />
 			</div>
-			{previous.hasWrittenAnswers && (
+			{previous.hasTextAnswers && (
 				<AskButton
 					eventId={eventId}
 					question={buildQuestion(previous, "denne gangen")}
@@ -259,7 +259,7 @@ export function EventFeedback({ event, isHeld }: EventStatusProps) {
 	const eventId = event._id;
 	const summary = useQuery(api.events.summary.get, { eventId });
 	if (isHeld)
-		return summary?.report?.hasWrittenAnswers ? (
+		return summary?.report?.hasTextAnswers ? (
 			<div>
 				<AskButton eventId={eventId} question={buildQuestion(event, "neste gang")} isHeld />
 			</div>

@@ -1,11 +1,10 @@
 "use client";
 
-import { getHuginUrl } from "@workspace/shared/constants/hugin-url";
+import { getHuginUrl } from "@workspace/shared/constants/app-urls";
 import { buildOfferPath } from "@workspace/shared/semester/application";
 import { formatDay } from "@workspace/shared/time";
 import { Button } from "@workspace/ui/components/button";
 import { copyText } from "@workspace/ui/lib/copy-text";
-import { cn } from "@workspace/ui/lib/utils";
 import { Copy, Link2, Mail } from "lucide-react";
 
 export function buildOfferUrl(token: string): string {
@@ -35,32 +34,30 @@ export function buildOfferEmail({
 	};
 }
 
-function copy(text: string, label: string) {
+function copyOfferText(text: string, label: string) {
 	copyText(text, `${label} er kopiert.`, "Kunne ikke kopiere. Marker teksten og kopier den selv.");
 }
 
-export function OfferLink({
-	url,
-	email,
-	className,
-}: Readonly<{ url: string; email: OfferEmail; className?: string }>) {
+export function OfferLink({ url, email }: Readonly<{ url: string; email: OfferEmail }>) {
 	const mailto = `mailto:${encodeURIComponent(email.to)}?subject=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(email.body)}`;
 
 	return (
-		<div className={cn("grid gap-2", className)}>
-			<div className="flex flex-wrap gap-2">
-				<Button size="sm" variant="outline" onClick={() => copy(url, "Lenken")}>
-					<Link2 /> Kopier lenke
-				</Button>
-				<Button size="sm" variant="outline" onClick={() => copy(email.body, "E-postteksten")}>
-					<Copy /> Kopier e-posttekst
-				</Button>
-				<Button size="sm" asChild>
-					<a href={mailto}>
-						<Mail /> Åpne e-post
-					</a>
-				</Button>
-			</div>
+		<div className="flex flex-wrap gap-2">
+			<Button size="sm" variant="outline" onClick={() => copyOfferText(url, "Lenken")}>
+				<Link2 /> Kopier lenke
+			</Button>
+			<Button
+				size="sm"
+				variant="outline"
+				onClick={() => copyOfferText(email.body, "E-postteksten")}
+			>
+				<Copy /> Kopier e-posttekst
+			</Button>
+			<Button size="sm" asChild>
+				<a href={mailto}>
+					<Mail /> Åpne e-post
+				</a>
+			</Button>
 		</div>
 	);
 }

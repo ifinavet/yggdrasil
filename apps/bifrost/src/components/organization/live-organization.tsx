@@ -6,7 +6,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { useLingeringQueries } from "@/hooks/use-lingering-queries";
+import { useRetainedQueries } from "@/hooks/use-retained-queries";
 import { OrganizationSkeleton } from "./organization-skeleton";
 
 const MEMBER_QUERIES = [
@@ -36,7 +36,7 @@ export function LiveOrganization({
 	const liveRole = useQuery(api.auth.accessRights.currentRole, isAuthenticated ? {} : "skip");
 	const hasRoleChanged = liveRole !== undefined && liveRole !== role;
 
-	useLingeringQueries(isAdmin ? ADMIN_QUERIES : MEMBER_QUERIES);
+	useRetainedQueries(isAdmin ? ADMIN_QUERIES : MEMBER_QUERIES);
 	useEffect(() => {
 		if (liveRole !== undefined && liveRole !== role) router.refresh();
 	}, [role, liveRole, router]);

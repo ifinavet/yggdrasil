@@ -49,7 +49,7 @@ export function formatHitMeta(hit: {
 
 export type CompanyOption = FunctionReturnType<typeof api.companies.queries.pickerOptions>[number];
 
-export type PickedCompany =
+export type SelectedCompany =
 	{ kind: "existing"; company: CompanyOption } | { kind: "registry"; hit: RegistryHit };
 
 export function CompanyPicker({
@@ -57,7 +57,7 @@ export function CompanyPicker({
 	selectedName,
 	selectedId,
 	companies,
-	invalid,
+	isInvalid,
 	describedBy,
 	contactEmail,
 	onChange,
@@ -66,18 +66,18 @@ export function CompanyPicker({
 	selectedName: string;
 	selectedId?: string;
 	companies: readonly CompanyOption[];
-	invalid: boolean;
+	isInvalid: boolean;
 	describedBy?: string;
 	contactEmail: string;
-	onChange: (company: PickedCompany) => void;
+	onChange: (company: SelectedCompany) => void;
 }>) {
 	const [open, setOpen] = useState(false);
-	const [registryMode, setRegistryMode] = useState(false);
+	const [isRegistryMode, setIsRegistryMode] = useState(false);
 
-	const choose = (company: PickedCompany) => {
+	const selectCompany = (company: SelectedCompany) => {
 		onChange(company);
 		setOpen(false);
-		setRegistryMode(false);
+		setIsRegistryMode(false);
 	};
 
 	return (
@@ -85,7 +85,7 @@ export function CompanyPicker({
 			open={open}
 			onOpenChange={(next) => {
 				setOpen(next);
-				if (!next) setRegistryMode(false);
+				if (!next) setIsRegistryMode(false);
 			}}
 		>
 			<PopoverTrigger asChild>
@@ -95,7 +95,7 @@ export function CompanyPicker({
 					variant="outline"
 					role="combobox"
 					aria-expanded={open}
-					aria-invalid={invalid}
+					aria-invalid={isInvalid}
 					aria-describedby={describedBy}
 					className="w-full justify-between font-normal aria-invalid:border-destructive"
 				>
@@ -106,12 +106,12 @@ export function CompanyPicker({
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-72 p-0">
-				{registryMode ? (
+				{isRegistryMode ? (
 					<RegistrySearch
 						contactEmail={contactEmail}
-						onBack={() => setRegistryMode(false)}
+						onBack={() => setIsRegistryMode(false)}
 						onSelect={(hit) =>
-							choose(
+							selectCompany(
 								hit.company
 									? { kind: "existing", company: hit.company }
 									: { kind: "registry", hit },
@@ -129,7 +129,7 @@ export function CompanyPicker({
 										key={company._id}
 										value={company._id}
 										keywords={[company.name]}
-										onSelect={() => choose({ kind: "existing", company })}
+										onSelect={() => selectCompany({ kind: "existing", company })}
 									>
 										<Check className={selectedId === company._id ? "size-4" : "size-4 opacity-0"} />
 										{company.name}
@@ -143,7 +143,7 @@ export function CompanyPicker({
 								variant="ghost"
 								size="sm"
 								className="w-full justify-start"
-								onClick={() => setRegistryMode(true)}
+								onClick={() => setIsRegistryMode(true)}
 							>
 								<Search className="size-4" />
 								{companyPickerCopy.newCompany}

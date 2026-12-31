@@ -41,7 +41,7 @@ async function canScheduleFeedback(
 	ctx: QueryCtx,
 	event: Doc<"events">,
 	opensAt: number,
-	requireSchedule: boolean,
+	isScheduleRequired: boolean,
 ) {
 	let schedulingError: string | null = null;
 	if (opensAt <= Date.now()) {
@@ -49,7 +49,7 @@ async function canScheduleFeedback(
 	} else if (!(await findFeedbackFormVersion(ctx, event))) {
 		schedulingError = "Publiser et skjema før tilbakemeldinger slås på.";
 	}
-	if (schedulingError && requireSchedule) throw new ConvexError(schedulingError);
+	if (schedulingError && isScheduleRequired) throw new ConvexError(schedulingError);
 	return schedulingError === null;
 }
 
@@ -77,7 +77,7 @@ export async function finishCampaign(
 export async function syncFeedbackCampaign(
 	ctx: MutationCtx,
 	eventId: Id<"events">,
-	{ requireSchedule = false }: { requireSchedule?: boolean } = {},
+	{ isScheduleRequired = false }: { isScheduleRequired?: boolean } = {},
 ): Promise<void> {
 	const event = await ctx.db.get(eventId);
 	if (!event) throw new ConvexError("Arrangementet finnes ikke.");
@@ -90,7 +90,7 @@ export async function syncFeedbackCampaign(
 	if (existing && existing.status !== "scheduled" && existing.formVersionId) return;
 	const opensAt = getFeedbackOpening(event.eventStart);
 	if (existing?.status === "scheduled" && existing.opensAt === opensAt) return;
-	if (!(await canScheduleFeedback(ctx, event, opensAt, requireSchedule))) {
+	if (!(await canScheduleFeedback(ctx, event, opensAt, isScheduleRequired))) {
 		if (existing?.status === "scheduled" && !(await hasSentForms(ctx, existing)))
 			await finishCampaign(ctx, existing, "cancelled");
 		return;

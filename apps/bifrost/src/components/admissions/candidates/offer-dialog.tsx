@@ -25,7 +25,7 @@ export function OfferDialog({
 	onSaved: () => void;
 	onClose: () => void;
 }>) {
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 	const setDecision = useMutation(api.admissions.mutations.setDecision);
 	const groups = useQuery(api.admissions.queries.availableGroups, {});
 	const deadline =
@@ -66,7 +66,7 @@ export function OfferDialog({
 		<Dialog
 			open
 			onOpenChange={(open) => {
-				if (!open && !pending) onClose();
+				if (!open && !isPending) onClose();
 			}}
 		>
 			<DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="offer-scope">

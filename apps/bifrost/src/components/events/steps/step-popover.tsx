@@ -43,7 +43,7 @@ const TASK_LABELS = new Map<string, string>(
 export type StepControls = Readonly<{
 	eventId: Id<"events">;
 	now: number;
-	completed: ReadonlySet<string>;
+	completedTasks: ReadonlySet<string>;
 	helpersLabel: string;
 	isSaving: boolean;
 	onOpen: (step: EventStep) => void;
@@ -64,7 +64,7 @@ function buildActionPath(
 
 function StepTask({
 	task,
-	controls: { completed, helpersLabel, isSaving, onToggle },
+	controls: { completedTasks, helpersLabel, isSaving, onToggle },
 }: Readonly<{ task: ChecklistStep; controls: StepControls }>) {
 	const id = useId();
 	const isAutomatic = task === "description";
@@ -72,14 +72,14 @@ function StepTask({
 		<div className="flex min-h-6 items-center gap-2 max-sm:min-h-11">
 			<Checkbox
 				id={id}
-				checked={completed.has(task)}
+				checked={completedTasks.has(task)}
 				disabled={isSaving || isAutomatic}
 				className={cn(isAutomatic && "disabled:opacity-100")}
 				onCheckedChange={(checked) => onToggle(task, checked === true)}
 			/>
 			<label
 				htmlFor={id}
-				className={cn("min-w-0 flex-1", completed.has(task) && "text-muted-foreground")}
+				className={cn("min-w-0 flex-1", completedTasks.has(task) && "text-muted-foreground")}
 			>
 				{task === "helpers" ? helpersLabel : TASK_LABELS.get(task)}
 			</label>
@@ -196,20 +196,20 @@ export function StepShortcut({
 	if (!action) return <span aria-hidden className="size-8 shrink-0 max-sm:size-11" />;
 	const path = buildActionPath(controls, action);
 	const performAction = () => controls.onAction(step, action);
-	const props = {
+	const buttonProps = {
 		hint: action.label,
 		variant: isPrimary ? "default" : "ghost",
 		size: "icon-sm",
 		className: cn("shrink-0", !isPrimary && "text-muted-foreground"),
 	} as const;
 	return path ? (
-		<ActionButton asChild {...props}>
+		<ActionButton asChild {...buttonProps}>
 			<Link href={path} aria-label={action.label} onClick={performAction}>
 				<ArrowRight aria-hidden />
 			</Link>
 		</ActionButton>
 	) : (
-		<ActionButton type="button" aria-label={action.label} onClick={performAction} {...props}>
+		<ActionButton type="button" aria-label={action.label} onClick={performAction} {...buttonProps}>
 			<ArrowRight aria-hidden />
 		</ActionButton>
 	);

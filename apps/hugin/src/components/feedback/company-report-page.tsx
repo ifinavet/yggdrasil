@@ -1,12 +1,14 @@
 "use client";
 
 import { api } from "@workspace/backend/convex/api";
-import type { FeedbackReport, ReportTextAnswer } from "@workspace/shared/feedback/report";
+import type { CompanyReportData } from "@workspace/shared/feedback/report";
 import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import { FeedbackReportView } from "@workspace/ui/components/feedback/report";
 import { Heading } from "@workspace/ui/components/title";
+import { formatReportView, parseReportView, type ReportView } from "@workspace/ui/lib/report-view";
 import { useAction } from "convex/react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readFeedbackToken } from "@/lib/feedback/form";
 import { useLocationHash } from "@/lib/use-location-hash";
@@ -29,68 +31,63 @@ export function CompanyReportPage() {
 		/>
 	);
 }
+function useReportView() {
+	const pathname = usePathname();
+	const view = parseReportView(useSearchParams());
+	const setView = (nextView: ReportView) => {
+		const url = `${pathname}${formatReportView(nextView)}${window.location.hash}`;
+		if (nextView.topic === view.topic) window.history.replaceState(null, "", url);
+		else window.history.pushState(null, "", url);
+	};
+	return [view, setView] as const;
+}
+
 function CompanyReport({
 	token,
 	onRetry,
 }: Readonly<{ token: string | null; onRetry: () => void }>) {
-	const resolve = useAction(api.feedback.reports.public.resolveReport);
-	const [result, setResult] = useState<{
-		report: FeedbackReport;
-		answers: ReportTextAnswer[];
-	} | null>(null);
+	const [view, setView] = useReportView();
+	const resolveReport = useAction(api.feedback.reports.public.resolveReport);
+	const [result, setResult] = useState<CompanyReportData | null>(null);
 	const [state, setState] = useState<"loading" | "ready" | "invalid" | "error">("loading");
 	useEffect(() => {
 		let active = true;
-		let loading = false;
-		let loaded = false;
+		let isLoading = false;
+		let isLoaded = false;
 		async function load() {
-			if (loading) return;
-			loading = true;
+			if (isLoading) return;
+			isLoading = true;
 			if (!token) {
 				setState("invalid");
 				return;
 			}
 			try {
-				const answers: ReportTextAnswer[] = [];
-				let cursor: string | null = null;
-				while (active) {
-					const page = await resolve({ token, paginationOpts: { cursor, numItems: 100 } });
-					if (!active) return;
-					if (!page) {
-						setResult(null);
-						setState("invalid");
-						return;
-					}
-					answers.push(...page.answers);
-					if (page.isDone) {
-						setResult({ report: page.report, answers });
-						setState("ready");
-						loaded = true;
-						return;
-					}
-					cursor = page.continueCursor;
-				}
+				const companyReport = await resolveReport({ token });
+				if (!active) return;
+				setResult(companyReport);
+				setState(companyReport ? "ready" : "invalid");
+				isLoaded = true;
 			} catch {
-				if (active && !loaded) {
+				if (active && !isLoaded) {
 					setResult(null);
 					setState("error");
 				}
 			} finally {
-				loading = false;
+				isLoading = false;
 			}
 		}
 		void load();
 		const refresh = () => {
 			if (document.visibilityState === "visible") void load();
 		};
-		const interval = window.setInterval(refresh, 60000);
+		const refreshTimer = window.setInterval(refresh, 60000);
 		document.addEventListener("visibilitychange", refresh);
 		return () => {
 			active = false;
-			window.clearInterval(interval);
+			window.clearInterval(refreshTimer);
 			document.removeEventListener("visibilitychange", refresh);
 		};
-	}, [token, resolve]);
+	}, [token, resolveReport]);
 	return (
 		<Box className="mx-auto my-6 w-full max-w-5xl overflow-hidden text-left lg:w-5xl">
 			{state === "ready" && result ? (
@@ -98,7 +95,7 @@ function CompanyReport({
 					<p className="border-b bg-muted/40 px-[22px] py-3 text-sm text-muted-foreground min-[521px]:px-[34px]">
 						Du kan videresende lenken til andre som skal se rapporten.
 					</p>
-					<FeedbackReportView report={result.report} answers={result.answers} />
+					<FeedbackReportView {...result} view={view} onViewChange={setView} />
 				</>
 			) : (
 				<div className="space-y-4 p-8">

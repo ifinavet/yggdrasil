@@ -36,7 +36,6 @@ export const rowNumberColumn = {
 
 export type DataTableStyles = {
 	readonly container?: string;
-	readonly table?: string;
 	readonly header?: string;
 	readonly head?: string;
 	readonly row?: string;
@@ -72,7 +71,7 @@ export default function BaseDataTable<TData extends RowData>({
 
 	return (
 		<Box tone="plain" className={cn("overflow-clip", styles.container)}>
-			<Table className={styles.table}>
+			<Table>
 				<TableHeader className={styles.header}>
 					{table.getHeaderGroups().map((headerGroup) => (
 						<TableRow key={headerGroup.id}>

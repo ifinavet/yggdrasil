@@ -40,15 +40,15 @@ export async function classifyRecipients(
 	const addresses = listAddresses(message);
 	const contacts = await Promise.all(
 		addresses.map(async (address, index) => {
-			const matches = await findContacts(ctx, address);
+			const addressContacts = await findContacts(ctx, address);
 			return companyId && index < message.to.length
-				? linkCompany(matches, address, companyId)
-				: matches;
+				? linkCompany(addressContacts, address, companyId)
+				: addressContacts;
 		}),
 	);
 	const isOpen =
 		companyId !== undefined ||
-		(contacts.some((matches) => matches.length > 0) &&
+		(contacts.some((addressContacts) => addressContacts.length > 0) &&
 			addresses.every(
 				(address, index) => (contacts[index] ?? []).length > 0 || isNavetAddress(address),
 			));

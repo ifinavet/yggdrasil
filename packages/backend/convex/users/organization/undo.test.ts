@@ -15,8 +15,8 @@ import {
 import {
 	configureGoogle,
 	configureSlack,
-	fakeDirectories,
 	spyOnWelcomeEmails,
+	stubFakeDirectories,
 } from "../../../test/iamFakes";
 import { api, internal } from "../../_generated/api";
 import type { AccessRole } from "../../auth/accessRights";
@@ -28,7 +28,7 @@ const EMAIL = "per.hansen@ifinavet.no";
 let t: TestBackend;
 let admin: TestUser;
 let superAdmin: TestUser;
-let directories: ReturnType<typeof fakeDirectories>;
+let directories: ReturnType<typeof stubFakeDirectories>;
 
 beforeEach(async () => {
 	vi.useFakeTimers();
@@ -39,7 +39,7 @@ beforeEach(async () => {
 	await grantRole(t, superAdmin._id, "super-admin");
 	await configureGoogle();
 	configureSlack();
-	directories = fakeDirectories();
+	directories = stubFakeDirectories();
 	directories.google.set(EMAIL, { name: "Per Hansen", suspended: false });
 	spyOnWelcomeEmails();
 });

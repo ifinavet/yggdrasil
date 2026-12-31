@@ -5,7 +5,7 @@ import {
 	buildCalendarEventId,
 	createCalendarClient,
 	findExternalBusyIntervals,
-	overlapsBusy,
+	isOverlappingBusy,
 	readExternalBusy,
 } from "./googleCalendar";
 
@@ -310,7 +310,11 @@ describe("admissions event conflict filtering", () => {
 		const overlap = busy[0];
 		if (!overlap) throw new Error("Expected an external busy interval");
 		expect(
-			overlapsBusy(overlap, Date.parse("2026-10-12T08:00:00Z"), Date.parse("2026-10-12T08:15:00Z")),
+			isOverlappingBusy(
+				overlap,
+				Date.parse("2026-10-12T08:00:00Z"),
+				Date.parse("2026-10-12T08:15:00Z"),
+			),
 		).toBe(true);
 	});
 

@@ -29,7 +29,7 @@ const ANONYMIZED_USER = {
 	deleted: true,
 };
 
-async function wasDeleted(ctx: MutationCtx, externalId: string): Promise<boolean> {
+async function isUserDeleted(ctx: MutationCtx, externalId: string): Promise<boolean> {
 	const hash = await hashSha256(externalId);
 	return (
 		(await ctx.db
@@ -42,7 +42,7 @@ async function wasDeleted(ctx: MutationCtx, externalId: string): Promise<boolean
 export const upsertFromClerk = internalMutation({
 	args: { data: v.any() as Validator<UserJSON> },
 	async handler(ctx, { data }) {
-		if (await wasDeleted(ctx, data.id)) return;
+		if (await isUserDeleted(ctx, data.id)) return;
 
 		const email = data.email_addresses.find(
 			(emailAddress) => emailAddress.id === data.primary_email_address_id,
@@ -78,7 +78,7 @@ export const createMissingUser = internalMutation({
 		image: v.string(),
 	},
 	handler: async (ctx, { externalId, firstName, lastName, email, image }) => {
-		if (await wasDeleted(ctx, externalId)) {
+		if (await isUserDeleted(ctx, externalId)) {
 			throw new ConvexError("Denne brukeren er slettet.");
 		}
 		const user = await findUserByExternalId(ctx, externalId);
@@ -148,7 +148,7 @@ async function removeStudentProfiles(ctx: MutationCtx, userId: Id<"users">): Pro
 }
 
 async function cleanRegistrations(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
-	const eventsToRefill = new Map<Id<"events">, Doc<"events">>();
+	const refillEvents = new Map<Id<"events">, Doc<"events">>();
 	const touched: TouchedEvents = new Set();
 	const registrations = await withDeleted(ctx)
 		.query("registrations")
@@ -159,7 +159,7 @@ async function cleanRegistrations(ctx: MutationCtx, userId: Id<"users">): Promis
 		const upcoming = event !== null && event.eventStart > Date.now();
 		if (!event || upcoming || registration.deletedAt !== undefined) {
 			await purge(ctx, registration._id);
-			if (upcoming) eventsToRefill.set(event._id, event);
+			if (upcoming) refillEvents.set(event._id, event);
 			if (upcoming && registration.deletedAt === undefined) {
 				await logRegistrationChange(ctx, registration, "unregistered", undefined, touched);
 			}
@@ -167,7 +167,7 @@ async function cleanRegistrations(ctx: MutationCtx, userId: Id<"users">): Promis
 			await ctx.db.patch(registration._id, { note: undefined });
 		}
 	}
-	for (const event of eventsToRefill.values()) await fillOpenSeats(ctx, event, touched);
+	for (const event of refillEvents.values()) await fillOpenSeats(ctx, event, touched);
 	await refreshTouched(ctx, touched);
 }
 
@@ -207,7 +207,7 @@ async function listOwnAddresses(ctx: MutationCtx, user: Doc<"users">) {
 export const deleteFromClerk = internalMutation({
 	args: { clerkUserId: v.string() },
 	async handler(ctx, { clerkUserId }) {
-		if (await wasDeleted(ctx, clerkUserId)) return;
+		if (await isUserDeleted(ctx, clerkUserId)) return;
 		const externalIdHash = await hashSha256(clerkUserId);
 		await ctx.db.insert("deletedClerkUsers", { externalIdHash });
 		await ctx.runMutation(internal.users.clerk.mutations.anonymizeFormResponses, {

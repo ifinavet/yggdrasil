@@ -13,7 +13,7 @@ export type Sender = Readonly<{ from: string; address: string }>;
 
 export const isNavetAddress = (address: string) => getEmailDomain(address) === NAVET_EMAIL_DOMAIN;
 
-async function findOwnAddress(ctx: QueryCtx, user: Doc<"users">) {
+async function findUserAddress(ctx: QueryCtx, user: Doc<"users">) {
 	const account = await findUserAccount(ctx, user._id, user.email);
 	if (!account) return user.email;
 	return account.stage === "active" ? account.workspaceEmail : undefined;
@@ -21,19 +21,19 @@ async function findOwnAddress(ctx: QueryCtx, user: Doc<"users">) {
 
 export async function listSenders(ctx: QueryCtx, user: Doc<"users">): Promise<Sender[]> {
 	const member = await findCallerInternal(ctx, user._id);
-	const [ownAddress, position, groups] = await Promise.all([
-		findOwnAddress(ctx, user),
+	const [userAddress, position, groups] = await Promise.all([
+		findUserAddress(ctx, user),
 		member?.positionId ? ctx.db.get(member.positionId) : null,
 		listUserGroups(ctx, user._id, member),
 	]);
 	const senders = new Map<string, Sender>();
-	const owners = [
-		{ name: formatFullName(user), email: ownAddress },
+	const addressOwners = [
+		{ name: formatFullName(user), email: userAddress },
 		...[position, ...groups].flatMap((owner) =>
 			owner ? [{ name: `${owner.name} i Navet`, email: owner.email }] : [],
 		),
 	];
-	for (const { name, email } of owners) {
+	for (const { name, email } of addressOwners) {
 		const address = normalizeEmail(email ?? "");
 		if (isNavetAddress(address) && !senders.has(address))
 			senders.set(address, { from: formatEmailAddress(name, address), address });

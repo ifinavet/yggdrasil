@@ -16,19 +16,19 @@ type CompanyEmail = SendEmailOptions &
 		companyId?: Id<"companies">;
 	}>;
 
-const listAddresses = (addresses: string | string[] = []) => [addresses].flat();
+const toAddressList = (addresses: string | string[] = []) => [addresses].flat();
 
 export async function sendCompanyEmail(ctx: MutationCtx, { companyId, ...email }: CompanyEmail) {
 	const providerId = await sendTrackedEmail(ctx, email);
-	const logged = await findEmail(ctx, providerId);
-	if (logged) return { providerId, emailId: logged._id };
+	const loggedEmail = await findEmail(ctx, providerId);
+	if (loggedEmail) return { providerId, emailId: loggedEmail._id };
 	const text = email.text ?? toPlainText(email.html);
 	const emailId = await logEmail(ctx, {
 		from: email.from,
-		replyTo: listAddresses(email.replyTo),
-		to: listAddresses(email.to),
-		cc: listAddresses(email.cc),
-		bcc: listAddresses(email.bcc),
+		replyTo: toAddressList(email.replyTo),
+		to: toAddressList(email.to),
+		cc: toAddressList(email.cc),
+		bcc: toAddressList(email.bcc),
 		subject: email.subject,
 		text: text.replaceAll(PERSONAL_LINK, "(personlig lenke)"),
 		providerId,

@@ -5,13 +5,15 @@ import { nb } from "date-fns/locale";
 export const CALENDAR_CELL =
 	"grid h-9 max-sm:h-11 w-full place-items-center rounded-md text-caption tabular-nums";
 
+export const CALENDAR_BUTTON = `${CALENDAR_CELL} relative max-sm:before:absolute max-sm:before:inset-y-0 max-sm:before:left-1/2 max-sm:before:w-11 max-sm:before:-translate-x-1/2`;
+
 export const MONTH_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(15.5rem,100%),1fr))] gap-4";
 
-export function buildCalendarProps(first: string, last: string, monthsClassName: string) {
-	const firstDay = parseISO(first);
+export function buildCalendarProps(firstDate: string, lastDate: string) {
+	const firstDay = parseISO(firstDate);
 	return {
 		month: firstDay,
-		numberOfMonths: differenceInCalendarMonths(parseISO(last), firstDay) + 1,
+		numberOfMonths: differenceInCalendarMonths(parseISO(lastDate), firstDay) + 1,
 		hideNavigation: true,
 		disableNavigation: true,
 		showOutsideDays: false,
@@ -23,7 +25,7 @@ export function buildCalendarProps(first: string, last: string, monthsClassName:
 		className: "w-full bg-transparent p-0",
 		classNames: {
 			root: "w-full",
-			months: monthsClassName,
+			months: MONTH_GRID,
 			month: "rounded-xl border bg-background/60 p-3 shadow-xs",
 			month_caption: "mb-2 border-b pb-2",
 			caption_label: "font-semibold text-sm",

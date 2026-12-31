@@ -4,7 +4,7 @@ import { Heading } from "@workspace/ui/components/title";
 import { CalendarDays, Users } from "lucide-react";
 import Image from "next/image";
 
-export type EventCardType = {
+export type CardEvent = {
 	companyImage: string | null;
 	companyTitle: string;
 	title: string;
@@ -13,7 +13,7 @@ export type EventCardType = {
 	eventDate?: Date;
 };
 
-export default function EventCard({ event }: Readonly<{ event: EventCardType }>) {
+export default function EventCard({ event }: Readonly<{ event: CardEvent }>) {
 	return (
 		<Box tone="plain" className="flex h-100 flex-col overflow-clip border-primary/10 shadow-md">
 			<div className="dark:bg-logo relative grid h-32 place-content-center px-8 py-6 md:h-48 lg:h-52">

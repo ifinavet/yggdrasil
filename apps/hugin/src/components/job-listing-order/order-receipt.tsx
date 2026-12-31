@@ -26,14 +26,14 @@ type Receipt = Extract<
 
 export function OrderReceipt({ token, receipt }: Readonly<{ token: string; receipt: Receipt }>) {
 	const router = useRouter();
-	const [paused, setPaused] = useState(false);
+	const [isPaused, setIsPaused] = useState(false);
 	const goHome = useCallback(() => router.replace("/"), [router]);
-	const remaining = useRedirectCountdown(ORDER_RECEIPT_REDIRECT_SECONDS, paused, goHome);
+	const remaining = useRedirectCountdown(ORDER_RECEIPT_REDIRECT_SECONDS, isPaused, goHome);
 
 	return (
 		<div
 			className="mx-auto w-full max-w-3xl pt-7 print:max-w-none print:pt-0"
-			onFocusCapture={() => setPaused(true)}
+			onFocusCapture={() => setIsPaused(true)}
 		>
 			<div className="mb-5 grid size-16 animate-in place-items-center rounded-full bg-success text-white duration-500 zoom-in-50 fade-in motion-reduce:animate-none print:hidden">
 				<Check className="size-9" strokeWidth={3} />
@@ -81,7 +81,7 @@ export function OrderReceipt({ token, receipt }: Readonly<{ token: string; recei
 					{receiptCopy.print}
 				</Button>
 			</div>
-			{!paused && (
+			{!isPaused && (
 				<p className="mt-3 text-sm text-muted-foreground print:hidden" aria-live="off">
 					{receiptCopy.redirect(remaining)}
 				</p>

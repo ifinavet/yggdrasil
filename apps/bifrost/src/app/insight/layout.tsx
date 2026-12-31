@@ -4,7 +4,7 @@ export const metadata: Metadata = {
 	title: "Innsikt",
 };
 
-export default function EngagementLayout({
+export default function InsightLayout({
 	children,
 }: Readonly<{
 	readonly children: React.ReactNode;

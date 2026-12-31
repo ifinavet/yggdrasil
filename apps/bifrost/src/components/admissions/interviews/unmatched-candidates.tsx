@@ -21,12 +21,12 @@ import { InterviewDialog } from "./interview-dialog";
 export function UnmatchedCandidates({
 	candidates,
 	settings,
-	team,
+	interviewers,
 	onOpenCandidate,
 }: Readonly<{
 	candidates: Candidate[];
 	settings: Settings;
-	team: Interviewer[];
+	interviewers: Interviewer[];
 	onOpenCandidate: (id: string) => void;
 }>) {
 	const heading = useRef<HTMLHeadingElement>(null);
@@ -47,9 +47,9 @@ export function UnmatchedCandidates({
 				: watchInterviewStarts([{ startAt: expiresAt }], refreshTime, now),
 		[expiresAt, now],
 	);
-	const filtered = demand && filter === demand.startAt ? demand : undefined;
-	const single = demand?.candidates.length === 1;
-	const filterLabel = single ? "Vis denne søkeren" : "Vis bare disse søkerne";
+	const filteredDemand = demand && filter === demand.startAt ? demand : undefined;
+	const isSingle = demand?.candidates.length === 1;
+	const filterLabel = isSingle ? "Vis denne søkeren" : "Vis bare disse søkerne";
 	const selected = candidates.find((candidate) => candidate._id === editing?.id);
 	return (
 		<>
@@ -86,11 +86,11 @@ export function UnmatchedCandidates({
 						<Note>
 							<div className="grid gap-2 wrap-anywhere">
 								<strong>
-									{single ? "Mulig intervjutid" : "Flest kan"}{" "}
+									{isSingle ? "Mulig intervjutid" : "Flest kan"}{" "}
 									{formatOsloDate(demand.startAt, DATE_PATTERNS.weekdayDateTime)}
 								</strong>
 								<p>
-									{single
+									{isSingle
 										? "Én søker har oppgitt denne tiden."
 										: `${demand.candidates.length} søkere har oppgitt denne tiden.`}{" "}
 									Sjekk rom og to ledige intervjuere per samtale. Tiden er ikke reservert.
@@ -99,19 +99,19 @@ export function UnmatchedCandidates({
 									variant="outline"
 									className="h-auto w-fit max-w-full whitespace-normal"
 									hint={
-										filtered
+										filteredDemand
 											? "Vis alle som mangler intervjutid."
 											: "Vis søkerne som kan da, og fyll inn tidspunktet når du velger «Sett intervjutid»."
 									}
-									onClick={() => setFilter(filtered ? undefined : demand.startAt)}
+									onClick={() => setFilter(filteredDemand ? undefined : demand.startAt)}
 								>
-									{filtered ? "Vis alle søkerne" : filterLabel}
+									{filteredDemand ? "Vis alle søkerne" : filterLabel}
 								</ActionButton>
 							</div>
 						</Note>
 					)}
 					<ul className="grid min-w-0 gap-3">
-						{(filtered?.candidates ?? candidates).map((candidate) => (
+						{(filteredDemand?.candidates ?? candidates).map((candidate) => (
 							<Box
 								as="li"
 								tone="plain"
@@ -152,8 +152,8 @@ export function UnmatchedCandidates({
 										onClick={() =>
 											setEditing({
 												id: candidate._id,
-												initial: filtered
-													? { startAt: filtered.startAt, room: "", interviewerIds: [] }
+												initial: filteredDemand
+													? { startAt: filteredDemand.startAt, room: "", interviewerIds: [] }
 													: undefined,
 											})
 										}
@@ -163,7 +163,7 @@ export function UnmatchedCandidates({
 									<TimeSuggestions
 										applicationId={candidate._id}
 										periodId={settings._id}
-										team={team}
+										team={interviewers}
 										onPick={(initial) => setEditing({ id: candidate._id, initial })}
 									/>
 								</div>
@@ -176,7 +176,7 @@ export function UnmatchedCandidates({
 				<InterviewDialog
 					period={settings}
 					candidate={selected}
-					people={team}
+					people={interviewers}
 					initial={editing?.initial}
 					onClose={() => setEditing(undefined)}
 				/>

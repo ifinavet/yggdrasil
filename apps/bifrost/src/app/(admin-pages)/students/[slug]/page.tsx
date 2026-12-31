@@ -35,7 +35,7 @@ export default async function StudentPage({
 			<div className="flex flex-col gap-4">
 				<PointsButton studentId={id} />
 
-				<StudentPoints student_id={id} />
+				<StudentPoints studentId={id} />
 			</div>
 
 			<StudentEvents studentId={id} />

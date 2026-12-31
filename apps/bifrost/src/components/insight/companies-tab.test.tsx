@@ -69,7 +69,7 @@ function render(sales: CompanySales, event: InsightEvent) {
 				minute: NOW,
 				semesters: listInsightSemesters(NOW),
 				open: getLatestSemester(NOW),
-				running: isSemesterRunning(NOW),
+				isRunning: isSemesterRunning(NOW),
 				scope: "all",
 				season: "all",
 				params: { get: () => null, update: vi.fn(), buildHref: () => "/insight" },

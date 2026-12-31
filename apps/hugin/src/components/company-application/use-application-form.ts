@@ -10,18 +10,18 @@ import {
 	toSubmission,
 	validateApplicationDraft,
 } from "@/lib/company-application";
-import type { CompanyOnFile } from "@/lib/company-changes";
+import type { RegisteredCompany } from "@/lib/company-changes";
 
 export function useApplicationForm({
 	defaultValues,
 	products,
-	companyOnFile,
+	registeredCompany,
 	onSubmit,
 	onSubmitInvalid,
 }: {
 	defaultValues: ApplicationDraft;
 	products?: readonly OfferedProduct[];
-	companyOnFile: RefObject<CompanyOnFile | null>;
+	registeredCompany: RefObject<RegisteredCompany | null>;
 	onSubmit: (application: ApplicationForm, draft: ApplicationDraft) => Promise<void>;
 	onSubmitInvalid: (draft: ApplicationDraft) => void;
 }) {
@@ -29,10 +29,10 @@ export function useApplicationForm({
 		defaultValues,
 		validationLogic: revalidateLogic({ mode: "submit", modeAfterSubmission: "change" }),
 		validators: {
-			onDynamic: (draft) => validateApplicationDraft(draft, products, companyOnFile.current),
+			onDynamic: (draft) => validateApplicationDraft(draft, products, registeredCompany.current),
 		},
 		onSubmit: ({ value }) =>
-			onSubmit(applicationFormSchema.parse(toSubmission(value, companyOnFile.current)), value),
+			onSubmit(applicationFormSchema.parse(toSubmission(value, registeredCompany.current)), value),
 		onSubmitInvalid: ({ value }) => onSubmitInvalid(value),
 	});
 }

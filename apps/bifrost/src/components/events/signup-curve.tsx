@@ -1,7 +1,11 @@
 import { buildMonotonePath, sampleEvenPoints } from "@workspace/shared/insight";
 import { DATE_PATTERNS, formatOsloDate } from "@workspace/shared/time";
 import { PRIMARY_SERIES_COLOR } from "@/components/common/chart-colors";
-import { PACE_STEPS, type PaceData, samplePacePoints } from "@/components/common/pace-points";
+import {
+	SIGNUP_CURVE_STEPS,
+	type SignupCurveData,
+	sampleSignupPoints,
+} from "@/components/common/signup-points";
 import { TipProvider, useTip } from "@/components/insight/tooltip";
 
 const WIDTH = 320;
@@ -16,7 +20,10 @@ const LABEL_ROOM = 32;
 
 type Point = { x: number; y: number };
 
-function PointTips({ curve, points }: Readonly<{ curve: PaceData; points: readonly Point[] }>) {
+function PointTips({
+	curve,
+	points,
+}: Readonly<{ curve: SignupCurveData; points: readonly Point[] }>) {
 	const tip = useTip();
 	const [start, end] = [curve.points[0]?.at ?? 0, curve.points.at(-1)?.at ?? 0];
 	return points.map(({ x, y }, index) => {
@@ -38,14 +45,14 @@ function PointTips({ curve, points }: Readonly<{ curve: PaceData; points: readon
 	});
 }
 
-export function SignupCurve({ curve }: Readonly<{ curve: PaceData }>) {
+export function SignupCurve({ curve }: Readonly<{ curve: SignupCurveData }>) {
 	const { limit, registered, progress, projected } = curve;
 	const top = Math.max(1, limit, registered, projected ?? 0);
 	const x = (share: number) => LEFT + share * PLOT_WIDTH;
 	const y = (count: number) => HEIGHT - BOTTOM - (count / top) * (HEIGHT - TOP - BOTTOM);
 	const buildPath = (points: readonly Point[]) =>
 		buildMonotonePath(points.map((point) => ({ x: x(point.x), y: y(point.y) })));
-	const observed = samplePacePoints(curve);
+	const observed = sampleSignupPoints(curve);
 	const forecast =
 		projected === null
 			? []
@@ -55,7 +62,7 @@ export function SignupCurve({ curve }: Readonly<{ curve: PaceData }>) {
 					),
 					progress,
 					1,
-					PACE_STEPS,
+					SIGNUP_CURVE_STEPS,
 				);
 	const observedPath = buildPath(observed);
 	const current = { x: x(progress), y: y(registered) };

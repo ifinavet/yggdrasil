@@ -34,15 +34,15 @@ export function splitIntoSections(
 	now: number,
 	search = "",
 ): ListingSections {
-	const matching = listings.filter((listing) => matchesSearch(listing, search));
-	const active = matching
+	const matchingListings = listings.filter((listing) => matchesSearch(listing, search));
+	const active = matchingListings
 		.filter((listing) => listing.deadline >= now)
 		.sort((a, b) => a.deadline - b.deadline);
 
 	return {
 		unpublished: active.filter((listing) => !listing.published),
 		published: active.filter((listing) => listing.published),
-		expired: matching
+		expired: matchingListings
 			.filter((listing) => listing.deadline < now)
 			.sort((a, b) => b.deadline - a.deadline),
 	};

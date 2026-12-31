@@ -51,15 +51,15 @@ const invoicePreview = v.union(
 	}),
 );
 
-async function summarize(
+async function summarizeInvoice(
 	ctx: QueryCtx,
 	invoice: Doc<"invoices">,
-	preview: InvoiceResolution,
+	resolution: InvoiceResolution,
 	{ company, orderedName, product }: InvoiceOrder,
 ) {
 	let issue: string | undefined;
-	if (preview.kind === "fail" || preview.kind === "reconcile") issue = preview.error;
-	else if (preview.kind === "cancel" && invoice.status === "pending") {
+	if (resolution.kind === "fail" || resolution.kind === "reconcile") issue = resolution.error;
+	else if (resolution.kind === "cancel" && invoice.status === "pending") {
 		issue = "Grunnlaget er ikke lenger aktivt.";
 	}
 	return {
@@ -67,17 +67,17 @@ async function summarize(
 		kind: invoice.source.kind,
 		companyName:
 			company?.name ??
-			(invoice.status === "sent" && preview.kind === "ready"
-				? preview.details.customer.name
+			(invoice.status === "sent" && resolution.kind === "ready"
+				? resolution.details.customer.name
 				: orderedName),
 		logoUrl: company && (await resolveLogoUrl(ctx, company)),
 		product: product && { _id: product._id, name: product.name, category: product.category },
-		invoiceText: preview.kind === "ready" ? preview.details.invoiceText : undefined,
-		serviceAt: preview.kind === "ready" ? preview.serviceAt : invoice.serviceAt,
+		invoiceText: resolution.kind === "ready" ? resolution.details.invoiceText : undefined,
+		serviceAt: resolution.kind === "ready" ? resolution.serviceAt : invoice.serviceAt,
 		status: invoice.status,
 		cancelledForSponsor: invoice.cancelledForSponsor,
 		sentAt: invoice.sentAt,
-		amountOre: preview.kind === "ready" ? preview.details.line.unitPrice : undefined,
+		amountOre: resolution.kind === "ready" ? resolution.details.line.unitPrice : undefined,
 		issue,
 	};
 }
@@ -94,10 +94,10 @@ export const list = query({
 		const page = await ctx.db
 			.query("invoices")
 			.withIndex("by_status_and_serviceAt", (q) => {
-				const matching = q.eq("status", status);
+				const statusQuery = q.eq("status", status);
 				return service
-					? matching.gte("serviceAt", service.start).lt("serviceAt", service.end)
-					: matching;
+					? statusQuery.gte("serviceAt", service.start).lt("serviceAt", service.end)
+					: statusQuery;
 			})
 			.order(status === "pending" ? "asc" : "desc")
 			.paginate(paginationOpts);
@@ -105,11 +105,11 @@ export const list = query({
 			...page,
 			page: await Promise.all(
 				page.page.map(async (invoice) => {
-					const [preview, order] = await Promise.all([
+					const [resolution, order] = await Promise.all([
 						resolveInvoice(ctx, invoice),
 						loadInvoiceOrder(ctx, invoice.source),
 					]);
-					return await summarize(ctx, invoice, preview, order);
+					return await summarizeInvoice(ctx, invoice, resolution, order);
 				}),
 			),
 		};
@@ -130,11 +130,11 @@ export const get = query({
 		await requireRole(ctx, adminRoles);
 		const invoice = await ctx.db.get(invoiceId);
 		if (!invoice) return null;
-		const preview = await resolveInvoice(ctx, invoice);
+		const resolution = await resolveInvoice(ctx, invoice);
 		const order = await loadInvoiceOrder(ctx, invoice.source);
 		return {
-			invoice: await summarize(ctx, invoice, preview, order),
-			preview,
+			invoice: await summarizeInvoice(ctx, invoice, resolution, order),
+			preview: resolution,
 			companyId: order.company?._id,
 		};
 	},
@@ -148,20 +148,20 @@ export const markSent = mutation({
 		const invoice = await ctx.db.get(invoiceId);
 		if (!invoice || invoice.status === "sent")
 			throw new ConvexError("Fakturaen er ikke klar til merking.");
-		const preview = await resolveInvoice(ctx, invoice);
-		if (preview.kind === "reconcile") throw new ConvexError(preview.error);
-		if (preview.kind !== "ready") throw new ConvexError("Fakturagrunnlaget må være komplett.");
-		if (preview.serviceAt > Date.now()) {
+		const resolution = await resolveInvoice(ctx, invoice);
+		if (resolution.kind === "reconcile") throw new ConvexError(resolution.error);
+		if (resolution.kind !== "ready") throw new ConvexError("Fakturagrunnlaget må være komplett.");
+		if (resolution.serviceAt > Date.now()) {
 			throw new ConvexError("Leveransen må være fullført før fakturaen kan merkes som sendt.");
 		}
 		const now = Date.now();
 		await ctx.db.patch(invoiceId, {
 			status: "sent",
 			cancelledBeforeSent: invoice.status === "cancelled" || undefined,
-			serviceAt: preview.serviceAt,
+			serviceAt: resolution.serviceAt,
 			sentAt: now,
 			sentBy: user._id,
-			sentDetails: preview.details,
+			sentDetails: resolution.details,
 			everSentAt: invoice.everSentAt ?? now,
 		});
 		return null;

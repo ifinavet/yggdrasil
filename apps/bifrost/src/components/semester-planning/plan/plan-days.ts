@@ -21,7 +21,7 @@ export type PlanDay =
 	| { kind: "closed"; date: string; label: string }
 	| { kind: "free"; date: string }
 	| { kind: "assigned"; date: string; row: PlanRow; details?: EditorDetails }
-	| { kind: "event"; date: string; event: PlanEventRow; extraDay: boolean };
+	| { kind: "event"; date: string; event: PlanEventRow; isExtraDay: boolean };
 
 function indexRows(rows: readonly PlanRow[]) {
 	const rowsByDate = new Map<string, PlanRow>();
@@ -87,7 +87,7 @@ export function buildPlanDays(
 					kind: "event",
 					date,
 					event,
-					extraDay: dates.length > 0 && !semesterDate,
+					isExtraDay: dates.length > 0 && !semesterDate,
 				}),
 			),
 		];

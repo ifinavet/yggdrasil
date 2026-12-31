@@ -21,7 +21,7 @@ async function restoreDeletion(ctx: MutationCtx, deletion: Doc<"deletions">): Pr
 	const db = getUnfilteredWriter(ctx);
 	const rows = await loadStoredRows(ctx, deletion);
 	const purgedRows = deletion.rows.filter((_, index) => rows[index] === null);
-	if (purgedRows.some(({ table }) => !rules.restorableWithout?.includes(table))) {
+	if (purgedRows.some(({ table }) => !rules.optionalTables?.includes(table))) {
 		throw new ConvexError(ERASED_MESSAGE);
 	}
 	await rules.requireRestorable?.(ctx, deletion);
@@ -47,7 +47,7 @@ async function eraseFields(
 async function requireDeletion(ctx: MutationCtx, deletionId: Id<"deletions">) {
 	const deletion = await ctx.db.get(deletionId);
 	if (!deletion) throw new ConvexError("Fant ikke slettingen.");
-	await DELETION_RULES[deletion.kind].requireRightToUndo(ctx, deletion);
+	await DELETION_RULES[deletion.kind].requireUndoAccess(ctx, deletion);
 	return deletion;
 }
 

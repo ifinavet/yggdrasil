@@ -15,9 +15,9 @@ import { useId, useState } from "react";
 import { OnboardMemberForm } from "./onboard-member-form";
 
 type FormerMember = FunctionReturnType<typeof api.users.organization.former.list>[number];
-type EntryProps = Readonly<{ domain: string | null }>;
+type FormerMembersProps = Readonly<{ domain: string | null }>;
 
-export function FormerMembers(entry: EntryProps) {
+export function FormerMembers(entry: FormerMembersProps) {
 	const [open, setOpen] = useState(false);
 	const listId = useId();
 	return (
@@ -40,7 +40,7 @@ export function FormerMembers(entry: EntryProps) {
 	);
 }
 
-function FormerMemberList(entry: EntryProps) {
+function FormerMemberList(entry: FormerMembersProps) {
 	const members = useQuery(api.users.organization.former.list, {});
 
 	if (!members) {
@@ -60,7 +60,7 @@ function FormerMemberList(entry: EntryProps) {
 				Den som legges til igjen, får tilbake kontaktinfoen sin. Den slettes{" "}
 				{FORMER_MEMBER_RETENTION_YEARS} år etter at personen ble fjernet.
 			</p>
-			<Box as="ul" divided>
+			<Box as="ul" isDivided>
 				{members.map((member) => (
 					<FormerMemberRow key={member._id} member={member} {...entry} />
 				))}
@@ -69,7 +69,10 @@ function FormerMemberList(entry: EntryProps) {
 	);
 }
 
-function FormerMemberRow({ member, ...entry }: Readonly<{ member: FormerMember }> & EntryProps) {
+function FormerMemberRow({
+	member,
+	...entry
+}: Readonly<{ member: FormerMember }> & FormerMembersProps) {
 	const [adding, setAdding] = useState(false);
 	const { firstName, lastName, workspaceEmail, uioEmail = "", group, removedAt } = member;
 	const name = `${firstName} ${lastName}`;

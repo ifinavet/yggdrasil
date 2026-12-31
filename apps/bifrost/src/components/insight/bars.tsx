@@ -97,11 +97,11 @@ export function BarTable({
 	const hasSeats = rows.some((row) => row.seats !== null);
 	return (
 		<InsightTable
-			head={[
+			headings={[
 				{ label: title },
-				{ label: valueLabel, right: true },
-				...(hasSeats ? [{ label: "Plasser", right: true }] : []),
-				{ label: "Arrangementer", right: true },
+				{ label: valueLabel, isRightAligned: true },
+				...(hasSeats ? [{ label: "Plasser", isRightAligned: true }] : []),
+				{ label: "Arrangementer", isRightAligned: true },
 			]}
 			rows={rows.map((row) => [
 				row.label,
@@ -135,10 +135,10 @@ export function Breakdowns({
 	by: string | null;
 	onSelectionChange: (key: string) => void;
 }>) {
-	const phone = useIsPhone();
+	const isPhone = useIsPhone();
 	const present = items.filter((item): item is Breakdown => item !== null);
 	if (present.length === 0) return null;
-	if (phone) {
+	if (isPhone) {
 		const selectedBreakdown = present.find((item) => item.key === by) ?? (present[0] as Breakdown);
 		return (
 			<InsightPanel

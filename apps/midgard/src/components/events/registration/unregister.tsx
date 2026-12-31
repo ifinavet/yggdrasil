@@ -52,7 +52,7 @@ export default function Unregister({
 			description="Hvis du melder deg av og andre står på venteliste, mister du plassen din og havner på venteliste hvis du melder deg på igjen. NB! Melder du deg av under 24 timer før arrangementet, får du en prikk."
 			confirmLabel="Meld meg av"
 			cancelLabel="Behold plassen"
-			destructive
+			isDestructive
 			onConfirm={onUnregister}
 		/>
 	);

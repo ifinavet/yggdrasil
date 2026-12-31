@@ -1,5 +1,5 @@
 import { TextSkeleton } from "@workspace/ui/components/loading-skeletons";
 
-export default function ParagraphSkeleton(props: Readonly<{ lines?: number; className?: string }>) {
+export default function ParagraphSkeleton(props: Readonly<{ lines?: number }>) {
 	return <TextSkeleton {...props} lineClassName="dark:bg-primary-foreground/80" />;
 }

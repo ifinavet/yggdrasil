@@ -10,9 +10,9 @@ export function isHighlightMoveKey({ key, ctrlKey }: AddressKey) {
 
 export function getAddressKeyTarget(
 	event: AddressKey,
-	suggestions: Readonly<{ open: boolean; navigated: boolean }>,
+	suggestions: Readonly<{ open: boolean; hasNavigated: boolean }>,
 ): "input" | "suggestions" {
 	if (!suggestions.open || CARET_KEYS.has(event.key)) return "input";
-	if (event.key === "Enter" && !suggestions.navigated) return "input";
+	if (event.key === "Enter" && !suggestions.hasNavigated) return "input";
 	return "suggestions";
 }

@@ -19,7 +19,7 @@ export type ConfirmFormProps = Readonly<{
 	error?: string;
 	confirmLabel: string;
 	confirmHint?: string;
-	destructive?: boolean;
+	isDestructive?: boolean;
 	disabled?: boolean;
 	cancelLabel?: string;
 	children?: ReactNode;
@@ -85,7 +85,7 @@ export function ConfirmForm({
 	error,
 	confirmLabel,
 	confirmHint,
-	destructive = false,
+	isDestructive = false,
 	disabled = false,
 	cancelLabel = "Avbryt",
 	children,
@@ -132,7 +132,7 @@ export function ConfirmForm({
 							<ActionButton
 								hint={confirmHint ?? ""}
 								type="submit"
-								variant={destructive ? "destructive" : "default"}
+								variant={isDestructive ? "destructive" : "default"}
 								disabled={disabled || isSubmitting}
 							>
 								{isSubmitting ? "Jobber …" : confirmLabel}

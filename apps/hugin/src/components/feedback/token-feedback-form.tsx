@@ -31,8 +31,8 @@ export function TokenFeedbackForm({
 	feedback: OpenFeedback;
 	onComplete: (result: Exclude<Submission, { status: "validation-error" }>) => void;
 }>) {
-	const submitWithToken = useMutation(api.feedback.responses.mutations.submitFeedbackResponse);
-	const submitAsOwner = useMutation(api.feedback.responses.mutations.submitOwnFeedbackResponse);
+	const submitTokenFeedback = useMutation(api.feedback.responses.mutations.submitFeedbackResponse);
+	const submitOwnFeedback = useMutation(api.feedback.responses.mutations.submitOwnFeedbackResponse);
 	const [submitError, setSubmitError] = useState<string>();
 	const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
 	const formElement = useRef<HTMLFormElement>(null);
@@ -46,8 +46,8 @@ export function TokenFeedbackForm({
 			try {
 				const result =
 					"token" in credential
-						? await submitWithToken({ ...credential, answers: value })
-						: await submitAsOwner({ ...credential, answers: value });
+						? await submitTokenFeedback({ ...credential, answers: value })
+						: await submitOwnFeedback({ ...credential, answers: value });
 				if (result.status === "validation-error") {
 					setServerErrors(result.errors);
 					setSubmitError(feedbackCopy.validationError);

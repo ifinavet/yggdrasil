@@ -3,7 +3,7 @@ import { NAVET_LOGO_URL } from "@workspace/emails/constants";
 import { BIFROST_LOCAL_URL, DEGREES, HUGIN_LOCAL_URL } from "@workspace/shared/constants";
 import { defaultFeedbackFields } from "@workspace/shared/feedback";
 import {
-	buildReportHighlights,
+	calculateHighlightTotals,
 	reportAccessDeniedMessage,
 } from "@workspace/shared/feedback/report";
 import { buildFeedbackReportCsv } from "@workspace/shared/feedback/report-csv";
@@ -23,7 +23,7 @@ import {
 	insertSemester,
 	insertStudent,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 } from "../../../test/fixtures";
 import { listAll } from "../../../test/mail";
@@ -31,7 +31,7 @@ import { api, internal } from "../../_generated/api";
 import { listRecoverableNotices } from "../../events/slack/recovery";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { findFollowupEnd } from "./lifecycle";
+import { findFollowUpEnd } from "./lifecycle";
 
 const reports = api.feedback.reports;
 const jobs = internal.feedback.reports;
@@ -65,7 +65,7 @@ async function createReportFixture(count = 2) {
 			campaignId,
 			formVersionId,
 			userId: user._id,
-			count: count,
+			count,
 			submittedAt: now - 1,
 		});
 	});
@@ -141,14 +141,14 @@ describe("company feedback reports", () => {
 		await f.t.run((ctx) => ctx.db.patch(studentId, { year: 3 }));
 		const preview = await f.client.query(reports.queries.getEventReport, { eventId: f.eventId });
 		expect(preview?.enabled && preview.report?.registrants).toEqual(dashboard);
-		const page = await f.t.action(reports.public.resolveReport, { token, paginationOpts });
+		const page = await f.t.action(reports.public.resolveReport, { token });
 		expect(page?.report.registrants).toEqual(dashboard);
 		expect(JSON.stringify(page)).not.toContain(f.user._id);
 		expect(JSON.stringify(page)).not.toContain("second@example.test");
-		expect(buildFeedbackReportCsv(present(page).report, present(page).answers)).toContain(
+		expect(buildFeedbackReportCsv(requireValue(page).report, requireValue(page).answers)).toContain(
 			`Grad: Bachelor;${program}, år 2;2`,
 		);
-		expect(buildFeedbackReportCsv(present(page).report, present(page).answers)).toContain(
+		expect(buildFeedbackReportCsv(requireValue(page).report, requireValue(page).answers)).toContain(
 			`Grad: ${DEGREES.aarsstudium};Design, år 1;1`,
 		);
 		expect(await f.t.run((ctx) => ctx.db.get(reportId))).toMatchObject({ registrants: dashboard });
@@ -180,7 +180,12 @@ describe("company feedback reports", () => {
 		expect(result.report.questions.map((q) => q.label)).toEqual(
 			defaultFeedbackFields.map((q) => q.label),
 		);
-		expect(buildReportHighlights(result.report)).toEqual({ rating: 4, employment: 0.5 });
+		expect(calculateHighlightTotals(result.report.questions)).toEqual({
+			ratingSum: 112,
+			ratings: 28,
+			workInterest: 14,
+			employmentAnswers: 28,
+		});
 		const answers = await f.client.query(reports.queries.getReportAnswers, {
 			reportId,
 			paginationOpts,
@@ -237,9 +242,9 @@ describe("company feedback reports", () => {
 			url: "different",
 			html: "different",
 		});
-		const page = await f.t.action(reports.public.resolveReport, { token, paginationOpts });
+		const page = await f.t.action(reports.public.resolveReport, { token });
 		expect(page?.answers).toHaveLength(3);
-		expect(page?.answers.some((answer) => answer.id === hidden.id)).toBe(false);
+		expect(page?.answers.some((answer) => answer.text === hidden.text)).toBe(false);
 		expect(page?.answers.some((answer) => answer.fieldKey === "word_of_mouth")).toBe(false);
 		expect(page?.report.questions.some((question) => question.key === "word_of_mouth")).toBe(false);
 		expect(
@@ -260,21 +265,80 @@ describe("company feedback reports", () => {
 			revision: 2,
 		});
 	});
+	it("gives companies no way to join the answers of one student", async () => {
+		const f = await createReportFixture(28);
+		const reportId = await createQueuedReport(f);
+		const companyReport = requireValue(await f.t.action(reports.public.resolveReport, { token }));
+		const stored = await f.t.run((ctx) => ctx.db.query("feedbackReportAnswers").collect());
+		const publicText = JSON.stringify(companyReport);
+		for (const { _id, responseId } of stored) {
+			expect(publicText).not.toContain(_id);
+			expect(publicText).not.toContain(responseId);
+		}
+		const listNumbers = (fieldKey: string) =>
+			companyReport.answers
+				.filter((answer) => answer.fieldKey === fieldKey)
+				.map(({ text }) => text.replaceAll(/\D/g, ""));
+		expect(listNumbers("toughts")).toHaveLength(28);
+		expect(listNumbers("toughts")).not.toEqual(listNumbers("improvements"));
+		expect(Object.keys(companyReport.answers[0]).sort()).toEqual([
+			"fieldKey",
+			"filterValues",
+			"id",
+			"text",
+			"visible",
+		]);
+		expect(await f.client.query(reports.queries.getCompanyReport, { reportId })).toEqual(
+			companyReport,
+		);
+	});
+	it("stops filtering when hidden answers leave a small group", async () => {
+		const f = await createReportFixture(10);
+		const reportId = await f.prepare();
+		const readReport = async () =>
+			requireValue(await f.client.query(reports.queries.getCompanyReport, { reportId }));
+		const fullReport = await readReport();
+		expect(fullReport.filters.map(({ id }) => id)).toEqual(["rating", "yesNo"]);
+		const answers = await f.client.query(reports.queries.getReportAnswers, {
+			reportId,
+			paginationOpts,
+		});
+		const hidden = requireValue(answers.page.find(({ fieldKey }) => fieldKey === "toughts"));
+		await f.client.mutation(reports.mutations.setAnswerVisibility, {
+			reportId,
+			revision: 0,
+			answerId: hidden.id,
+			visible: false,
+		});
+		const { report, answers: sharedAnswers, filters } = await readReport();
+		const comments = sharedAnswers.filter(({ fieldKey }) => fieldKey === "toughts");
+		expect(filters).toHaveLength(2);
+		expect(comments).toHaveLength(9);
+		expect(comments.every(({ filterValues }) => filterValues === undefined)).toBe(true);
+		expect(report.questions.find(({ key }) => key === "toughts")?.answered).toBe(9);
+	});
+	it("keeps the company preview internal", async () => {
+		const f = await createReportFixture();
+		const reportId = await f.prepare();
+		await expect(f.t.query(reports.queries.getCompanyReport, { reportId })).rejects.toThrow();
+		const outsider = asUser(f.t, await insertUser(f.t, "outsider@example.test"));
+		await expect(outsider.query(reports.queries.getCompanyReport, { reportId })).rejects.toThrow(
+			reportAccessDeniedMessage,
+		);
+		await f.t.run((ctx) => ctx.db.delete(reportId));
+		expect(await f.client.query(reports.queries.getCompanyReport, { reportId })).toBeNull();
+	});
 	it("denies revoked, expired, malformed and unknown links", async () => {
 		const f = await createReportFixture();
 		const reportId = await createQueuedReport(f);
-		expect(
-			await f.t.action(reports.public.resolveReport, { token, paginationOpts }),
-		).not.toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).not.toBeNull();
 		for (const invalid of ["", "short", "b".repeat(43)])
-			expect(
-				await f.t.action(reports.public.resolveReport, { token: invalid, paginationOpts }),
-			).toBeNull();
+			expect(await f.t.action(reports.public.resolveReport, { token: invalid })).toBeNull();
 		vi.setSystemTime(now + 86400000);
-		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).toBeNull();
 		vi.setSystemTime(now);
 		await f.client.mutation(reports.mutations.revoke, { reportId, revision: 1 });
-		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).toBeNull();
 	});
 	it("sends a revoked report to a new recipient with a new link", async () => {
 		const f = await createReportFixture();
@@ -307,7 +371,7 @@ describe("company feedback reports", () => {
 			await f.t.run(async (ctx) => {
 				const event = await ctx.db.get(f.eventId);
 				if (!event) throw new Error("Missing event");
-				return findFollowupEnd(ctx, event);
+				return findFollowUpEnd(ctx, event);
 			}),
 		).toBeNull();
 		const newToken = "b".repeat(43);
@@ -317,12 +381,11 @@ describe("company feedback reports", () => {
 			url: "link",
 			html: "report",
 		});
-		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).toBeNull();
 		const page = await f.t.action(reports.public.resolveReport, {
 			token: newToken,
-			paginationOpts,
 		});
-		expect(page?.answers.some((answer) => answer.id === hidden.id)).toBe(false);
+		expect(page?.answers.some((answer) => answer.text === hidden.text)).toBe(false);
 		const emails = await f.t.run((ctx) => ctx.db.query("feedbackReportLocalEmails").collect());
 		expect(emails.map((email) => email.to)).toEqual([
 			"contact@example.test",
@@ -469,7 +532,7 @@ describe("company feedback reports", () => {
 		expect(
 			(await f.client.query(reports.queries.getReportAnswers, { reportId, paginationOpts })).page,
 		).toHaveLength(100);
-		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).toBeNull();
 	});
 
 	it.each([
@@ -513,9 +576,10 @@ describe("live internal report", () => {
 		const updatedReport = await f.client.query(reports.live.getLiveReport, { eventId: f.eventId });
 		expect(updatedReport?.report.totalResponses).toBe(3);
 		expect(updatedReport?.answers.length).toBe(initialReport.answers.length + 3);
-		expect(buildReportHighlights(updatedReport?.report ?? initialReport.report).rating).toBeCloseTo(
-			13 / 3,
-		);
+		expect(calculateHighlightTotals(updatedReport?.report.questions ?? [])).toMatchObject({
+			ratingSum: 13,
+			ratings: 3,
+		});
 		expect(await f.t.run((ctx) => ctx.db.query("feedbackReports").collect())).toEqual([]);
 	});
 	it("is null without an internal role or a campaign", async () => {
@@ -573,8 +637,7 @@ describe("report boundary cases", () => {
 		});
 		await f.t.mutation(jobs.messages.enqueue, { reportId, token, url: "link", html: "report" });
 		expect(
-			(await f.t.action(reports.public.resolveReport, { token, paginationOpts }))?.report
-				.companyLogoUrl,
+			(await f.t.action(reports.public.resolveReport, { token }))?.report.companyLogoUrl,
 		).toBeNull();
 	});
 	it("handles missing records and invalid pinned fields without creating partial reports", async () => {
@@ -612,7 +675,7 @@ describe("report boundary cases", () => {
 		const scheduled = await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 		const sent = scheduled.find(({ name }) => name.includes("notifications:sendMessage"))?.args[0];
 		await f.t.run(async (ctx) => {
-			await listRecoverableNotices(ctx, present(await ctx.db.get(f.eventId)), [], now);
+			await listRecoverableNotices(ctx, requireValue(await ctx.db.get(f.eventId)), [], now);
 		});
 		const recovered = await f.t.run((ctx) => ctx.db.query("slackSystemDeliveries").unique());
 		const alert = {
@@ -725,12 +788,12 @@ describe("report boundary cases", () => {
 		const f = await createReportFixture();
 		const reportId = await createQueuedReport(f);
 		await f.t.run((ctx) => ctx.db.patch(reportId, { status: "draft" }));
-		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).toBeNull();
 		await f.t.run((ctx) => ctx.db.patch(reportId, { status: "approved" }));
 		await f.t.run((ctx) => ctx.db.patch(f.campaignId, { retainedAt: now }));
-		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).toBeNull();
 		await f.t.run((ctx) => ctx.db.delete(f.campaignId));
-		expect(await f.t.action(reports.public.resolveReport, { token, paginationOpts })).toBeNull();
+		expect(await f.t.action(reports.public.resolveReport, { token })).toBeNull();
 	});
 	it("handles rendering/configuration failures without unlocking approved reports", async () => {
 		const f = await createReportFixture();
@@ -923,7 +986,7 @@ it("restarts the archive safety week only after a failed report retry is actuall
 		f.t.run(async (ctx) => {
 			const event = await ctx.db.get(f.eventId);
 			if (!event) throw new Error("Missing event");
-			return findFollowupEnd(ctx, event);
+			return findFollowUpEnd(ctx, event);
 		});
 	vi.setSystemTime(now + 3600000);
 	await recordDeliveryEvent("first", "email.sent");

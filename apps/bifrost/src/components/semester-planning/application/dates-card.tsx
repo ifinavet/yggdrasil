@@ -40,8 +40,8 @@ export function DatesCard({
 	const shown = [...new Set([...application.availableDates, ...requested])].sort((a, b) =>
 		a.localeCompare(b),
 	);
-	const live = isActiveStatus(application.status);
-	const clickable = canAssignDate(application, context.semester);
+	const isActive = isActiveStatus(application.status);
+	const isClickable = canAssignDate(application, context.semester);
 
 	return (
 		<Panel
@@ -58,7 +58,7 @@ export function DatesCard({
 				<div className="flex flex-wrap gap-1.5">
 					{shown.map((date) => {
 						const label = formatShortDayTitle(date);
-						if (date === application.assignedDate && live) {
+						if (date === application.assignedDate && isActive) {
 							return (
 								<span
 									key={date}
@@ -89,12 +89,12 @@ export function DatesCard({
 						}
 
 						const isRequested = requested.has(date);
-						const style = cn(
+						const classes = cn(
 							CHIP,
 							"bg-background text-foreground",
 							isRequested && "border-dashed border-foreground/40",
 						);
-						return clickable ? (
+						return isClickable ? (
 							<Button
 								key={date}
 								variant={null}
@@ -102,12 +102,12 @@ export function DatesCard({
 								type="button"
 								disabled={pending}
 								onClick={() => void assign(date)}
-								className={cn(style, "hover:border-foreground/40 hover:bg-muted")}
+								className={cn(classes, "hover:border-foreground/40 hover:bg-muted")}
 							>
 								{label}
 							</Button>
 						) : (
-							<span key={date} className={style}>
+							<span key={date} className={classes}>
 								{label}
 							</span>
 						);

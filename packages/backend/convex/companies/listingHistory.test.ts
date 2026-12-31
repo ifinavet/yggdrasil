@@ -81,7 +81,7 @@ describe("company listing history", () => {
 			};
 		});
 		const history = await client.query(api.companies.history.getHistory, { companyId });
-		expect(history.find((entry) => entry.id === `listing-${publishedId}`)).toMatchObject({
+		expect(history.find((item) => item.id === `listing-${publishedId}`)).toMatchObject({
 			at: 0,
 			label: "Stillingsannonse: Utvikler",
 			dateLabel: "Publisert",

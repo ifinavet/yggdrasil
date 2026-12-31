@@ -4,7 +4,7 @@ import { query } from "../functions";
 import { formatFullName } from "../users/names";
 import { MAX_PRODUCTS } from "./helpers";
 
-const MAX_CHANGES_SHOWN = 50;
+const CHANGE_LIMIT = 50;
 
 export const listActive = query({
 	handler: async (ctx) => {
@@ -43,7 +43,7 @@ export const getWithChanges = query({
 			.query("productChanges")
 			.withIndex("by_productId", (q) => q.eq("productId", id))
 			.order("desc")
-			.take(MAX_CHANGES_SHOWN);
+			.take(CHANGE_LIMIT);
 
 		const changesWithAuthor = await Promise.all(
 			changes.map(async (change) => {

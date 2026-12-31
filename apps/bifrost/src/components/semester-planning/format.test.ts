@@ -4,10 +4,10 @@ import { formatInitials } from "@workspace/shared/utils";
 import { describe, expect, it } from "vitest";
 import {
 	formatDayList,
-	formatMoment,
 	formatMonthLabel,
 	formatShortDay,
 	formatShortDayTitle,
+	formatTimestamp,
 } from "./format";
 
 describe("semester days", () => {
@@ -29,10 +29,10 @@ describe("semester days", () => {
 describe("formatMoment", () => {
 	it("shows a moment in Oslo time, without the full stop after a short month", () => {
 		const moment = Date.UTC(2026, 11, 2, 23, 30);
-		expect(formatMoment(moment, "day")).toBe("3. des");
-		expect(formatMoment(moment, "dayTime")).toBe("3. des, 00:30");
-		expect(formatMoment(moment, "longDay")).toBe("3. desember");
-		expect(formatMoment(moment, "time")).toBe("00:30");
+		expect(formatTimestamp(moment, "day")).toBe("3. des");
+		expect(formatTimestamp(moment, "dayTime")).toBe("3. des, 00:30");
+		expect(formatTimestamp(moment, "longDay")).toBe("3. desember");
+		expect(formatTimestamp(moment, "time")).toBe("00:30");
 	});
 });
 

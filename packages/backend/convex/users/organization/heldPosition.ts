@@ -26,7 +26,7 @@ export async function findPositionByName(ctx: QueryCtx, name: string) {
 		.first();
 }
 
-export async function choosePosition(ctx: QueryCtx, name: string) {
+export async function requirePositionByName(ctx: QueryCtx, name: string) {
 	const position = await findPositionByName(ctx, name.trim());
 	if (!position)
 		throw new ConvexError(`Vervet «${name}» finnes ikke. Legg det til under Verv først.`);

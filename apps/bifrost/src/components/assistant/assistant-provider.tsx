@@ -8,37 +8,37 @@ type AssistantView = "conversation" | "history" | "reports";
 
 function useAssistantState(isAdmin: boolean) {
 	const conversation = useConversation();
-	const [open, setOpen] = useState(false);
+	const [isOpen, setIsOpen] = useState(false);
 	const [view, setView] = useState<AssistantView>("conversation");
-	const [seenId, setSeenId] = useState<string>();
+	const [seenQuestionId, setSeenQuestionId] = useState<string>();
 	const [isButtonHidden, setButtonHidden] = useButtonHidden();
 	const latest = conversation.turns.at(-1);
 
-	function getStatus() {
+	function getStatusLabel() {
 		if (conversation.pending) return "Jobber med svaret";
-		if (!latest || latest.questionId === seenId) return undefined;
+		if (!latest || latest.questionId === seenQuestionId) return undefined;
 		return latest.error ? "Fikk ikke svar" : "Svaret er klart";
 	}
 
 	function ask(question: string) {
 		setButtonHidden(false);
 		setView("conversation");
-		setOpen(true);
+		setIsOpen(true);
 		void conversation.askNewQuestion(question);
 	}
 
 	return {
 		conversation,
 		ask,
-		open,
-		setOpen,
+		open: isOpen,
+		setOpen: setIsOpen,
 		view,
 		setView,
 		isAdmin,
 		isButtonHidden,
 		setButtonHidden,
-		setSeenId,
-		status: getStatus(),
+		setSeenId: setSeenQuestionId,
+		status: getStatusLabel(),
 	};
 }
 

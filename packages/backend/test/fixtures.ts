@@ -55,8 +55,8 @@ const workflowModules = Promise.all(
 	),
 );
 
-export function present<T>(value: T | null | undefined, what = "the value"): T {
-	if (value === null || value === undefined) throw new Error(`Expected ${what} to exist.`);
+export function requireValue<T>(value: T | null | undefined, label = "the value"): T {
+	if (value === null || value === undefined) throw new Error(`Expected ${label} to exist.`);
 	return value;
 }
 

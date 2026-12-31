@@ -1,4 +1,4 @@
-import { MISSING_PRODUCT } from "@workspace/shared/semester/application";
+import { MISSING_PRODUCT_MESSAGE } from "@workspace/shared/semester/application";
 import { MAX_OFFER_COMMENT_LENGTH, MAX_REQUESTED_DATES } from "@workspace/shared/semester/limits";
 import { ConvexError, v } from "convex/values";
 import { mutation } from "../../functions";
@@ -19,11 +19,11 @@ import {
 const PENDING_DATE_MESSAGE = "Dere har allerede bedt om en annen dato. Vi sender et nytt tilbud.";
 
 function trimCompanyComment(comment: string | undefined) {
-	const trimmed = comment?.trim();
-	if (trimmed && trimmed.length > MAX_OFFER_COMMENT_LENGTH) {
+	const trimmedComment = comment?.trim();
+	if (trimmedComment && trimmedComment.length > MAX_OFFER_COMMENT_LENGTH) {
 		throw new ConvexError(`Kommentaren kan ha høyst ${MAX_OFFER_COMMENT_LENGTH} tegn.`);
 	}
-	return trimmed;
+	return trimmedComment;
 }
 
 export const sendOffer = mutation({
@@ -42,7 +42,7 @@ export const sendOffer = mutation({
 		if (latest?.status === "pending") return { offerId: latest._id, linkToken: latest.linkToken };
 
 		const product = await findProduct(ctx, application);
-		if (!product) throw new ConvexError(MISSING_PRODUCT);
+		if (!product) throw new ConvexError(MISSING_PRODUCT_MESSAGE);
 		const linkToken = generateLinkToken();
 		const offerId = await ctx.db.insert("companyApplicationOffers", {
 			applicationId,
@@ -108,10 +108,10 @@ export const requestNewDate = mutation({
 		if (uniqueDates.length < 1 || uniqueDates.length > MAX_REQUESTED_DATES) {
 			throw new ConvexError("Velg mellom én og ti datoer.");
 		}
-		const trimmed = trimCompanyComment(comment);
+		const trimmedComment = trimCompanyComment(comment);
 
-		const open = new Set(await listRequestableDates(ctx, application));
-		if (!uniqueDates.every((date) => open.has(date))) {
+		const openDates = new Set(await listRequestableDates(ctx, application));
+		if (!uniqueDates.every((date) => openDates.has(date))) {
 			throw new ConvexError("Velg blant datoene i semesteret.");
 		}
 
@@ -127,7 +127,7 @@ export const requestNewDate = mutation({
 			{ type: "company" },
 			{
 				offerId: offer._id,
-				...(trimmed ? { comment: trimmed } : {}),
+				...(trimmedComment ? { comment: trimmedComment } : {}),
 			},
 		);
 
@@ -139,10 +139,10 @@ export const decline = mutation({
 	args: { token: v.string(), comment: v.optional(v.string()), reason: v.optional(declineReason) },
 	returns: v.null(),
 	handler: async (ctx, { token, comment, reason }) => {
-		const offerMatch = await findOfferByToken(ctx, token);
-		if (offerMatch?.status === "declined") return null;
+		const offerLookup = await findOfferByToken(ctx, token);
+		if (offerLookup?.status === "declined") return null;
 
-		const { offer, application } = await requireAnswerableOffer(ctx, offerMatch);
+		const { offer, application } = await requireAnswerableOffer(ctx, offerLookup);
 		if (offer.status === "accepted") {
 			throw new ConvexError(
 				"Dere har allerede godtatt tilbudet. Ta kontakt med bedriftskontakten for å avlyse.",
@@ -152,7 +152,7 @@ export const decline = mutation({
 			throw new ConvexError("Tilbudet gjelder ikke lenger.");
 		}
 
-		const trimmed = trimCompanyComment(comment);
+		const trimmedComment = trimCompanyComment(comment);
 
 		await ctx.db.patch(offer._id, {
 			status: "declined",
@@ -164,7 +164,7 @@ export const decline = mutation({
 			application,
 			"declined",
 			{ type: "company" },
-			{ offerId: offer._id, ...(trimmed ? { comment: trimmed } : {}) },
+			{ offerId: offer._id, ...(trimmedComment ? { comment: trimmedComment } : {}) },
 		);
 		return null;
 	},
@@ -176,14 +176,14 @@ export const confirmManually = mutation({
 	handler: async (ctx, { applicationId, comment }) => {
 		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
-		const trimmed = comment.trim();
-		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften bekreftet.");
+		const trimmedComment = comment.trim();
+		if (!trimmedComment) throw new ConvexError("Skriv hvordan bedriften bekreftet.");
 
 		const unanswered = await findUnansweredOffer(ctx, applicationId);
 
 		await transitionApplicationStatus(ctx, application, "confirmed", actor, {
 			...(unanswered ? { offerId: unanswered._id } : {}),
-			comment: trimmed,
+			comment: trimmedComment,
 		});
 		if (unanswered) {
 			await ctx.db.patch(unanswered._id, { status: "accepted", respondedAt: Date.now() });
@@ -202,14 +202,14 @@ export const declineManually = mutation({
 	handler: async (ctx, { applicationId, comment, reason }) => {
 		const actor = await requireEditorActor(ctx);
 		const application = await requireApplication(ctx, applicationId);
-		const trimmed = comment.trim();
-		if (!trimmed) throw new ConvexError("Skriv hvordan bedriften takket nei.");
+		const trimmedComment = comment.trim();
+		if (!trimmedComment) throw new ConvexError("Skriv hvordan bedriften takket nei.");
 
 		const unanswered = await findUnansweredOffer(ctx, applicationId);
 
 		await transitionApplicationStatus(ctx, application, "declined", actor, {
 			...(unanswered ? { offerId: unanswered._id } : {}),
-			comment: trimmed,
+			comment: trimmedComment,
 		});
 		if (unanswered) {
 			await ctx.db.patch(unanswered._id, {

@@ -12,19 +12,19 @@ export const queueStalePublishCleanup = internalMutation({
 	handler: async (ctx, { periodId, interviewId, publishedRevision, recipient }) => {
 		const [period, interview] = await Promise.all([ctx.db.get(periodId), ctx.db.get(interviewId)]);
 		if (!period || interview?.periodId !== periodId) return false;
-		const withdrawal =
+		const isWithdrawal =
 			interview.status === "discarded" && interview.revision === publishedRevision + 1;
-		if (!withdrawal && interview.status !== "cancelled") return false;
-		if (withdrawal) await ctx.db.patch(interviewId, { status: "cancelled" });
-		const invite = await ctx.db
+		if (!isWithdrawal && interview.status !== "cancelled") return false;
+		if (isWithdrawal) await ctx.db.patch(interviewId, { status: "cancelled" });
+		const inviteDelivery = await ctx.db
 			.query("admissionDeliveries")
 			.withIndex("by_idempotencyKey", (q) =>
 				q.eq("idempotencyKey", `admission:interview:${interviewId}:${publishedRevision}:invite`),
 			)
 			.unique();
 		const now = Date.now();
-		const silent = period.status === "closing" && now >= period.retentionAt;
-		const notifyApplicant = invite !== null && !silent;
+		const isSilent = period.status === "closing" && now >= period.retentionAt;
+		const notifyApplicant = inviteDelivery !== null && !isSilent;
 		await startDelivery(ctx, {
 			kind: "cancel_interview",
 			periodId,
@@ -35,8 +35,8 @@ export const queueStalePublishCleanup = internalMutation({
 			dueAt: now,
 			notifyApplicant,
 			recipient: notifyApplicant ? recipient : undefined,
-			silent,
-			...(withdrawal && { withdrawal }),
+			silent: isSilent,
+			...(isWithdrawal && { withdrawal: isWithdrawal }),
 		});
 		return true;
 	},

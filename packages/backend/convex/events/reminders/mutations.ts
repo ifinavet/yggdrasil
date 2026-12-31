@@ -98,11 +98,11 @@ export const retryEventReminder = mutation({
 	},
 });
 
-function formatMissingReminderText(event: Doc<"events">, approved: boolean) {
+function formatMissingReminderText(event: Doc<"events">, isApproved: boolean) {
 	return [
 		"🚨 *Ingen påminnelsesmail ble sendt*",
 		`*Arrangement:* ${escapeSlack(event.title)}`,
-		approved
+		isApproved
 			? "Påminnelsen ble godkjent, men ingen mail ble levert."
 			: "De ansvarlige godkjente aldri påminnelsesmailen i Bifrost, så de påmeldte fikk ingen påminnelse.",
 		`<${buildEventUrl(event)}|Åpne arrangementet>`,
@@ -119,19 +119,19 @@ export const alertMissingReminders = internalMutation({
 				index.gt("eventStart", now - DAY_MS).lte("eventStart", now),
 			)
 			.take(200);
-		const alertable = started.filter((event) => event.published && !event.externalEvent);
+		const alertableEvents = started.filter((event) => event.published && !event.externalEvent);
 		await Promise.all(
-			alertable.map(async (event) => {
+			alertableEvents.map(async (event) => {
 				const [reminder, delivered] = await Promise.all([
 					findReviewedReminder(ctx, event._id),
 					hasDeliveredReviewedReminder(ctx, event._id),
 				]);
-				const approved = reminder !== null;
-				if (approved && delivered) return;
+				const isApproved = reminder !== null;
+				if (isApproved && delivered) return;
 				await enqueueSystemMessage(ctx, {
 					channel: SYSTEM_ALERTS_CHANNEL,
 					clientMsgId: `reminder-missing-${event._id}-${event.eventStart}`,
-					text: formatMissingReminderText(event, approved),
+					text: formatMissingReminderText(event, isApproved),
 				});
 			}),
 		);

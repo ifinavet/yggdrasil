@@ -6,7 +6,7 @@ import {
 	getRefusalMessage,
 	grantRole,
 	insertUser,
-	present,
+	requireValue,
 	setup,
 	type TestBackend,
 } from "../../test/fixtures";
@@ -118,8 +118,8 @@ describe("deleting a job listing", () => {
 
 		await t.mutation(internal.deletions.mutations.runConsequences, { deletionId });
 
-		const { consequencesJob } = present(await findDeletionById(t, deletionId));
-		const job = await t.run((ctx) => ctx.db.system.get(present(consequencesJob)));
+		const { consequencesJob } = requireValue(await findDeletionById(t, deletionId));
+		const job = await t.run((ctx) => ctx.db.system.get(requireValue(consequencesJob)));
 		expect(job).toMatchObject({ scheduledTime: undoUntil, state: { kind: "pending" } });
 		await admin.mutation(undo, { deletionId });
 		expect(await admin.query(listings.queries.getAll, {})).toHaveLength(1);

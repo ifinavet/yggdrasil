@@ -72,7 +72,7 @@ function DeletedCompaniesList() {
 
 	return (
 		<>
-			<Box as="ul" tone="plain" divided>
+			<Box as="ul" tone="plain" isDivided>
 				{results.map((company) => (
 					<DeletedCompanyRow key={company.deletionId} company={company} />
 				))}
@@ -84,7 +84,7 @@ function DeletedCompaniesList() {
 
 function DeletedCompanyRow({ company }: Readonly<{ company: DeletedCompany }>) {
 	const restore = useMutation(api.deletions.mutations.restoreExpiredDeletion);
-	const { pending, error, run } = useAsyncAction();
+	const { isPending, error, run } = useAsyncAction();
 
 	return (
 		<li className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
@@ -98,7 +98,7 @@ function DeletedCompanyRow({ company }: Readonly<{ company: DeletedCompany }>) {
 			<Button
 				variant="outline"
 				size="sm"
-				aria-disabled={pending}
+				aria-disabled={isPending}
 				className="justify-self-start aria-disabled:opacity-50"
 				aria-label={`Gjenopprett ${company.name}`}
 				onClick={() =>

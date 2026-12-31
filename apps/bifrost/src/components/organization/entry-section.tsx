@@ -17,9 +17,9 @@ type Entry = Readonly<{ _id: string; name: string }>;
 export function EntrySection<T extends Entry>({
 	title,
 	description,
-	texts,
+	messages,
 	entries,
-	adding,
+	isAdding,
 	onAddingChange,
 	renderForm,
 	renderDetails,
@@ -29,16 +29,16 @@ export function EntrySection<T extends Entry>({
 }: Readonly<{
 	title: string;
 	description: string;
-	texts: Readonly<{
-		add: string;
-		loading: string;
-		empty: string;
-		remove: string;
+	messages: Readonly<{
+		addLabel: string;
+		loadingMessage: string;
+		emptyMessage: string;
+		removeLabel: string;
 		removeDescription: string;
-		removeError: string;
+		removeErrorMessage: string;
 	}>;
 	entries: readonly T[] | undefined;
-	adding: boolean;
+	isAdding: boolean;
 	onAddingChange: (adding: boolean) => void;
 	renderForm: (entry: T | null, onClose: () => void) => ReactNode;
 	renderDetails: (entry: T) => ReactNode;
@@ -60,17 +60,17 @@ export function EntrySection<T extends Entry>({
 				</div>
 				<Button onClick={() => onAddingChange(true)}>
 					<Plus aria-hidden />
-					{texts.add}
+					{messages.addLabel}
 				</Button>
 			</div>
 			{entries === undefined && (
-				<LoadingRegion label={texts.loading}>
+				<LoadingRegion label={messages.loadingMessage}>
 					<ListSkeleton />
 				</LoadingRegion>
 			)}
-			{(adding || (entries && entries.length > 0)) && (
+			{(isAdding || (entries && entries.length > 0)) && (
 				<ul className={cn("grid items-start gap-3", className)}>
-					{adding && (
+					{isAdding && (
 						<Box as="li" className="p-4">
 							{renderForm(null, () => onAddingChange(false))}
 						</Box>
@@ -108,15 +108,15 @@ export function EntrySection<T extends Entry>({
 											</Button>
 										}
 										title={`Slette ${entry.name}?`}
-										description={texts.removeDescription}
-										confirmLabel={texts.remove}
-										destructive
+										description={messages.removeDescription}
+										confirmLabel={messages.removeLabel}
+										isDestructive
 										error={error}
 										onConfirm={() =>
 											run(
 												() => undoableDelete(`${entry.name} er slettet`, () => onRemove(entry)),
 												undefined,
-												texts.removeError,
+												messages.removeErrorMessage,
 											)
 										}
 									/>
@@ -126,8 +126,8 @@ export function EntrySection<T extends Entry>({
 					)}
 				</ul>
 			)}
-			{entries?.length === 0 && !adding && (
-				<p className="text-sm text-muted-foreground">{texts.empty}</p>
+			{entries?.length === 0 && !isAdding && (
+				<p className="text-sm text-muted-foreground">{messages.emptyMessage}</p>
 			)}
 		</section>
 	);

@@ -52,7 +52,7 @@ function render(
 		minute: Date.UTC(2026, 1, 10),
 		semesters,
 		open: semesters[1],
-		running: true,
+		isRunning: true,
 		scope,
 		season: "all",
 		params: {

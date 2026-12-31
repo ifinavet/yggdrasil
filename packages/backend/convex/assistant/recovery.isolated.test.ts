@@ -212,10 +212,10 @@ describe("repeated question", () => {
 		const student = await insertUser(t, "student@uio.no");
 		await grantRole(t, other._id, "internal");
 		fakeModel("Mitt svar.", "Ditt svar.");
-		const own = await intern.action(ask, question);
+		const ownReply = await intern.action(ask, question);
 		const { answer, conversationId } = await asUser(t, other).action(ask, question);
 		expect(answer.text).toBe("Ditt svar.");
-		expect(conversationId).not.toBe(own.conversationId);
+		expect(conversationId).not.toBe(ownReply.conversationId);
 		expect(await getRefusalMessage(asUser(t, student).action(ask, question))).toContain(
 			"Unauthorized",
 		);

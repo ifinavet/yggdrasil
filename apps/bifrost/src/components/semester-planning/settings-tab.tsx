@@ -22,8 +22,8 @@ import { SemesterDates } from "./settings/semester-dates";
 import { SemesterSettingsForm } from "./settings/semester-settings-form";
 import { StatusControl } from "./settings/status-control";
 
-const CARD = "gap-4 py-4 sm:py-4.5";
-const CARD_PART = "px-4 sm:px-5";
+const CARD_PADDING = "gap-4 py-4 sm:py-4.5";
+const CARD_PART_PADDING = "px-4 sm:px-5";
 
 export function SettingsTab({
 	semester,
@@ -40,11 +40,11 @@ export function SettingsTab({
 				<NewSemesterButton existing={existing} onCreated={onCreated} />
 			</SemesterActions>
 			<div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-				<Card className={CARD}>
-					<CardHeader className={CARD_PART}>
+				<Card className={CARD_PADDING}>
+					<CardHeader className={CARD_PART_PADDING}>
 						<CardTitle className="text-base">Semester</CardTitle>
 					</CardHeader>
-					<CardContent className={cn(CARD_PART, "grid gap-3.5")}>
+					<CardContent className={cn(CARD_PART_PADDING, "grid gap-3.5")}>
 						<StatusControl semester={semester} />
 						<SemesterSettingsForm key={semester._id} semester={semester} />
 						<DeleteSemesterButton semester={semester} />
@@ -52,11 +52,11 @@ export function SettingsTab({
 				</Card>
 				<DatesCard semester={semester} />
 			</div>
-			<Card className={cn(CARD, "mt-4 min-w-0")}>
-				<CardHeader className={CARD_PART}>
+			<Card className={cn(CARD_PADDING, "mt-4 min-w-0")}>
+				<CardHeader className={CARD_PART_PADDING}>
 					<CardTitle className="text-base">Bekreftelses-e-post</CardTitle>
 				</CardHeader>
-				<CardContent className={CARD_PART}>
+				<CardContent className={CARD_PART_PADDING}>
 					<ConfirmEmailForm key={semester._id} semester={semester} />
 				</CardContent>
 			</Card>
@@ -69,12 +69,12 @@ function DatesCard({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 	const data = useQuery(api.semesterPlanning.semesters.queries.get, { semesterId: semester._id });
 
 	return (
-		<Card className={cn(CARD, "min-w-0")}>
-			<CardHeader className={CARD_PART}>
+		<Card className={cn(CARD_PADDING, "min-w-0")}>
+			<CardHeader className={CARD_PART_PADDING}>
 				<CardTitle className="text-base">Datoer</CardTitle>
 			</CardHeader>
-			<CardContent className={CARD_PART}>
-				<DatesCardBody dates={data?.dates} locked={semester.status === "closed"} />
+			<CardContent className={CARD_PART_PADDING}>
+				<DatesCardBody dates={data?.dates} isLocked={semester.status === "closed"} />
 			</CardContent>
 		</Card>
 	);
@@ -82,8 +82,8 @@ function DatesCard({ semester }: Readonly<{ semester: Doc<"semesters"> }>) {
 
 function DatesCardBody({
 	dates,
-	locked,
-}: Readonly<{ dates: Doc<"semesterDates">[] | undefined; locked: boolean }>) {
+	isLocked,
+}: Readonly<{ dates: Doc<"semesterDates">[] | undefined; isLocked: boolean }>) {
 	if (dates === undefined) {
 		return (
 			<LoadingRegion label="Henter datoer" className={MONTH_GRID}>
@@ -93,7 +93,7 @@ function DatesCardBody({
 			</LoadingRegion>
 		);
 	}
-	return <SemesterDates dates={dates} locked={locked} />;
+	return <SemesterDates dates={dates} isLocked={isLocked} />;
 }
 
 function NewSemesterButton({

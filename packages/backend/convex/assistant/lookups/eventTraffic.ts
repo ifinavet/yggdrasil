@@ -14,8 +14,11 @@ function groupSources(rows: readonly EventVisits[]) {
 		visitsBySource.set(source, (visitsBySource.get(source) ?? 0) + visits);
 	const sources = [...visitsBySource].sort(([, a], [, b]) => b - a);
 	const large = sources.filter(([, visits]) => visits >= MIN_GROUP_FOR_ANONYMITY);
-	const rest = sum(sources, ([, visits]) => visits) - sum(large, ([, visits]) => visits);
-	return Object.fromEntries(rest > 0 ? [...large, [OTHER_SOURCES, rest]] : large);
+	const smallSourceVisits =
+		sum(sources, ([, visits]) => visits) - sum(large, ([, visits]) => visits);
+	return Object.fromEntries(
+		smallSourceVisits > 0 ? [...large, [OTHER_SOURCES, smallSourceVisits]] : large,
+	);
 }
 
 export const eventTraffic: Lookup = defineLookup({

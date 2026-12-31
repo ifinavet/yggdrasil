@@ -13,8 +13,10 @@ type RevenueData = ComponentProps<typeof RevenueTab>["data"];
 
 const createBudget = (overrides: Partial<RevenueData["budget"]>): RevenueData["budget"] => ({
 	target: { semester: "vår", year: 2027 },
+	applicationDeadline: undefined,
 	applications: 0,
 	waiting: 0,
+	undecidedCompanies: 0,
 	bookedOre: 0,
 	confirmedEvents: 0,
 	confirmedListings: 0,
@@ -40,7 +42,7 @@ function render(
 		minute: now,
 		semesters: listInsightSemesters(now),
 		open: getLatestSemester(now),
-		running: isSemesterRunning(now),
+		isRunning: isSemesterRunning(now),
 		scope: "all",
 		season: "all",
 		params: { get: () => null, update: vi.fn(), buildHref: () => "/insight" },
@@ -188,6 +190,6 @@ describe("RevenueTab", () => {
 			isArchived,
 		};
 		const column = { code: "H16", name: "Høsten 2016", season: "høst" as const, open: false };
-		expect(buildRevenueTrend([row], [column], null, [], []).trend.bases).toEqual([basis]);
+		expect(buildRevenueTrend([row], [column], null, [], []).trend.basisLabels).toEqual([basis]);
 	});
 });

@@ -1,5 +1,5 @@
 import { EVENT_CHECKLIST } from "@workspace/shared/events/checklist";
-import { PLANNING_FIELDS } from "@workspace/shared/events/planning";
+import { formatAgeRestriction, PLANNING_FIELDS } from "@workspace/shared/events/planning";
 import { convertOsloDateTime, getOsloDay } from "@workspace/shared/time";
 import { ConvexError } from "convex/values";
 import { pick } from "convex-helpers";
@@ -10,7 +10,7 @@ import {
 	buildInvitationPreview,
 	ensurePlanning,
 	findEventPlanning,
-	loadPreparation,
+	loadEventPlanning,
 	parseAnswers,
 	serializeEventSnapshot,
 } from "../../events/planning/helpers";
@@ -45,7 +45,7 @@ const { planning } = api.events;
 async function loadPlanning(ctx: QueryCtx, event: Doc<"events">) {
 	const savedPlanning = await findEventPlanning(ctx, event._id);
 	return {
-		...(await loadPreparation(ctx, event)),
+		...(await loadEventPlanning(ctx, event)),
 		companyId: event.hostingCompany,
 		revision: savedPlanning?.revision ?? 0,
 		isCompanyReplaced: savedPlanning !== null && savedPlanning.companyId !== event.hostingCompany,
@@ -178,7 +178,7 @@ export const approvePlanning: Action = defineAction({
 				Sted: answers.location,
 				Plasser: String(answers.capacity),
 				Språk: answers.language,
-				Aldersgrense: answers.ageRestriction === "18" ? "18 år" : "Ingen aldersgrense",
+				Aldersgrense: formatAgeRestriction(answers.ageRestriction),
 				Mat: foodItem.name,
 				"Påmeldingen åpner": formatDateTime(registrationOpens),
 				"Bedriften ønsker et annet produkt": wantedProduct?.name,

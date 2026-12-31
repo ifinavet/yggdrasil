@@ -8,9 +8,9 @@ import { isDirectoryDisabled, readGoogleConfig, readSlackConfig } from "../iam/c
 import { createSlackClient } from "../iam/slack";
 import { createGoogleDocsClient } from "./googleDocs";
 import type { NoticeJob } from "./notices";
-import { linkedItem } from "./schema";
+import { externalResource } from "./schema";
 
-const linkedItems = v.array(linkedItem);
+const externalResources = v.array(externalResource);
 
 const formatMinutesTitle = (date: string) => `Styremøte ${formatDay(date, "numericNoYear")}`;
 const formatDateLine = (date: string) => `Dato: ${formatDay(date, "numericNoYear")}`;
@@ -85,8 +85,8 @@ export const sendNotice = internalAction({
 export const listOptions = action({
 	args: {},
 	returns: v.object({
-		channels: linkedItems,
-		templates: linkedItems,
+		channels: externalResources,
+		templates: externalResources,
 		problems: v.array(v.string()),
 	}),
 	handler: async (ctx) => {

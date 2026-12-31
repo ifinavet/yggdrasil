@@ -29,22 +29,22 @@ export function isActionNotice(key: string) {
 }
 export function formatOrganizerNames(
 	organizers: { name: string; slackUserId?: string }[],
-	tag: boolean,
+	hasMention: boolean,
 ) {
 	return organizers.map(({ name, slackUserId }) =>
-		tag && slackUserId ? `<@${slackUserId}>` : escapeSlack(name),
+		hasMention && slackUserId ? `<@${slackUserId}>` : escapeSlack(name),
 	);
 }
 export function formatEventMessage(
 	event: Doc<"events">,
 	organizers: Awaited<ReturnType<typeof getOrganizers>>,
 	text: string,
-	tag: boolean,
-	scold = false,
+	hasMention: boolean,
+	isScolding = false,
 ) {
-	const names = formatOrganizerNames(organizers, tag).join(" og ") || "folkens";
+	const names = formatOrganizerNames(organizers, hasMention).join(" og ") || "folkens";
 	return [
-		scold ? `Ey! ${names}` : `Halla ${names}!`,
+		isScolding ? `Ey! ${names}` : `Halla ${names}!`,
 		`*${escapeSlack(event.title)}*, ${formatOsloDate(event.eventStart, DATE_PATTERNS.shortDateWithYear)}.`,
 		text,
 		`<${buildEventUrl(event)}|Åpne arrangementet i Bifrost>`,

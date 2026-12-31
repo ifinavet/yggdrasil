@@ -20,22 +20,22 @@ export const getAllPaged = query({
 			? { page: await searchStudents(ctx, search), isDone: true, continueCursor: "" }
 			: await ctx.db.query("students").paginate(paginationOpts);
 
-		const studentsWithLockedStatus = await Promise.all(
+		const studentRows = await Promise.all(
 			students.page.map(async (student) => {
 				const user = await ctx.db.get(student.userId);
-				const userLocked = user?.locked ? "Låst" : "Aktiv";
+				const lockStatus = user?.locked ? "Låst" : "Aktiv";
 
 				return {
 					...student,
 					name: user ? formatFullName(user) : "",
-					status: user ? userLocked : "Ikke registrert",
+					status: user ? lockStatus : "Ikke registrert",
 				};
 			}),
 		);
 
 		return {
 			...students,
-			page: studentsWithLockedStatus,
+			page: studentRows,
 		};
 	},
 });
@@ -57,7 +57,7 @@ export const getAllWithPoints = query({
 			students.get(point.studentId)?.push(point);
 		}
 
-		const studentsWithPoints: {
+		const studentPoints: {
 			id: Id<"students">;
 			name: string;
 			points: number;
@@ -70,15 +70,15 @@ export const getAllWithPoints = query({
 			}
 
 			const user = await ctx.db.get(student.userId);
-			studentsWithPoints.push({
+			studentPoints.push({
 				id: student._id,
 				name: user ? formatFullName(user) : "",
 				points: sumPoints(points),
 			});
 		}
 
-		studentsWithPoints.sort((a, b) => b.points - a.points);
-		return studentsWithPoints;
+		studentPoints.sort((a, b) => b.points - a.points);
+		return studentPoints;
 	},
 });
 

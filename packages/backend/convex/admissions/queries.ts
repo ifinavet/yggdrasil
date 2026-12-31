@@ -7,10 +7,10 @@ import { getCurrentUserOrThrow } from "../auth/currentUser";
 import { type QueryCtx, query } from "../functions";
 import { EMAIL_DELIVERY_FAILURE_STATUSES } from "../lib/emailDelivery";
 import { formatFullName } from "../users/names";
-import { MAX_INTERNAL_GROUPS } from "../users/organization/groups";
+import { listGroups } from "../users/organization/groups";
 import { findOfferedGroup } from "../users/organization/membership";
 import { listActiveOperations } from "./delivery/workflow";
-import { acceptsApplications, canWithdraw, MAX_APPLICATIONS } from "./rules";
+import { canWithdraw, isAcceptingApplications, MAX_APPLICATIONS } from "./rules";
 
 export function findCurrentPeriod(ctx: QueryCtx) {
 	return ctx.db
@@ -68,13 +68,13 @@ export function buildReviewFingerprint(
 	const sortById = <T extends { _id: string }>(rows: readonly T[]) =>
 		[...rows].sort((a, b) => a._id.localeCompare(b._id));
 	return JSON.stringify([
-		sortById(applications).map((app) => [
-			app._id,
-			app.userId,
-			app.revision,
-			app.decision,
-			app.decisionSentAt,
-			app.offerStatus,
+		sortById(applications).map((application) => [
+			application._id,
+			application.userId,
+			application.revision,
+			application.decision,
+			application.decisionSentAt,
+			application.offerStatus,
 		]),
 		sortById(interviews).map((row) => [
 			row._id,
@@ -169,7 +169,7 @@ export const applicationContext = query({
 				"dayStart",
 				"dayEnd",
 			]),
-			isOpen: acceptsApplications(period, now),
+			isOpen: isAcceptingApplications(period, now),
 			application: application ? await buildApplicantView(ctx, application) : null,
 		};
 	},
@@ -179,7 +179,7 @@ export const openApplicationWindow = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now }) => {
 		const period = await findCurrentPeriod(ctx);
-		if (period?.hidden !== false || !acceptsApplications(period, now)) return null;
+		if (period?.hidden !== false || !isAcceptingApplications(period, now)) return null;
 		return pick(period, ["applicationStartAt", "applicationEndAt"]);
 	},
 });
@@ -188,11 +188,8 @@ export const availableGroups = query({
 	args: {},
 	handler: async (ctx) => {
 		await getCurrentUserOrThrow(ctx);
-		return await ctx.db
-			.query("internalGroups")
-			.withIndex("by_name")
-			.take(MAX_INTERNAL_GROUPS)
-			.then((groups) => groups.map(({ _id, name }) => ({ _id, name })));
+		const groups = await listGroups(ctx);
+		return groups.map(({ _id, name }) => ({ _id, name }));
 	},
 });
 
@@ -202,7 +199,7 @@ export const adminOverview = query({
 		await requireRole(ctx, adminRoles);
 		const period = periodId ? await ctx.db.get(periodId) : await findCurrentPeriod(ctx);
 		if (!period || period.deletedAt !== undefined) return null;
-		const jobs = (await listActiveOperations(ctx, period._id)).filter(
+		const operations = (await listActiveOperations(ctx, period._id)).filter(
 			(job) => job.state === "inProgress" || job.state === "failed",
 		);
 		const unresolvedDeliveries = (
@@ -234,18 +231,15 @@ export const adminOverview = query({
 				candidates: [],
 				interviews: [],
 				interviewers: [],
-				jobs,
+				jobs: operations,
 				deliveryIssues: [],
 			};
 		const applications = await listSubmittedApplications(ctx, period._id);
-		const groups = await ctx.db
-			.query("internalGroups")
-			.withIndex("by_name")
-			.take(MAX_INTERNAL_GROUPS);
+		const groups = await listGroups(ctx);
 		const groupNames = new Map(groups.map((group) => [group._id, group.name]));
 		const allInterviews = await listApplicationInterviews(
 			ctx,
-			applications.map((app) => app._id),
+			applications.map((application) => application._id),
 		);
 		const interviewsByApplication = new Map(
 			allInterviews
@@ -300,7 +294,7 @@ export const adminOverview = query({
 			candidates,
 			interviews,
 			interviewers,
-			jobs,
+			jobs: operations,
 			deliveryIssues: unresolvedDeliveries,
 		};
 	},
@@ -310,19 +304,19 @@ export const candidateProgress = query({
 	args: { applicationId: v.id("admissionApplications") },
 	handler: async (ctx, { applicationId }) => {
 		await requireRole(ctx, adminRoles);
-		const app = await ctx.db.get(applicationId);
-		if (app?.status !== "submitted") return null;
-		const period = await ctx.db.get(app.periodId);
+		const application = await ctx.db.get(applicationId);
+		if (application?.status !== "submitted") return null;
+		const period = await ctx.db.get(application.periodId);
 		if (!period || period.status === "closing") return null;
 		const messages = await ctx.db
 			.query("admissionDeliveries")
 			.withIndex("by_applicationId", (q) => q.eq("applicationId", applicationId))
 			.order("desc")
 			.take(20);
-		const account = app.onboardingStartedAt
+		const account = application.onboardingStartedAt
 			? await ctx.db
 					.query("memberAccounts")
-					.withIndex("by_userId", (q) => q.eq("userId", app.userId))
+					.withIndex("by_userId", (q) => q.eq("userId", application.userId))
 					.unique()
 			: null;
 		return {
@@ -330,7 +324,7 @@ export const candidateProgress = query({
 				pick(message, ["_id", "_creationTime", "kind", "status", "error"]),
 			),
 			account:
-				account && account.workspaceEmail === app.reviewedWorkspaceEmail
+				account && account.workspaceEmail === application.reviewedWorkspaceEmail
 					? {
 							stage: account.stage,
 							welcomeSentAt: account.welcomeSentAt,

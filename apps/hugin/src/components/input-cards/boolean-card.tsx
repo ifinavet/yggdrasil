@@ -14,7 +14,7 @@ export function BooleanCard({
 	label,
 	required = true,
 }: Readonly<{ field: AnyFieldApi; number: number; label: string; required?: boolean }>) {
-	const invalid = isFieldInvalid(field);
+	const isInvalid = isFieldInvalid(field);
 	const { promptId, errorId } = buildQuestionIds(field.name);
 
 	return (
@@ -22,7 +22,7 @@ export function BooleanCard({
 			name={field.name}
 			number={number}
 			label={label}
-			invalid={invalid}
+			isInvalid={isInvalid}
 			error={formatFieldError(field)}
 		>
 			<ChoiceGroup
@@ -31,10 +31,10 @@ export function BooleanCard({
 				options={CHOICES}
 				value={field.state.value}
 				onChange={(next) => field.handleChange(next)}
-				invalid={invalid}
+				isInvalid={isInvalid}
 				required={required}
 				labelledBy={promptId}
-				describedBy={invalid ? errorId : undefined}
+				describedBy={isInvalid ? errorId : undefined}
 			/>
 		</QuestionBlock>
 	);

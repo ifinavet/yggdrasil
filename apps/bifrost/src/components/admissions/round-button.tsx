@@ -33,9 +33,9 @@ export function RoundButton({
 			variant={isPrevious ? "outline" : "default"}
 			disabled={disabled}
 			onClick={() => {
-				const current = buildReview();
-				if (hasHiddenCandidates) setReview(current);
-				else void current.submit();
+				const currentReview = buildReview();
+				if (hasHiddenCandidates) setReview(currentReview);
+				else void currentReview.submit();
 			}}
 		>
 			{isPrevious && <ChevronLeft />}

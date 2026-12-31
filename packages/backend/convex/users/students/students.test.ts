@@ -1,10 +1,10 @@
 import {
 	calculateNextStudy,
 	clampStudyYear,
+	findProgramDegree,
 	findStudentProfileIssue,
 	listDegrees,
 	listYears,
-	pickFittingDegree,
 } from "@workspace/shared/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -66,8 +66,8 @@ describe("findStudentProfileIssue", () => {
 	});
 
 	it("fits a degree to the program and a year to the degree", () => {
-		expect(pickFittingDegree(HEALTH, "Bachelor")).toBe("Master");
-		expect(pickFittingDegree(HEALTH, "PhD")).toBe("PhD");
+		expect(findProgramDegree(HEALTH, "Bachelor")).toBe("Master");
+		expect(findProgramDegree(HEALTH, "PhD")).toBe("PhD");
 		expect(clampStudyYear("Master", 1)).toBe(4);
 		expect(clampStudyYear("Bachelor", 5)).toBe(3);
 		expect(clampStudyYear("Bachelor", 2)).toBe(2);

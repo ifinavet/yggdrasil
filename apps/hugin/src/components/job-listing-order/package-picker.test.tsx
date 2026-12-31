@@ -27,7 +27,7 @@ let root: Root;
 let container: HTMLDivElement;
 
 function TestForm() {
-	const context = useRef({ productId: product._id, companyOnFile: null });
+	const context = useRef({ productId: product._id, registeredCompany: null });
 	form = useOrderForm({ settings: JOB_LISTING_ORDER_DEFAULTS, context, onSubmit: async () => {} });
 	return (
 		<PackagePicker

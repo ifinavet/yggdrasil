@@ -15,6 +15,7 @@ import type { ToolOutput } from "./defineTool";
 import { FinishedLookups } from "./finishedLookups";
 import { formatData } from "./lookups/define";
 import { OPPORTUNITY_RULES } from "./lookups/eventFigures";
+import { FORECAST_RULES } from "./lookups/insight";
 import { getErrorCode, isTemporaryError, SHARED_CACHE_CONTROL, toModelError } from "./model";
 import { ModelChoice } from "./modelChoice";
 import { STOPPED } from "./progress";
@@ -80,6 +81,8 @@ ${CALLER_RULES}
 ${ACTION_RULES}
 
 ${OPPORTUNITY_RULES}
+
+${FORECAST_RULES}
 
 ${CHART_RULES}
 

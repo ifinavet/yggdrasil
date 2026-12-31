@@ -28,7 +28,7 @@ export default function ContactsSection({ companyId, field }: Readonly<ContactsS
 
 	const isInvalid = isFieldInvalid(field);
 
-	const contactsData: JobListingContact[] = useMemo(
+	const listingContacts: JobListingContact[] = useMemo(
 		() =>
 			field.state.value.map((contact) => ({
 				name: contact.name,
@@ -117,7 +117,7 @@ export default function ContactsSection({ companyId, field }: Readonly<ContactsS
 				</div>
 				<BaseDataTable
 					columns={columns}
-					data={contactsData}
+					data={listingContacts}
 					emptyMessage="Ingen kontakter lagt til."
 				/>
 			</div>

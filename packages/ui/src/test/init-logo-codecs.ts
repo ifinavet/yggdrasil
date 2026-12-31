@@ -16,7 +16,7 @@ async function compileWasm(path: string): Promise<WebAssembly.Module> {
 	return WebAssembly.compile(await readFile(require.resolve(path)));
 }
 
-export async function initLogoCodecsForNode(): Promise<void> {
+export async function initNodeLogoCodecs(): Promise<void> {
 	globalThis.ImageData ??= NodeImageData as unknown as typeof ImageData;
 	const [png, oxipng, webpDecode, webpEncode, resize] = await Promise.all([
 		import("@jsquash/png/decode.js"),

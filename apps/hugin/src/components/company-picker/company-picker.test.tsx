@@ -42,7 +42,7 @@ async function openRegistrySearch(search: SearchState) {
 				id="company"
 				selectedName=""
 				companies={[]}
-				invalid={false}
+				isInvalid={false}
 				contactEmail="kontakt@example.com"
 				onChange={vi.fn()}
 			/>,
@@ -70,7 +70,7 @@ async function searchCompanies(query: string) {
 				id="company"
 				selectedName=""
 				companies={COMPANIES}
-				invalid={false}
+				isInvalid={false}
 				contactEmail="kontakt@example.com"
 				onChange={vi.fn()}
 			/>,

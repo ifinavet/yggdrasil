@@ -1,7 +1,7 @@
 import { PageBreadcrumb } from "@/components/common/page-breadcrumb";
 import NewPageForm from "./new-page-form";
 
-export default function NewResourcePage() {
+export default function NewPage() {
 	return (
 		<>
 			<PageBreadcrumb trail={[{ label: "Sider", href: "/pages" }, { label: "Ny side" }]} />

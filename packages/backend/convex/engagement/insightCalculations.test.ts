@@ -10,6 +10,7 @@ import {
 	calculateBucketDemand,
 	calculateLastYearValue,
 	calculateOfferValueRange,
+	calculateReturnRates,
 	calculateSemesterValues,
 	collectFirstTimers,
 	collectSemesterStarts,
@@ -20,7 +21,6 @@ import {
 	getAttendance,
 	getAverageTurnout,
 	getCapacity,
-	getComeback,
 	getCompanyKind,
 	getDemand,
 	getFillTime,
@@ -454,18 +454,18 @@ describe("company return", () => {
 			buildEvent({ companyId: "b", start: parseTime("2026-03-10T16:00Z") }),
 		];
 		const spring = { semester: "vår", year: 2025 } as const;
-		expect(getComeback(events, spring, open)).toEqual({
+		expect(calculateReturnRates(events, spring, open)).toEqual({
 			companies: 2,
 			returned: 1,
 			returnedWithinYear: 2,
 		});
-		expect(getComeback(events, { semester: "høst", year: 2025 }, open)).toEqual({
+		expect(calculateReturnRates(events, { semester: "høst", year: 2025 }, open)).toEqual({
 			companies: 1,
 			returned: 0,
 			returnedWithinYear: null,
 		});
-		expect(getComeback(events, { semester: "høst", year: 2026 }, open)).toBeNull();
-		expect(getComeback(events, { semester: "vår", year: 2026 }, open)).toBeNull();
+		expect(calculateReturnRates(events, { semester: "høst", year: 2026 }, open)).toBeNull();
+		expect(calculateReturnRates(events, { semester: "vår", year: 2026 }, open)).toBeNull();
 	});
 
 	it("is unknown when the following semester has no events", () => {
@@ -476,12 +476,12 @@ describe("company return", () => {
 			buildEvent({ start: parseTime("2013-09-10T16:00Z") }),
 			buildEvent({ start: parseTime("2015-03-10T16:00Z") }),
 		];
-		expect(getComeback(events, { semester: "vår", year: 2013 }, open)).toEqual({
+		expect(calculateReturnRates(events, { semester: "vår", year: 2013 }, open)).toEqual({
 			companies: 1,
 			returned: 1,
 			returnedWithinYear: null,
 		});
-		expect(getComeback(events, { semester: "høst", year: 2013 }, open)).toBeNull();
+		expect(calculateReturnRates(events, { semester: "høst", year: 2013 }, open)).toBeNull();
 	});
 });
 
