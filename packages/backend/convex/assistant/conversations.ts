@@ -17,6 +17,7 @@ import { attachProposals, eraseProposals, removeProposals } from "./proposals";
 import { removeReport } from "./reports";
 import { answerFields } from "./schema";
 import { removeSlackThreads, removeUnansweredThreads } from "./slack/threads";
+import { eraseSuggestions } from "./suggestions";
 import {
 	buildConversationTitle,
 	getTurns,
@@ -127,6 +128,7 @@ export async function eraseConversations(ctx: MutationCtx, { userId, until }: Er
 		: conversations.withIndex("by_updatedAt", (q) => q.lte("updatedAt", until))
 	).take(ERASE_BATCH_SIZE);
 	for (const { _id } of conversationsToErase) await eraseConversation(ctx, _id);
+	await eraseSuggestions(ctx, { userId, until });
 	const hasMoreProposals = await eraseProposals(ctx, { userId, until });
 	if (conversationsToErase.length === ERASE_BATCH_SIZE || hasMoreProposals)
 		await ctx.scheduler.runAfter(0, internal.assistant.conversations.erase, { userId, until });
@@ -156,7 +158,9 @@ export const remove = mutation({
 	args: { conversationId },
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		await eraseConversation(ctx, (await requireOwnConversation(ctx, args.conversationId))._id);
+		const { _id, userId } = await requireOwnConversation(ctx, args.conversationId);
+		await eraseConversation(ctx, _id);
+		await eraseSuggestions(ctx, { userId, until: Date.now() });
 		return null;
 	},
 });

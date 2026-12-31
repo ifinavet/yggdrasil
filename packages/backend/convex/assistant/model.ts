@@ -30,6 +30,12 @@ export const getLanguageModel = (name?: string) =>
 export const getSmallModel = () =>
 	openrouter.chat(SMALL_MODEL, { provider: PROVIDER, reasoning: { effort: "none" } });
 
+export const getQuickModel = () =>
+	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
+		provider: PROVIDER,
+		reasoning: { effort: "low" },
+	});
+
 const getStatus = (error: unknown) =>
 	APICallError.isInstance(error) ? error.statusCode : undefined;
 

@@ -1,5 +1,4 @@
 import { api } from "@workspace/backend/convex/api";
-import { getHourStart } from "@workspace/shared/time";
 import { buildPlaceholderKeys } from "@workspace/shared/utils";
 import { Bubble } from "@workspace/ui/components/bubble";
 import { Button } from "@workspace/ui/components/button";
@@ -9,19 +8,19 @@ import { MessageScroller, MessageScrollerItem } from "@workspace/ui/components/m
 import { Note } from "@workspace/ui/components/note";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Orb } from "@workspace/ui/components/working";
-import { useQuery, useQuery_experimental as useSettledQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useQuery } from "convex/react";
+import { useEffect } from "react";
 import { Answer } from "./answer";
 import { AnswerReport } from "./answer-report";
 import { useAssistant } from "./assistant-provider";
 import { Composer } from "./composer";
 import { AnswerProgress } from "./progress";
+import { useSuggestions } from "./use-suggestions";
 
 const SUGGESTION_COUNT = 3;
 
 function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
-	const [now] = useState(() => getHourStart(Date.now()));
-	const suggestions = useSettledQuery({ query: api.assistant.suggestions.list, args: { now } });
+	const suggestions = useSuggestions();
 	return (
 		<div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-5 overflow-y-auto px-(--gutter)">
 			<div className="flex justify-center">
@@ -31,7 +30,7 @@ function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 				title="Hva lurer du på?"
 				className="mx-auto w-full max-w-md justify-items-stretch border-0 p-0"
 				action={
-					suggestions.status === "pending" ? (
+					!suggestions ? (
 						<div className="w-full">
 							<LoadingRegion label="Laster forslag" className="grid gap-2">
 								{buildPlaceholderKeys("suggestion", SUGGESTION_COUNT).map((key) => (
@@ -40,8 +39,7 @@ function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 							</LoadingRegion>
 						</div>
 					) : (
-						suggestions.status === "success" &&
-						suggestions.data.map((question) => (
+						suggestions.map((question) => (
 							<Button
 								key={question}
 								variant="outline"
