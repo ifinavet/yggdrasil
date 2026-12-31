@@ -67,7 +67,9 @@ export const companiesSchema = {
 		email: v.optional(v.string()),
 		phone: v.optional(v.string()),
 		...softDeleteFields,
-	}).index("by_companyId", ["companyId"]),
+	})
+		.index("by_companyId", ["companyId"])
+		.index("by_email", ["email"]),
 
 	billingAddresses: defineTable({
 		companyId: v.optional(v.id("companies")),

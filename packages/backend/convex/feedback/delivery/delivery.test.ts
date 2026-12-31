@@ -1,4 +1,4 @@
-import type { EmailEvent, EmailId, SendEmailOptions } from "@convex-dev/resend";
+import type { EmailId, SendEmailOptions } from "@convex-dev/resend";
 import type { WorkflowId } from "@convex-dev/workflow";
 import { HUGIN_LOCAL_URL, HUGIN_URL } from "@workspace/shared/constants";
 import { getFeedbackOpening, getFeedbackRoundTime } from "@workspace/shared/time";
@@ -15,6 +15,7 @@ import {
 	insertUser,
 	setup,
 } from "../../../test/fixtures";
+import { buildEmailCallback } from "../../../test/mail";
 import { api, internal } from "../../_generated/api";
 import { hashLinkToken } from "../../lib/tokens";
 import { trackedEmail } from "../../lib/trackedEmail";
@@ -95,27 +96,6 @@ afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
 });
-
-async function buildEmailCallback(
-	type: EmailEvent["type"],
-	id: string,
-): Promise<{ id: EmailId; event: EmailEvent }> {
-	const data = {
-		email_id: id,
-		created_at: new Date().toISOString(),
-		from: "info@ifinavet.no",
-		to: ["feedback@example.test"],
-		subject: "Feedback",
-	};
-	if (type === "email.bounced")
-		Object.assign(data, {
-			bounce: { message: "Undeliverable", subType: "General", type: "Permanent" },
-		});
-	return {
-		id: id as EmailId,
-		event: { type, created_at: new Date().toISOString(), data } as EmailEvent,
-	};
-}
 
 describe("feedback delivery", () => {
 	it("captures a rendered invitation locally and resolves the real fragment token", async () => {

@@ -1,8 +1,10 @@
 import { PROPOSAL_TEXTS } from "@workspace/shared/constants";
+import { formatEmailFields } from "@workspace/shared/email";
 import { escapeSlack } from "@workspace/shared/slack/alerts";
-import type { ObjectType } from "convex/values";
+import type { Infer, ObjectType } from "convex/values";
 import type { SlackMessage } from "../../iam/slack";
 import { getBifrostOrigin } from "../../lib/origins";
+import type { draftView } from "../../mail/drafts";
 import { formatChart } from "../chartTools";
 import type { Chart, proposalState } from "../schema";
 import type { AssistantAnswer } from "../sources";
@@ -12,14 +14,19 @@ const MAX_MARKDOWN_LENGTH = 11_000;
 const MAX_TEXT_LENGTH = 3000;
 const MAX_SUMMARY_BLOCKS = 40;
 const MAX_CONFIRM_LENGTH = 300;
+const SLACK_CONTROL_TEXT = /[<>]|&(?:amp|lt|gt);/;
 const CODE_FENCE = "```";
+const SENDER_HINT =
+	"Vil du endre noe, for eksempel avsenderen, så skriv det til Odin. Da får du et nytt kort.";
 const CODE_OR_CITATION = /```[\s\S]*?(?:```|$)|\[(\d+)\](?!\()/g;
 const SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
+type Email = Infer<typeof draftView>;
 type Proposal = ObjectType<typeof proposalState> & {
 	isStraffepils: boolean;
 	destructiveLabel?: string;
 	undoDeadline?: number;
+	email?: Email;
 };
 
 const truncateText = (text: string, limit: number) =>
@@ -101,6 +108,25 @@ export function buildChartMessage(chart: Chart): SlackMessage {
 
 const buildPlainText = (text: string) => ({ type: "plain_text", text });
 
+const canShowExactly = (text: string) =>
+	text.length <= MAX_TEXT_LENGTH && !SLACK_CONTROL_TEXT.test(text);
+
+const getEmailTexts = (email: Email) => [
+	formatEmailFields({ ...email, from: email.from.replace(/ <(.+)>$/, " ($1)") }),
+	email.text,
+];
+
+const isWholeInSlack = (email: Email) => getEmailTexts(email).every(canShowExactly);
+
+const buildEmailBlocks = (email: Email) =>
+	isWholeInSlack(email)
+		? getEmailTexts(email).map((text) => ({
+				type: "section",
+				expand: true,
+				text: { ...buildPlainText(text), emoji: false },
+			}))
+		: [];
+
 const createButtonBuilder =
 	({ cardVersion }: Proposal, proposalId: string) =>
 	(response: ProposalResponse, label: string) => ({
@@ -111,11 +137,12 @@ const createButtonBuilder =
 	});
 
 function buildConfirmButton(proposal: Proposal, proposalId: string) {
-	const { card, isStraffepils, destructiveLabel } = proposal;
+	const { card, isStraffepils, destructiveLabel, email } = proposal;
 	const buildButton = createButtonBuilder(proposal, proposalId);
+	const confirmLabel = email ? PROPOSAL_TEXTS.sendEmail : PROPOSAL_TEXTS.confirm;
 	if (!isStraffepils)
 		return {
-			...buildButton("confirm", destructiveLabel ?? PROPOSAL_TEXTS.confirm),
+			...buildButton("confirm", destructiveLabel ?? confirmLabel),
 			style: destructiveLabel ? "danger" : "primary",
 		};
 	return {
@@ -131,21 +158,28 @@ function buildConfirmButton(proposal: Proposal, proposalId: string) {
 	};
 }
 
+const buildAssistantHint = () =>
+	`⚠️ Slack kan ikke vise hele e-posten, så den kan ikke sendes herfra. ${buildLink(new URL("/assistant", getBifrostOrigin()).href, "Åpne Spør Odin")} og finn denne samtalen for å lese og sende den.`;
+
 function buildStatusBlocks(proposal: Proposal, proposalId: string) {
-	const { card, status, isOutdated, isStraffepils, undoDeadline = 0 } = proposal;
+	const { card, status, isOutdated, isStraffepils, undoDeadline = 0, email } = proposal;
 	const buildButton = createButtonBuilder(proposal, proposalId);
+	const canConfirm = !email || isWholeInSlack(email);
 	if (status === "open")
 		return [
 			...(isOutdated ? [buildContext(`⚠️ ${PROPOSAL_TEXTS.outdated}`)] : []),
+			...(email ? [buildContext(canConfirm ? SENDER_HINT : buildAssistantHint())] : []),
 			{
 				type: "actions",
 				elements: [
-					buildConfirmButton(proposal, proposalId),
+					...(canConfirm ? [buildConfirmButton(proposal, proposalId)] : []),
 					buildButton("cancel", PROPOSAL_TEXTS.cancel),
 				],
 			},
 		];
 	if (status !== "done") return [buildContext(PROPOSAL_TEXTS.cancelled)];
+	if (email)
+		return [buildContext(`${email.delivery?.hasFailed ? "⚠️" : "✅"} ${email.delivery?.label}`)];
 	const link = buildLink(new URL(card.path, getBifrostOrigin()).href, "Åpne i Bifrost");
 	return [
 		buildContext(
@@ -162,7 +196,8 @@ export function buildProposalMessage(
 	proposalId: string,
 	problem?: string,
 ): SlackMessage {
-	const { title, changes } = proposal.card;
+	const { title } = proposal.card;
+	const changes = proposal.email ? [] : proposal.card.changes;
 	const lines = changes.map(({ label, from, to }) => {
 		const change = from ? `${from} → ${to}` : to;
 		return `*${escapeSlack(label)}:* ${escapeSlack(change)}`;
@@ -179,6 +214,7 @@ export function buildProposalMessage(
 			...(summaryParts.length > MAX_SUMMARY_BLOCKS
 				? [buildContext("⚠️ Teksten er for lang for Slack. Les resten i Spør Odin i Bifrost.")]
 				: []),
+			...(proposal.email ? buildEmailBlocks(proposal.email) : []),
 			...(problem ? [buildContext(`⚠️ ${escapeSlack(problem)}`)] : []),
 			...buildStatusBlocks(proposal, proposalId),
 		],

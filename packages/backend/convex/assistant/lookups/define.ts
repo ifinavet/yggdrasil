@@ -19,13 +19,17 @@ export type Found = Readonly<{ title: string; path: string; data: unknown }>;
 type Definition<Input> = Readonly<{
 	description: string;
 	input: z.ZodType<Input>;
-	find: (ctx: ActionCtx, input: Input) => Promise<Found | Found[] | string>;
+	find: (ctx: ActionCtx, input: Input, isChannel: boolean) => Promise<Found | Found[] | string>;
 }>;
 
 export type Lookup = Definition<unknown>;
 
 export function defineLookup<Input>({ description, input, find }: Definition<Input>): Lookup {
-	return { description, input, find: (ctx, args) => find(ctx, input.parse(args)) };
+	return {
+		description,
+		input,
+		find: (ctx, args, isChannel) => find(ctx, input.parse(args), isChannel),
+	};
 }
 
 export const noInput = z.object({});

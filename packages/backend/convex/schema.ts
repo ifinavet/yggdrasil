@@ -15,6 +15,7 @@ import { iamSchema } from "./iam/schema";
 import { invoicingSchema } from "./invoicing/schema";
 import { jobListingOrdersSchema } from "./jobListingOrders/schema";
 import { jobListingsSchema } from "./jobListings/schema";
+import { mailSchema } from "./mail/schema";
 import { pagesSchema } from "./pages/schema";
 import { pointsSchema } from "./points/schema";
 import { productsSchema } from "./products/schema";
@@ -32,6 +33,7 @@ export default defineSchema({
 	...engagementSchema,
 	...jobListingsSchema,
 	...jobListingOrdersSchema,
+	...mailSchema,
 	...pagesSchema,
 	...usersSchema,
 	...organizationSchema,

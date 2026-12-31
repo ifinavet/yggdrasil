@@ -6,6 +6,7 @@ export const ASSISTANT_RETENTION_DAYS = 30;
 
 export const PROPOSAL_TEXTS = {
 	confirm: "Bekreft",
+	sendEmail: "Send e-posten",
 	cancel: "Avbryt",
 	undo: "Angre",
 	saved: "Utført",

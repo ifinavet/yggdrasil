@@ -96,8 +96,8 @@ export async function setupMember(
 			caller.mutation(api.assistant.proposals.undo, { proposalId }),
 		get: (proposalId: Id<"assistantProposals">) =>
 			caller.query(api.assistant.proposals.get, { proposalId }),
-		confirm: (proposalId: Id<"assistantProposals">) =>
-			caller.mutation(api.assistant.proposals.confirm, { proposalId }),
+		confirm: (proposalId: Id<"assistantProposals">, cardVersion?: number) =>
+			caller.mutation(api.assistant.proposals.confirm, { proposalId, cardVersion }),
 		cancel: (proposalId: Id<"assistantProposals">) =>
 			caller.mutation(api.assistant.proposals.cancel, { proposalId }),
 	};

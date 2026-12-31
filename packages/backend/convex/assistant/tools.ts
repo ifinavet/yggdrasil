@@ -30,7 +30,7 @@ const toEntry = ({ title, path, data }: Found): Entry => ({
 	text: formatData(data),
 });
 
-export function createTools(ctx: ActionCtx, sources: SourceList) {
+export function createTools(ctx: ActionCtx, sources: SourceList, isChannel: boolean) {
 	const codebase = new Codebase();
 	let webSearches = 0;
 
@@ -61,7 +61,7 @@ export function createTools(ctx: ActionCtx, sources: SourceList) {
 	const fromBifrost = Object.entries(LOOKUPS).map(([name, { description, input, find }]) => [
 		name,
 		createTool(description, input, async (args) => {
-			const lookupResult = await find(ctx, args);
+			const lookupResult = await find(ctx, args, isChannel);
 			return typeof lookupResult === "string" ? lookupResult : [lookupResult].flat().map(toEntry);
 		}),
 	]);

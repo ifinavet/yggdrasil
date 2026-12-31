@@ -5,14 +5,16 @@ import { z } from "zod";
 import type { Id } from "../../_generated/dataModel";
 import type { DeletionReceipt } from "../../deletions/softDelete";
 import type { MutationCtx, QueryCtx } from "../../functions";
+import type { DraftInput } from "../../mail/drafts";
 import type { card, undoFields } from "../schema";
 
 export type Card = Infer<typeof card>;
 type Undo = ObjectType<typeof undoFields>;
 type Plan = Card &
 	(
-		| { save: () => Promise<unknown>; saveWithUndo?: never }
-		| { save?: never; saveWithUndo: () => Promise<Undo> }
+		| { save: () => Promise<unknown>; saveWithUndo?: never; email?: never }
+		| { save?: never; saveWithUndo: () => Promise<Undo>; email?: never }
+		| { save?: never; saveWithUndo?: never; email: DraftInput }
 	);
 
 type Definition<Input> = {
@@ -49,13 +51,14 @@ export function defineAction<Input>({
 		plan: async (ctx: MutationCtx, rawInput: unknown) => {
 			const parsedInput = input.safeParse(rawInput);
 			if (!parsedInput.success) throw new ConvexError(z.prettifyError(parsedInput.error));
-			const { save, saveWithUndo, ...actionCard } = await plan(ctx, parsedInput.data);
+			const { save, saveWithUndo, email, ...actionCard } = await plan(ctx, parsedInput.data);
 			if (actionCard.changes.length === 0) throw new ConvexError("Dette er slik det allerede er.");
 			return {
 				card: actionCard,
+				email,
 				save: async (): Promise<Undo> => {
 					if (saveWithUndo) return await saveWithUndo();
-					await save();
+					await save?.();
 					return {};
 				},
 			};

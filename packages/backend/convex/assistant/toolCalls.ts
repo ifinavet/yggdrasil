@@ -15,6 +15,8 @@ const DETAIL_KEYS = [
 	"meeting",
 	"listing",
 	"company",
+	"address",
+	"subject",
 	"order",
 	"product",
 	"name",

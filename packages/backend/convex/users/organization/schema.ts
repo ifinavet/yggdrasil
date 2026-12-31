@@ -60,6 +60,7 @@ export const organizationSchema = {
 	internalGroups: defineTable({
 		name: v.string(),
 		description: v.string(),
+		email: v.optional(v.string()),
 		leader: v.optional(v.id("users")),
 		...softDeleteFields,
 	}).index("by_name", ["name"]),

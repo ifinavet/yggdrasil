@@ -14,6 +14,16 @@ export const EMAIL_DELIVERY_STATUSES = [
 ] as const;
 export type EmailDeliveryStatus = (typeof EMAIL_DELIVERY_STATUSES)[number];
 
+export const EMAIL_DELIVERY_LABELS: Readonly<Record<EmailDeliveryStatus, string>> = {
+	queued: "På vei",
+	sent: "Sendt",
+	delivered: "Levert",
+	delayed: "Forsinket",
+	failed: "Ikke sendt",
+	bounced: "Avvist av mottakeren",
+	complained: "Markert som søppelpost",
+};
+
 export const EMAIL_DELIVERY_ERRORS: Partial<Record<EmailDeliveryStatus, string>> = {
 	delayed: "Leveringen er forsinket. Sjekk leveringsstatus før ny sending.",
 	bounced: "Mottakerens server avviste e-posten. Kontroller adressen.",

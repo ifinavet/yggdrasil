@@ -9,6 +9,7 @@ import { formatFeedbackSentText, reportSentText } from "../../events/slack/messa
 import { queueEventNotification } from "../../events/slack/state";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../../functions";
 import { trackedEmail } from "../../lib/trackedEmail";
+import { recordEmailEvent } from "../../mail/log";
 import { loadFeedbackEmailContext } from "./emailContext";
 import { queueFeedbackEmail } from "./queue";
 
@@ -179,6 +180,7 @@ async function recordReportEvent(ctx: MutationCtx, id: string, type: string) {
 export const onEmailEvent = internalMutation({
 	args: vOnEmailEventArgs,
 	handler: async (ctx, { id, event }): Promise<void> => {
+		await recordEmailEvent(ctx, id, event.type);
 		if (
 			await ctx.runMutation(internal.admissions.delivery.tracking.recordProviderEvent, {
 				emailId: id,

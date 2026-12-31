@@ -10,6 +10,7 @@ import {
 	Globe,
 	ListChecks,
 	type LucideIcon,
+	Mail,
 	Pencil,
 	Search,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 	find_actions: { icon: Pencil, verb: CHECK, object: "hva som kan endres" },
 	get_board_meetings: { icon: Database, verb: FETCH, object: "styremøter" },
 	get_companies: { icon: Database, verb: FETCH, object: "bedrifter" },
+	get_emails: { icon: Mail, verb: FETCH, object: "e-poster" },
 	get_event_feedback: { icon: Database, verb: FETCH, object: "tilbakemeldinger" },
 	get_event_figures: {
 		icon: ChartNoAxesColumn,

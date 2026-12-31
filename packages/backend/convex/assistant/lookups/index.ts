@@ -1,5 +1,6 @@
 import { boardMeetings } from "./boardMeetings";
 import type { Lookup } from "./define";
+import { emails } from "./emails";
 import { eventFigures } from "./eventFigures";
 import { eventFeedback, events, eventTasks, semesterPlan } from "./events";
 import { companies, statistics, studyPrograms } from "./insight";
@@ -18,4 +19,5 @@ export const LOOKUPS: Readonly<Record<string, Lookup>> = {
 	get_job_listings: jobListings,
 	get_semester_plan: semesterPlan,
 	get_board_meetings: boardMeetings,
+	get_emails: emails,
 };

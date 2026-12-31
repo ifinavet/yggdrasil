@@ -5,6 +5,7 @@ import * as attendance from "./attendance";
 import * as boardMeetings from "./boardMeetings";
 import * as companies from "./companies";
 import type { Action } from "./define";
+import * as emails from "./emails";
 import * as eventPlanning from "./eventPlanning";
 import * as events from "./events";
 import * as jobListings from "./jobListings";
@@ -26,6 +27,7 @@ const ACTION_AREAS: Readonly<Record<string, Area>> = {
 	jobListings: { label: "stillingsannonser", actions: jobListings },
 	orders: { label: "bestillinger av stillingsannonser fra bedrifter", actions: orders },
 	companies: { label: "bedrifter, kontaktpersoner og fakturaadresser", actions: companies },
+	emails: { label: "sende e-post fra brukeren eller gruppen", actions: emails },
 	products: { label: "produkter og priser", actions: products },
 	semesters: {
 		label: "semestre, søknadsfrister og arrangementene i semesterplanen",

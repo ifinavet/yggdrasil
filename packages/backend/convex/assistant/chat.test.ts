@@ -1033,7 +1033,9 @@ describe("pages in Bifrost", () => {
 		for (const caller of [t, student])
 			expect(
 				await getRefusalMessage(
-					caller.run((ctx) => LOOKUPS.get_study_programs?.find(ctx as unknown as ActionCtx, {})),
+					caller.run((ctx) =>
+						LOOKUPS.get_study_programs?.find(ctx as unknown as ActionCtx, {}, false),
+					),
 				),
 			).toContain("Unauthorized");
 	});
