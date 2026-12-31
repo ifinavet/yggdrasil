@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { type Infer, v } from "convex/values";
+import { deletionReceipt } from "../deletions/softDelete";
 import { buildLiteralUnion } from "../lib/validators";
 import { AREA_KEYS } from "./scope";
 
@@ -63,6 +64,18 @@ export const proposalState = {
 	status: buildLiteralUnion(["open", "done", "cancelled", "superseded"]),
 	isOutdated: v.optional(v.boolean()),
 	cardVersion: v.optional(v.number()),
+};
+
+export const undoFields = {
+	straffepilsId: v.optional(v.id("straffepils")),
+	deletion: v.optional(deletionReceipt),
+	meetingUndo: v.optional(
+		v.object({
+			meetingId: v.id("boardMeetings"),
+			announceAfter: v.number(),
+			undoUntil: v.number(),
+		}),
+	),
 };
 
 export const slackThreadKey = {
@@ -139,7 +152,7 @@ export const assistantSchema = {
 		action: v.string(),
 		input: actionInput,
 		isAttached: v.boolean(),
-		straffepilsId: v.optional(v.id("straffepils")),
+		...undoFields,
 		...proposalState,
 	})
 		.index("by_userId", ["userId"])

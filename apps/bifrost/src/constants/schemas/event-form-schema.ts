@@ -1,13 +1,16 @@
 import type { Id } from "@workspace/backend/convex/dataModel";
 import type { OrganizerRole } from "@workspace/shared/constants";
+import { PLANNING_FIELDS } from "@workspace/shared/events/planning";
 import z from "zod";
+
+const MAX_TEASER_LENGTH = PLANNING_FIELDS.teaser.max;
 
 const formSchema = z.object({
 	title: z.string("").min(1, "Tittel er påkrevd"),
 	teaser: z
 		.string()
 		.min(1, "Vi trenger en liten teaser!")
-		.max(250, "Teaser kan være maks 250 tegn"),
+		.max(MAX_TEASER_LENGTH, `Teaser kan være maks ${MAX_TEASER_LENGTH} tegn`),
 	eventDate: z.date("Dato og tid for arrangementet er påkrevd"),
 	registrationDate: z.date("Dato og tid for åpning av påmelding er påkrevd"),
 	description: z.string().min(1, "Det er veldig viktig med en beskrivelse av arrangementet"),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { present, setupAdminAndEditor } from "../../test/fixtures";
+import { getRefusalMessage, present, setupAdminAndEditor } from "../../test/fixtures";
 import { api } from "../_generated/api";
 
 const pageMutations = api.pages.mutations;
@@ -42,6 +42,37 @@ describe("external page identifiers", () => {
 			published: true,
 		});
 		expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({ title, identifier });
+	});
+});
+
+describe("an address that is taken", () => {
+	it("is refused for a new page and a new title", async () => {
+		const { t, editor } = await setupAdminAndEditor();
+		const page = { content: "", published: true };
+		for (const title of ["Om oss", "Kontakt"])
+			await editor.mutation(pageMutations.createExternalPage, { ...page, title });
+		const [firstPage, secondPage] = await t.run((ctx) => ctx.db.query("externalPages").collect());
+		const refusals = [
+			editor.mutation(pageMutations.createExternalPage, { ...page, title: "Om  oss" }),
+			editor.mutation(pageMutations.updateExternalPage, {
+				...page,
+				id: present(secondPage)._id,
+				title: "om oss",
+			}),
+		];
+		for (const refusal of refusals)
+			expect(await getRefusalMessage(refusal)).toContain("allerede en side");
+		await editor.mutation(pageMutations.updateExternalPage, {
+			...page,
+			id: present(firstPage)._id,
+			title: "Om oss",
+			content: "<p>Ny</p>",
+		});
+		const pages = await t.run((ctx) => ctx.db.query("externalPages").collect());
+		expect(pages.map(({ title, content }) => [title, content])).toEqual([
+			["Om oss", "<p>Ny</p>"],
+			["Kontakt", ""],
+		]);
 	});
 });
 

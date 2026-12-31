@@ -12,7 +12,8 @@ import {
 	EMAIL_DELIVERY_EVENT_STATUSES,
 } from "../../lib/emailDelivery";
 import { trackedEmail } from "../../lib/trackedEmail";
-import { buildInvitationPreview, sendEventEmail, serializeEnvelope } from "./helpers";
+import { sendEventEmail } from "./email";
+import { buildInvitationPreview, serializeEnvelope } from "./helpers";
 import { notifyInvitationSent, notifyPlanning } from "./notifications";
 
 export type EmailDraft = Omit<

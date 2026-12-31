@@ -1,183 +1,152 @@
-import { escapeHtml, renderMarkdown, unescapeHtml } from "@workspace/shared/markdown";
-import { matchesSearch } from "@workspace/shared/utils";
-import { ConvexError } from "convex/values";
+import { renderMarkdown } from "@workspace/shared/markdown";
+import { resourceSchema } from "@workspace/shared/resources";
+import { buildNameKey } from "@workspace/shared/utils";
 import { z } from "zod";
 import { api } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { editorRoles, hasUserRole } from "../../auth/accessRights";
 import type { MutationCtx, QueryCtx } from "../../functions";
-import { type Action, defineAction, requireMatch } from "./define";
+import { type Action, defineAction, getChange, listValues, requireNameMatch } from "./define";
+import { buildArticleInput, createTextActions, textInput } from "./richText";
+import { getPublishState } from "./targets";
 
-const TAG = /(<[^<>]*>)/;
-const SECTION = /(?=<h[1-6][\s>])/;
-const HEADING = /^<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/;
-
+const PLACE = "Ressurser";
 const isAllowed = (ctx: QueryCtx, userId: Id<"users">) => hasUserRole(ctx, userId, editorRoles);
 
-const articleInput = z
+const { title, excerpt, tag, owner } = resourceSchema.shape;
+const articleInput = buildArticleInput(PLACE);
+const titleInput = z.string().trim().pipe(title);
+const excerptInput = z
+	.string()
+	.trim()
+	.pipe(excerpt)
+	.describe("Én setning om hva artikkelen handler om, 10 til 200 tegn.");
+const folderInput = z.string().trim().pipe(tag).describe("Mappen artikkelen ligger i.");
+const ownerInput = z
 	.string()
 	.trim()
 	.min(1)
-	.max(200)
-	.describe("Tittelen på artikkelen i Ressurser.");
-const textInput = z.string().trim().min(1).max(10_000).describe("Teksten i markdown.");
+	.pipe(owner)
+	.describe("Den som har ansvar for artikkelen.");
 
-const getHeadingText = (section: string) =>
-	unescapeHtml(
-		(HEADING.exec(section)?.[1] ?? "")
-			.split(TAG)
-			.filter((part) => !TAG.test(part))
-			.join(""),
-	).trim();
+const getArticlePath = ({ _id }: Doc<"resources">) => `/resources/${_id}`;
 
 async function findArticle(ctx: MutationCtx, title: string) {
-	const resources = await ctx.db.query("resources").collect();
-	const exactMatches = resources.filter((resource) => resource.title === title);
-	return requireMatch(
-		exactMatches.length > 0
-			? exactMatches
-			: resources.filter((row) => matchesSearch([row.title], title)),
+	return requireNameMatch(
+		await ctx.db.query("resources").collect(),
 		(resource) => resource.title,
+		title,
 		"Fant ikke artikkelen. Se titlene i list_documents uten område.",
 	);
 }
 
-function replaceHtmlText(html: string, oldText: string, newText: string) {
-	const parts = html
-		.split(TAG)
-		.map((part) => (TAG.test(part) ? { html: part } : { html: part, text: unescapeHtml(part) }));
-	const matchIndexes = parts.flatMap(({ text = "" }, index) =>
-		text
-			.split(oldText)
-			.slice(1)
-			.map(() => index),
-	);
-	const [index] = matchIndexes;
-	if (index === undefined)
-		throw new ConvexError(
-			"Fant ikke teksten i artikkelen. Gjengi den tegn for tegn, og velg et kort utdrag uten linjeskift, lenker eller utheving.",
-		);
-	if (matchIndexes.length > 1)
-		throw new ConvexError("Teksten står flere steder. Ta med mer av setningen rundt.");
-	return parts
-		.map(({ html, text = "" }, partIndex) =>
-			partIndex === index ? escapeHtml(text.split(oldText).join(newText)) : html,
-		)
-		.join("");
+async function resolveFolder(ctx: QueryCtx, name: string) {
+	const resources = await ctx.db.query("resources").collect();
+	const folder = resources.find((row) => row.tag && buildNameKey(row.tag) === buildNameKey(name));
+	return folder?.tag
+		? { tag: folder.tag, label: folder.tag }
+		: { tag: name, label: `${name} (ny mappe)` };
 }
 
-function insertSectionText(html: string, addedHtml: string, heading?: string) {
-	if (!heading) return html + addedHtml;
-	const sections = html.split(SECTION);
-	const headingKey = heading.toLocaleLowerCase("nb");
-	const index = sections.findIndex(
-		(section) => getHeadingText(section).toLocaleLowerCase("nb") === headingKey,
-	);
-	if (index < 0)
-		throw new ConvexError(
-			`Fant ikke overskriften. Artikkelen har: ${sections.map(getHeadingText).filter(Boolean).join(", ") || "ingen overskrifter"}.`,
-		);
-	return sections
-		.map((section, sectionIndex) => (sectionIndex === index ? section + addedHtml : section))
-		.join("");
-}
+const saveArticle = (
+	ctx: MutationCtx,
+	resource: Doc<"resources">,
+	changes: Partial<
+		Pick<Doc<"resources">, "title" | "excerpt" | "content" | "tag" | "owner" | "published">
+	>,
+): Promise<unknown> =>
+	ctx.runMutation(api.pages.mutations.updateResource, {
+		id: resource._id,
+		title: resource.title,
+		excerpt: resource.excerpt,
+		content: resource.content,
+		tag: resource.tag,
+		owner: resource.owner,
+		icon: resource.icon ?? "pencil",
+		published: resource.published,
+		...changes,
+	});
 
-function planUpdate(ctx: MutationCtx, resource: Doc<"resources">, content: string) {
-	return {
-		title: `Endre ${resource.title}`,
-		path: `/resources/${resource._id}`,
-		save: () =>
-			ctx.runMutation(api.pages.mutations.updateResource, {
-				id: resource._id,
-				title: resource.title,
-				excerpt: resource.excerpt,
-				content,
-				tag: resource.tag,
-				owner: resource.owner,
-				icon: resource.icon ?? "pencil",
-				published: resource.published,
-			}),
-	};
-}
-
-export const replaceText: Action = defineAction({
-	description:
-		"Rett eller bytt ut tekst i en artikkel i Ressurser. Les artikkelen med read_document først.",
-	input: z.object({
-		article: articleInput,
-		oldText: z.string().trim().min(1).max(2000).describe("Teksten som står der nå, tegn for tegn."),
-		newText: z.string().trim().min(1).max(2000).describe("Ren tekst som skal stå i stedet."),
-	}),
+export const { replaceText, addText } = createTextActions({
+	place: PLACE,
+	advice: "Les artikkelen med read_document først.",
 	isAllowed,
-	plan: async (ctx, { article, oldText, newText }) => {
-		const resource = await findArticle(ctx, article);
-		const content = replaceHtmlText(resource.content, oldText, newText);
-		return {
-			...planUpdate(ctx, resource, content),
-			changes: oldText === newText ? [] : [{ label: "Tekst", from: oldText, to: newText }],
-		};
-	},
-});
-
-export const addText: Action = defineAction({
-	description:
-		"Legg til tekst i en artikkel i Ressurser, til slutt eller under en overskrift. Les artikkelen med read_document først.",
-	input: z.object({
-		article: articleInput,
-		text: textInput,
-		heading: z
-			.string()
-			.trim()
-			.min(1)
-			.max(200)
-			.optional()
-			.describe("Overskriften teksten skal stå under. Uten den havner teksten til slutt."),
-	}),
-	isAllowed,
-	plan: async (ctx, { article, text, heading }) => {
-		const resource = await findArticle(ctx, article);
-		const content = insertSectionText(resource.content, renderMarkdown(text), heading);
-		return {
-			...planUpdate(ctx, resource, content),
-			title: heading
-				? `Legg til under ${heading} i ${resource.title}`
-				: `Legg til i ${resource.title}`,
-			changes: [{ label: "Tekst", to: text }],
-		};
-	},
+	findArticle,
+	getPath: getArticlePath,
+	saveContent: (ctx, resource, content) => saveArticle(ctx, resource, { content }),
 });
 
 export const create: Action = defineAction({
-	description: "Skriv en ny artikkel i Ressurser. Den lagres som et utkast som ikke er publisert.",
+	description:
+		"Skriv en ny artikkel i Ressurser. Den lagres som et utkast, med mindre brukeren ber om at den publiseres.",
 	input: z.object({
-		title: z.string().trim().min(2).max(80),
-		excerpt: z
-			.string()
-			.trim()
-			.min(10)
-			.max(200)
-			.describe("Én setning om hva artikkelen handler om."),
+		title: titleInput,
+		excerpt: excerptInput,
 		text: textInput,
-		tag: z.string().trim().min(1).max(100).optional().describe("Kategorien artikkelen står under."),
+		folder: folderInput,
+		isPublished: z.boolean().default(false),
 	}),
 	isAllowed,
-	plan: (ctx, { title, excerpt, text, tag }) => ({
-		title: "Nytt utkast i Ressurser",
-		changes: [
-			{ label: "Tittel", to: title },
-			{ label: "Sammendrag", to: excerpt },
-			...(tag ? [{ label: "Tag", to: `Tag: ${tag}` }] : []),
-			{ label: "Innhold", to: text },
-		],
-		path: "/resources",
-		save: () =>
-			ctx.runMutation(api.pages.mutations.createResource, {
-				title,
-				excerpt,
-				content: renderMarkdown(text),
-				tag,
-				icon: "pencil",
-				published: false,
-			}),
+	plan: async (ctx, { title, excerpt, text, folder, isPublished }) => {
+		const { tag, label } = await resolveFolder(ctx, folder);
+		return {
+			title: isPublished ? "Publiser ny artikkel i Ressurser" : "Nytt utkast i Ressurser",
+			changes: listValues({ Tittel: title, Sammendrag: excerpt, Mappe: label, Innhold: text }),
+			path: "/resources",
+			save: () =>
+				ctx.runMutation(api.pages.mutations.createResource, {
+					title,
+					excerpt,
+					content: renderMarkdown(text),
+					tag,
+					icon: "pencil",
+					published: isPublished,
+				}),
+		};
+	},
+});
+
+export const update: Action = defineAction({
+	description:
+		"Endre tittel, sammendrag, mappe eller ansvarlig på en artikkel i Ressurser. Ta bare med det som skal endres.",
+	input: z.object({
+		article: articleInput,
+		title: titleInput.optional(),
+		excerpt: excerptInput.optional(),
+		folder: folderInput.optional(),
+		owner: ownerInput.optional(),
 	}),
+	isAllowed,
+	plan: async (ctx, { article, folder, ...edits }) => {
+		const resource = await findArticle(ctx, article);
+		const { title, excerpt, owner } = { ...resource, ...edits };
+		const { tag, label } = folder
+			? await resolveFolder(ctx, folder)
+			: { tag: resource.tag, label: resource.tag };
+		return {
+			title: `Endre ${resource.title}`,
+			changes: [
+				...getChange("Tittel", resource.title, title),
+				...getChange("Sammendrag", resource.excerpt, excerpt),
+				...getChange("Mappe", resource.tag, label),
+				...getChange("Ansvarlig", resource.owner, owner),
+			],
+			path: getArticlePath(resource),
+			save: () => saveArticle(ctx, resource, { title, excerpt, tag, owner }),
+		};
+	},
+});
+
+export const setPublished: Action = defineAction({
+	description: "Publiser eller avpubliser en artikkel i Ressurser.",
+	input: z.object({ article: articleInput, isPublished: z.boolean() }),
+	isAllowed,
+	plan: async (ctx, { article, isPublished }) => {
+		const resource = await findArticle(ctx, article);
+		return {
+			...getPublishState(resource, isPublished),
+			path: getArticlePath(resource),
+			save: () => saveArticle(ctx, resource, { published: isPublished }),
+		};
+	},
 });

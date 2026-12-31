@@ -179,9 +179,10 @@ export const createAnswerTools = (
 	sources: SourceList,
 	proposals: Id<"assistantProposals">[],
 	charts: Chart[],
+	isChannel: boolean,
 ) => ({
 	...createTools(ctx, sources),
-	...createActionTools(ctx, proposals),
+	...createActionTools(ctx, proposals, isChannel),
 	...createChartTools(charts),
 });
 
@@ -191,11 +192,12 @@ async function findAnswer(
 	messages: ModelMessage[],
 	report: (progress: ObjectType<typeof progressFields>) => Promise<unknown>,
 	abortSignal: AbortSignal,
+	isChannel: boolean,
 ) {
 	const sources = new SourceList();
 	const proposals: Id<"assistantProposals">[] = [];
 	const charts: Chart[] = [];
-	const tools = createAnswerTools(ctx, sources, proposals, charts);
+	const tools = createAnswerTools(ctx, sources, proposals, charts, isChannel);
 	const calls = new ToolCallLog(sources);
 	const lookups = new FinishedLookups();
 	const deadline = Date.now() + LOOKUP_TIME_MS;
@@ -322,6 +324,7 @@ function canSaveAgain(error: unknown) {
 type AskArgs = Readonly<{
 	conversationId?: Id<"assistantConversations">;
 	question: string;
+	isChannel: boolean;
 	thread: (typeof threadMessage.type)[];
 }>;
 
@@ -329,7 +332,7 @@ async function answerQuestion(
 	ctx: ActionCtx,
 	profile: Caller["profile"],
 	progressKey: Question,
-	{ conversationId, question, thread }: AskArgs,
+	{ conversationId, question, isChannel, thread }: AskArgs,
 ) {
 	const turns = await getRecentTurns(ctx, conversationId);
 	const userLimit = await rateLimiter.limit(ctx, "assistantQuestion", { key: progressKey.userId });
@@ -362,6 +365,7 @@ async function answerQuestion(
 					.runMutation(internal.assistant.progress.report, { ...progressKey, ...progress })
 					.catch(logFailure("progress")),
 			stopping.signal,
+			isChannel,
 		);
 		const saved = await retry(
 			() =>
@@ -385,12 +389,13 @@ export const ask = action({
 		conversationId: v.optional(v.id("assistantConversations")),
 		question: v.string(),
 		questionId: v.string(),
+		isChannel: v.optional(v.boolean()),
 		thread: v.optional(v.array(threadMessage)),
 	},
 	returns: v.object(savedAnswerFields),
 	handler: async (
 		ctx,
-		{ questionId, thread = [], ...args },
+		{ questionId, isChannel = false, thread = [], ...args },
 	): Promise<ObjectType<typeof savedAnswerFields>> => {
 		const { userId, profile }: Caller = await ctx.runQuery(internal.assistant.caller.load, {});
 		const question = requireQuestion(args.question);
@@ -398,7 +403,12 @@ export const ask = action({
 		const isNew = await ctx.runMutation(internal.assistant.progress.start, progressKey);
 		if (!isNew) return await waitForAnswer(ctx, progressKey);
 		try {
-			return await answerQuestion(ctx, profile, progressKey, { ...args, question, thread });
+			return await answerQuestion(ctx, profile, progressKey, {
+				...args,
+				question,
+				isChannel,
+				thread,
+			});
 		} catch (error) {
 			if (!(error instanceof ConvexError)) logFailure("answer")(error);
 			const message = getConvexErrorMessage(error, UNEXPECTED_ERROR);

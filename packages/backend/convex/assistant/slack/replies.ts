@@ -20,6 +20,8 @@ const MISSING_PROPOSAL = "Forslaget er slettet eller hører til noen andre.";
 
 type Card = Infer<typeof slackCard>;
 
+const isDirectMessage = (channel: string) => channel.startsWith("D");
+
 function createBotClient() {
 	const config = readSlackConfig();
 	if (!config) throw new Error("SLACK_BOT_TOKEN is not set");
@@ -107,6 +109,7 @@ export const answerMessage = internalAction({
 				question,
 				questionId: `${channel}:${messageTs}`,
 				thread,
+				isChannel: !isDirectMessage(channel),
 			};
 			const reply = await retry(() => client.action(api.assistant.chat.ask, request), {
 				maxTries: MAX_ASK_TRIES,
