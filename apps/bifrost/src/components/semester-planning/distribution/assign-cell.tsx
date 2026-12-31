@@ -15,7 +15,7 @@ import { TriangleAlert } from "lucide-react";
 import type { DragEvent } from "react";
 import { toast } from "sonner";
 import { useEventProducts } from "@/components/products/product-name";
-import { useAssignDate } from "../application/assign-date-dialog";
+import { useAssignDate } from "../application/assign-date";
 import { clearConsequence, moveConsequence } from "../application/model";
 import { formatShortDay, getDayOfMonth } from "../format";
 import { STATUS_CHIP_CLASSES } from "../status";

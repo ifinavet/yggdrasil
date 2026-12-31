@@ -1,23 +1,11 @@
 import type { Doc } from "@workspace/backend/convex/dataModel";
-import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { AssignDateDialog } from "./application/assign-date-dialog";
+import { AssignDateBox } from "./application/assign-date";
 import type { Application, SemesterContext } from "./application/model";
 import { SemesterDates } from "./settings/semester-dates";
 
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }));
-vi.mock("@workspace/ui/components/dialog", () => {
-	const Slot = ({ children }: { children: ReactNode }) => children;
-	return {
-		Dialog: Slot,
-		DialogContent: Slot,
-		DialogDescription: Slot,
-		DialogFooter: Slot,
-		DialogHeader: Slot,
-		DialogTitle: Slot,
-	};
-});
 
 const dates = [
 	{ _id: "feb-09", date: "2027-02-09" },
@@ -42,14 +30,12 @@ const renderSemesterDates = (locked: boolean) =>
 	renderToStaticMarkup(<SemesterDates dates={dates} locked={locked} />);
 const renderDatePicker = () =>
 	renderToStaticMarkup(
-		<AssignDateDialog
-			open
-			onOpenChange={vi.fn()}
+		<AssignDateBox
 			application={application}
 			companyName="Solvik AS"
 			context={context}
 			requestedDates={["2027-03-02"]}
-			initialDate="2027-03-04"
+			onClose={vi.fn()}
 		/>,
 	);
 

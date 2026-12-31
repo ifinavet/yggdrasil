@@ -8,20 +8,23 @@ import {
 	STUDY_PROGRAMS,
 	type StudentProfile,
 } from "@workspace/shared/constants";
+import { Box } from "@workspace/ui/components/box";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
 import { FieldSet } from "@workspace/ui/components/field";
 import { useAppForm } from "@workspace/ui/components/form";
+import { Heading } from "@workspace/ui/components/title";
+import { useEscape } from "@workspace/ui/hooks/use-escape";
 import { useMutation, useQuery } from "convex/react";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useCallback, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
 	STUDY_FIELDS,
@@ -30,7 +33,7 @@ import {
 	studySchema,
 } from "@/components/profile/study-fields";
 
-export default function StudentProfileModal() {
+export default function StudentProfilePrompt() {
 	return (
 		<Authenticated>
 			<GraduatedProfile />
@@ -42,18 +45,39 @@ export default function StudentProfileModal() {
 function GraduatedProfile() {
 	const profile = useQuery(api.users.students.queries.graduatedProfile);
 	const updateProfile = useMutation(api.users.students.mutations.updateCurrent);
-	const [dismissed, setDismissed] = useState(false);
+	const [isDismissed, setIsDismissed] = useState(false);
+	const box = useRef<HTMLElement>(null);
+	const id = useId();
+
+	const dismiss = useCallback(() => {
+		const reopen = () => {
+			flushSync(() => setIsDismissed(false));
+			box.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
+		};
+		setIsDismissed(true);
+		toast("Vi spør igjen neste gang du er innom.", {
+			action: { label: "Svar nå", onClick: reopen },
+		});
+	}, []);
+	useEscape(box, dismiss);
+
 	if (!profile) return null;
 	return (
-		<Dialog open={!dismissed} onOpenChange={(open) => setDismissed(!open)}>
-			<DialogContent showCloseButton={false}>
-				<DialogHeader>
-					<DialogTitle>Hva studerer du nå?</DialogTitle>
-					<DialogDescription>Vi tror du studerer dette, stemmer det?</DialogDescription>
-				</DialogHeader>
-				<StudyForm defaultValues={profile} save={updateProfile} />
-			</DialogContent>
-		</Dialog>
+		<div hidden={isDismissed} className="mx-4 mb-6 max-w-6xl sm:mx-auto sm:w-full sm:px-6">
+			<Box as="section" ref={box} aria-labelledby={id} className="grid gap-4 p-4 sm:p-6">
+				<div className="grid gap-1.5">
+					<Heading id={id} size="lg">
+						Hva studerer du nå?
+					</Heading>
+					<p className="text-sm text-muted-foreground">Vi tror du studerer dette, stemmer det?</p>
+				</div>
+				<StudyForm defaultValues={profile} save={updateProfile}>
+					<Button type="button" variant="outline" onClick={dismiss}>
+						Ikke nå
+					</Button>
+				</StudyForm>
+			</Box>
+		</div>
 	);
 }
 
@@ -83,7 +107,12 @@ function MissingProfile() {
 function StudyForm({
 	defaultValues,
 	save,
-}: Readonly<{ defaultValues: StudentProfile; save: (value: StudyValues) => Promise<unknown> }>) {
+	children,
+}: Readonly<{
+	defaultValues: StudentProfile;
+	save: (value: StudyValues) => Promise<unknown>;
+	children?: ReactNode;
+}>) {
 	const form = useAppForm({
 		defaultValues: defaultValues as StudyValues,
 		validators: {
@@ -110,11 +139,16 @@ function StudyForm({
 			<FieldSet className="min-w-0">
 				<StudyFields form={form} fields={STUDY_FIELDS} />
 			</FieldSet>
-			<DialogFooter>
-				<Button type="submit" className="text-primary-foreground">
-					Lagre
-				</Button>
-			</DialogFooter>
+			<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+				{children}
+				<form.Subscribe selector={(state) => state.isSubmitting}>
+					{(isSubmitting) => (
+						<Button type="submit" className="text-primary-foreground" disabled={isSubmitting}>
+							Lagre
+						</Button>
+					)}
+				</form.Subscribe>
+			</div>
 		</form>
 	);
 }

@@ -8,6 +8,7 @@ export function NotesField({ field }: Readonly<{ field: FormField<string | undef
 			description="Har du noen allergier, eller andre merknader?"
 			placeholder="eks. Nøtter"
 			autoComplete="off"
+			inputSize="lg"
 		/>
 	);
 }

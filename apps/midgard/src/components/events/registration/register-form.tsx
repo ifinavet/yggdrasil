@@ -1,26 +1,14 @@
 "use client";
 
-import { useForm } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { api } from "@workspace/backend/convex/api";
-import { Button } from "@workspace/ui/components/button";
-import {
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "@workspace/ui/components/dialog";
-import { FieldGroup } from "@workspace/ui/components/field";
 import { useMutation } from "convex/react";
 import { usePostHog } from "posthog-js/react";
-import { useState } from "react";
 import { toast } from "sonner";
 import type { PublishedEvent } from "@/utils/published-event";
 import CalendarLinks from "./calendar-links";
 import { NotesField } from "./notes-field";
+import { RegistrationBox } from "./registration-box";
 
 export default function RegisterForm({
 	event,
@@ -31,90 +19,63 @@ export default function RegisterForm({
 	event: PublishedEvent;
 	waitlist: boolean;
 }>) {
-	const [open, setOpen] = useState(false);
 	const postHog = usePostHog();
 
 	const signUp = useMutation(api.events.registrations.mutations.register);
-	const form = useForm({
-		defaultValues: {
-			notes: "",
-		},
-		onSubmit: ({ value }) =>
-			signUp({ note: value.notes, eventId: event._id })
-				.then((status) => {
-					if (status === "waitlist") {
-						toast.warning(
-							waitlist
-								? "Du står nå på ventelisten og vil få en epost dersom det skulle bli en ledig plass til deg"
-								: "Her gikk det unna! Du står nå på ventelisten og vil få en epost dersom det skulle bli en ledig plass til deg",
-						);
-					} else if (status === "registered") {
-						toast.success("Du er påmeldt! Legg det i kalenderen så du ikke glemmer det.", {
-							duration: 15_000,
-							description: <CalendarLinks event={event} source="registration-toast" />,
-						});
-					}
-					postHog.capture("midgard-student_register", {
-						eventId: event._id,
-						status: status,
-					});
-					setOpen(false);
-				})
-				.catch(() => {
-					toast.error("Oops! Noe gikk galt! Prøv igjen senere.");
-				}),
-	});
+	const form = useForm({ defaultValues: { notes: "" } });
+	const hasDraft = useSelector(form.store, (state) => !state.isDefaultValue);
+
+	const register = async () => {
+		const status = await signUp({ note: form.state.values.notes, eventId: event._id });
+		if (status === "waitlist") {
+			toast.warning(
+				waitlist
+					? "Du står nå på ventelisten og vil få en epost dersom det skulle bli en ledig plass til deg"
+					: "Her gikk det unna! Du står nå på ventelisten og vil få en epost dersom det skulle bli en ledig plass til deg",
+			);
+		} else if (status === "registered") {
+			toast.success("Du er påmeldt! Legg det i kalenderen så du ikke glemmer det.", {
+				duration: 15_000,
+				description: <CalendarLinks event={event} source="registration-toast" />,
+			});
+		}
+		postHog.capture("midgard-student_register", {
+			eventId: event._id,
+			status: status,
+		});
+		form.reset();
+	};
 
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>
-				<Button
-					className={className}
-					type="button"
-					onClick={() => {
-						postHog.capture("midgard-student_register_clicked", {
-							eventId: event._id,
-							logged_in: true,
-							waitlist: waitlist,
-						});
-						setOpen(true);
-					}}
-				>
-					{waitlist ? "Det er fullt! Meld deg på venteliste" : "Meld deg på"}
-				</Button>
-			</DialogTrigger>
-			<DialogContent className="sm:max-w-[425px] sm:min-w-[50ch]">
-				<DialogHeader>
-					<DialogTitle>Meld meg på</DialogTitle>
-					<DialogDescription className="">
-						Meld deg på arrangementet! Har du allergier eller andre ting vi bør vite om, kan du
-						skrive det inn her.{" "}
-						<span className="font-bold">
-							NB! Dersom du melder deg på sent, eller blir flyttet fra ventelisten sent, er det ikke
-							sikkert at vi kan ta hensyn til allergier.
-						</span>
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					id="registration-form"
-					onSubmit={(e) => {
-						e.preventDefault();
-						void form.handleSubmit();
-					}}
-				>
-					<FieldGroup>
-						<form.Field name="notes">{(field) => <NotesField field={field} />}</form.Field>
-					</FieldGroup>
-				</form>
-				<DialogFooter>
-					<DialogClose asChild>
-						<Button variant="outline">Avbryt</Button>
-					</DialogClose>
-					<Button type="submit" className="text-primary-foreground" form="registration-form">
-						{waitlist ? "Meld meg på ventelisten!" : "Meld meg på!"}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+		<RegistrationBox
+			buttonLabel={waitlist ? "Det er fullt! Meld deg på venteliste" : "Meld deg på"}
+			buttonClassName={className}
+			title="Meld meg på"
+			description={
+				<>
+					Meld deg på arrangementet! Har du allergier eller andre ting vi bør vite om, kan du skrive
+					det inn her.{" "}
+					<span className="font-bold">
+						NB! Dersom du melder deg på sent, eller blir flyttet fra ventelisten sent, er det ikke
+						sikkert at vi kan ta hensyn til allergier.
+					</span>
+				</>
+			}
+			confirmLabel={waitlist ? "Meld meg på ventelisten!" : "Meld meg på!"}
+			draftNote={
+				hasDraft ? "Du er ikke påmeldt ennå. Vi har tatt vare på det du skrev." : undefined
+			}
+			failureMessage="Oops! Noe gikk galt! Prøv igjen senere."
+			onOpen={() =>
+				postHog.capture("midgard-student_register_clicked", {
+					eventId: event._id,
+					logged_in: true,
+					waitlist: waitlist,
+				})
+			}
+			onSubmit={register}
+		>
+			<form.Field name="notes">{(field) => <NotesField field={field} />}</form.Field>
+		</RegistrationBox>
 	);
 }
