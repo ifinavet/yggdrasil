@@ -11,7 +11,6 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@clerk/localizations": "^4.30.0",
 		"@clerk/nextjs": "catalog:",
 		"@sentry/nextjs": "catalog:",
 		"@tanstack/react-form": "catalog:",

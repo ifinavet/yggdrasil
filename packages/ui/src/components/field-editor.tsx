@@ -19,7 +19,10 @@ export type FieldEditorProps = Readonly<{
 	input?: Pick<ComponentProps<typeof Input>, "type" | "inputMode" | "autoComplete" | "placeholder">;
 }> &
 	Partial<
-		Pick<OptionSelectProps<string>, "options" | "clearLabel" | "emptyText" | "optionClassName">
+		Pick<
+			OptionSelectProps<string>,
+			"options" | "optionLabel" | "clearLabel" | "emptyText" | "optionClassName"
+		>
 	>;
 
 export function FieldEditor({
@@ -29,6 +32,7 @@ export function FieldEditor({
 	onSave,
 	onClose,
 	options,
+	optionLabel,
 	clearLabel,
 	emptyText,
 	optionClassName,
@@ -81,6 +85,7 @@ export function FieldEditor({
 									onChange={field.handleChange}
 									onClear={() => field.handleChange("")}
 									options={options}
+									optionLabel={optionLabel}
 									clearLabel={clearLabel}
 									emptyText={emptyText}
 									optionClassName={optionClassName}

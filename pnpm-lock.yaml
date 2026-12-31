@@ -372,9 +372,6 @@ importers:
 
   apps/midgard:
     dependencies:
-      '@clerk/localizations':
-        specifier: ^4.30.0
-        version: 4.30.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@clerk/nextjs':
         specifier: 'catalog:'
         version: 7.15.3(next@16.5.3(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.109.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -460,6 +457,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@clerk/localizations':
+        specifier: ^4.30.0
+        version: 4.30.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@clerk/nextjs':
         specifier: 'catalog:'
         version: 7.15.3(next@16.5.3(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.109.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

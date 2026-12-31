@@ -47,7 +47,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 					</div>
 					{error.stack && (
 						<div>
-							<p className="text-sm font-semibold">Stack trace:</p>
+							<p className="text-sm font-semibold">Kallstakk:</p>
 							<pre className="max-h-40 overflow-auto rounded border bg-background p-2 font-mono text-xs">
 								{error.stack}
 							</pre>
@@ -61,7 +61,7 @@ export default function ErrorPage({ error, reset }: Readonly<ErrorProps>) {
 					)}
 					<div>
 						<p className="text-sm font-semibold">Feiltype:</p>
-						<p className="text-sm">{error.name || "Error"}</p>
+						<p className="text-sm">{error.name || "Ukjent"}</p>
 					</div>
 				</CardContent>
 			</Card>

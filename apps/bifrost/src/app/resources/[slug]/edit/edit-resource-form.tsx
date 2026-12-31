@@ -60,9 +60,9 @@ export default function EditResourceForm({ id }: Readonly<{ id: Id<"resources"> 
 					router.push(`/resources/${id}`);
 				},
 				onError: (error) => {
-					posthog.captureException("bifrost-resource_update_error", {
+					posthog.captureException(error, {
 						site: "bifrost",
-						error,
+						error_name: "bifrost-resource_update_error",
 					});
 				},
 			},

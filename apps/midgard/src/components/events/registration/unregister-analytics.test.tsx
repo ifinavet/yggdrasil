@@ -6,8 +6,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import Register from "@/app/events/[slug]/registration/[slug1]/register";
 import Unregister from "./unregister";
 
-const { capture, clickHandlers } = vi.hoisted(() => ({
+const { capture, captureException, clickHandlers, unregister } = vi.hoisted(() => ({
 	capture: vi.fn(),
+	captureException: vi.fn(),
+	unregister: vi.fn(),
 	clickHandlers: new Map<string, () => void>(),
 }));
 
@@ -16,23 +18,25 @@ const eventId = "event1" as Id<"events">;
 const registrationId = "registration1" as Id<"registrations">;
 
 vi.mock("posthog-js/react", () => ({
-	usePostHog: () => ({ capture, captureException: vi.fn() }),
+	usePostHog: () => ({ capture, captureException }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }));
 vi.mock("@workspace/ui/hooks/use-undoable-delete", () => ({
-	useUndoableDelete: () => async () => ({
-		deletionId: "deletion1",
-		undoUntil: 0,
-		registrationId,
-		eventId,
-		status: "registered",
-		note: NOTE,
-		deletedRegistration: { _id: registrationId, note: NOTE },
-		event: { _id: eventId, title: "Bedriftspresentasjon" },
-		person: { email: "student@example.com" },
-	}),
+	useUndoableDelete: () => unregister,
 }));
+
+const removed = {
+	deletionId: "deletion1",
+	undoUntil: 0,
+	registrationId,
+	eventId,
+	status: "registered",
+	note: NOTE,
+	deletedRegistration: { _id: registrationId, note: NOTE },
+	event: { _id: eventId, title: "Bedriftspresentasjon" },
+	person: { email: "student@example.com" },
+};
 
 type ButtonProps = Readonly<{ children?: ReactNode; onClick?: () => void }>;
 
@@ -53,7 +57,8 @@ vi.mock("@workspace/ui/components/confirm-button", () => ({
 }));
 
 beforeEach(() => {
-	capture.mockClear();
+	vi.clearAllMocks();
+	unregister.mockResolvedValue(removed);
 	clickHandlers.clear();
 });
 
@@ -83,4 +88,21 @@ it.each<{ type: string; button: string; page: ReactElement }>([
 		"midgard-student_unregister",
 		{ unregistration_type: type, eventId, registrationId, status: "registered" },
 	]);
+});
+
+it("sends the thrown error to PostHog when unregistering fails", async () => {
+	const unregisterError = new Error("Server Error");
+	unregister.mockRejectedValue(unregisterError);
+	renderToStaticMarkup(<Unregister eventId={eventId} registrationId={registrationId} />);
+	clickHandlers.get("Meld meg av")?.();
+	await vi.waitFor(() => expect(captureException).toHaveBeenCalledOnce());
+
+	const [error, properties] = captureException.mock.lastCall ?? [];
+	expect(error).toBe(unregisterError);
+	expect(properties).toStrictEqual({
+		site: "midgard",
+		error_name: "midgard-student_unregister_error",
+		eventId,
+		registrationId,
+	});
 });

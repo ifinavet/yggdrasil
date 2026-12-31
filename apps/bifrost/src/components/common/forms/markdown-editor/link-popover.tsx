@@ -108,7 +108,7 @@ const LinkMain: React.FC<Readonly<LinkMainProps>> = ({
 		<div className="flex gap-2">
 			<Input
 				type="url"
-				placeholder="Paste a link..."
+				placeholder="Lim inn en lenke"
 				value={url}
 				onChange={(e) => setUrl(e.target.value)}
 				onKeyDown={handleKeyDown}
@@ -122,7 +122,7 @@ const LinkMain: React.FC<Readonly<LinkMainProps>> = ({
 				<Button
 					type="button"
 					onClick={setLink}
-					title="Apply link"
+					title="Sett inn lenken"
 					disabled={!url && !isActive}
 					variant="ghost"
 				>
@@ -136,7 +136,7 @@ const LinkMain: React.FC<Readonly<LinkMainProps>> = ({
 				<Button
 					type="button"
 					onClick={() => window.open(url, "_blank")}
-					title="Open in new window"
+					title="Åpne i nytt vindu"
 					disabled={!url && !isActive}
 					variant="ghost"
 				>
@@ -146,7 +146,7 @@ const LinkMain: React.FC<Readonly<LinkMainProps>> = ({
 				<Button
 					type="button"
 					onClick={removeLink}
-					title="Remove link"
+					title="Fjern lenken"
 					disabled={!url && !isActive}
 					variant="ghost"
 				>
@@ -184,7 +184,7 @@ export function LinkPopover({ editor }: Readonly<{ editor: Editor }>) {
 					type="button"
 					variant="ghost"
 					tabIndex={-1}
-					aria-label="Link"
+					aria-label="Lenke"
 					disabled={isDisabled}
 					data-active-state={isActive ? "on" : "off"}
 					data-disabled={isDisabled}

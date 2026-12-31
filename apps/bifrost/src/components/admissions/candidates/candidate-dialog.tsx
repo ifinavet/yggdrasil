@@ -97,7 +97,6 @@ export function CandidateDialog({
 		<Fragment>
 			<Dialog open onOpenChange={(open) => !open && onClose()}>
 				<DialogContent
-					closeLabel="Lukk"
 					className="admissions-candidate-dialog max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto p-6 wrap-anywhere sm:max-w-5xl sm:p-8"
 					aria-describedby={undefined}
 				>

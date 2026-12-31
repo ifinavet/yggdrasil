@@ -48,7 +48,7 @@ export default function QRScannerDialog() {
 			newStatus: newStatus,
 		})
 			.then(() => {
-				toast.success("Registration successful", {
+				toast.success("Oppmøtet er registrert", {
 					description: formatOsloDate(Date.now(), DATE_PATTERNS.fullDateTime),
 				});
 
@@ -58,17 +58,16 @@ export default function QRScannerDialog() {
 					registrationId,
 				});
 			})
-			.catch((e) => {
-				toast.error("An error occurred, please try again or register manually.", {
-					description:
-						"If the error persists, please notify the Web Administrator. The event has been logged.",
+			.catch((error) => {
+				toast.error("Kunne ikke registrere oppmøtet. Prøv igjen, eller registrer det manuelt.", {
+					description: "Kontakt webansvarlig hvis feilen vedvarer. Feilen er logget.",
 				});
 
-				postHog.captureException("bifrost-registration_by_qr_code_error", {
+				postHog.captureException(error, {
 					site: "bifrost",
+					error_name: "bifrost-registration_by_qr_code_error",
 					registrationId,
 					newStatus,
-					error: e,
 				});
 			})
 			.finally(() => setRegistrationId(null));
@@ -77,12 +76,12 @@ export default function QRScannerDialog() {
 		<Dialog>
 			<DialogTrigger asChild>
 				<Button>
-					<QrCode className="size-4" /> Scan QR
+					<QrCode className="size-4" /> Skann QR-kode
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="mx-auto sm:max-w-md md:max-w-xl xl:w-auto">
 				<DialogHeader>
-					<DialogTitle>Scan QR kode</DialogTitle>
+					<DialogTitle>Skann QR-koden</DialogTitle>
 					<DialogDescription>Bruk kameraet til å registrere oppmøte.</DialogDescription>
 				</DialogHeader>
 				<QRScanner onDecodedAction={(text) => setRegistrationId(text as Id<"registrations">)} />

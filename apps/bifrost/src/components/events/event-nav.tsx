@@ -14,7 +14,7 @@ export function EventNav({ identifier }: Readonly<{ identifier: string }>) {
 		<div className="flex flex-wrap items-center gap-4">
 			<Button asChild variant="link" className="text-foreground">
 				<Link href={`/events/${identifier}`}>
-					<Pencil className="size-4" /> Rediger og Administer
+					<Pencil className="size-4" /> Rediger og administrer
 				</Link>
 			</Button>
 			<EventGuideHint step="registrations">

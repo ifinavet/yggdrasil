@@ -6,9 +6,9 @@ export default function StudentLayout({ children }: Readonly<{ children: ReactNo
 	return (
 		<>
 			<PageBreadcrumb
-				trail={[{ label: "Studenter", href: "/students" }, { label: "Administer student" }]}
+				trail={[{ label: "Studenter", href: "/students" }, { label: "Administrer student" }]}
 			/>
-			<Heading as="h3">Administer student</Heading>
+			<Heading as="h3">Administrer student</Heading>
 			{children}
 		</>
 	);

@@ -200,7 +200,7 @@ export default async function BifrostSidebar() {
 									<Link href="/profile">
 										<DropdownMenuItem className="flex cursor-pointer gap-2">
 											<BadgeCheck size={18} />
-											Account
+											Konto
 										</DropdownMenuItem>
 									</Link>
 								</DropdownMenuGroup>

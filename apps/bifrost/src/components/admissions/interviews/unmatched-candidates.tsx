@@ -65,7 +65,6 @@ export function UnmatchedCandidates({
 			</ActionButton>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent
-					closeLabel="Lukk"
 					onOpenAutoFocus={(event) => {
 						event.preventDefault();
 						heading.current?.focus();

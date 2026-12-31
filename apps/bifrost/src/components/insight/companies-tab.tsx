@@ -35,6 +35,7 @@ import {
 	MUTED_SERIES_COLOR,
 	PRIMARY_SERIES_COLOR,
 } from "@/components/common/chart-colors";
+import { ArchiveNote } from "./archive-note";
 import {
 	appendListingCount,
 	CompanyMap,
@@ -644,6 +645,12 @@ export function CompaniesTab({
 
 	return (
 		<>
+			<ArchiveNote
+				hasListings={data.companies.some(({ sales }) =>
+					sales.some(({ archivedListings }) => archivedListings),
+				)}
+				hasPrices={events.some(({ isArchived, product }) => isArchived && product)}
+			/>
 			<OutboundTargets targets={targets} targetName={targetName} />
 			<TrendPanel
 				title="Bedrifter med arrangement per semester"

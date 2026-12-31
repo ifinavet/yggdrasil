@@ -9,6 +9,7 @@ import {
 	buildOptionalTextSchema,
 	buildOrgNumberSchema,
 	buildTextSchema,
+	studentCountSchema,
 } from "../validation";
 import { APPLICATION_VENUES, ESCAPE_ANSWERS, FOOD_PURCHASERS } from "./labels";
 
@@ -20,14 +21,7 @@ export function getStudentCapIssue(
 	return `${product.name} har plass til ${product.maxStudents}.`;
 }
 
-const MAX_STUDENTS = 1000;
 export const MISSING_PRODUCT = "Velg hva slags arrangement dere ønsker.";
-
-const students = z
-	.number({ error: "Oppgi antall studenter som et helt tall." })
-	.int("Oppgi antall studenter som et helt tall.")
-	.min(1, "Oppgi minst 1 student.")
-	.max(MAX_STUDENTS, `Oppgi høyst ${MAX_STUDENTS} studenter.`);
 
 export const applicationContactSchema = z.object({
 	name: buildTextSchema(100, "Skriv navnet til kontaktpersonen."),
@@ -44,8 +38,8 @@ const applicationFields = z.object({
 	companyChanges: companyChangesSchema.optional(),
 	contact: applicationContactSchema,
 	productId: z.string({ error: MISSING_PRODUCT }).min(1, MISSING_PRODUCT),
-	minStudents: students,
-	maxStudents: students,
+	minStudents: studentCountSchema,
+	maxStudents: studentCountSchema,
 	description: buildTextSchema(2000, "Beskriv arrangementet med høyst 2000 tegn."),
 	availableDates: z
 		.array(z.string().refine(isIsoDate, "Ugyldig dato."), { error: "Velg minst én dato." })

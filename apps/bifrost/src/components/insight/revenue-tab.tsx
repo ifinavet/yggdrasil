@@ -24,7 +24,7 @@ import {
 	PRODUCT_COLORS,
 } from "@/components/common/chart-colors";
 import { FINANCE_ROUTES } from "@/components/finance/finance-routes";
-import { ARCHIVE_CAPTION } from "./archive-caption";
+import { ArchiveNote } from "./archive-note";
 import { BarList, type Breakdown, Breakdowns, RowShell, Rows } from "./bars";
 import { declineBreakdown } from "./decline-reasons";
 import { calculateCeiling } from "./format";
@@ -575,10 +575,12 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	const invoicedBreakdown = buildInvoicedBreakdown(data.invoiced, formatInsightSemester(open));
 	const budgetBreakdown = buildBudgetBreakdown(data.budget);
 
-	const archiveCaption = data.rows.some((row) => row.isArchived) ? ARCHIVE_CAPTION : undefined;
-
 	return (
 		<>
+			<ArchiveNote
+				hasListings={data.archivedListings.length > 0}
+				hasPrices={data.rows.some((row) => row.isArchived)}
+			/>
 			<TrendPanel
 				title="Inntekt eks. mva. per semester"
 				kind="bar"
@@ -590,7 +592,6 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 				season={season}
 				height={220}
 				lastYearLabel="Samme dato i fjor"
-				caption={archiveCaption}
 				controls={
 					<>
 						{seasonFilter.controls}
@@ -618,7 +619,6 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 					season={season}
 					half
 					lastYearLabel="Samme dato i fjor"
-					caption={archiveCaption}
 				/>
 				<TrendPanel
 					title="Stillingsannonser solgt per semester"

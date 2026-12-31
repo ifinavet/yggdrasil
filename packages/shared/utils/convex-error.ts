@@ -4,7 +4,9 @@ export function getConvexErrorMessage(
 	error: unknown,
 	fallback = "Noe gikk galt. Prøv igjen.",
 ): string {
-	return error instanceof ConvexError && typeof error.data === "string" ? error.data : fallback;
+	return error instanceof ConvexError && typeof error.data === "string"
+		? error.data.replace(/^Unauthorized: /, "")
+		: fallback;
 }
 
 export function isMissingDocumentError(error: unknown): boolean {
