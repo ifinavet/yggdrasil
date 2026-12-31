@@ -6,7 +6,7 @@ import { Codebase } from "./codebase";
 import { defineTool } from "./defineTool";
 import type { Entry } from "./library";
 import { LOOKUPS } from "./lookups";
-import { type Found, formatData } from "./lookups/define";
+import { formatData, type LookupResult } from "./lookups/define";
 import { AREA_KEYS, AREAS } from "./scope";
 import type { SourceList } from "./sources";
 import { loadTraffic } from "./traffic";
@@ -22,9 +22,9 @@ const area = z.enum(AREA_KEYS).optional().describe(areaHelp);
 
 const getDriveId = (link: string) => /(?:\/d\/|[?&]id=)([\w-]+)/.exec(link)?.[1];
 
-type FoundEntry = Entry & Pick<Found, "isRestricted">;
+type FoundEntry = Entry & Pick<LookupResult, "isRestricted">;
 
-const toEntry = ({ title, path, data, isRestricted }: Found): FoundEntry => ({
+const toEntry = ({ title, path, data, isRestricted }: LookupResult): FoundEntry => ({
 	key: `${path} ${title}`,
 	title,
 	url: new URL(path, getBifrostOrigin()).href,

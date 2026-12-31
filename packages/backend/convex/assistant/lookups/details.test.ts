@@ -10,7 +10,7 @@ import {
 	setup,
 } from "../../../test/fixtures";
 import type { ActionCtx } from "../../functions";
-import { type Found, formatData, type Lookup } from "./define";
+import { formatData, type Lookup, type LookupResult } from "./define";
 import { eventDetails } from "./events";
 import { companies } from "./insight";
 import { jobListings } from "./jobListings";
@@ -33,10 +33,10 @@ async function findRows(lookup: Lookup, { caller }: Member, input: object, isCha
 		input,
 		isChannel,
 	);
-	return [found].flat() as Found[];
+	return [found].flat() as LookupResult[];
 }
 
-const readAll = (rows: readonly Found[]) =>
+const readAll = (rows: readonly LookupResult[]) =>
 	rows.map(({ title, data }) => `${title}\n${formatData(data)}`).join("\n");
 
 describe("an event in full", () => {

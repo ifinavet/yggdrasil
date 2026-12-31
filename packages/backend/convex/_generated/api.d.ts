@@ -113,6 +113,7 @@ import type * as assistant_suggestionTopics from "../assistant/suggestionTopics.
 import type * as assistant_suggestionWriter from "../assistant/suggestionWriter.js";
 import type * as assistant_suggestions from "../assistant/suggestions.js";
 import type * as assistant_sync from "../assistant/sync.js";
+import type * as assistant_textAnswers from "../assistant/textAnswers.js";
 import type * as assistant_thread from "../assistant/thread.js";
 import type * as assistant_toolCalls from "../assistant/toolCalls.js";
 import type * as assistant_tools from "../assistant/tools.js";
@@ -120,7 +121,6 @@ import type * as assistant_traffic from "../assistant/traffic.js";
 import type * as assistant_turns from "../assistant/turns.js";
 import type * as assistant_usage from "../assistant/usage.js";
 import type * as assistant_web from "../assistant/web.js";
-import type * as assistant_writtenAnswers from "../assistant/writtenAnswers.js";
 import type * as auth_accessRights from "../auth/accessRights.js";
 import type * as auth_currentUser from "../auth/currentUser.js";
 import type * as auth_local from "../auth/local.js";
@@ -478,6 +478,7 @@ declare const fullApi: ApiFromModules<{
   "assistant/suggestionWriter": typeof assistant_suggestionWriter;
   "assistant/suggestions": typeof assistant_suggestions;
   "assistant/sync": typeof assistant_sync;
+  "assistant/textAnswers": typeof assistant_textAnswers;
   "assistant/thread": typeof assistant_thread;
   "assistant/toolCalls": typeof assistant_toolCalls;
   "assistant/tools": typeof assistant_tools;
@@ -485,7 +486,6 @@ declare const fullApi: ApiFromModules<{
   "assistant/turns": typeof assistant_turns;
   "assistant/usage": typeof assistant_usage;
   "assistant/web": typeof assistant_web;
-  "assistant/writtenAnswers": typeof assistant_writtenAnswers;
   "auth/accessRights": typeof auth_accessRights;
   "auth/currentUser": typeof auth_currentUser;
   "auth/local": typeof auth_local;

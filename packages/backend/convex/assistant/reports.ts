@@ -9,7 +9,7 @@ import { answerFields } from "./schema";
 import { removePrivateNumbers } from "./scope";
 import { findOwnConversation, getTurns, requireOwnConversation } from "./turns";
 
-const MAX_LISTED = 50;
+const MAX_LISTED_REPORTS = 50;
 const MAX_COUNTED_ANSWERS = 500;
 
 const turnId = v.id("assistantTurns");
@@ -107,9 +107,9 @@ export const list = query({
 				isHandled ? q.gt("handledAt", 0) : q.eq("handledAt", undefined),
 			)
 			.order("desc")
-			.take(MAX_LISTED + 1);
+			.take(MAX_LISTED_REPORTS + 1);
 		const reports = await Promise.all(
-			rows.slice(0, MAX_LISTED).map(async ({ _id, _creationTime, comment, ...report }) => {
+			rows.slice(0, MAX_LISTED_REPORTS).map(async ({ _id, _creationTime, comment, ...report }) => {
 				const turn = await ctx.db.get(report.turnId);
 				if (!turn) return [];
 				const { text, sources, charts } = turn.answer;
@@ -126,7 +126,7 @@ export const list = query({
 				];
 			}),
 		);
-		return { hasMore: rows.length > MAX_LISTED, reports: reports.flat() };
+		return { hasMore: rows.length > MAX_LISTED_REPORTS, reports: reports.flat() };
 	},
 });
 

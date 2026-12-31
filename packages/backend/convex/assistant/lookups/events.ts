@@ -13,7 +13,7 @@ import { eventSearchInput } from "../eventSearch";
 import { ARCHIVE_ORIGIN, defineLookup, type Lookup, semesterInput } from "./define";
 
 const MAX_MATCHED_EVENTS = 10;
-const MAX_WRITTEN_ANSWERS = 30;
+const MAX_TEXT_ANSWERS = 30;
 
 function getAttendanceResult(event: InsightEvent) {
 	if (!event.turnoutKnown) return "ikke ført";
@@ -125,9 +125,9 @@ export const eventFeedback: Lookup = defineLookup({
 								question: label,
 								answers: buckets.map((bucket) => pick(bucket, ["label", "count"])),
 							})),
-						written: await ctx.runQuery(internal.assistant.writtenAnswers.list, {
+						written: await ctx.runQuery(internal.assistant.textAnswers.list, {
 							reportId,
-							limit: Math.floor(MAX_WRITTEN_ANSWERS / finishedReports.length),
+							limit: Math.floor(MAX_TEXT_ANSWERS / finishedReports.length),
 						}),
 					},
 				};

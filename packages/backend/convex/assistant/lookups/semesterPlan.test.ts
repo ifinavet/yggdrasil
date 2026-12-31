@@ -6,7 +6,7 @@ import { getRefusalMessage, insertApplication, insertUser, runLive } from "../..
 import { PLAN_DATE, setupPlan } from "../../../test/semesterPlan";
 import { api, internal } from "../../_generated/api";
 import type { ActionCtx } from "../../functions";
-import { type Found, formatData } from "./define";
+import { formatData, type LookupResult } from "./define";
 import { semesterPlan } from "./semesterPlan";
 
 const spring = { semester: "vår", year: 2027 };
@@ -36,10 +36,10 @@ async function findPlan({ caller }: Pick<Member, "caller">, company?: string, is
 		{ ...spring, company },
 		isChannel,
 	);
-	return [found].flat() as Found[];
+	return [found].flat() as LookupResult[];
 }
 
-const readData = (found?: Found) => JSON.parse(formatData(found?.data));
+const readData = (found?: LookupResult) => JSON.parse(formatData(found?.data));
 
 async function setupApplications() {
 	const plan = await setupPlan();

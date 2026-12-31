@@ -4,7 +4,7 @@ import { setupMember } from "../../../test/assistant";
 import { getProductId, runLive, setup } from "../../../test/fixtures";
 import type { ActionCtx } from "../../functions";
 import { scheduleInvoice } from "../../invoicing/schedule";
-import { type Found, formatData } from "../lookups/define";
+import { formatData, type LookupResult } from "../lookups/define";
 import { invoices } from "../lookups/invoices";
 
 const company = "Testbedrift";
@@ -152,10 +152,10 @@ describe("invoices", () => {
 describe("looking up invoices", () => {
 	it("gives the list, and the billing details of one company", async () => {
 		const { admin } = await setupInvoice();
-		const list = (await findInvoices(admin)) as Found;
+		const list = (await findInvoices(admin)) as LookupResult;
 		expect(formatData(list.data)).toContain('"hasMore":false');
 		expect(formatData(list.data)).toMatch(/"amountOre":"5\s500/);
-		const [invoice] = (await findInvoices(admin, { company })) as Found[];
+		const [invoice] = (await findInvoices(admin, { company })) as LookupResult[];
 		expect(formatData(invoice?.data)).toContain("Fakturaveien 1");
 		expect(formatData(invoice?.data)).toContain("PO-42");
 		expect(invoice?.path).toMatch(/^\/finance\?invoice=/);

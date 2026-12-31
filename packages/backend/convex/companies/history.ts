@@ -200,7 +200,7 @@ async function loadInvoiceHistory(
 	ctx: QueryCtx,
 	sources: InvoiceSource[],
 ): Promise<TimelineItem[]> {
-	const entries = await Promise.all(
+	const timelineItems = await Promise.all(
 		sources.map(async (source): Promise<TimelineItem[]> => {
 			const invoice = await findInvoice(ctx, source);
 			if (!invoice) return [];
@@ -217,7 +217,7 @@ async function loadInvoiceHistory(
 			];
 		}),
 	);
-	return entries.flat();
+	return timelineItems.flat();
 }
 
 function buildRequestHistory(requests: Doc<"companyUpdateRequests">[]): TimelineItem[] {

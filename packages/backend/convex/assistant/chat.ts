@@ -256,12 +256,12 @@ async function findAnswer(
 		nextDraftAt = Date.now() + DRAFT_INTERVAL_MS;
 	}
 
-	const streamReply = (found: ModelMessage[], canLookUp: boolean) =>
+	const streamReply = (lookupMessages: ModelMessage[], canUseLookups: boolean) =>
 		streamText({
 			model: modelChoice.chooseModel(),
 			prepareStep: ({ messages: sent }) => {
 				const model = modelChoice.chooseModel();
-				if (canLookUp && lookups.rounds < MAX_LOOKUP_ROUNDS && Date.now() < deadline)
+				if (canUseLookups && lookups.rounds < MAX_LOOKUP_ROUNDS && Date.now() < deadline)
 					return { model };
 				return {
 					model,
@@ -277,7 +277,7 @@ async function findAnswer(
 				},
 				{ role: "system", content: describeCaller(profile) },
 			],
-			messages: [...messages, ...found],
+			messages: [...messages, ...lookupMessages],
 			tools,
 			toolCallConcurrency: 1,
 			stopWhen: isStepCount(MAX_LOOKUP_ROUNDS + 1),
@@ -329,10 +329,10 @@ async function findAnswer(
 		abortSignal.throwIfAborted();
 		for (const { call, output } of lookups.interruptedCalls)
 			calls.record({ type: "tool-result", ...call, output });
-		const found = lookups.collect();
-		const isLastTry = tries === MAX_MODEL_TRIES && found.length > 0;
+		const lookupMessages = lookups.collect();
+		const isLastTry = tries === MAX_MODEL_TRIES && lookupMessages.length > 0;
 		if (tries > 1) await reportCalls();
-		const text = await readReply(streamReply(found, !isLastTry && proposals.length === 0));
+		const text = await readReply(streamReply(lookupMessages, !isLastTry && proposals.length === 0));
 		return buildAnswer(sources.citeSources(text), calls.list(), proposals, charts);
 	}
 
@@ -367,7 +367,7 @@ async function waitForAnswer(ctx: ActionCtx, question: Question) {
 const logFailure = (step: string) => (error: unknown) =>
 	console.error("The assistant failed", { step, error: getErrorCode(error) });
 
-function canSaveAgain(error: unknown) {
+function canRetrySave(error: unknown) {
 	if (error instanceof ConvexError) return false;
 	logFailure("save")(error);
 	return true;
@@ -391,16 +391,16 @@ async function answerQuestion(
 	const userLimit = await rateLimiter.limit(ctx, "assistantQuestion", { key: progressKey.userId });
 	if (!userLimit.ok)
 		throw new ConvexError("Du har spurt mye på kort tid. Prøv igjen om noen minutter.");
-	const everyone = await rateLimiter.limit(ctx, "assistantQuestionGlobal");
-	if (!everyone.ok)
+	const globalLimit = await rateLimiter.limit(ctx, "assistantQuestionGlobal");
+	if (!globalLimit.ok)
 		throw new ConvexError("Assistenten har fått mange spørsmål. Prøv igjen om en time.");
 	const messages = await toMessages(ctx, question, turns, thread, fileIds);
-	const stopping = new AbortController();
+	const abortController = new AbortController();
 	const watchStop = async () => {
-		while (!stopping.signal.aborted) {
+		while (!abortController.signal.aborted) {
 			try {
 				if (await ctx.runQuery(internal.assistant.progress.isStopped, progressKey))
-					stopping.abort(new ConvexError(STOPPED));
+					abortController.abort(new ConvexError(STOPPED));
 			} catch (error) {
 				console.error("Could not check whether the answer was stopped", error);
 			}
@@ -417,7 +417,7 @@ async function answerQuestion(
 				ctx
 					.runMutation(internal.assistant.progress.report, { ...progressKey, ...progress })
 					.catch(logFailure("progress")),
-			stopping.signal,
+			abortController.signal,
 			isChannel,
 		);
 		const saved = await retry(
@@ -430,11 +430,11 @@ async function answerQuestion(
 					...(thread.length > 0 && { hasThread: true }),
 					...(fileIds.length > 0 && { fileIds }),
 				}),
-			{ maxTries: MAX_SAVE_TRIES, canRetry: canSaveAgain },
+			{ maxTries: MAX_SAVE_TRIES, canRetry: canRetrySave },
 		);
 		return { ...saved, answer };
 	} finally {
-		stopping.abort();
+		abortController.abort();
 	}
 }
 

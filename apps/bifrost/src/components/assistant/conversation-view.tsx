@@ -20,7 +20,7 @@ import { useSuggestions } from "./use-suggestions";
 
 const SUGGESTION_COUNT = 3;
 
-function Start({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
+function StartView({ onAsk }: Readonly<{ onAsk: (question: string) => void }>) {
 	const suggestions = useSuggestions();
 	return (
 		<div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-5 overflow-y-auto px-(--gutter)">
@@ -62,10 +62,10 @@ export function ConversationView() {
 		conversation: { id, turns, pending, send, stop },
 		setSeenId,
 	} = useAssistant();
-	const finishedId = pending ? undefined : turns.at(-1)?.questionId;
+	const answeredQuestionId = pending ? undefined : turns.at(-1)?.questionId;
 	useEffect(() => {
-		if (finishedId) setSeenId(finishedId);
-	}, [finishedId, setSeenId]);
+		if (answeredQuestionId) setSeenId(answeredQuestionId);
+	}, [answeredQuestionId, setSeenId]);
 
 	const reports =
 		useQuery(api.assistant.reports.listByConversation, id ? { conversationId: id } : "skip") ?? [];
@@ -75,10 +75,10 @@ export function ConversationView() {
 	return (
 		<>
 			{turns.length === 0 ? (
-				<Start onAsk={send} />
+				<StartView onAsk={send} />
 			) : (
 				<MessageScroller label="Samtale" buttonLabel="Gå til siste svar" className="px-(--gutter)">
-					{turns.map(({ questionId, turnId, question, files, answer, error, stopped }) => {
+					{turns.map(({ questionId, turnId, question, files, answer, error, isStopped }) => {
 						const report = turnId && reportByTurnId.get(turnId);
 						return (
 							<MessageScrollerItem key={questionId} messageId={questionId} scrollAnchor>
@@ -107,18 +107,18 @@ export function ConversationView() {
 											Slack-tråd, eller laget et forslag til endring.
 										</p>
 									)}
-									{!answer && !error && !stopped && <AnswerProgress questionId={questionId} />}
-									{!answer && (error || stopped) && (
+									{!answer && !error && !isStopped && <AnswerProgress questionId={questionId} />}
+									{!answer && (error || isStopped) && (
 										<Note
-											tone={stopped ? "neutral" : "bad"}
-											role={stopped ? "status" : "alert"}
+											tone={isStopped ? "neutral" : "bad"}
+											role={isStopped ? "status" : "alert"}
 											action={
 												<Button variant="outline" size="sm" onClick={() => send(question, files)}>
 													Prøv igjen
 												</Button>
 											}
 										>
-											{stopped ? "Du stoppet svaret." : error}
+											{isStopped ? "Du stoppet svaret." : error}
 										</Note>
 									)}
 								</div>

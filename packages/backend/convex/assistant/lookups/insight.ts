@@ -35,11 +35,11 @@ import type { ActionCtx } from "../../functions";
 import {
 	ARCHIVE_NOTE,
 	defineLookup,
-	type Found,
 	INSIGHT_PATH,
 	INSIGHT_START_LABEL,
 	LISTING_ARCHIVE_NOTE,
 	type Lookup,
+	type LookupResult,
 	noInput,
 } from "./define";
 
@@ -55,7 +55,7 @@ export const FORECAST_RULES = `Slik lager du en prognose:
 const MAX_COMPANIES = 80;
 const MAX_MATCHES = 3;
 const MAX_HISTORY = 40;
-const HISTORY_FOR_ALL_INTERNALS = /^(?:event|listing|order|report)-/;
+const INTERNAL_HISTORY_PATTERN = /^(?:event|listing|order|report)-/;
 
 const insight = api.engagement.insight;
 type Revenue = FunctionReturnType<typeof insight.revenue>;
@@ -284,7 +284,7 @@ async function getCompany(ctx: ActionCtx, name: string, isChannel: boolean) {
 						billingAddresses: billingAddresses.map((row) => pick(row, ["address", "email"])),
 					}),
 					history: history
-						.filter(({ id }) => HISTORY_FOR_ALL_INTERNALS.test(id))
+						.filter(({ id }) => INTERNAL_HISTORY_PATTERN.test(id))
 						.slice(0, MAX_HISTORY)
 						.map((item) => pick(item, ["at", "label", "detail"])),
 				},
@@ -298,6 +298,6 @@ export const companies: Lookup = defineLookup({
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),
-	find: (ctx, { name }, isChannel): Promise<Found | Found[]> =>
+	find: (ctx, { name }, isChannel): Promise<LookupResult | LookupResult[]> =>
 		name ? getCompany(ctx, name, isChannel) : getCompanies(ctx),
 });

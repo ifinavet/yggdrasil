@@ -6,7 +6,7 @@ import { z } from "zod";
 import { api } from "../../_generated/api";
 import { adminRoles } from "../../auth/accessRights";
 import type { ActionCtx } from "../../functions";
-import { defineLookup, type Found, type Lookup } from "./define";
+import { defineLookup, type Lookup, type LookupResult } from "./define";
 
 const MAX_INVOICES = 100;
 const MAX_WHOLE = 5;
@@ -43,7 +43,7 @@ async function findCompanyInvoices(ctx: ActionCtx, status: Summary["status"], co
 	return await Promise.all(matches.slice(0, MAX_WHOLE).map((invoice) => loadWhole(ctx, invoice)));
 }
 
-async function loadWhole(ctx: ActionCtx, invoice: Summary): Promise<Found> {
+async function loadWhole(ctx: ActionCtx, invoice: Summary): Promise<LookupResult> {
 	const found = await ctx.runQuery(api.invoicing.admin.get, { invoiceId: invoice._id });
 	const details = found?.preview.kind === "ready" ? found.preview.details : undefined;
 	return {

@@ -6,7 +6,7 @@ import type { Doc } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../functions";
 import { getMidgardOrigin } from "../../lib/origins";
 import { formatHtml } from "../actions/targets";
-import { defineLookup, type Found, type Lookup } from "./define";
+import { defineLookup, type Lookup, type LookupResult } from "./define";
 
 const MAX_WHOLE = 3;
 const PAGES_PATH = "/pages";
@@ -28,7 +28,7 @@ const getPagePath = ({ _id, identifier, published }: Doc<"externalPages">) =>
 const hasDraft = (rows: readonly { published: boolean }[]) =>
 	rows.some(({ published }) => !published);
 
-async function listPages(ctx: ActionCtx, isChannel: boolean): Promise<Found[]> {
+async function listPages(ctx: ActionCtx, isChannel: boolean): Promise<LookupResult[]> {
 	const { webPages, drafts } = await loadPages(ctx, isChannel);
 	return [
 		{
@@ -50,7 +50,11 @@ async function listPages(ctx: ActionCtx, isChannel: boolean): Promise<Found[]> {
 	];
 }
 
-async function findPages(ctx: ActionCtx, title: string, isChannel: boolean): Promise<Found[]> {
+async function findPages(
+	ctx: ActionCtx,
+	title: string,
+	isChannel: boolean,
+): Promise<LookupResult[]> {
 	const { webPages, drafts } = await loadPages(ctx, isChannel);
 	const matches = [
 		...webPages.map((page) => ({ page, path: getPagePath(page), details: {} })),

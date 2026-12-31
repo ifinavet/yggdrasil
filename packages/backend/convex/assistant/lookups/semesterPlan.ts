@@ -7,7 +7,7 @@ import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../functions";
 import { buildApplicationPath, PLAN_PATH } from "../actions/semesterTargets";
-import { defineLookup, type Found, type Lookup, semesterInput } from "./define";
+import { defineLookup, type Lookup, type LookupResult, semesterInput } from "./define";
 
 const PERIODS = { draft: "ikke åpnet", open: "åpen", closed: "stengt" };
 const ACCESS_NOTICE =
@@ -20,7 +20,11 @@ async function findSemesterId(ctx: ActionCtx, { semester, year }: CalendarSemest
 	return semesters.find((row) => row.year === year && row.term === TERM_BY_SEMESTER[semester])?._id;
 }
 
-async function getPlan(ctx: ActionCtx, semesterId: Id<"semesters">, label: string): Promise<Found> {
+async function getPlan(
+	ctx: ActionCtx,
+	semesterId: Id<"semesters">,
+	label: string,
+): Promise<LookupResult> {
 	const [plan, planned, { canPlan, applications }] = await Promise.all([
 		ctx.runQuery(api.semesterPlanning.semesters.queries.get, { semesterId }),
 		ctx.runQuery(api.semesterPlanning.planEvents.queries.listForSemester, { semesterId }),
@@ -65,7 +69,7 @@ async function getApplications(
 	ctx: ActionCtx,
 	args: { semesterId: Id<"semesters">; company: string; isChannel: boolean },
 	label: string,
-): Promise<Found[]> {
+): Promise<LookupResult[]> {
 	const { canPlan, total, applications } = await ctx.runQuery(
 		internal.assistant.applicationSearch.search,
 		args,

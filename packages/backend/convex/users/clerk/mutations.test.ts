@@ -234,7 +234,7 @@ describe("deleting a user from Clerk", () => {
 		{ role: "former attendee", isAttendee: true },
 		{ role: "imported organizer", isAttendee: true },
 		{ role: "former member", isAttendee: false },
-	])("written answers about: $role", async ({ role, isAttendee }) => {
+	])("text answers about: $role", async ({ role, isAttendee }) => {
 		vi.useFakeTimers();
 		try {
 			const { t, companyId } = await setup();
