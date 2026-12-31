@@ -2,6 +2,7 @@ import { ASSISTANT_NAME } from "@workspace/shared/constants";
 import { formatDay } from "@workspace/shared/time";
 import { generateText, NoObjectGeneratedError, Output } from "ai";
 import { z } from "zod";
+import { splitWords } from "./library";
 import { formatData } from "./lookups/define";
 import { getQuickModel } from "./model";
 import { removePrivateNumbers } from "./scope";
@@ -48,11 +49,7 @@ const buildPrompt = ({ today, ...facts }: SuggestionFacts, lookups: readonly str
 		"Skriv nå bare spørsmål som ikke ligner noen av de stilte og brukte spørsmålene.",
 	].join("\n\n");
 
-export const buildQuestionKey = (question: string) =>
-	question
-		.toLocaleLowerCase("nb")
-		.replaceAll(/[^\p{L}\p{N}]+/gu, " ")
-		.trim();
+export const buildQuestionKey = (question: string) => splitWords(question).join(" ");
 
 const cleanQuestion = (question: string) =>
 	removePrivateNumbers(

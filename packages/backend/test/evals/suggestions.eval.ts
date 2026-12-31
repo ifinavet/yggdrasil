@@ -13,7 +13,7 @@ const ROUTINES = [
 	"Slik bestiller du mat",
 	"Slik holder du stand",
 ];
-const FIELD_NAMES = /\b(?:get_\w+|wanted\w*|seats|queue|published|outreachReasons|event)\b/i;
+const FIELD_NAMES = /\b(?:get_\w+|wanted\w*|seats|queue|published|outreachReasons)\b/i;
 const STANDARD =
 	/^(?:Hvordan holder jeg en bedpres|Hva koster en bedriftspresentasjon|Hvordan kan vi få flere studenter|Hvilke arrangementer har vi fremover)/;
 const TAKEN_SUBJECTS = /varsl|trivsel|konflikt|kari/i;

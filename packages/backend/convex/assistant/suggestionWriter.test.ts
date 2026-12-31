@@ -100,7 +100,7 @@ afterEach(() => {
 });
 
 describe("refresh", () => {
-	it("shows what the model wrote", async () => {
+	it("first opening", async () => {
 		const sent = fakeWriter(FIRST);
 		const context = await setupIntern();
 		expect(await open(context)).toEqual(FIRST);
@@ -125,7 +125,7 @@ describe("refresh", () => {
 		expect(sent).toHaveLength(questions === FIRST ? 1 : 2);
 	});
 
-	it("builds on questions asked since last time", async () => {
+	it("new questions", async () => {
 		const sent = fakeWriter(FIRST, SECOND);
 		const context = await setupIntern();
 		await open(context);
@@ -137,7 +137,7 @@ describe("refresh", () => {
 			expect(getPrompt(sent)).toContain(question);
 	});
 
-	it("writes once for two open panels", async () => {
+	it("two panels", async () => {
 		const sent = fakeWriter(FIRST);
 		const context = await setupIntern();
 		const opened = await Promise.all([open(context), open(context)]);
@@ -145,20 +145,20 @@ describe("refresh", () => {
 		expect(sent).toHaveLength(1);
 	});
 
-	it("limits how often one member can start it", async () => {
+	it("daily limit", async () => {
 		const sent = fakeWriter(FIRST);
 		const context = await setupIntern();
 		for (let count = 0; count < 15; count++) {
 			await context.intern.action(refresh, {});
 			await context.intern.mutation(api.assistant.conversations.removeAll, {});
 		}
-		expect(sent).toHaveLength(10);
+		expect(sent).toHaveLength(5);
 		vi.setSystemTime(NOON + DAY_MS);
 		await context.intern.action(refresh, {});
-		expect(sent).toHaveLength(11);
+		expect(sent).toHaveLength(6);
 	});
 
-	it("refuses people who are not internals", async () => {
+	it("unauthorized callers", async () => {
 		const sent = fakeWriter(FIRST);
 		const { t } = await setup();
 		const student = await insertUser(t, "student@student.no");
@@ -168,7 +168,7 @@ describe("refresh", () => {
 		expect(sent).toEqual([]);
 	});
 
-	it("keeps each member's suggestions apart", async () => {
+	it("two members", async () => {
 		const sent = fakeWriter(FIRST, SECOND);
 		const context = await setupIntern();
 		await ask(context, "Hva er kaffebudsjettet?");
@@ -212,7 +212,7 @@ describe("failures", () => {
 		expect(await listRows(context)).toEqual([]);
 	});
 
-	it("keeps the last suggestions for a day", async () => {
+	it("suggestion age", async () => {
 		fakeWriter(FIRST, 400);
 		const context = await setupIntern();
 		await open(context);
@@ -235,7 +235,7 @@ describe("failures", () => {
 		expect(await context.intern.query(isReady, { now: Date.now() })).toBe(isExpected);
 	});
 
-	it("never logs the questions", async () => {
+	it("log content", async () => {
 		fakeWriter(400);
 		const context = await setupIntern();
 		await ask(context, "Hva er kaffebudsjettet?");
@@ -247,7 +247,7 @@ describe("failures", () => {
 });
 
 describe("written questions", () => {
-	it("leaves out asked, shown, repeated and badly sized ones", async () => {
+	it("question filter", async () => {
 		const context = await setupIntern();
 		await ask(context, "Hva er FIF egentlig?");
 		fakeWriter(FIRST, [
@@ -266,12 +266,12 @@ describe("written questions", () => {
 		]);
 	});
 
-	it("shows at most three", async () => {
+	it("question count", async () => {
 		fakeWriter([...FIRST, ...SECOND]);
 		expect(await open(await setupIntern())).toEqual(FIRST);
 	});
 
-	it("moves the next written ones up when some are asked", async () => {
+	it("asked questions", async () => {
 		fakeWriter([...FIRST, ...SECOND, "Hva er det syvende spørsmålet?"]);
 		const context = await setupIntern();
 		await open(context);
@@ -281,7 +281,7 @@ describe("written questions", () => {
 		expect(await open(context)).toEqual(STANDARD);
 	});
 
-	it("fills up with standard questions", async () => {
+	it("standard questions", async () => {
 		fakeWriter(FIRST);
 		const context = await setupIntern();
 		await open(context);
@@ -292,7 +292,7 @@ describe("written questions", () => {
 		]);
 	});
 
-	it("remembers the last questions it wrote", async () => {
+	it("earlier questions", async () => {
 		const context = await setupIntern();
 		const days = Array.from({ length: 10 }, (_, day) =>
 			["a", "b", "c"].map((letter) => `Hva skjer på dag ${day}${letter}?`),
@@ -309,7 +309,7 @@ describe("written questions", () => {
 });
 
 describe("facts", () => {
-	it("includes own events, routines and position, but no name", async () => {
+	it("prompt content", async () => {
 		const sent = fakeWriter(FIRST);
 		const context = await setupIntern();
 		const { t, user, companyId, intern } = context;
@@ -345,7 +345,7 @@ describe("facts", () => {
 });
 
 describe("erasure", () => {
-	it("follows one deleted conversation", async () => {
+	it("deleted conversation", async () => {
 		fakeWriter(FIRST);
 		const context = await setupIntern();
 		const { conversationId } = await ask(context, "Hva er FIF?");
@@ -354,7 +354,7 @@ describe("erasure", () => {
 		expect(await listRows(context)).toEqual([]);
 	});
 
-	it("follows the user's history, but nobody else's", async () => {
+	it("deleted history", async () => {
 		fakeWriter(FIRST);
 		const context = await setupIntern();
 		await open(context);
@@ -364,7 +364,7 @@ describe("erasure", () => {
 		expect((await listRows(context)).map(({ userId }) => userId)).toEqual([colleague._id]);
 	});
 
-	it("follows the retention period", async () => {
+	it("retention period", async () => {
 		fakeWriter(FIRST);
 		const context = await setupIntern();
 		await open(context);
@@ -378,7 +378,7 @@ describe("erasure", () => {
 		expect(await listRows(context)).toEqual([]);
 	});
 
-	it("drops suggestions written while the history was deleted", async () => {
+	it("deletion during write", async () => {
 		const context = await setupIntern();
 		const claimedAt = await context.intern.mutation(suggestions.claim, {});
 		if (claimedAt === null) throw new Error("Expected a claim");

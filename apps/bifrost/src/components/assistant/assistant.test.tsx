@@ -188,7 +188,7 @@ describe("assistant", () => {
 		expect(ask).toHaveBeenCalledTimes(1);
 	});
 
-	it("suggestions: hidden until the first ones are written", async () => {
+	it("suggestions: first write", async () => {
 		data.isReady = false;
 		let finish = () => {};
 		refresh.mockReturnValue(
@@ -204,7 +204,7 @@ describe("assistant", () => {
 		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 
-	it("suggestions: shown and kept while new ones are written", async () => {
+	it("suggestions: background write", async () => {
 		let finish = () => {};
 		refresh.mockReturnValue(
 			new Promise<void>((resolve) => {
@@ -221,20 +221,20 @@ describe("assistant", () => {
 		expect(findButton("Hva er nytt?")).toBeTruthy();
 	});
 
-	it("suggestions: shown when writing fails", async () => {
+	it("suggestions: failed write", async () => {
 		data.isReady = false;
 		refresh.mockRejectedValue(new Error("offline"));
 		await render();
 		expect(findButton(question)).toBeTruthy();
 	});
 
-	it("suggestions: wait for sign-in", async () => {
+	it("suggestions: signed out", async () => {
 		data.isAuthenticated = false;
 		await render();
 		expect(refresh).not.toHaveBeenCalled();
 	});
 
-	it("suggestions: refreshed for each new conversation", async () => {
+	it("suggestions: new conversation", async () => {
 		await render();
 		await click(question);
 		await click("Ny samtale");

@@ -29,12 +29,13 @@ const TIMELY_WEIGHT = 2;
 const REFRESH_INTERVAL_MS = 6 * HOUR_MS;
 const MAX_AGE_MS = DAY_MS;
 const RETRY_DELAY_MS = 10 * MINUTE_MS;
+const SAVE_MARGIN_MS = 5000;
 const WRITING_CHECK_MS = 500;
 const MAX_EARLIER_QUESTIONS = 24;
 const MAX_ERASED_ROWS = 500;
 
 const rateLimiter = new RateLimiter(components.rateLimiter, {
-	assistantSuggestions: { kind: "token bucket", rate: 10, period: DAY_MS },
+	assistantSuggestions: { kind: "token bucket", rate: 5, period: DAY_MS },
 });
 
 const isCurrent = (
@@ -123,7 +124,7 @@ export const claim = internalMutation({
 		if (saved && !isRefreshDue(saved, claimedAt)) return null;
 		const { ok } = await rateLimiter.limit(ctx, "assistantSuggestions", { key: userId });
 		if (!ok) return null;
-		const writeDeadline = claimedAt + TIMEOUT_MS;
+		const writeDeadline = claimedAt + TIMEOUT_MS + SAVE_MARGIN_MS;
 		if (saved) await ctx.db.patch(saved._id, { claimedAt, writeDeadline });
 		else
 			await ctx.db.insert("assistantSuggestions", {
