@@ -8,7 +8,14 @@ import { action, internalMutation, internalQuery, mutation, query } from "../../
 import { parseOrThrow } from "../../lib/validators";
 import { toProductSnapshot } from "../../products/sales";
 import { productSnapshot } from "../../products/schema";
-import { isArchivedEvent, listImportedEvents, splitBatches } from "./helper";
+import {
+	countOutcomes,
+	findArchivedEvent,
+	isArchivedEvent,
+	listImportedEvents,
+	listMissingKeys,
+	runBatches,
+} from "./helper";
 
 const pricedEvent = v.object({
 	eventKey: v.string(),
@@ -54,11 +61,8 @@ export const storePrices = internalMutation({
 	handler: async (ctx, { events }) =>
 		await Promise.all(
 			events.map(async ({ eventKey, product, guessed }): Promise<PriceOutcome> => {
-				const event = await ctx.db
-					.query("events")
-					.withIndex("by_importKey", (q) => q.eq("importKey", eventKey))
-					.first();
-				if (!event || !isArchivedEvent(event)) return "missing";
+				const event = await findArchivedEvent(ctx, eventKey);
+				if (!event) return "missing";
 				if (event.product) return "kept";
 				await ctx.db.patch(event._id, { product, productGuessed: guessed });
 				return "priced";
@@ -94,19 +98,16 @@ export const importPrices = action({
 			},
 			guessed: guessed || undefined,
 		}));
-		const outcomes: PriceOutcome[] = [];
-		for (const batch of splitBatches(events))
-			outcomes.push(
-				...(await ctx.runMutation(internal.events.archive.prices.storePrices, { events: batch })),
-			);
-		const countOutcomes = (outcome: PriceOutcome) =>
-			outcomes.filter((candidate) => candidate === outcome).length;
+		const outcomes: PriceOutcome[] = await runBatches(events, (batch) =>
+			ctx.runMutation(internal.events.archive.prices.storePrices, { events: batch }),
+		);
 		return {
-			priced: countOutcomes("priced"),
-			kept: countOutcomes("kept"),
-			missing: events
-				.filter((_, index) => outcomes[index] === "missing")
-				.map(({ eventKey }) => eventKey),
+			priced: countOutcomes(outcomes, "priced"),
+			kept: countOutcomes(outcomes, "kept"),
+			missing: listMissingKeys(
+				events.map(({ eventKey }) => eventKey),
+				outcomes,
+			),
 		};
 	},
 });

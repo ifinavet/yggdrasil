@@ -3,6 +3,7 @@
 import { Button } from "@workspace/ui/components/button";
 import { ConfirmButton } from "@workspace/ui/components/confirm-button";
 import { FileButton } from "@workspace/ui/components/file-button";
+import { CardSkeleton, LoadingRegion } from "@workspace/ui/components/loading-skeletons";
 import { Note } from "@workspace/ui/components/note";
 import { Panel, PanelBody } from "@workspace/ui/components/panel";
 import { useAsyncAction } from "@workspace/ui/hooks/use-async-action";
@@ -17,6 +18,17 @@ async function readArchive(file: File): Promise<unknown> {
 	} catch {
 		throw new ConvexError("Filen er ikke gyldig JSON.");
 	}
+}
+
+export const formatMissingEvents = (keys: readonly string[]) =>
+	keys.length > 0 && ` Fant ikke arrangementet til: ${keys.join(", ")}.`;
+
+export function ArchiveSkeleton({ label }: Readonly<{ label: string }>) {
+	return (
+		<LoadingRegion label={label}>
+			<CardSkeleton lines={2} />
+		</LoadingRegion>
+	);
 }
 
 export function ArchiveCard<Result>({

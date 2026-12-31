@@ -23,7 +23,13 @@ import { findAccountByEmail, findUserAccount, findUsersByEmail } from "../../iam
 import { parseOrThrow } from "../../lib/validators";
 import { formatFullName } from "../../users/names";
 import { importedOrganizer } from "../schema";
-import { isArchivedEvent, listImportedEvents, splitBatches } from "./helper";
+import {
+	countOutcomes,
+	findArchivedEvent,
+	listImportedEvents,
+	listMissingKeys,
+	runBatches,
+} from "./helper";
 
 const MAX_NAMESAKES = 100;
 
@@ -125,11 +131,8 @@ async function linkEventOrganizers(
 	ctx: MutationCtx,
 	{ eventKey, organizers }: typeof linkedEvent.type,
 ): Promise<OrganizerOutcome> {
-	const event = await ctx.db
-		.query("events")
-		.withIndex("by_importKey", (q) => q.eq("importKey", eventKey))
-		.first();
-	if (!event || !isArchivedEvent(event)) return "missing";
+	const event = await findArchivedEvent(ctx, eventKey);
+	if (!event) return "missing";
 	if (await hasRegisteredOrganizers(ctx, event._id)) return "kept";
 	const isLinked = organizers.length > 0;
 	if (buildOrganizerKey(event.importedOrganizers) === buildOrganizerKey(organizers))
@@ -194,11 +197,9 @@ export const importOrganizers = action({
 	handler: async (ctx, args) => {
 		await ctx.runQuery(internal.events.archive.helper.requireAdmin, {});
 		const archive = parseOrThrow(organizerArchiveSchema, args.archive, "Filen er ugyldig.");
-		const memberMatches: MemberMatch[] = [];
-		for (const people of splitBatches(archive.people))
-			memberMatches.push(
-				...(await ctx.runQuery(internal.events.archive.organizers.matchMembers, { people })),
-			);
+		const memberMatches: MemberMatch[] = await runBatches(archive.people, (people) =>
+			ctx.runQuery(internal.events.archive.organizers.matchMembers, { people }),
+		);
 		const matches = excludeNamesakes(archive.people, memberMatches);
 		const matchByKey = new Map(archive.people.map(({ key }, index) => [key, matches[index]]));
 		const events = archive.events.map(({ eventKey, organizers }) => {
@@ -210,25 +211,20 @@ export const importOrganizers = action({
 			}
 			return { eventKey, organizers: [...roles].map(([userId, role]) => ({ userId, role })) };
 		});
-		const outcomes: OrganizerOutcome[] = [];
-		for (const batch of splitBatches(events))
-			outcomes.push(
-				...(await ctx.runMutation(internal.events.archive.organizers.linkOrganizers, {
-					events: batch,
-				})),
-			);
-		const countOutcomes = (outcome: OrganizerOutcome) =>
-			outcomes.filter((candidate) => candidate === outcome).length;
+		const outcomes: OrganizerOutcome[] = await runBatches(events, (batch) =>
+			ctx.runMutation(internal.events.archive.organizers.linkOrganizers, { events: batch }),
+		);
 		const listMembers = (kind: MemberMatch["kind"]) =>
 			archive.people.flatMap(({ name }, index) => (matches[index]?.kind === kind ? [name] : []));
 		const nameMatches = listMembers("name");
 		return {
-			linked: countOutcomes("linked"),
-			kept: countOutcomes("kept"),
-			unlinked: countOutcomes("unlinked"),
-			missing: events
-				.filter((_, index) => outcomes[index] === "missing")
-				.map(({ eventKey }) => eventKey),
+			linked: countOutcomes(outcomes, "linked"),
+			kept: countOutcomes(outcomes, "kept"),
+			unlinked: countOutcomes(outcomes, "unlinked"),
+			missing: listMissingKeys(
+				events.map(({ eventKey }) => eventKey),
+				outcomes,
+			),
 			members: listMembers("email").length + nameMatches.length,
 			unknownMembers: listMembers("unknown").length,
 			nameMatches,
