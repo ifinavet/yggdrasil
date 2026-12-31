@@ -333,7 +333,9 @@ export const updateDetails = mutation({
 		});
 		if (event) {
 			await ctx.db.patch(event._id, await resolveEventProduct(ctx, product._id, event));
-			if (details.contact) await upsertContact(ctx, event.hostingCompany, form.contact);
+			const company = details.contact && (await findCompanyProfile(ctx, application));
+			if (company?._id === event.hostingCompany)
+				await upsertContact(ctx, event.hostingCompany, form.contact);
 		}
 		await logApplicationActivity(ctx, applicationId, "details_changed", actor);
 		return null;
