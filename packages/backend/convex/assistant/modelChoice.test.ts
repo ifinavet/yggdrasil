@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertDocument, setupIntern } from "../../test/assistant";
-import { fakeModel, type Turn } from "../../test/fakeModel";
+import { stubFakeModel, type Turn } from "../../test/fakeModel";
 import { insertEvent } from "../../test/fixtures";
 import { api } from "../_generated/api";
 import { ModelChoice } from "./modelChoice";
@@ -24,7 +24,7 @@ async function askModel(...turns: Turn[]) {
 	const { t, companyId, intern } = await setupIntern();
 	await insertEvent(t, companyId);
 	await insertDocument(t, "guide", "Bestill mat til bedpres.");
-	const model = fakeModel(...turns);
+	const model = stubFakeModel(...turns);
 	const { answer } = await intern.action(api.assistant.chat.ask, {
 		question: "Maten er bestilt",
 		questionId: "q1",

@@ -138,11 +138,11 @@ export function useConversation() {
 	async function stop() {
 		if (!latest || !isPending) return;
 		const { questionId } = latest;
-		const setStopped = (stopped: boolean) =>
+		const setStopped = (isStopped: boolean) =>
 			setConversation((current) => ({
 				...current,
 				turns: current.turns.map((turn) =>
-					turn.questionId === questionId ? { ...turn, isStopped: stopped } : turn,
+					turn.questionId === questionId ? { ...turn, isStopped } : turn,
 				),
 			}));
 		setStopped(true);
