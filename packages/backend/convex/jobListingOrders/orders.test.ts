@@ -15,8 +15,9 @@ import {
 	type TestBackend,
 	uploadLogo,
 } from "../../test/fixtures";
+import { listAll } from "../../test/mail";
 import { buildBrregUnit, stubRegistries, VALID_ORG_NUMBER } from "../../test/registryFetch";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
 const LISTING_PRODUCT = {
@@ -335,10 +336,9 @@ describe("confirm", () => {
 			},
 		});
 		expect((await loadSingleOrder(f.t)).status).toBe("confirmed");
-		expect(collectEmails(spy).map((email) => email.to)).toEqual([
-			"ingrid@fjordkode.no",
-			"annonse@ifinavet.no",
-		]);
+		const recipients = collectEmails(spy).map((email) => email.to);
+		expect(recipients).toHaveLength(2);
+		expect(new Set(recipients)).toEqual(new Set(["ingrid@fjordkode.no", "annonse@ifinavet.no"]));
 	});
 
 	it("shows the same receipt when the link is opened again", async () => {
@@ -635,6 +635,131 @@ describe("admin review", () => {
 
 		const updated = await f.adminClient.query(api.jobListingOrders.admin.getOrder, { orderId });
 		expect(updated?.items[0]?.title).toBe("Backendutvikler i Oslo");
+	});
+});
+
+describe("email log", () => {
+	it("logs the emails to the company, without the link and Navet's own notice", async () => {
+		const f = await createOrderFixture();
+		const { token = "" } = await submitOrder(f.t, buildExistingCompanyForm(f));
+		vi.useFakeTimers();
+		mockEmailSending();
+		await f.t.mutation(api.jobListingOrders.orders.confirm, { token });
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		await f.adminClient.mutation(api.jobListingOrders.admin.approve, {
+			orderId: (await loadSingleOrder(f.t))._id,
+		});
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		const { reference } = await loadSingleOrder(f.t);
+		const emails = await listAll(f.t, "emails");
+		expect(emails.map(({ subject }) => subject)).toEqual([
+			`Bekreft bestillingen ${reference}`,
+			`Kvittering for bestilling ${reference}`,
+			"Stillingsannonsene er publisert",
+		]);
+		for (const { to, audience, status } of emails)
+			expect({ to, audience, status }).toEqual({
+				to: ["ingrid@fjordkode.no"],
+				audience: "internals",
+				status: "queued",
+			});
+		expect(emails[0]?.text).toContain("(personlig lenke)");
+		expect(JSON.stringify(emails)).not.toContain(token);
+		const recipients = await listAll(f.t, "emailRecipients");
+		expect(recipients.map(({ companyId }) => companyId)).toEqual(Array(3).fill(f.companyId));
+	});
+
+	it("removes the email when nobody confirms", async () => {
+		vi.useFakeTimers();
+		const f = await createOrderFixture();
+		await submitOrder(f.t, buildExistingCompanyForm(f));
+		expect(await listAll(f.t, "emails")).toHaveLength(1);
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await listAll(f.t, "emails")).toEqual([]);
+		expect(await listAll(f.t, "emailRecipients")).toEqual([]);
+	});
+
+	it("sends a new link on request, and once per link", async () => {
+		const f = await createOrderFixture();
+		const { token: firstToken = "", submissionId } = await submitOrder(
+			f.t,
+			buildExistingCompanyForm(f),
+		);
+		const spy = mockEmailSending();
+		await f.t.action(api.jobListingOrders.submit.resendConfirmation, { submissionId });
+		const secondToken = extractToken(collectEmails(spy)[0]?.html);
+		expect(secondToken).not.toBe(firstToken);
+		expect(await listAll(f.t, "emails")).toHaveLength(2);
+
+		await f.t.mutation(internal.jobListingOrders.orders.sendConfirmation, {
+			token: secondToken,
+			subject: "Emne",
+			html: "Tekst",
+		});
+		expect(await listAll(f.t, "emails")).toHaveLength(2);
+	});
+
+	it("sends one receipt per confirmation and one answer per decision", async () => {
+		vi.useFakeTimers();
+		const f = await createOrderFixture();
+		const orderId = await createConfirmedOrder(f);
+		const { emails } = internal.jobListingOrders;
+		const countEmails = async () => (await listAll(f.t, "emails")).length;
+		expect(await countEmails()).toBe(2);
+		await f.t.action(emails.sendReceipt, { orderId });
+		expect(await countEmails()).toBe(2);
+
+		const { reject } = api.jobListingOrders.admin;
+		await f.adminClient.mutation(reject, { orderId, reason: "Lenken virker ikke." });
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		await f.t.action(emails.sendRejectionNotice, { orderId });
+		expect(await countEmails()).toBe(3);
+
+		await f.t.run((ctx) => ctx.db.patch(orderId, { status: "confirmed" }));
+		vi.advanceTimersByTime(1);
+		await f.adminClient.mutation(reject, { orderId, reason: "Fristen er ute." });
+		await f.t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await countEmails()).toBe(4);
+	});
+
+	it.each([
+		["all links expired", DAY_IN_MS + 1, 0],
+		["the last link still open", DAY_IN_MS - 500, 22],
+	])("cleans up after more than twenty links: %s", async (_name, wait, count) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const f = await createOrderFixture();
+		const { submissionId } = await submitOrder(f.t, buildExistingCompanyForm(f));
+		mockEmailSending();
+		const { addConfirmationToken, purgeUnconfirmed, sendConfirmation } =
+			internal.jobListingOrders.orders;
+		for (let index = 0; index < 21; index++) {
+			if (index === 20) vi.advanceTimersByTime(1000);
+			const token = String(index).padStart(43, "x");
+			await f.t.mutation(addConfirmationToken, { submissionId, token });
+			await f.t.mutation(sendConfirmation, { token, subject: "Emne", html: "Tekst" });
+		}
+		const { _id: orderId } = await loadSingleOrder(f.t);
+
+		vi.advanceTimersByTime(wait);
+		await f.t.mutation(purgeUnconfirmed, { orderId });
+		expect(await listAll(f.t, "emails")).toHaveLength(count);
+		expect(await listAll(f.t, "emailRecipients")).toHaveLength(count);
+		expect(await loadOrders(f.t)).toHaveLength(count ? 1 : 0);
+	});
+
+	it("sends nothing for an unknown token", async () => {
+		const { t } = await createOrderFixture();
+		const spy = mockEmailSending();
+		await t.mutation(internal.jobListingOrders.orders.sendConfirmation, {
+			token: "x".repeat(43),
+			subject: "Emne",
+			html: "Tekst",
+		});
+		expect(spy).not.toHaveBeenCalled();
+		expect(await listAll(t, "emails")).toEqual([]);
 	});
 });
 

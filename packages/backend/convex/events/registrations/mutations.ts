@@ -12,6 +12,7 @@ import { patchAttendanceStats } from "../../engagement/stats";
 import { inviteLateAttendee } from "../../feedback/delivery/campaigns";
 import { type MutationCtx, mutation } from "../../functions";
 import { getMidgardOrigin } from "../../lib/origins";
+import { trackedEmail } from "../../lib/trackedEmail";
 import { givePoints, reviseExpiredPoints, softDeletePoints } from "../../points/mutations";
 import { findStudentByUser } from "../../users/students/helper";
 import {
@@ -22,7 +23,6 @@ import {
 	isEventOrganizerOrAdmin,
 	validateRegistrationTime,
 } from "../helper";
-import { sendEventEmail } from "../planning/email";
 import { getSender } from "../planning/helpers";
 import {
 	ATTENDANCE_POINTS,
@@ -93,8 +93,7 @@ async function sendRemovedPointEmail(
 	if (isLocalDevelopment()) return;
 	try {
 		const { from, replyTo, signature } = await getSender(ctx, eventId);
-		await sendEventEmail(ctx, eventId, {
-			sendToOrganizers: false,
+		await trackedEmail.sendEmail(ctx, {
 			from,
 			replyTo,
 			to: participant.email,

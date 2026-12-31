@@ -1,9 +1,10 @@
 import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import { v } from "convex/values";
 import { isLocalDevelopment } from "../../auth/local";
-import { sendEventEmail } from "../../events/planning/email";
+import { getOrganizerEmails } from "../../events/queries";
 import { internalMutation, internalQuery } from "../../functions";
 import { hashLinkToken } from "../../lib/tokens";
+import { sendCompanyEmail } from "../../mail/company";
 import { loadFeedbackSignature } from "../delivery/emailContext";
 import { feedbackSender } from "../delivery/queue";
 
@@ -34,17 +35,16 @@ export const enqueue = internalMutation({
 		}
 		const token = feedbackTokenSchema.parse(args.token);
 		const key = `feedback-report:${report._id}:${report.revision}:${report.deliveryAttempt ?? 0}`;
-		const emailId = isLocalDevelopment()
-			? `local:${key}`
-			: await sendEventEmail(ctx, report.eventId, {
-					sendToOrganizers: true,
-					...feedbackSender,
-					replyTo: [(await loadFeedbackSignature(ctx, report.eventId)).email],
-					to: report.recipientEmail,
-					subject: buildReportSubject(report.eventTitle),
-					html: args.html,
-					idempotencyKey: key,
-				});
+		const { providerId: emailId } = await sendCompanyEmail(ctx, {
+			companyId: (await ctx.db.get(report.eventId))?.hostingCompany,
+			...feedbackSender,
+			replyTo: [(await loadFeedbackSignature(ctx, report.eventId)).email],
+			to: report.recipientEmail,
+			bcc: await getOrganizerEmails(ctx, report.eventId, report.recipientEmail),
+			subject: buildReportSubject(report.eventTitle),
+			html: args.html,
+			idempotencyKey: key,
+		});
 		await ctx.db.patch(report._id, {
 			tokenHash: await hashLinkToken(token),
 			emailId,

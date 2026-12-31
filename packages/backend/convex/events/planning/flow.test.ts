@@ -13,6 +13,7 @@ import {
 	present,
 	setup,
 } from "../../../test/fixtures";
+import { captureEmails, listAll } from "../../../test/mail";
 import { api, internal } from "../../_generated/api";
 import { trackedEmail } from "../../lib/trackedEmail";
 import { getOrganizerEmails } from "../queries";
@@ -232,22 +233,34 @@ describe("company event planning", () => {
 	it("bcc's organizers on the confirmation and not on the invitation that copies them", async () => {
 		const f = await createSubmittedPlanning();
 		vi.stubEnv("APP_ENV", "test");
-		const sendEmail = vi
-			.spyOn(trackedEmail, "sendEmail")
-			.mockResolvedValue("email-id" as unknown as EmailId);
+		const sent = captureEmails();
 		for (const email of [f.mail, f.confirmation])
 			await f.t.mutation(internal.events.planning.delivery.enqueueRendered, {
 				id: email._id,
 				html: "<p>Innhold</p>",
 			});
-		const [invitation, confirmation] = (
-			sendEmail.mock.calls as unknown as [unknown, SendEmailOptions][]
-		).map(([, options]) => options);
+		const [invitation, confirmation] = sent;
 		expect(invitation?.cc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
 		expect(invitation?.bcc).toBeUndefined();
 		expect(confirmation?.to).toBe("contact@example.com");
 		expect(confirmation?.cc).toEqual([]);
 		expect(confirmation?.bcc).toEqual(["lead@ifinavet.no", "helper@ifinavet.no"]);
+
+		const emails = await listAll(f.t, "emails");
+		expect(emails.map(({ subject, to, cc, bcc }) => ({ subject, to, cc, bcc }))).toEqual([
+			{ subject: invitation?.subject, to: ["contact@example.com"], cc: invitation?.cc, bcc: [] },
+			{
+				subject: confirmation?.subject,
+				to: ["contact@example.com"],
+				cc: [],
+				bcc: confirmation?.bcc,
+			},
+		]);
+		for (const { text, audience } of emails) {
+			expect(text).toContain("(personlig lenke)");
+			expect(text).not.toContain("token=");
+			expect(audience).toBe("internals");
+		}
 	});
 	it("leaves out organizers who are the recipient or have no usable address", async () => {
 		const f = await createSubmittedPlanning();

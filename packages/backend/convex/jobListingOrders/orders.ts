@@ -32,9 +32,12 @@ import {
 import { getBifrostOrigin } from "../lib/origins";
 import { hashLinkToken } from "../lib/tokens";
 import { parseOrThrow } from "../lib/validators";
+import { sendCompanyEmail } from "../mail/company";
+import { removeEmail } from "../mail/erasure";
 import { orderRateLimiter } from "./rateLimits";
 import { sanitizeRichText } from "./sanitize";
 import { orderContact, orderItemFields } from "./schema";
+import { orderSender } from "./sender";
 import { loadOrderSettings } from "./settings";
 
 export const FEEDBACK_MAX_LENGTH = 1000;
@@ -386,6 +389,24 @@ export const saveFeedback = mutation({
 	},
 });
 
+export const sendConfirmation = internalMutation({
+	args: { token: v.string(), subject: v.string(), html: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { token, ...content }) => {
+		const confirmation = await findConfirmation(ctx, token);
+		const order = confirmation && (await ctx.db.get(confirmation.orderId));
+		if (!order) return;
+		const { emailId } = await sendCompanyEmail(ctx, {
+			...orderSender,
+			...content,
+			companyId: order.companyId,
+			to: order.contact.email,
+			idempotencyKey: `order-confirmation:${confirmation._id}`,
+		});
+		await ctx.db.patch(confirmation._id, { emailId });
+	},
+});
+
 export const purgeUnconfirmed = internalMutation({
 	args: { orderId: v.id("jobListingOrders") },
 	returns: v.null(),
@@ -395,11 +416,14 @@ export const purgeUnconfirmed = internalMutation({
 		const confirmations = await ctx.db
 			.query("jobListingOrderConfirmations")
 			.withIndex("by_orderId", (q) => q.eq("orderId", orderId))
-			.take(20);
+			.collect();
 		const now = Date.now();
 		if (confirmations.some((confirmation) => confirmation.expiresAt > now)) return;
 
-		for (const confirmation of confirmations) await ctx.db.delete(confirmation._id);
+		for (const { _id, emailId } of confirmations) {
+			if (emailId) await removeEmail(ctx, emailId);
+			await ctx.db.delete(_id);
+		}
 		for (const item of await listOrderItems(ctx, orderId)) await ctx.db.delete(item._id);
 		await ctx.db.delete(orderId);
 		await dropUnclaimedAddress(ctx, order.billing?.addressId);
@@ -413,6 +437,10 @@ export const emailContext = internalQuery({
 	returns: v.union(
 		v.null(),
 		v.object({
+			orderId: v.id("jobListingOrders"),
+			confirmedAt: v.optional(v.number()),
+			decidedAt: v.optional(v.number()),
+			companyId: v.optional(v.id("companies")),
 			reference: v.string(),
 			status: v.string(),
 			companyName: v.string(),
@@ -435,6 +463,10 @@ export const emailContext = internalQuery({
 		if (!order) return null;
 		const items = await listOrderItems(ctx, orderId);
 		return {
+			orderId,
+			confirmedAt: order.confirmedAt,
+			decidedAt: order.decidedAt,
+			companyId: order.companyId,
 			reference: order.reference,
 			status: order.status,
 			companyName: await findOrderCompanyName(ctx, order),

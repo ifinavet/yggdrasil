@@ -23,6 +23,18 @@ describe("mail module", () => {
 		]);
 	});
 
+	it("sends company email without a draft only from fixed templates", () => {
+		expect(listUsers(/\bsendCompanyEmail\b|\bmail\.company\b/)).toEqual([
+			"events/planning/delivery.ts",
+			"feedback/reports/messages.ts",
+			"jobListingOrders/emails.ts",
+			"jobListingOrders/orders.ts",
+			"mail/company.ts",
+			"semesterPlanning/applications/confirmation.ts",
+			"semesterPlanning/interest/mutations.ts",
+		]);
+	});
+
 	it("knows nothing about the assistant", () => {
 		const importers = listUsers(/from "(?:\.\.\/)+assistant\//);
 		expect(importers.filter((path) => path.startsWith("mail/"))).toEqual([]);

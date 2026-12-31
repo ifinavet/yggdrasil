@@ -5,8 +5,8 @@ import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
 import { findCompanyByName } from "../../companies/helper";
 import { internalMutation, internalQuery, mutation } from "../../functions";
-import { transactionalEmail } from "../../lib/transactionalEmail";
 import { parseOrThrow } from "../../lib/validators";
+import { sendCompanyEmail } from "../../mail/company";
 import { rateLimiter } from "../rateLimits";
 import { MAX_INTERESTED } from "../rules";
 
@@ -86,17 +86,18 @@ export const notify = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { subject, emails }) => {
 		for (const { id, to, html } of emails) {
-			if (!(await ctx.db.get(id))) continue;
+			const interest = await ctx.db.get(id);
+			if (!interest) continue;
 			if (isLocalDevelopment()) console.log(`Søknadene er åpne, sier ifra til ${to}.`);
-			else {
-				await transactionalEmail.sendEmail(ctx, {
-					from: `Navet <${INFO_EMAIL}>`,
-					replyTo: [COMPANY_CONTACT_EMAIL],
-					to,
-					subject,
-					html,
-				});
-			}
+			await sendCompanyEmail(ctx, {
+				companyId: interest.companyId,
+				from: `Navet <${INFO_EMAIL}>`,
+				replyTo: [COMPANY_CONTACT_EMAIL],
+				to,
+				subject,
+				html,
+				idempotencyKey: `interest:${id}`,
+			});
 			await ctx.db.delete(id);
 		}
 		return null;

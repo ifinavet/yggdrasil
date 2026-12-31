@@ -20,13 +20,14 @@ import {
 	type TestBackend,
 	uploadLogo,
 } from "../../../test/fixtures";
+import { listAll } from "../../../test/mail";
 import {
 	buildBrregUnit,
 	type RegistryStubs,
 	stubRegistries,
 	VALID_ORG_NUMBER,
 } from "../../../test/registryFetch";
-import { api } from "../../_generated/api";
+import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 
 const submit = api.semesterPlanning.applications.submit.submit;
@@ -902,6 +903,12 @@ describe("confirmation by email", () => {
 		const [email] = collectEmails(spy);
 		const secondToken = extractToken(email?.html);
 		expect(secondToken).not.toBe(firstToken);
+		await t.mutation(internal.semesterPlanning.applications.confirmation.sendConfirmation, {
+			token: secondToken,
+			subject: "Emne",
+			html: "Tekst",
+		});
+		expect(await listAll(t, "emails")).toHaveLength(2);
 
 		await t.mutation(confirmation.confirm, { token: secondToken });
 		expect(await t.query(confirmation.link, { token: firstToken })).toMatchObject({
@@ -932,6 +939,7 @@ describe("confirmation by email", () => {
 
 		expect(emails.map((email) => email.to)).toEqual(["ingrid@fjordkode.no"]);
 		expect(await t.query(confirmation.link, { token: oldToken })).toEqual({ state: "invalid" });
+		expect((await listAll(t, "emails")).map(({ to }) => to)).toEqual([["ingrid@fjordkode.no"]]);
 		await t.mutation(confirmation.confirm, { token: newToken });
 		expect((await loadApplications(t)).map((application) => application.contact.email)).toEqual([
 			"ingrid@fjordkode.no",
@@ -983,6 +991,50 @@ describe("confirmation by email", () => {
 		expect(await loadApplications(t)).toHaveLength(1);
 		const semester = await t.run((ctx) => ctx.db.query("semesters").first());
 		expect(semester?.unconfirmedApplicationCount).toBeUndefined();
+	});
+
+	it.each([
+		["confirmed", true, 1],
+		["unconfirmed", false, 0],
+	])("email log after the link expires: %s", async (_name, confirm, count) => {
+		vi.useFakeTimers();
+		const { t, companyId } = await setup();
+		await t.run((ctx) => ctx.db.patch(companyId, { orgNumber: Number(VALID_ORG_NUMBER) }));
+		await insertOpenSemester(t);
+		const { token = "" } = await submitForm(t, { confirm });
+		const [email] = await listAll(t, "emails");
+		expect(email).toMatchObject({
+			to: ["ingrid@fjordkode.no"],
+			audience: "internals",
+			status: "queued",
+			text: expect.stringContaining("(personlig lenke)"),
+		});
+		expect(email?.text).not.toContain(token);
+		expect(await listAll(t, "emailRecipients")).toMatchObject([{ companyId }]);
+
+		vi.advanceTimersByTime(DAY_IN_MS + 1);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await listAll(t, "emails")).toHaveLength(count);
+		expect(await listAll(t, "emailRecipients")).toHaveLength(count);
+	});
+
+	it("keeps the email to a new company from other internals", async () => {
+		const { t } = await setup();
+		await insertOpenSemester(t);
+		await submitForm(t);
+		expect(await listAll(t, "emails")).toMatchObject([{ audience: "sender" }]);
+	});
+
+	it("sends nothing for an unknown token", async () => {
+		const { t } = await setup();
+		const spy = mockEmailSending();
+		await t.mutation(internal.semesterPlanning.applications.confirmation.sendConfirmation, {
+			token: "x".repeat(43),
+			subject: "Emne",
+			html: "Tekst",
+		});
+		expect(spy).not.toHaveBeenCalled();
+		expect(await listAll(t, "emails")).toEqual([]);
 	});
 
 	it("counts the day it was sent against a hard deadline", async () => {

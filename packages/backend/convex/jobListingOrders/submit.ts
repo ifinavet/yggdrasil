@@ -58,7 +58,6 @@ export const submit = action({
 		});
 		if (order.send) {
 			await sendConfirmationEmail(ctx, {
-				to: order.email,
 				companyName: order.companyName,
 				reference: order.reference,
 				token,
@@ -87,7 +86,6 @@ export const resendConfirmation = action({
 		});
 		if (order) {
 			await sendConfirmationEmail(ctx, {
-				to: order.email,
 				companyName: order.companyName,
 				reference: order.reference,
 				token,
