@@ -120,9 +120,10 @@ async function describeOffer(ctx: QueryCtx, { _id }: Doc<"companyApplications">)
 
 async function describeEvent(ctx: QueryCtx, { _id, eventId }: Doc<"companyApplications">) {
 	const event = eventId ? await ctx.db.get(eventId) : null;
-	const isKept = event !== null && (await findLatestCampaign(ctx, event._id)) !== null;
+	const hasFeedbackCampaign = event !== null && (await findLatestCampaign(ctx, event._id)) !== null;
 	return listValues({
-		[isKept ? "Arrangement som blir stående uten søknad" : "Arrangement som fjernes"]: event?.title,
+		[hasFeedbackCampaign ? "Arrangement som blir stående uten søknad" : "Arrangement som fjernes"]:
+			event?.title,
 		Faktura: event && (await hasPendingInvoice(ctx, _id)) ? "Avlyses" : undefined,
 	});
 }
@@ -432,8 +433,8 @@ export const updatePlanning: Action = defineAction({
 		const team = await loadApplicationTeam(ctx, application);
 		const foodId = await findApplicationFoodItem(ctx, application);
 		const currentFood = foodId ? await ctx.db.get(foodId) : null;
-		const newLead = responsible ? await findInternal(ctx, responsible) : undefined;
-		const newOrgLead = orgResponsible ? await findInternal(ctx, orgResponsible) : undefined;
+		const newResponsible = responsible ? await findInternal(ctx, responsible) : undefined;
+		const newOrgResponsible = orgResponsible ? await findInternal(ctx, orgResponsible) : undefined;
 		const newFood = food ? await findFoodItem(ctx, food) : undefined;
 		return {
 			title: `Endre planen for ${name}`,
@@ -441,12 +442,12 @@ export const updatePlanning: Action = defineAction({
 				...getChange(
 					"Hovedansvarlig",
 					await loadUserName(ctx, team.responsibleUserId),
-					newLead?.name,
+					newResponsible?.name,
 				),
 				...getChange(
 					"Org-ansvarlig",
 					await loadUserName(ctx, team.orgResponsibleUserId),
-					newOrgLead?.name,
+					newOrgResponsible?.name,
 				),
 				...getChange("Mat", currentFood?.name, newFood?.name),
 				...getChange("Rom", application.room, room),
@@ -456,8 +457,8 @@ export const updatePlanning: Action = defineAction({
 			save: () =>
 				ctx.runMutation(applications.mutations.updatePlanningDetails, {
 					applicationId: application._id,
-					responsibleUserId: newLead?.userId,
-					orgResponsibleUserId: newOrgLead?.userId,
+					responsibleUserId: newResponsible?.userId,
+					orgResponsibleUserId: newOrgResponsible?.userId,
 					foodItem: newFood?._id,
 					...(room ? { room } : {}),
 					...(internalNotes ? { internalNotes } : {}),
