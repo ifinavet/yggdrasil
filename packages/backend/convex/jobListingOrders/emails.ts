@@ -17,15 +17,10 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { isLocalDevelopment } from "../auth/local";
 import { type ActionCtx, internalAction } from "../functions";
-import { getBifrostOrigin, getHuginOrigin, getMidgardOrigin } from "../lib/origins";
+import { getBifrostOrigin, getMidgardOrigin } from "../lib/origins";
+import { buildTokenUrl } from "../lib/tokens";
 import { transactionalEmail } from "../lib/transactionalEmail";
 import { orderSender } from "./sender";
-
-export function buildConfirmationUrl(token: string): string {
-	const url = new URL(JOB_LISTING_ORDER_CONFIRM_PATH, getHuginOrigin());
-	url.hash = new URLSearchParams({ token }).toString();
-	return url.toString();
-}
 
 export async function sendConfirmationEmail(
 	ctx: ActionCtx,
@@ -35,7 +30,7 @@ export async function sendConfirmationEmail(
 		token,
 	}: Readonly<{ companyName: string; reference: string; token: string }>,
 ) {
-	const url = buildConfirmationUrl(token);
+	const url = buildTokenUrl(JOB_LISTING_ORDER_CONFIRM_PATH, token);
 	if (isLocalDevelopment()) console.log(`Bekreftelseslenke for ${reference}: ${url}`);
 	const html = await render(JobListingOrderConfirmEmail({ companyName, reference, url }));
 	await ctx.runMutation(internal.jobListingOrders.orders.sendConfirmation, {

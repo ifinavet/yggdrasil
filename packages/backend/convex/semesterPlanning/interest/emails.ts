@@ -3,13 +3,14 @@
 import { render } from "@react-email/render";
 import ApplicationsOpenEmail from "@workspace/emails/applications-open-email";
 import CompanyInterestEmail from "@workspace/emails/company-interest-email";
-import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
+import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { formatSemesterName } from "@workspace/shared/semester/labels";
 import { formatDay } from "@workspace/shared/time";
 import { v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
 import { internalAction } from "../../functions";
+import { NAVET_SENDER } from "../../lib/emailAddress";
 import { getHuginOrigin } from "../../lib/origins";
 import { transactionalEmail } from "../../lib/transactionalEmail";
 
@@ -24,7 +25,7 @@ export const sendInterestEmail = internalAction({
 
 		const html = await render(CompanyInterestEmail({ companyName, email }));
 		await transactionalEmail.sendEmail(ctx, {
-			from: `Navet <${INFO_EMAIL}>`,
+			from: NAVET_SENDER,
 			replyTo: [email],
 			to: COMPANY_CONTACT_EMAIL,
 			subject: `${companyName} vil vite når søknadene åpner`,

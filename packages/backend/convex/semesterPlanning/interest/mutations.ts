@@ -1,10 +1,11 @@
-import { COMPANY_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
+import { COMPANY_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { companyInterestSchema } from "@workspace/shared/semester/interest";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../../_generated/api";
 import { isLocalDevelopment } from "../../auth/local";
 import { findCompanyByName } from "../../companies/helper";
 import { internalMutation, internalQuery, mutation } from "../../functions";
+import { NAVET_SENDER } from "../../lib/emailAddress";
 import { parseOrThrow } from "../../lib/validators";
 import { sendCompanyEmail } from "../../mail/company";
 import { rateLimiter } from "../rateLimits";
@@ -91,7 +92,7 @@ export const notify = internalMutation({
 			if (isLocalDevelopment()) console.log(`Søknadene er åpne, sier ifra til ${to}.`);
 			await sendCompanyEmail(ctx, {
 				companyId: interest.companyId,
-				from: `Navet <${INFO_EMAIL}>`,
+				from: NAVET_SENDER,
 				replyTo: [COMPANY_CONTACT_EMAIL],
 				to,
 				subject,

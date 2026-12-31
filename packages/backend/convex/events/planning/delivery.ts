@@ -11,7 +11,7 @@ import {
 	EMAIL_DELIVERY_ERRORS,
 	EMAIL_DELIVERY_EVENT_STATUSES,
 } from "../../lib/emailDelivery";
-import { trackedEmail } from "../../lib/trackedEmail";
+import { isLocalEmail, trackedEmail } from "../../lib/trackedEmail";
 import { sendCompanyEmail } from "../../mail/company";
 import { getOrganizerEmails } from "../queries";
 import { buildInvitationPreview, serializeEnvelope } from "./helpers";
@@ -213,7 +213,7 @@ export const recover = internalMutation({
 
 async function recoverEmail(ctx: MutationCtx, email: Doc<"eventPlanningEmails">) {
 	await ctx.db.patch(email._id, { nextAttemptAt: Date.now() + HOUR_MS, url: undefined });
-	if (!email.emailId || email.emailId.startsWith("local:")) return;
+	if (!email.emailId || isLocalEmail(email.emailId)) return;
 	const provider = await trackedEmail.status(ctx, email.emailId as EmailId);
 	if (provider?.status === "delivered" && !provider.complained) {
 		await ctx.db.patch(email._id, {

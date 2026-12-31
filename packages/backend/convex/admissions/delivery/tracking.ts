@@ -9,7 +9,7 @@ import {
 	EMAIL_DELIVERY_EVENT_STATUSES,
 	type EmailDeliveryStatus,
 } from "../../lib/emailDelivery";
-import { trackedEmail } from "../../lib/trackedEmail";
+import { isLocalEmail, trackedEmail } from "../../lib/trackedEmail";
 import schema from "../../schema";
 import { startDelivery } from "./workflow";
 
@@ -102,7 +102,7 @@ export const recover = internalMutation({
 			await Promise.all(
 				deliveries.map(async (delivery) => {
 					await ctx.db.patch(delivery._id, { nextCheckAt: now + HOUR_MS });
-					if (delivery.emailId.startsWith("local:")) return;
+					if (isLocalEmail(delivery.emailId)) return;
 					const provider = await trackedEmail.status(ctx, delivery.emailId as EmailId);
 					const next = getDeliveryStatus(provider, now - delivery._creationTime >= HOUR_MS);
 					if (next) await updateStatus(ctx, delivery, next);

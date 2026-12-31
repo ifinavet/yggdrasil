@@ -1,14 +1,14 @@
-import { EVENT_CONTACT_EMAIL, INFO_EMAIL } from "@workspace/shared/constants/contact";
+import { EVENT_CONTACT_EMAIL } from "@workspace/shared/constants/contact";
 import { feedbackTokenSchema } from "@workspace/shared/feedback";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { isLocalDevelopment } from "../../auth/local";
 import type { MutationCtx } from "../../functions";
+import { NAVET_SENDER } from "../../lib/emailAddress";
 import { hashLinkToken } from "../../lib/tokens";
-import { trackedEmail } from "../../lib/trackedEmail";
+import { isLocalEmail, sendTrackedEmail } from "../../lib/trackedEmail";
 
 export const FEEDBACK_REPLY_TO = EVENT_CONTACT_EMAIL;
 export const feedbackSender = {
-	from: `Navet <${INFO_EMAIL}>`,
+	from: NAVET_SENDER,
 	replyTo: [FEEDBACK_REPLY_TO],
 };
 
@@ -32,15 +32,13 @@ export async function queueFeedbackEmail(
 ) {
 	const token = feedbackTokenSchema.parse(email.token);
 	const { subject, html, url } = email;
-	const emailId = isLocalDevelopment()
-		? `local:${idempotencyKey}`
-		: await trackedEmail.sendEmail(ctx, {
-				...feedbackSender,
-				to,
-				subject,
-				html,
-				idempotencyKey,
-			});
+	const emailId = await sendTrackedEmail(ctx, {
+		...feedbackSender,
+		to,
+		subject,
+		html,
+		idempotencyKey,
+	});
 	const deliveryId = await ctx.db.insert("feedbackDeliveries", {
 		campaignId: campaign._id,
 		inviteId,
@@ -53,7 +51,7 @@ export async function queueFeedbackEmail(
 		deliveryId,
 		tokenHash: await hashLinkToken(token),
 	});
-	if (isLocalDevelopment())
+	if (isLocalEmail(emailId))
 		await ctx.db.insert("feedbackLocalEmails", { deliveryId, to, subject, html, url });
 	return emailId;
 }

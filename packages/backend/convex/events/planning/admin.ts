@@ -15,14 +15,13 @@ import { isLocalDevelopment } from "../../auth/local";
 import { upsertContact } from "../../companies/contacts";
 import { findPreviousReport } from "../../companies/history";
 import { mutation, query } from "../../functions";
-import { generateLinkToken, hashLinkToken } from "../../lib/tokens";
+import { buildTokenUrl, generateLinkToken, hashLinkToken } from "../../lib/tokens";
 import { countRegistrationsWithStatus } from "../helper";
 import { getOrganizers } from "../queries";
 import { queueEmail } from "./delivery";
 import {
 	buildCompanyView,
 	buildInvitationPreview,
-	buildPublicUrl,
 	ensurePlanning,
 	findEventPlanning,
 	getCapacityLimit,
@@ -212,7 +211,7 @@ export const send = mutation({
 			generation,
 			eventStart: event.eventStart,
 			envelope: preview.envelope,
-			url: buildPublicUrl(PLANNING_PATH, token),
+			url: buildTokenUrl(PLANNING_PATH, token),
 		});
 		await notifyInvitationApproved(ctx, event, user, emailId, preview.envelope.to);
 	},
@@ -405,7 +404,7 @@ export const retryEmail = mutation({
 			generation: email.generation,
 			eventStart: event.eventStart,
 			envelope: email.envelope,
-			url: buildPublicUrl(PLANNING_PATH, token),
+			url: buildTokenUrl(PLANNING_PATH, token),
 		});
 		await notifyInvitationApproved(ctx, event, user, emailId, email.envelope.to);
 	},

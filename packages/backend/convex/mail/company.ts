@@ -2,9 +2,8 @@ import type { SendEmailOptions } from "@convex-dev/resend";
 import { toPlainText } from "@react-email/render";
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { isLocalDevelopment } from "../auth/local";
 import { internalMutation, type MutationCtx } from "../functions";
-import { trackedEmail } from "../lib/trackedEmail";
+import { isLocalEmail, sendTrackedEmail } from "../lib/trackedEmail";
 import { findEmail, logEmail } from "./log";
 
 const PERSONAL_LINK = /\[?https?:\/\/[^\s\]]*[#?&]token=[^\s\]]*\]?/gi;
@@ -20,10 +19,7 @@ type CompanyEmail = SendEmailOptions &
 const listAddresses = (addresses: string | string[] = []) => [addresses].flat();
 
 export async function sendCompanyEmail(ctx: MutationCtx, { companyId, ...email }: CompanyEmail) {
-	const isLocal = isLocalDevelopment();
-	const providerId = isLocal
-		? `local:${email.idempotencyKey}`
-		: await trackedEmail.sendEmail(ctx, email);
+	const providerId = await sendTrackedEmail(ctx, email);
 	const logged = await findEmail(ctx, providerId);
 	if (logged) return { providerId, emailId: logged._id };
 	const text = email.text ?? toPlainText(email.html);
@@ -36,7 +32,7 @@ export async function sendCompanyEmail(ctx: MutationCtx, { companyId, ...email }
 		subject: email.subject,
 		text: text.replaceAll(PERSONAL_LINK, "(personlig lenke)"),
 		providerId,
-		status: isLocal ? "sent" : "queued",
+		status: isLocalEmail(providerId) ? "sent" : "queued",
 		companyId,
 	});
 	return { providerId, emailId };
