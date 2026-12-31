@@ -65,6 +65,10 @@ function render(
 				isArchived: false,
 			})),
 		],
+		archivedListings: [
+			{ code: "H22", listingType: "Fulltid", quantity: 1 },
+			{ code: "H22", listingType: "Annet", quantity: 1 },
+		],
 		budget: createBudget(next),
 		openBudget: createBudget({ target: { semester: "høst", year: 2026 } }),
 		declines: { semesters: [], complete: true },
@@ -93,7 +97,8 @@ describe("RevenueTab", () => {
 
 	it("splits sold listings by type and revenue by product", () => {
 		const html = render(AFTER_AUTUMN, {});
-		expect(html).toMatch(/Fulltid<\/div>.*?>2<\/div>/);
+		expect(html).toMatch(/Fulltid<\/div>.*?>3<\/div>/);
+		expect(html).toMatch(/Annet<\/div>.*?>1<\/div>/);
 		expect(html).toMatch(/Sommerjobb<\/div>.*?>1<\/div>/);
 		expect(html).toMatch(/Bedriftspresentasjon<\/div>.*?>30\s000\skr<\/div>/);
 		expect(html).toMatch(/Stillingsannonse<\/div>.*?>6\s000\skr<\/div>/);

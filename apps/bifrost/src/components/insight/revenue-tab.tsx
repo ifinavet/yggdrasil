@@ -48,13 +48,13 @@ function calculateAveragePrice(rows: readonly SaleRow[]) {
 	return { value: sumRevenueOre(paid) / paid.length / 100, count: paid.length };
 }
 
-function countListings(rows: readonly SaleRow[]) {
-	return rows
-		.filter((row) => row.kind === "listing")
-		.reduce((total, row) => total + row.quantity, 0);
+type ListingRow = Pick<SaleRow, "code" | "listingType" | "quantity">;
+
+function countListings(rows: readonly ListingRow[]) {
+	return rows.reduce((total, row) => total + row.quantity, 0);
 }
 
-function collectListingTypes(rows: readonly SaleRow[]) {
+function collectListingTypes(rows: readonly ListingRow[]) {
 	const knownTypes: readonly string[] = JOB_TYPES;
 	const getTypeRank = (type: string) =>
 		knownTypes.includes(type) ? knownTypes.indexOf(type) : knownTypes.length;
@@ -506,16 +506,23 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		bases: averages.map((entry) => (entry ? `${entry.count} arrangementer` : null)),
 		lastYear: lastYearAverage ? { value: lastYearAverage.value, name: "Snittpris" } : null,
 	};
-	const listings = columns.map((column) => countListings(selectSemesterRows(column.code)));
-	const lastYearListings = countListings(lastYearRows);
+	const listingRows: ListingRow[] = [
+		...data.rows.filter((row) => row.kind === "listing"),
+		...data.archivedListings,
+	];
+	const selectSemesterListings = (code: string) => listingRows.filter((row) => row.code === code);
+	const listings = columns.map((column) => countListings(selectSemesterListings(column.code)));
+	const lastYearListings = countListings(lastYearRows.filter((row) => row.kind === "listing"));
 	const listingTrend = {
 		columns,
-		series: collectListingTypes(data.rows).map((type, index) => ({
+		series: collectListingTypes(listingRows).map((type, index) => ({
 			key: type,
 			name: type,
 			color: PRODUCT_COLORS[index % PRODUCT_COLORS.length] as string,
 			values: columns.map((column) =>
-				countListings(selectSemesterRows(column.code).filter((row) => row.listingType === type)),
+				countListings(
+					selectSemesterListings(column.code).filter((row) => row.listingType === type),
+				),
 			),
 		})),
 		topLabels: listings.map((count) => (count === 0 ? null : formatCount(count))),
@@ -545,6 +552,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 	);
 
 	const scopedRows = scope === "all" ? data.rows : selectSemesterRows(formatSemesterCode(scope));
+	const scopedListings =
+		scope === "all" ? listingRows : selectSemesterListings(formatSemesterCode(scope));
 	const productBreakdown = buildRevenueBreakdown(
 		[...sumSalesByProduct(scopedRows)].map(([label, { ore, quantity }]) => ({
 			label,
@@ -555,8 +564,8 @@ export function RevenueTab({ data }: Readonly<{ data: RevenueData }>) {
 		{ key: "produkt", title: "Inntekt per produkt", head: "Produkt", valueHead: "Inntekt" },
 	);
 	const listingTypeBreakdown = buildRevenueBreakdown(
-		collectListingTypes(scopedRows).map((label) => {
-			const quantity = countListings(scopedRows.filter((row) => row.listingType === label));
+		collectListingTypes(scopedListings).map((label) => {
+			const quantity = countListings(scopedListings.filter((row) => row.listingType === label));
 			return { label, amount: quantity, value: formatCount(quantity), quantity };
 		}),
 		{ key: "stillingstype", title: "Solgte stillingsannonser etter type", head: "Type" },

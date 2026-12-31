@@ -21,10 +21,12 @@ export const jobListingsSchema = {
 		orderId: v.optional(v.id("jobListingOrders")),
 		orderTotalOre: v.optional(v.number()),
 		contactIds: v.array(v.id("companyContacts")),
+		importKey: v.optional(v.string()),
 		...soldProductFields,
 		...softDeleteFields,
 	})
 		.index("by_company", ["company"])
+		.index("by_importKey", ["importKey"])
 		.index("by_deadline", ["deadline"])
 		.index("by_deadlineAndType", ["type", "deadline"])
 		.index("by_deadlineAndPublished", ["published", "deadline"]),

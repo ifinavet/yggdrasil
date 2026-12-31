@@ -44,7 +44,7 @@ import { getAll } from "convex-helpers/server/relationships";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalRoles, requireRole } from "../auth/accessRights";
 import { isActiveSponsor } from "../companies/sponsorship";
-import { isArchivedEvent } from "../events/archive/helper";
+import { isArchivedEvent, MAX_IMPORTED } from "../events/archive/helper";
 import { type QueryCtx, query } from "../functions";
 import { resolveInvoice } from "../invoicing/details";
 import { POINT_LIFETIME_MS } from "../points/lifetime";
@@ -750,6 +750,27 @@ function collectCompanyFeedback(
 	return feedback;
 }
 
+function countProgramReach(
+	eventCompanyIds: readonly Id<"companies">[],
+	studentsByEvent: readonly (readonly { userId: Id<"users">; studyProgram: string }[])[],
+) {
+	const programReach = new Map<string, Map<string, number>>();
+	const reachedByCompany = new Map<string, Set<string>>();
+	for (const [index, companyId] of eventCompanyIds.entries()) {
+		const students = studentsByEvent[index] ?? [];
+		const programCounts = programReach.get(companyId) ?? new Map<string, number>();
+		const reachedUserIds = reachedByCompany.get(companyId) ?? new Set<string>();
+		reachedByCompany.set(companyId, reachedUserIds);
+		for (const student of students) {
+			if (reachedUserIds.has(`${student.userId}`)) continue;
+			reachedUserIds.add(`${student.userId}`);
+			programCounts.set(student.studyProgram, (programCounts.get(student.studyProgram) ?? 0) + 1);
+		}
+		programReach.set(companyId, programCounts);
+	}
+	return programReach;
+}
+
 export const companies = query({
 	args: { now: v.number() },
 	handler: async (ctx, { now: requested }) => {
@@ -760,6 +781,7 @@ export const companies = query({
 		const [
 			{ rows, events: held },
 			listings,
+			archivedListings,
 			status,
 			reports,
 			directory,
@@ -768,6 +790,7 @@ export const companies = query({
 		] = await Promise.all([
 			loadInsightEvents(ctx, now),
 			loadPublishedListings(ctx, now),
+			loadArchivedListings(ctx),
 			loadApplicationStatuses(ctx, target),
 			loadReports(ctx, now),
 			loadStudentDirectory(ctx, now),
@@ -777,30 +800,21 @@ export const companies = query({
 
 		const feedback = collectCompanyFeedback(held, reports);
 		const programPopulation = countPrograms(directory.population);
-		const programReach = new Map<string, Map<string, number>>();
 		const studentsByEvent = await Promise.all(
 			openEvents.map(({ registrants }) =>
 				directory.findStudents(registrants.map((userId) => ({ userId }))),
 			),
 		);
-		const reachedByCompany = new Map<Id<"companies">, Set<string>>();
-		for (const [index, { event }] of openEvents.entries()) {
-			const students = studentsByEvent[index] ?? [];
-			const programCounts = programReach.get(event.hostingCompany) ?? new Map<string, number>();
-			const reachedUserIds = reachedByCompany.get(event.hostingCompany) ?? new Set<string>();
-			reachedByCompany.set(event.hostingCompany, reachedUserIds);
-			for (const student of students) {
-				if (reachedUserIds.has(`${student.userId}`)) continue;
-				reachedUserIds.add(`${student.userId}`);
-				programCounts.set(student.studyProgram, (programCounts.get(student.studyProgram) ?? 0) + 1);
-			}
-			programReach.set(event.hostingCompany, programCounts);
-		}
+		const programReach = countProgramReach(
+			openEvents.map(({ event }) => event.hostingCompany),
+			studentsByEvent,
+		);
 
 		const companyIds = [
 			...new Set([
 				...rows.map((row) => row.companyId as Id<"companies">),
 				...listings.map((listing) => listing.company),
+				...archivedListings.map((listing) => listing.company),
 			]),
 		];
 		const [companyNames, firstStarts] = await Promise.all([
@@ -809,24 +823,34 @@ export const companies = query({
 		]);
 		const purchases = new Map<string, Purchase[]>();
 		const sales = new Map<string, Map<string, CompanySales>>();
+		const getSemesterSales = (companyId: string, code: string) => {
+			const salesByCode = sales.get(companyId) ?? new Map<string, CompanySales>();
+			const entry = salesByCode.get(code) ?? { code, ore: 0, listings: 0 };
+			salesByCode.set(code, entry);
+			sales.set(companyId, salesByCode);
+			return entry;
+		};
 		for (const sale of [
 			...buildEventSales(held, companyNames),
 			...(await loadListingSales(ctx, listings, companyNames, listDatedListingSales)),
 		]) {
 			const semester = getInsightSemester(sale.soldAt);
 			if (sale.excluded || !semester) continue;
-			const code = formatSemesterCode(semester);
-			const salesByCode = sales.get(sale.companyId) ?? new Map<string, CompanySales>();
-			const entry = salesByCode.get(code) ?? { code, ore: 0, listings: 0 };
+			const entry = getSemesterSales(sale.companyId, formatSemesterCode(semester));
 			entry.ore += sale.revenueOre;
 			if (sale.category === "job_listing") entry.listings += sale.quantity;
-			salesByCode.set(code, entry);
-			sales.set(sale.companyId, salesByCode);
 			if (sale.isArchived) continue;
 			purchases.set(sale.companyId, [
 				...(purchases.get(sale.companyId) ?? []),
 				{ product: sale.productName, soldAt: sale.soldAt },
 			]);
+		}
+
+		for (const { company, code } of archivedListings) {
+			if (companyNames.get(company)?.excluded) continue;
+			const entry = getSemesterSales(company, code);
+			entry.listings += 1;
+			entry.archivedListings = (entry.archivedListings ?? 0) + 1;
 		}
 
 		const unfinished = isSemesterRunning(now) ? open : target;
@@ -868,6 +892,17 @@ async function loadPublishedListings(ctx: QueryCtx, now: number) {
 	return listings.filter((listing) => {
 		const publishedAt = listing.publishedAt ?? listing._creationTime;
 		return publishedAt >= FIRST_INSIGHT_START && publishedAt <= now;
+	});
+}
+
+async function loadArchivedListings(ctx: QueryCtx) {
+	const listings = await ctx.db
+		.query("jobListings")
+		.withIndex("by_importKey", (q) => q.gt("importKey", ""))
+		.take(MAX_IMPORTED);
+	return listings.flatMap(({ company, type, publishedAt }) => {
+		const semester = publishedAt === undefined ? null : getInsightSemester(publishedAt);
+		return semester ? [{ company, type, code: formatSemesterCode(semester) }] : [];
 	});
 }
 
@@ -954,26 +989,36 @@ export const revenue = query({
 	handler: async (ctx, { now: requested }) => {
 		await requireRole(ctx, internalRoles);
 		const now = getHourStart(requested);
-		const [allEvents, listings, budget, openBudget, invoiced, declines, products] =
-			await Promise.all([
-				ctx.db
-					.query("events")
-					.withIndex("by_eventStart", (q) =>
-						q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
-					)
-					.order("desc")
-					.take(MAX_EVENTS),
-				loadPublishedListings(ctx, now),
-				buildBudget(ctx, getNextSemester(getLatestSemester(now)), now),
-				buildBudget(ctx, getLatestSemester(now), now),
-				sumInvoices(ctx, getLatestSemester(now), now),
-				loadSemesterDeclines(ctx),
-				ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS),
-			]);
+		const [
+			allEvents,
+			listings,
+			archivedListings,
+			budget,
+			openBudget,
+			invoiced,
+			declines,
+			products,
+		] = await Promise.all([
+			ctx.db
+				.query("events")
+				.withIndex("by_eventStart", (q) =>
+					q.gte("eventStart", FIRST_INSIGHT_START).lte("eventStart", now),
+				)
+				.order("desc")
+				.take(MAX_EVENTS),
+			loadPublishedListings(ctx, now),
+			loadArchivedListings(ctx),
+			buildBudget(ctx, getNextSemester(getLatestSemester(now)), now),
+			buildBudget(ctx, getLatestSemester(now), now),
+			sumInvoices(ctx, getLatestSemester(now), now),
+			loadSemesterDeclines(ctx),
+			ctx.db.query("products").withIndex("by_sortOrder").take(MAX_PRODUCTS),
+		]);
 		const events = allEvents.filter((event) => event.published);
 		const companies = await loadCompanyInfo(ctx, [
 			...events.map((event) => event.hostingCompany),
 			...listings.map((listing) => listing.company),
+			...archivedListings.map((listing) => listing.company),
 		]);
 		const sales: Sale[] = [
 			...buildEventSales(events, companies),
@@ -997,6 +1042,9 @@ export const revenue = query({
 		});
 		return {
 			rows,
+			archivedListings: archivedListings
+				.filter(({ company }) => !companies.get(company)?.excluded)
+				.map(({ code, type }) => ({ code, listingType: type, quantity: 1 })),
 			budget,
 			openBudget,
 			invoiced,
