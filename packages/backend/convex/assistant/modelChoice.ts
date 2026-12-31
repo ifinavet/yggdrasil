@@ -1,16 +1,22 @@
 import { getLanguageModel } from "./model";
 
 const MAX_SMALL_STEPS = 3;
-const CHANGE_TOOLS = new Set(["find_actions", "propose_action"]);
+const MAIN_MODEL_TOOLS = new Set([
+	"find_actions",
+	"get_event_figures",
+	"get_statistics",
+	"get_study_programs",
+	"propose_action",
+]);
 
 type Step = Readonly<{ toolCalls: readonly { toolName: string }[] }>;
 
 export class ModelChoice {
 	private stepCount = 0;
-	private hasChange = false;
+	private needsMainModel = false;
 
 	private get firstModel() {
-		const isLargeTask = this.hasChange || this.stepCount >= MAX_SMALL_STEPS;
+		const isLargeTask = this.needsMainModel || this.stepCount >= MAX_SMALL_STEPS;
 		return isLargeTask ? undefined : process.env.ASSISTANT_FIRST_MODEL;
 	}
 
@@ -22,6 +28,6 @@ export class ModelChoice {
 
 	finishStep({ toolCalls }: Step) {
 		this.stepCount++;
-		this.hasChange ||= toolCalls.some(({ toolName }) => CHANGE_TOOLS.has(toolName));
+		this.needsMainModel ||= toolCalls.some(({ toolName }) => MAIN_MODEL_TOOLS.has(toolName));
 	}
 }
