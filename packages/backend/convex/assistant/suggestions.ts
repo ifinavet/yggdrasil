@@ -147,23 +147,27 @@ const listLookups = (ctx: ActionCtx, isBoard: boolean) =>
 		.filter(([name]) => isBoard || TOOL_READERS.get(name) === "internals")
 		.flatMap(([, { description }]) => (typeof description === "string" ? [description] : []));
 
+async function replaceSuggestions(ctx: ActionCtx, claimedAt: number) {
+	try {
+		const facts: SuggestionFacts = await ctx.runQuery(internal.assistant.suggestionFacts.load, {
+			now: claimedAt,
+		});
+		const questions = await writeSuggestions(facts, listLookups(ctx, facts.isBoard));
+		if (questions.length === 0) throw new Error("The model wrote no new questions");
+		await ctx.runMutation(internal.assistant.suggestions.save, { claimedAt, questions });
+	} catch (error) {
+		console.error("Could not write suggestions", getErrorCode(error));
+	}
+}
+
 export const refresh = action({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx): Promise<null> => {
-		if (!process.env.OPENROUTER_API_KEY) return null;
-		const claimedAt: number | null = await ctx.runMutation(internal.assistant.suggestions.claim);
-		if (claimedAt === null) return null;
-		try {
-			const facts: SuggestionFacts = await ctx.runQuery(internal.assistant.suggestionFacts.load, {
-				now: claimedAt,
-			});
-			const questions = await writeSuggestions(facts, listLookups(ctx, facts.isBoard));
-			if (questions.length === 0) throw new Error("The model wrote no new questions");
-			await ctx.runMutation(internal.assistant.suggestions.save, { claimedAt, questions });
-		} catch (error) {
-			console.error("Could not write suggestions", getErrorCode(error));
-		}
+		const claimedAt: number | null = process.env.OPENROUTER_API_KEY
+			? await ctx.runMutation(internal.assistant.suggestions.claim)
+			: null;
+		if (claimedAt !== null) await replaceSuggestions(ctx, claimedAt);
 		return null;
 	},
 });
