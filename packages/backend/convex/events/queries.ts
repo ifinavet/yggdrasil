@@ -330,12 +330,9 @@ export const getPossibleSemesters = query({
 		const firstEvent = await ctx.db.query("events").withIndex("by_eventStart").order("asc").first();
 		const lastEvent = await ctx.db.query("events").withIndex("by_eventStart").order("desc").first();
 
-		if (!firstEvent || !lastEvent) {
-			return [getEventSemester(Date.now())];
-		}
-
-		const firstYear = getEventSemester(firstEvent.eventStart).year;
-		const lastYear = getEventSemester(lastEvent.eventStart).year;
+		const now = Date.now();
+		const firstYear = getEventSemester(Math.min(firstEvent?.eventStart ?? now, now)).year;
+		const lastYear = getEventSemester(Math.max(lastEvent?.eventStart ?? now, now)).year;
 
 		const possibleSemesters = [];
 		for (let year = firstYear; year <= lastYear; year++) {

@@ -243,6 +243,60 @@ describe("getAll", () => {
 	});
 });
 
+describe("getPossibleSemesters", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it.each([
+		{
+			name: "new year without events",
+			now: "2027-01-01T12:00:00Z",
+			events: ["2026-09-08"],
+			years: [2026, 2027],
+		},
+		{
+			name: "new year in Oslo before UTC",
+			now: "2026-12-31T23:30:00Z",
+			events: ["2026-09-08"],
+			years: [2026, 2027],
+		},
+		{
+			name: "years between events",
+			now: "2026-10-01T12:00:00Z",
+			events: ["2024-09-08", "2026-09-08"],
+			years: [2024, 2025, 2026],
+		},
+		{
+			name: "events next year",
+			now: "2026-12-01T12:00:00Z",
+			events: ["2026-09-08", "2027-02-02"],
+			years: [2026, 2027],
+		},
+		{
+			name: "only events next year",
+			now: "2026-12-01T12:00:00Z",
+			events: ["2027-02-02"],
+			years: [2026, 2027],
+		},
+		{ name: "no events", now: "2027-01-01T12:00:00Z", events: [], years: [2027] },
+	])("$name", async ({ now, events, years }) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse(now));
+		const { t, companyId } = await setup();
+		for (const day of events) {
+			await insertEvent(t, companyId, { eventStart: Date.parse(`${day}T14:15:00Z`) });
+		}
+
+		expect(await t.query(api.events.queries.getPossibleSemesters)).toEqual(
+			years.flatMap((year) => [
+				{ year, semester: "vår" },
+				{ year, semester: "høst" },
+			]),
+		);
+	});
+});
+
 describe("event queries hosting company data", () => {
 	it("getUpcoming returns the hosting company name and logo url", async () => {
 		const { t, companyId } = await setup();
