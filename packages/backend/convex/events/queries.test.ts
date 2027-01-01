@@ -243,6 +243,60 @@ describe("getAll", () => {
 	});
 });
 
+describe("getPossibleSemesters", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it.each([
+		{
+			name: "new year without events",
+			now: "2027-01-01T12:00:00Z",
+			events: ["2026-09-08"],
+			years: [2026, 2027],
+		},
+		{
+			name: "new year in Oslo before UTC",
+			now: "2026-12-31T23:30:00Z",
+			events: ["2026-09-08"],
+			years: [2026, 2027],
+		},
+		{
+			name: "years between events",
+			now: "2026-10-01T12:00:00Z",
+			events: ["2024-09-08", "2026-09-08"],
+			years: [2024, 2025, 2026],
+		},
+		{
+			name: "events next year",
+			now: "2026-12-01T12:00:00Z",
+			events: ["2026-09-08", "2027-02-02"],
+			years: [2026, 2027],
+		},
+		{
+			name: "only events next year",
+			now: "2026-12-01T12:00:00Z",
+			events: ["2027-02-02"],
+			years: [2026, 2027],
+		},
+		{ name: "no events", now: "2027-01-01T12:00:00Z", events: [], years: [2027] },
+	])("$name", async ({ now, events, years }) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.parse(now));
+		const { t, companyId } = await setup();
+		for (const day of events) {
+			await insertEvent(t, companyId, { eventStart: Date.parse(`${day}T14:15:00Z`) });
+		}
+
+		expect(await t.query(api.events.queries.getPossibleSemesters)).toEqual(
+			years.flatMap((year) => [
+				{ year, semester: "vår" },
+				{ year, semester: "høst" },
+			]),
+		);
+	});
+});
+
 describe("event queries hosting company data", () => {
 	it("getUpcoming returns the hosting company name and logo url", async () => {
 		const { t, companyId } = await setup();
@@ -424,21 +478,16 @@ describe("event queries withhold internal fields", () => {
 	it("the event lists return no internal field to a visitor", async () => {
 		const { t } = await setupEventWithInternalFields();
 
-		const latest = await t.query(api.events.queries.getLatest, { n: 3 });
 		const upcoming = await t.query(api.events.queries.getUpcoming, { n: 3 });
 		const monthlyEvents = await t.query(api.events.queries.getCurrentSemester, {
 			isExternal: false,
 		});
-		const events = [...latest, ...upcoming, ...Object.values(monthlyEvents).flat()];
+		const events = [...upcoming, ...Object.values(monthlyEvents).flat()];
 
-		expect(latest).toHaveLength(1);
 		expect(upcoming).toHaveLength(1);
-		expect(events).toHaveLength(3);
+		expect(events).toHaveLength(2);
 		for (const event of events) {
 			expectNoInternalEventFields(event);
-		}
-		for (const organizer of latest[0].organizers) {
-			expect(organizer).not.toHaveProperty("slackUserId");
 		}
 	});
 });

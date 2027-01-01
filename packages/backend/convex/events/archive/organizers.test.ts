@@ -419,7 +419,6 @@ describe("side effects of imported organizers", () => {
 		await expect(
 			client.query(api.events.registrations.queries.getByEventId, { eventIdentifier: eventId }),
 		).rejects.toThrow();
-		expect(await t.query(api.events.queries.getOrganizersByEventId, { id: eventId })).toEqual([]);
 	});
 });
 

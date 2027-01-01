@@ -30,37 +30,6 @@ export const eventSemesterValidator = v.union(
 	...EVENT_SEMESTERS.map((semester) => v.literal(semester)),
 );
 
-export const getLatest = query({
-	args: {
-		n: v.number(),
-	},
-	handler: async (ctx, { n }) => {
-		const firstDayOfThisWeek = new Date(
-			new Date().setDate(new Date().getDate() - new Date().getDay()),
-		);
-
-		const events = await ctx.db
-			.query("events")
-			.withIndex("by_eventStart", (q) => q.gte("eventStart", firstDayOfThisWeek.getTime()))
-			.filter((q) => q.eq(q.field("published"), true))
-			.order("asc")
-			.take(n);
-
-		const eventWithOrganizers = await Promise.all(
-			events.map(async (event) => {
-				const organizers = await getOrganizers(ctx, event._id);
-
-				return {
-					...pickPublicEventFields(event),
-					organizers: organizers.map(pickPublicOrganizerFields),
-				};
-			}),
-		);
-
-		return eventWithOrganizers;
-	},
-});
-
 export const getUpcoming = query({
 	args: {
 		n: v.number(),
@@ -361,12 +330,9 @@ export const getPossibleSemesters = query({
 		const firstEvent = await ctx.db.query("events").withIndex("by_eventStart").order("asc").first();
 		const lastEvent = await ctx.db.query("events").withIndex("by_eventStart").order("desc").first();
 
-		if (!firstEvent || !lastEvent) {
-			return [getEventSemester(Date.now())];
-		}
-
-		const firstYear = getEventSemester(firstEvent.eventStart).year;
-		const lastYear = getEventSemester(lastEvent.eventStart).year;
+		const now = Date.now();
+		const firstYear = getEventSemester(Math.min(firstEvent?.eventStart ?? now, now)).year;
+		const lastYear = getEventSemester(Math.max(lastEvent?.eventStart ?? now, now)).year;
 
 		const possibleSemesters = [];
 		for (let year = firstYear; year <= lastYear; year++) {
@@ -374,38 +340,5 @@ export const getPossibleSemesters = query({
 		}
 
 		return possibleSemesters;
-	},
-});
-
-export const getOrganizersByEventId = query({
-	args: {
-		id: v.id("events"),
-	},
-	handler: async (ctx, { id }) => {
-		const event = await ctx.db.get(id);
-		if (!event) {
-			throw new ConvexError("Arrangementet ble ikke funnet.");
-		}
-
-		if (!event.published && !(await hasCurrentUserRole(ctx, internalRoles))) {
-			throw new ConvexError("Arrangementet ble ikke funnet.");
-		}
-
-		const organizers = await ctx.db
-			.query("eventOrganizers")
-			.withIndex("by_eventId", (q) => q.eq("eventId", id))
-			.collect();
-
-		const organizersWithName = await Promise.all(
-			organizers.map(async (organizer) => {
-				const user = await ctx.db.get(organizer.userId);
-				return {
-					...organizer,
-					name: `${user?.firstName ?? "Ukjent"} ${user?.lastName ?? "Ansvarlig"}`,
-				};
-			}),
-		);
-
-		return organizersWithName;
 	},
 });
