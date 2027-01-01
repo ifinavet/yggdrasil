@@ -5,6 +5,7 @@ import { AssistantReports } from "@/components/assistant-reports/assistant-repor
 import { useAssistant } from "./assistant-provider";
 import { ConversationView } from "./conversation-view";
 import { History } from "./history";
+import { usePreloadSuggestions } from "./use-suggestions";
 
 export function HeaderButton({
 	label,
@@ -34,6 +35,7 @@ function ViewButton({
 
 export function ConversationButtons() {
 	const { conversation, setView, isAdmin } = useAssistant();
+	const preloadSuggestions = usePreloadSuggestions();
 	return (
 		<>
 			{isAdmin && (
@@ -46,6 +48,8 @@ export function ConversationButtons() {
 			</ViewButton>
 			<HeaderButton
 				label="Ny samtale"
+				onPointerEnter={preloadSuggestions}
+				onFocus={preloadSuggestions}
 				onClick={() => {
 					conversation.startConversation();
 					setView("conversation");

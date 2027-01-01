@@ -1,6 +1,5 @@
 import { RateLimiter } from "@convex-dev/rate-limiter";
 import { DAY_MS, getOsloDay, HOUR_MS, MINUTE_MS } from "@workspace/shared/time";
-import { delay } from "@workspace/shared/utils";
 import { v } from "convex/values";
 import { components, internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -9,7 +8,6 @@ import {
 	type ActionCtx,
 	action,
 	internalMutation,
-	internalQuery,
 	type MutationCtx,
 	type QueryCtx,
 	query,
@@ -20,7 +18,7 @@ import { TOOL_READERS } from "./reportAccess";
 import { SourceList } from "./sources";
 import { findSuggestions, type SuggestionFacts } from "./suggestionFacts";
 import { listTopicSuggestions, type Situation } from "./suggestionTopics";
-import { buildQuestionKey, TIMEOUT_MS, writeSuggestions } from "./suggestionWriter";
+import { buildQuestionKey, writeSuggestions } from "./suggestionWriter";
 import { createTools } from "./tools";
 import { buildConversationTitle, listRecentTurns, listUserConversations } from "./turns";
 
@@ -29,8 +27,6 @@ const TIMELY_WEIGHT = 2;
 const REFRESH_INTERVAL_MS = 6 * HOUR_MS;
 const MAX_AGE_MS = DAY_MS;
 const RETRY_DELAY_MS = 10 * MINUTE_MS;
-const SAVE_MARGIN_MS = 5000;
-const WRITING_CHECK_MS = 500;
 const MAX_EARLIER_QUESTIONS = 24;
 const MAX_ERASED_ROWS = 500;
 
@@ -102,15 +98,6 @@ export const list = query({
 	},
 });
 
-export const isReady = query({
-	args: { now: v.number() },
-	returns: v.boolean(),
-	handler: async (ctx, { now }) => {
-		const { _id: userId } = await requireRole(ctx, internalRoles);
-		return isCurrent(await findSuggestions(ctx, userId), now);
-	},
-});
-
 const isRefreshDue = ({ claimedAt, writtenAt }: Doc<"assistantSuggestions">, now: number) =>
 	claimedAt + (writtenAt === claimedAt ? REFRESH_INTERVAL_MS : RETRY_DELAY_MS) <= now;
 
@@ -124,15 +111,13 @@ export const claim = internalMutation({
 		if (saved && !isRefreshDue(saved, claimedAt)) return null;
 		const { ok } = await rateLimiter.limit(ctx, "assistantSuggestions", { key: userId });
 		if (!ok) return null;
-		const writeDeadline = claimedAt + TIMEOUT_MS + SAVE_MARGIN_MS;
-		if (saved) await ctx.db.patch(saved._id, { claimedAt, writeDeadline });
+		if (saved) await ctx.db.patch(saved._id, { claimedAt });
 		else
 			await ctx.db.insert("assistantSuggestions", {
 				userId,
 				questions: [],
 				earlierQuestions: [],
 				claimedAt,
-				writeDeadline,
 			});
 		return claimedAt;
 	},
@@ -152,62 +137,37 @@ export const save = internalMutation({
 					MAX_EARLIER_QUESTIONS,
 				),
 				writtenAt: claimedAt,
-				writeDeadline: undefined,
 			});
 		return null;
 	},
 });
-
-export const release = internalMutation({
-	args: { claimedAt: v.number() },
-	returns: v.null(),
-	handler: async (ctx, { claimedAt }) => {
-		const { _id: userId } = await requireRole(ctx, internalRoles);
-		const saved = await findSuggestions(ctx, userId);
-		if (saved?.claimedAt === claimedAt) await ctx.db.patch(saved._id, { writeDeadline: undefined });
-		return null;
-	},
-});
-
-export const isWriting = internalQuery({
-	args: { now: v.number() },
-	returns: v.boolean(),
-	handler: async (ctx, { now }) => {
-		const { _id: userId } = await requireRole(ctx, internalRoles);
-		const saved = await findSuggestions(ctx, userId);
-		return saved?.writeDeadline !== undefined && saved.writeDeadline > now;
-	},
-});
-
-async function waitForSuggestions(ctx: ActionCtx) {
-	while (await ctx.runQuery(internal.assistant.suggestions.isWriting, { now: Date.now() }))
-		await delay(WRITING_CHECK_MS);
-	return null;
-}
 
 const listLookups = (ctx: ActionCtx, isBoard: boolean) =>
 	Object.entries<{ description?: unknown }>(createTools(ctx, new SourceList(), false))
 		.filter(([name]) => isBoard || TOOL_READERS.get(name) === "internals")
 		.flatMap(([, { description }]) => (typeof description === "string" ? [description] : []));
 
+async function replaceSuggestions(ctx: ActionCtx, claimedAt: number) {
+	try {
+		const facts: SuggestionFacts = await ctx.runQuery(internal.assistant.suggestionFacts.load, {
+			now: claimedAt,
+		});
+		const questions = await writeSuggestions(facts, listLookups(ctx, facts.isBoard));
+		if (questions.length === 0) throw new Error("The model wrote no new questions");
+		await ctx.runMutation(internal.assistant.suggestions.save, { claimedAt, questions });
+	} catch (error) {
+		console.error("Could not write suggestions", getErrorCode(error));
+	}
+}
+
 export const refresh = action({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx): Promise<null> => {
-		if (!process.env.OPENROUTER_API_KEY) return null;
-		const claimedAt: number | null = await ctx.runMutation(internal.assistant.suggestions.claim);
-		if (claimedAt === null) return await waitForSuggestions(ctx);
-		try {
-			const facts: SuggestionFacts = await ctx.runQuery(internal.assistant.suggestionFacts.load, {
-				now: claimedAt,
-			});
-			const questions = await writeSuggestions(facts, listLookups(ctx, facts.isBoard));
-			if (questions.length === 0) throw new Error("The model wrote no new questions");
-			await ctx.runMutation(internal.assistant.suggestions.save, { claimedAt, questions });
-		} catch (error) {
-			console.error("Could not write suggestions", getErrorCode(error));
-			await ctx.runMutation(internal.assistant.suggestions.release, { claimedAt });
-		}
+		const claimedAt: number | null = process.env.OPENROUTER_API_KEY
+			? await ctx.runMutation(internal.assistant.suggestions.claim)
+			: null;
+		if (claimedAt !== null) await replaceSuggestions(ctx, claimedAt);
 		return null;
 	},
 });

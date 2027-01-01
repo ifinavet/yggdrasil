@@ -35,6 +35,7 @@ import { ProgressOrb } from "./progress";
 import { buildSizeStyle, DEFAULT_SIZE, measureArea, resizeSize, type Size, useSize } from "./size";
 import { useDragToCorner } from "./use-drag-to-corner";
 import { type Edge, useResize } from "./use-resize";
+import { usePreloadSuggestions } from "./use-suggestions";
 
 const ASSISTANT_PATH = "/assistant";
 
@@ -270,6 +271,7 @@ function OpenButton({
 		status,
 	} = useAssistant();
 	const { drag, handlers } = useDragToCorner(button, onMove);
+	const preloadSuggestions = usePreloadSuggestions();
 	const [isMenuOpen, setMenuOpen] = useState(false);
 	const pendingId = pending && turns.at(-1)?.questionId;
 
@@ -294,6 +296,8 @@ function OpenButton({
 						)}
 						style={{ translate: drag ? `${drag.x}px ${drag.y}px` : "0px" }}
 						{...handlers}
+						onPointerEnter={preloadSuggestions}
+						onFocus={preloadSuggestions}
 						onClick={() => {
 							if (!isMenuOpen) setOpen(true);
 						}}

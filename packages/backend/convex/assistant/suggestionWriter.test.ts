@@ -15,7 +15,7 @@ import {
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 
-const { isReady, list, refresh } = api.assistant.suggestions;
+const { list, refresh } = api.assistant.suggestions;
 const { conversations, suggestions } = internal.assistant;
 
 const SECOND_MS = 1000;
@@ -39,7 +39,7 @@ const STANDARD = [
 type Reply = string[] | string | number | Error;
 type Intern = Awaited<ReturnType<typeof setupIntern>>;
 
-function fakeWriter(...replies: Reply[]) {
+function fakeWriter(...replies: (Reply | Promise<Reply>)[]) {
 	const sent: {
 		model: string;
 		provider: object;
@@ -49,7 +49,7 @@ function fakeWriter(...replies: Reply[]) {
 		"fetch",
 		vi.fn(async (_url: string, init: RequestInit) => {
 			sent.push(JSON.parse(String(init.body)));
-			const reply = replies[Math.min(sent.length, replies.length) - 1] ?? [];
+			const reply = (await replies[Math.min(sent.length, replies.length) - 1]) ?? [];
 			if (reply instanceof Error) throw reply;
 			if (typeof reply === "number") return Response.json({ error: {} }, { status: reply });
 			const content = typeof reply === "string" ? reply : JSON.stringify({ questions: reply });
@@ -137,11 +137,24 @@ describe("refresh", () => {
 			expect(getPrompt(sent)).toContain(question);
 	});
 
-	it("two panels", async () => {
-		const sent = fakeWriter(FIRST);
+	it.each<[string, Reply, string[]]>([
+		["slow answer", FIRST, FIRST],
+		["no answer", new DOMException("The operation timed out", "TimeoutError"), STANDARD],
+	])("two panels: %s", async (_name, reply, questions) => {
+		let finishReply = (_reply: Reply) => {};
+		const sent = fakeWriter(
+			new Promise<Reply>((resolve) => {
+				finishReply = resolve;
+			}),
+		);
 		const context = await setupIntern();
-		const opened = await Promise.all([open(context), open(context)]);
-		expect(opened).toEqual([FIRST, FIRST]);
+		const writing = context.intern.action(refresh, {});
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+		expect(await context.intern.query(list, { now: Date.now() })).toEqual(STANDARD);
+		expect(await open(context)).toEqual(STANDARD);
+		finishReply(reply);
+		await writing;
+		expect(await open(context)).toEqual(questions);
 		expect(sent).toHaveLength(1);
 	});
 
@@ -164,7 +177,6 @@ describe("refresh", () => {
 		const student = await insertUser(t, "student@student.no");
 		await expect(asUser(t, student).action(refresh, {})).rejects.toThrow("Unauthorized");
 		await expect(t.action(refresh, {})).rejects.toThrow();
-		await expect(asUser(t, student).query(isReady, { now: NOON })).rejects.toThrow("Unauthorized");
 		expect(sent).toEqual([]);
 	});
 
@@ -194,7 +206,6 @@ describe("failures", () => {
 		const context = await setupIntern();
 		fakeWriter(reply);
 		expect(await open(context)).toEqual(STANDARD);
-		expect(await context.intern.query(suggestions.isWriting, { now: Date.now() })).toBe(false);
 		const sent = fakeWriter(FIRST);
 		vi.setSystemTime(NOON + 9 * MINUTE_MS);
 		expect(await open(context)).toEqual(STANDARD);
@@ -223,16 +234,16 @@ describe("failures", () => {
 	});
 
 	it.each([
-		["before writing", -1, false],
-		["fresh", 0, true],
-		["almost a day old", DAY_MS - SECOND_MS, true],
-		["a day old", DAY_MS + SECOND_MS, false],
-	])("ready: %s", async (_name, age, isExpected) => {
+		["no set", undefined, STANDARD],
+		["fresh set", 0, FIRST],
+		["almost a day old", DAY_MS - SECOND_MS, FIRST],
+		["a day old", DAY_MS + SECOND_MS, STANDARD],
+	])("questions before the model answers: %s", async (_name, age, questions) => {
 		fakeWriter(FIRST);
 		const context = await setupIntern();
-		if (age >= 0) await open(context);
-		vi.setSystemTime(NOON + Math.max(age, 0));
-		expect(await context.intern.query(isReady, { now: Date.now() })).toBe(isExpected);
+		if (age !== undefined) await open(context);
+		vi.setSystemTime(NOON + (age ?? 0));
+		expect(await context.intern.query(list, { now: Date.now() })).toEqual(questions);
 	});
 
 	it("log content", async () => {

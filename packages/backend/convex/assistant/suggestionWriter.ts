@@ -13,7 +13,7 @@ const REQUESTED_QUESTIONS = 8;
 const MAX_QUESTIONS = 6;
 const MIN_QUESTION_LENGTH = 10;
 const MAX_QUESTION_LENGTH = 110;
-export const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = 20_000;
 const MAX_REPLY_TOKENS = 2000;
 
 export const INSTRUCTIONS = `Du foreslår spørsmål et internt medlem av IFI-Navet, en studentforening ved Universitetet i Oslo, kan stille ${ASSISTANT_NAME}, assistenten i Bifrost. Forslagene vises som knapper når medlemmet åpner en ny samtale, og ett trykk stiller spørsmålet.
