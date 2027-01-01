@@ -43,14 +43,30 @@ import {
 	noInput,
 } from "./define";
 
-export const FORECAST_RULES = `Slik lager du en prognose:
+const FORECAST_RULES = `Slik lager du en prognose:
 - Hent get_statistics, og get_semester_plan for hvert plannedSemester. Regn ut vår og høst hver for seg, og legg dem sammen til slutt.
 - Er applicationDeadline for et plannedSemester passert, er prognosen lowEvents til highEvents. Legg ikke til noe fra tidligere år. Et upublisert arrangement i semesterplanen som ikke kom fra en søknad, kommer i tillegg. Tar Navet fortsatt imot søknader, kan du nevne at enkelte kan komme sent.
 - Et semester der fristen mangler eller ikke er passert, og semestre lenger fram, anslår du fra de to siste semestrene av samme slag, vår for vår og høst for høst. Er semesteret planlagt, er anslaget aldri lavere enn lowEvents. Bruk ikke et snitt over flere år når tallene har falt.
 - Er det planlagte semesteret svakere enn de forrige, går spennet for senere semestre av samme slag fra det nivået til det svakeste av de to siste. Regn ikke med at nivået tar seg opp igjen uten at søknadene viser det.
 - Bedrifter uten søknad teller aldri med. outreachReasons er forslag til hvem Navet kan kontakte, og viser ikke at bedriften er interessert.
 - Sammenlign hvert semester du har anslått med de to siste av samme slag før du svarer. Er anslaget høyere enn begge, er det for høyt, med mindre lowEvents alene er høyere.
-- Gi et spenn, og skriv hva som er bekreftet, hva som venter på svar, og hva som er anslag. Si at tall mer enn ett år fram er grove. Dette går foran regelen om å svare uten forbehold.`;
+- Gi et spenn, og skriv hva som er bekreftet, hva som venter på svar, og hva som er anslag. Si at tall mer enn ett år fram er grove.`;
+
+const STATISTICS_LEGEND = `Slik leser du tallene per semester:
+- seats er plasser, og wanted er påmeldte medregnet venteliste. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held).
+- plannedSemester er semesteret som pågår, og det neste. confirmedEvents er bekreftede arrangementer som ikke er holdt, og bookedOre er verdien av dem. For det neste semesteret er confirmedListings solgte stillingsannonser, og confirmedOre har dem med. Arrangementer uten produkt og utkast uten søknad er ikke med der.
+- undecidedCompanies er bedrifter med en søknad eller et tilbud som ikke er avgjort, og offerLowOre til offerHighOre er verdien av tilbudene som venter på svar.
+- lowEvents er det som er holdt i semesteret pluss confirmedEvents, og highEvents har undecidedCompanies i tillegg.`;
+
+const PROGRAM_LEGEND = `Slik leser du tallene per studieprogram:
+- students er aktive studenter med profil hos Navet, ikke alle på studiet. Hver student telles én gang: attended har kommet på noe, missed var påmeldt, men kom aldri, undecided er påmeldt uten at oppmøtet er ført, og notRegistered har ikke vært påmeldt noe, medregnet dem som bare sto på venteliste eller meldte seg av.
+- seats er påmeldinger der alt oppmøte er ført, og seatsAttended er de som møtte. De mangler under ${SMALL_PROGRAM} påmeldinger.
+- tooFewStudents er enkeltemner og program med under ${SMALL_PROGRAM} studenter, som du ikke kan si noe om.`;
+
+const COMPANY_LEGEND = `Slik leser du tallene per bedrift:
+- wantedShare er påmeldte og venteliste av plassene. archivedListings er allerede talt med i listings for bedriften.
+- applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. Tell aldri søknader her, men i get_semester_plan.
+- outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`;
 
 const MAX_COMPANIES = 80;
 const MAX_MATCHES = 3;
@@ -142,7 +158,8 @@ function getPlannedFigures(budget: Revenue["budget"], eventsHeld = 0) {
 }
 
 export const statistics: Lookup = defineLookup({
-	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser (seats), ønsket medregnet venteliste (wanted), oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er planlagt framover. plannedSemester er semesteret som pågår, og det neste. confirmedEvents er bekreftede arrangementer som ikke er holdt, og bookedOre er verdien av dem. For det neste semesteret er confirmedListings solgte stillingsannonser, og confirmedOre har dem med. Arrangementer uten produkt og utkast uten søknad er ikke med der. undecidedCompanies er bedrifter med en søknad eller et tilbud som ikke er avgjort, og offerLowOre til offerHighOre er verdien av tilbudene som venter på svar. lowEvents er det som er holdt i semesteret pluss confirmedEvents, og highEvents har undecidedCompanies i tillegg. Oppmøte er regnet av de påmeldte på arrangementene der alt oppmøte er ført (eligible av held). ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE}`,
+	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser, venteliste, oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er planlagt framover. Bruk den for antall, salg og utvikling i Navet, og for prognoser.`,
+	rules: [STATISTICS_LEGEND, ARCHIVE_NOTE, LISTING_ARCHIVE_NOTE, FORECAST_RULES],
 	input: noInput,
 	find: async (ctx) => {
 		const now = getHourStart(Date.now());
@@ -177,7 +194,9 @@ export const statistics: Lookup = defineLookup({
 });
 
 export const studyPrograms: Lookup = defineLookup({
-	description: `Hent oppmøtet per studieprogram i det nyeste semesteret, lavest andel først. students er aktive studenter med profil hos Navet, ikke alle på studiet. Hver student telles én gang: attended har kommet på noe, missed var påmeldt, men kom aldri, undecided er påmeldt uten at oppmøtet er ført, og notRegistered har ikke vært påmeldt noe, medregnet dem som bare sto på venteliste eller meldte seg av. seats er påmeldinger der alt oppmøte er ført, og seatsAttended er de som møtte. De mangler under ${SMALL_PROGRAM} påmeldinger. tooFewStudents er enkeltemner og program med under ${SMALL_PROGRAM} studenter, som du ikke kan si noe om.`,
+	description:
+		"Hent oppmøtet per studieprogram i det nyeste semesteret, lavest andel først, med hvor mange studenter Navet når på hvert program.",
+	rules: [PROGRAM_LEGEND],
 	input: noInput,
 	find: async (ctx) => {
 		const now = getHourStart(Date.now());
@@ -294,7 +313,8 @@ async function getCompany(ctx: ActionCtx, name: string, isChannel: boolean) {
 }
 
 export const companies: Lookup = defineLookup({
-	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med salg uten mva. Med navn får du også beskrivelsen, kontaktpersonene, fakturaadressene, arrangementene og stillingsannonsene til bedriften, uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. wantedShare er påmeldte og venteliste av plassene. ${ARCHIVE_NOTE} ${LISTING_ARCHIVE_NOTE} archivedListings er allerede talt med i listings for bedriften. applicationState er søknaden for applicationSemester, og «Ingen søknad» gjelder også en søknad som er avslått eller trukket. outreachReasons er grunnene til å kontakte en bedrift uten søknad, og wouldWorkThere er andelen av svarene (answers) fra studenter som vil jobbe der.`,
+	description: `Hent bedriftene Navet har hatt med å gjøre siden ${INSIGHT_START_LABEL}, med arrangementer, stillingsannonser og salg uten mva. Med navn får du også beskrivelsen, kontaktpersonene, fakturaadressene, arrangementene og stillingsannonsene til bedriften. Uten navn får du alle for å sammenligne, de som er verdt å kontakte først, og så flest arrangementer. Søknadene ligger i get_semester_plan.`,
+	rules: [COMPANY_LEGEND, ARCHIVE_NOTE, LISTING_ARCHIVE_NOTE],
 	input: z.object({
 		name: z.string().min(1).max(100).optional().describe("Navnet på én bedrift."),
 	}),

@@ -60,13 +60,19 @@ const eventDays = formatList(
 	PRESENTATION_WEEKDAYS.map((weekday) => `${WEEKDAY_LABELS[weekday - 1]?.toLowerCase()}er`),
 );
 
-export const OPPORTUNITY_RULES = `Slik finner du etterspørsel, tapte muligheter og forslag:
-- Spør brukeren om etterspørsel, hva Navet går glipp av, eller hvordan Navet kan nå flere studenter eller bedrifter, undersøker du tallene før du svarer. Sammenlign på flere måter med get_event_figures, og kombiner to inndelinger når det kan vise mer enn én. Bruk get_companies når det gjelder bedrifter, og se etter outreachReasons.
+const OPPORTUNITY_RULES = `Slik finner du etterspørsel, tapte muligheter og forslag:
+- Undersøk tallene før du svarer. Sammenlign på flere måter, og kombiner to inndelinger når det kan vise mer enn én. Bruk get_companies når det gjelder bedrifter, og se etter outreachReasons.
 - Innsikt har alt grafer per semester, produkt, ukedag, uke, størrelse og mat hver for seg. Vis heller en sammenheng de ikke viser, i et diagram som viser hovedpoenget ditt.
 - En tapt mulighet er venteliste på noen arrangementer og ledige plasser på andre, bedrifter studentene vil til som ikke har søkt, eller tilbud bedrifter takket nei til. Skriv hvor stor den er i tall.
 - Navet setter opp arrangementer på ${eventDays}. Foreslå ikke andre ukedager, og trekk ikke fram enkelte arrangementer på andre dager som et mønster.
 - Gi høyst tre forslag, det viktigste først. Hvert forslag sier hva Navet skal gjøre, og hvilket tall det bygger på. Har tallene ikke grunnlag for et forslag, sier du det i stedet for å gi et generelt råd.
 - Tallene viser et mønster, ikke årsaken. Skriv det i én setning, og nevn en annen mulig forklaring når du har sett en i tallene. Skriv hvor mange arrangementer det bygger på når de er få, og foreslå da å prøve det ut før Navet endrer noe fast.`;
+
+const FIGURES_LEGEND = `Slik leser du tallene om arrangementer:
+- wanted er påmeldte og venteliste, wantedShare er wanted av plassene, og wantedPerEvent er snittet per arrangement. queue er de som sto på venteliste eller ikke svarte på tilbud om plass, og unusedSeats er plasser ingen tok. fullEvents er arrangementer der alle plassene var tatt.
+- Alle tallene er lagt sammen over arrangementene, så samme student kan telle flere ganger. Skriv derfor påmeldinger eller plasser, ikke antall studenter.
+- attendance er oppmøtet på de arrangementene der alt er ført (events). hoursToFull er timer fra påmeldingen åpnet til det ble fullt, målt på de fulle arrangementene (events) som åpnet etter ${formatDay(getOsloDay(REGISTRATION_LOG_START), "long")}.
+- En kombinasjon som mangler, har ingen arrangementer. Bruk null for den i et diagram.`;
 
 type Dimension = (typeof DIMENSIONS)[number];
 const RANKED_DIMENSIONS: ReadonlySet<Dimension> = new Set(["product", "food", "company"]);
@@ -219,7 +225,8 @@ export function buildEventFigures(
 }
 
 export const eventFigures: Lookup = defineLookup({
-	description: `Regn ut tall om alle holdte arrangementer siden ${INSIGHT_START_LABEL}, delt etter det du velger, og finn sammenhenger Innsikt ikke viser ved å kombinere to inndelinger. ${ARCHIVE_NOTE} weekday er ukedag, week er uke i semesteret, size er antall plasser, food er mat, og companyKind er om bedriften har vært her før. wanted er påmeldte og venteliste, wantedShare er wanted av plassene, og wantedPerEvent er snittet per arrangement. queue er de som sto på venteliste eller ikke svarte på tilbud om plass, og unusedSeats er plasser ingen tok. Alle tallene er lagt sammen over arrangementene, så samme student kan telle flere ganger. Skriv derfor påmeldinger eller plasser, ikke antall studenter. fullEvents er arrangementer der alle plassene var tatt. attendance er oppmøtet på de arrangementene der alt er ført (events). hoursToFull er timer fra påmeldingen åpnet til det ble fullt, målt på de fulle arrangementene (events) som åpnet etter ${formatDay(getOsloDay(REGISTRATION_LOG_START), "long")}. En kombinasjon som mangler, har ingen arrangementer. Bruk null for den i et diagram.`,
+	description: `Regn ut etterspørsel, venteliste, ledige plasser og oppmøte for alle holdte arrangementer siden ${INSIGHT_START_LABEL}, delt etter det du velger. weekday er ukedag, week er uke i semesteret, size er antall plasser, food er mat, og companyKind er om bedriften har vært her før. Bruk den for å sammenligne arrangementer, og når brukeren spør om etterspørsel, hva Navet går glipp av, eller hvordan Navet kan nå flere studenter eller bedrifter. Kombiner to inndelinger for å finne sammenhenger Innsikt ikke viser.`,
+	rules: [FIGURES_LEGEND, ARCHIVE_NOTE, OPPORTUNITY_RULES],
 	input,
 	find: async (ctx, choices) => {
 		const now = getHourStart(Date.now());

@@ -115,7 +115,8 @@ async function findOrders(
 
 export const jobListings: Lookup = defineLookup({
 	description:
-		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert. Er archived true, er annonsen hentet fra Navets arkiv og ikke et utkast. Du får også bestillingene fra bedrifter som venter på at noen i Navet godkjenner eller avviser dem. Med about får du hele teksten i annonsene og alt bedriften fylte ut i bestillingen. Bruk det før du endrer en annonse eller svarer på en bestilling.",
+		"Hent de nyeste stillingsannonsene, med bedrift, type, søknadsfrist og om de er publisert. Du får også bestillingene fra bedrifter som venter på at noen i Navet godkjenner eller avviser dem. Med about får du hele teksten i annonsene og alt bedriften fylte ut i bestillingen. Bruk det før du endrer en annonse eller svarer på en bestilling.",
+	rules: ["Er archived true, er annonsen hentet fra Navets arkiv og ikke et utkast."],
 	input: z.object({
 		about: z
 			.string()

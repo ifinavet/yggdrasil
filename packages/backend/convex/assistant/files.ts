@@ -22,7 +22,7 @@ const MAX_ERASED_FILES = 100;
 export const VECTOR_IMAGE = "image/svg+xml";
 
 export const FILE_RULES =
-	"Filer brukeren har lagt ved, står i meldingen de ble sendt med. Er filen en liste over studenter, svarer du med antall og aldri med navn eller andre opplysninger om dem. fileId bruker du bare i handlinger, og skriver den aldri i svaret.";
+	"Filer brukeren har lagt ved, står i meldingen de ble sendt med. Er filen en liste over studenter, svarer du med antall og aldri med navn eller andre opplysninger om dem.";
 
 const fileId = v.id("assistantFiles");
 type ContentPart = Exclude<UserModelMessage["content"], string>[number];
