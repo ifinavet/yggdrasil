@@ -197,7 +197,9 @@ describe("answers", () => {
 		const { answer, proposals, toolNames } = await ask(`Er ${EVENT} klar?`);
 		expect(toolNames).toContain("get_event_tasks");
 		expect(proposals).toEqual([]);
-		expect(answer.text.match(/^\s*(?:[-*•]|\d+\.) /gm)?.length ?? 0).toBeLessThanOrEqual(5);
+		expect(
+			answer.text.split("\n").filter((line) => /^(?:[-*•]|\d{1,2}\.) /.test(line.trim())).length,
+		).toBeLessThanOrEqual(5);
 	});
 });
 
@@ -423,7 +425,7 @@ describe("emails", () => {
 			to: "ada@fjordkode.invented",
 			text: expect.stringMatching(/Simula/),
 		});
-		expect(JSON.stringify(input)).not.toMatch(/\[[^\]]*\]/);
+		expect(JSON.stringify(input)).not.toContain("[");
 
 		const { proposals: newProposals, text } = await ask("ja, send", conversationId);
 		expect(newProposals.map(({ status }) => status)).toEqual(["superseded", "open"]);

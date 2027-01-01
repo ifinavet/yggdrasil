@@ -11,6 +11,7 @@ import {
 const MS_PER_SECOND = 1000;
 
 export class EvalReporter implements Reporter {
+	private readonly commit = readCommit();
 	private readonly results: EvalResult[] = [];
 
 	onTestCaseResult(testCase: TestCase) {
@@ -26,9 +27,9 @@ export class EvalReporter implements Reporter {
 
 	onTestRunEnd() {
 		if (this.results.length === 0) return;
-		const label = process.env.EVAL_LABEL || readCommit();
+		const label = process.env.EVAL_LABEL || this.commit;
 		const baselineLabel = process.env.EVAL_BASELINE;
-		const results = saveResults(label, this.results);
+		const results = saveResults(label, this.commit, this.results);
 		const baseline = baselineLabel ? readResults(baselineLabel) : [];
 		if (baselineLabel && baseline.length === 0)
 			console.warn(`Found no results named ${baselineLabel}.`);

@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { group, mean } from "d3-array";
@@ -33,10 +32,11 @@ const METRICS: Readonly<Record<string, (result: EvalResult) => number>> = {
 	"cost, US cents": ({ costUsd }) => costUsd * 100,
 };
 
-export const readCommit = () =>
-	execFileSync("git", ["describe", "--always", "--dirty", "--exclude=*"], {
-		encoding: "utf8",
-	}).trim();
+export function readCommit() {
+	const commit = process.env.EVAL_COMMIT;
+	if (!commit) throw new Error("Run the evals with pnpm eval, which sets EVAL_COMMIT.");
+	return commit;
+}
 
 const buildPath = (label: string) => path.join(FOLDER, `${label.replaceAll(/[^\w.-]/g, "-")}.json`);
 
@@ -48,8 +48,7 @@ function readRun(label: string): z.infer<typeof savedRun> {
 
 export const readResults = (label: string) => readRun(label).results;
 
-export function saveResults(label: string, newResults: Results) {
-	const commit = readCommit();
+export function saveResults(label: string, commit: string, newResults: Results) {
 	const saved = readRun(label);
 	const results = [...(saved.commit === commit ? saved.results : []), ...newResults];
 	mkdirSync(FOLDER, { recursive: true });
