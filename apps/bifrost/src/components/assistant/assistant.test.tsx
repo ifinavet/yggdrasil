@@ -17,10 +17,11 @@ import { AssistantLauncher } from "./launcher";
 import { PENDING_KEY } from "./pending-question";
 import { SIZE_KEY } from "./size";
 
-const { ask, readFile, refresh, open, mutate, data } = vi.hoisted(() => ({
+const { ask, readFile, refresh, preload, open, mutate, data } = vi.hoisted(() => ({
 	ask: vi.fn(),
 	readFile: vi.fn(),
 	refresh: vi.fn(),
+	preload: vi.fn(),
 	open: vi.fn(),
 	mutate: vi.fn(),
 	data: {
@@ -33,13 +34,12 @@ const { ask, readFile, refresh, open, mutate, data } = vi.hoisted(() => ({
 		isAuthenticated: true,
 		userId: "user-1",
 		suggestions: [] as string[] | Error,
-		isReady: true,
 	},
 }));
 const convex = {
+	prewarmQuery: preload,
 	query: async (reference: never, args: object) => {
 		const name = getFunctionName(reference);
-		if (name === "assistant/suggestions:isReady") return data.isReady;
 		if (name !== "assistant/suggestions:list") return await open(reference, args);
 		if (data.suggestions instanceof Error) throw data.suggestions;
 		return data.suggestions;
@@ -152,13 +152,13 @@ beforeEach(() => {
 	data.isAuthenticated = true;
 	data.userId = "user-1";
 	data.suggestions = [question, "Hva gjenstår før «Bedpres»?"];
-	data.isReady = true;
 	data.path = "/events";
 	localStorage.clear();
 	sessionStorage.clear();
 	ask.mockReset().mockResolvedValue(reply());
 	readFile.mockReset();
 	refresh.mockReset().mockResolvedValue(null);
+	preload.mockReset();
 	open.mockReset();
 	mutate.mockReset().mockResolvedValue(null);
 	page = document.body.appendChild(document.createElement("div"));
@@ -193,22 +193,6 @@ describe("assistant", () => {
 		expect(ask).toHaveBeenCalledTimes(1);
 	});
 
-	it("suggestions: first write", async () => {
-		data.isReady = false;
-		let finish = () => {};
-		refresh.mockReturnValue(
-			new Promise<void>((resolve) => {
-				finish = resolve;
-			}),
-		);
-		await render();
-		expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(3);
-		expect(() => findButton(question)).toThrow();
-		await act(async () => finish());
-		expect(findButton(question)).toBeTruthy();
-		expect(refresh).toHaveBeenCalledTimes(1);
-	});
-
 	it("suggestions: background write", async () => {
 		let finish = () => {};
 		refresh.mockReturnValue(
@@ -221,16 +205,36 @@ describe("assistant", () => {
 		data.suggestions = ["Hva er nytt?"];
 		await act(async () => finish());
 		expect(findButton(question)).toBeTruthy();
+		expect(() => findButton("Hva er nytt?")).toThrow();
 		await click("Lukk");
 		await click(ASSISTANT_TITLE);
 		expect(findButton("Hva er nytt?")).toBeTruthy();
+		expect(() => findButton(question)).toThrow();
 	});
 
-	it("suggestions: failed write", async () => {
-		data.isReady = false;
-		refresh.mockRejectedValue(new Error("offline"));
+	it.each([
+		["never answers", () => new Promise(() => {})],
+		["fails", () => Promise.reject(new Error("offline"))],
+	])("suggestions: write %s", async (_name, write) => {
+		refresh.mockImplementation(write);
 		await render();
 		expect(findButton(question)).toBeTruthy();
+		expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(0);
+	});
+
+	it.each([
+		["pointer", "pointerover", true, 1],
+		["keyboard", "focusin", true, 1],
+		["signed out", "pointerover", false, 0],
+	])("suggestions: preload by %s", async (_name, type, isAuthenticated, preloads) => {
+		data.isAuthenticated = isAuthenticated;
+		await show();
+		expect(preload).not.toHaveBeenCalled();
+		await act(async () =>
+			findButton(ASSISTANT_TITLE).dispatchEvent(new Event(type, { bubbles: true })),
+		);
+		expect(preload).toHaveBeenCalledTimes(preloads);
+		expect(refresh).not.toHaveBeenCalled();
 	});
 
 	it("suggestions: signed out", async () => {
