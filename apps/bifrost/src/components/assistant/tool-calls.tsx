@@ -49,6 +49,11 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 		object: "besøk på arrangementene",
 	},
 	get_events: { icon: Database, verb: FETCH, object: "arrangementer" },
+	get_forecast: {
+		icon: ChartNoAxesColumn,
+		verb: FETCH,
+		object: "grunnlaget for en prognose",
+	},
 	get_invoices: { icon: Database, verb: FETCH, object: "fakturaer" },
 	get_job_listings: { icon: Database, verb: FETCH, object: "stillingsannonser" },
 	get_members: { icon: Users, verb: FETCH, object: "kontaktinfo til interne" },

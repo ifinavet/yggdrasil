@@ -39,13 +39,10 @@ export function createActionTools(
 	ctx: ActionCtx,
 	proposals: Id<"assistantProposals">[],
 	isChannel: boolean,
-	canPropose = () => true,
 ) {
 	const proposedKeys = new Set<string>();
 
 	async function proposeAction(request: ActionRequest): Promise<ToolOutput> {
-		if (!canPropose())
-			return { text: "Forslaget ble ikke laget. Foreslå det på nytt.", outcome: "failed" };
 		const requestKey = getRequestKey(request);
 		if (proposedKeys.has(requestKey))
 			return { text: "Dette forslaget vises allerede på et kort under svaret." };

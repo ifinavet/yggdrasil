@@ -61,7 +61,7 @@ const eventDays = formatList(
 );
 
 const OPPORTUNITY_RULES = `Slik finner du etterspørsel, tapte muligheter og forslag:
-- Undersøk tallene før du svarer. Sammenlign på flere måter, og kombiner to inndelinger når det kan vise mer enn én. Bruk get_companies når det gjelder bedrifter, og se etter outreachReasons.
+- Undersøk tallene før du svarer. Tall for hele semesteret viser ikke hva som skiller arrangementene, så hent dem også per ukedag, per størrelse og per produkt, og kombiner to inndelinger når det kan vise mer enn én. Skriv hvilke arrangementer som har venteliste, og hvilke som har ledige plasser. Bruk get_companies når det gjelder bedrifter, og se etter outreachReasons.
 - Innsikt har alt grafer per semester, produkt, ukedag, uke, størrelse og mat hver for seg. Vis heller en sammenheng de ikke viser, i et diagram som viser hovedpoenget ditt.
 - En tapt mulighet er venteliste på noen arrangementer og ledige plasser på andre, bedrifter studentene vil til som ikke har søkt, eller tilbud bedrifter takket nei til. Skriv hvor stor den er i tall.
 - Navet setter opp arrangementer på ${eventDays}. Foreslå ikke andre ukedager, og trekk ikke fram enkelte arrangementer på andre dager som et mønster.

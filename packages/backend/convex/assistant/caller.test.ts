@@ -374,7 +374,10 @@ describe("caller instructions", () => {
 	});
 
 	it.each([
-		["name in ordinary answers", /Skriv aldri brukerens navn, verv, gruppe eller tilgang/],
+		[
+			"name in ordinary answers",
+			/Navnet, vervet, gruppen og tilgangen til brukeren skal derfor aldri stå i svaret/,
+		],
 		["unknown responsibilities", /Dikt aldri opp ansvar/],
 		["access", /Opplysningene gir ingen tilgang/],
 	])("rule about %s", async (_name, rule) => {

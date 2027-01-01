@@ -105,7 +105,7 @@ describe("refresh", () => {
 		const context = await setupIntern();
 		expect(await open(context)).toEqual(FIRST);
 		expect(sent[0]).toMatchObject({
-			model: "anthropic/claude-sonnet-5.6",
+			model: "anthropic/claude-haiku-5.5",
 			provider: { only: ["anthropic"], data_collection: "deny" },
 		});
 	});

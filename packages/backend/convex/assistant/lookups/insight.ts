@@ -44,7 +44,7 @@ import {
 } from "./define";
 
 const FORECAST_RULES = `Slik lager du en prognose:
-- Hent get_statistics, og get_semester_plan for hvert plannedSemester. Regn ut vår og høst hver for seg, og legg dem sammen til slutt.
+- Hent get_semester_plan for hvert plannedSemester. Regn ut vår og høst hver for seg, og legg dem sammen til slutt.
 - Er applicationDeadline for et plannedSemester passert, er prognosen lowEvents til highEvents. Legg ikke til noe fra tidligere år. Et upublisert arrangement i semesterplanen som ikke kom fra en søknad, kommer i tillegg. Tar Navet fortsatt imot søknader, kan du nevne at enkelte kan komme sent.
 - Et semester der fristen mangler eller ikke er passert, og semestre lenger fram, anslår du fra de to siste semestrene av samme slag, vår for vår og høst for høst. Er semesteret planlagt, er anslaget aldri lavere enn lowEvents. Bruk ikke et snitt over flere år når tallene har falt.
 - Er det planlagte semesteret svakere enn de forrige, går spennet for senere semestre av samme slag fra det nivået til det svakeste av de to siste. Regn ikke med at nivået tar seg opp igjen uten at søknadene viser det.
@@ -157,40 +157,52 @@ function getPlannedFigures(budget: Revenue["budget"], eventsHeld = 0) {
 	};
 }
 
+async function findSemesterFigures(ctx: ActionCtx) {
+	const now = getHourStart(Date.now());
+	const [events, students, revenue] = await Promise.all([
+		ctx.runQuery(insight.events, { now }),
+		ctx.runQuery(insight.students, { now }),
+		ctx.runQuery(insight.revenue, { now }),
+	]);
+	const latest = getLatestSemester(now);
+	const semesters = listInsightSemesters(now)
+		.reverse()
+		.map((semester) => ({
+			semester: formatInsightSemester(semester),
+			finished: !(isSemesterRunning(now) && isSameSemester(semester, latest)),
+			...getSemesterFigures(semester, { events, students, revenue }),
+		}));
+	return {
+		title: "Innsikt i Bifrost",
+		path: INSIGHT_PATH,
+		data: [
+			...(isSemesterRunning(now)
+				? [getPlannedFigures(revenue.openBudget, semesters[0]?.eventsHeld)]
+				: []),
+			{
+				...getPlannedFigures(revenue.budget),
+				...pick(revenue.budget, ["confirmedListings", "confirmedOre"]),
+			},
+			...semesters,
+		],
+	};
+}
+
+const SEMESTER_RULES = [STATISTICS_LEGEND, ARCHIVE_NOTE, LISTING_ARCHIVE_NOTE];
+
 export const statistics: Lookup = defineLookup({
-	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser, venteliste, oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er planlagt framover. Bruk den for antall, salg og utvikling i Navet, og for prognoser.`,
-	rules: [STATISTICS_LEGEND, ARCHIVE_NOTE, LISTING_ARCHIVE_NOTE, FORECAST_RULES],
+	description: `Hent tall per semester siden ${INSIGHT_START_LABEL}: arrangementer, påmeldte, plasser, venteliste, oppmøte, ulike studenter, vurderinger, prikker, søkere til Navet, salg per produkt uten mva, tilbud bedrifter takket nei til, og hva som er planlagt framover. Bruk den for antall, salg og utvikling i Navet til nå.`,
+	rules: SEMESTER_RULES,
 	input: noInput,
-	find: async (ctx) => {
-		const now = getHourStart(Date.now());
-		const [events, students, revenue] = await Promise.all([
-			ctx.runQuery(insight.events, { now }),
-			ctx.runQuery(insight.students, { now }),
-			ctx.runQuery(insight.revenue, { now }),
-		]);
-		const latest = getLatestSemester(now);
-		const semesters = listInsightSemesters(now)
-			.reverse()
-			.map((semester) => ({
-				semester: formatInsightSemester(semester),
-				finished: !(isSemesterRunning(now) && isSameSemester(semester, latest)),
-				...getSemesterFigures(semester, { events, students, revenue }),
-			}));
-		return {
-			title: "Innsikt i Bifrost",
-			path: INSIGHT_PATH,
-			data: [
-				...(isSemesterRunning(now)
-					? [getPlannedFigures(revenue.openBudget, semesters[0]?.eventsHeld)]
-					: []),
-				{
-					...getPlannedFigures(revenue.budget),
-					...pick(revenue.budget, ["confirmedListings", "confirmedOre"]),
-				},
-				...semesters,
-			],
-		};
-	},
+	find: findSemesterFigures,
+});
+
+export const forecast: Lookup = defineLookup({
+	description:
+		"Hent grunnlaget for en prognose: tallene per semester til nå og det som er planlagt. Bruk den, og ikke get_statistics, når brukeren lurer på hvor mange arrangementer det blir, hvor mye Navet kommer til å selge, eller noe annet om tiden framover.",
+	rules: [...SEMESTER_RULES, FORECAST_RULES],
+	input: noInput,
+	find: findSemesterFigures,
 });
 
 export const studyPrograms: Lookup = defineLookup({

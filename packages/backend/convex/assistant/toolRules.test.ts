@@ -79,7 +79,7 @@ describe("rules in a tool result", () => {
 describe("rules in an answer", () => {
 	const { ask } = api.assistant.chat;
 	const buildQuestion = (question: string) => ({ question, questionId: crypto.randomUUID() });
-	const statistics = { name: "get_statistics", args: {} };
+	const forecast = { name: "get_forecast", args: {} };
 	const search = { name: "search_documents", args: { queries: ["nøkkel"] } };
 	const emailActions = { name: "find_actions", args: { area: "emails" } };
 	const companyActions = { name: "find_actions", args: { area: "companies" } };
@@ -101,13 +101,13 @@ describe("rules in an answer", () => {
 
 	it("reach the model once, also after a failure, and again in the next question", async () => {
 		const { intern } = await setupIntern();
-		const { sent } = stubFakeModel([statistics, statistics], 503, [statistics], "Salget øker.");
+		const { sent } = stubFakeModel([forecast, forecast], 503, [forecast], "Salget øker.");
 		const { conversationId } = await skipDelays(intern.action(ask, buildQuestion("Hva kommer?")));
 		expect(sent.map(({ messages }) => countText(messages, "Slik lager du en prognose"))).toEqual([
 			0, 1, 1, 1,
 		]);
 
-		const next = stubFakeModel([statistics], "Det faller.");
+		const next = stubFakeModel([forecast], "Det faller.");
 		await intern.action(ask, { ...buildQuestion("Og etterpå?"), conversationId });
 		expect(countText(next.sent[1]?.messages, "Slik lager du en prognose")).toBe(1);
 	});

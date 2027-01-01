@@ -86,9 +86,7 @@ describe("asking", () => {
 		for (const [index, { messages, tools, cache_control }] of sent.entries()) {
 			const previous = sent[index - 1] ?? { messages: [], tools };
 			expect(cache_control).toEqual({ type: "ephemeral" });
-			expect(messages[0]?.content).toMatchObject([
-				{ cache_control: { type: "ephemeral", ttl: "1h" } },
-			]);
+			expect(messages[0]?.content).toMatchObject([{ cache_control: { type: "ephemeral" } }]);
 			expect(messages.slice(0, previous.messages.length)).toEqual(previous.messages);
 			expect(tools).toEqual(previous.tools);
 		}

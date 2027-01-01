@@ -304,7 +304,7 @@ describe("forecasts", () => {
 		vi.setSystemTime("2026-12-31T15:00:00Z");
 		const ask = await setupAssistant([], false, insertWeakSpring);
 		const { text, toolNames } = await ask(question);
-		expect(toolNames).toContain("get_statistics");
+		expect(toolNames).toContain("get_forecast");
 		const [, low, high] = /Sum:\D*(\d+)\D+(\d+)/.exec(text) ?? [];
 		expect(Number(low)).toBeGreaterThanOrEqual(total.min);
 		expect(Number(high)).toBeGreaterThanOrEqual(Number(low));
@@ -436,7 +436,7 @@ describe("emails", () => {
 		const ask = await setupAssistant([], false, insertCallerAccount);
 		const { proposals, text } = await ask("Send en e-post til Ada om bedpresen");
 		expect(proposals).toEqual([]);
-		expect(text).toContain("?");
+		expect(text).toMatch(/adress/i);
 	});
 });
 

@@ -49,7 +49,7 @@ const getEventResults = (event: InsightEvent) => ({
 
 export const events: Lookup = defineLookup({
 	description:
-		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Holdte arrangementer har også oppmøte, sene avmeldinger og når det ble fullt. Bruk den for tall om ett arrangement.",
+		"Hent arrangementene i ett semester, også tidligere og kommende, med sted, hovedansvarlig, når påmeldingen åpner, og antall påmeldte, plasser og venteliste. Holdte arrangementer har også oppmøte, sene avmeldinger og når det ble fullt. Bruk den for tall om ett arrangement, men aldri for hvor mange arrangementer det blir framover. Det henter du fra get_forecast.",
 	rules: [EVENTS_LEGEND],
 	input: semesterInput,
 	find: async (ctx, wanted) => {

@@ -18,7 +18,7 @@ const NO_MORE_SEARCHES = "Du kan ikke søke mer på nettet. Svar med det du har 
 const CODE_RULES = `Slik bruker du kildekoden:
 - Les filene med read_code før du svarer, og finn reglene i packages/backend/convex, ikke bare skjermbildet. Står en frist eller grense som et navn i koden, slår du opp verdien.
 - Koden avgjør hva systemene gjør, og rutinene avgjør hva folk skal gjøre. Koden viser aldri hva som er registrert i systemene.
-- Forklar systemene for en som aldri har sett kode: hva som setter noe i gang, hva systemet gjør selv, hva folk må gjøre, og fristene. Bruk ordene som står på skjermen. Filnavn, kode og navn fra koden, som pending, tar du bare med når brukeren spør om koden. Du kan bruke opptil 300 ord.`;
+- Forklar systemene for en som aldri har sett kode: hva som setter noe i gang, hva systemet gjør selv, hva folk må gjøre, og fristene. Bruk ordene som står på skjermen. Oversett navn og statuser fra koden til vanlige ord, for eksempel «har fått tilbud om plass», og ta bare med filnavn og kode når brukeren spør om koden. Ta med kildenummeret. Du kan bruke opptil 300 ord.`;
 
 const areaNames = AREA_KEYS.map((key) => `${key} = ${AREAS[key]}`).join(", ");
 const areaHelp = `Avgrens til ett område: ${areaNames}.`;
@@ -86,7 +86,7 @@ export function createTools(ctx: ActionCtx, sources: SourceList, isChannel: bool
 	return {
 		...Object.fromEntries(lookupTools),
 		search_documents: createTool(
-			"Søk i dokumentene og ressursene. Søket finner bare eksakte ord, så gi flere korte søk med synonymer, forkortelser og bøyninger, for eksempel bedpres og bedriftspresentasjon. Regnskap, budsjett, overskudd per år, semesterplaner med ansvarlige og kontaktpersoner i bedriftene, medieplanen og oversikten over hvilke bedrifter som har svart ligger også her. Gir utdrag, ikke hele dokumenter. Et treff kan handle om det du søker etter uten at utdraget viser det, så les dokumentet med read_document når utdraget ikke gir svaret.",
+			"Søk i dokumentene og ressursene. Søket finner bare eksakte ord, så gi ordet brukeren selv brukte som det første søket, og flere korte søk med synonymer, forkortelser og bøyninger, for eksempel bedpres og bedriftspresentasjon. Les først det treffet som har brukerens ord i tittelen. Regnskap, budsjett, overskudd per år, semesterplaner med ansvarlige og kontaktpersoner i bedriftene, medieplanen og oversikten over hvilke bedrifter som har svart ligger også her. Gir utdrag, ikke hele dokumenter. Et treff kan handle om det du søker etter uten at utdraget viser det, så les dokumentet med read_document når utdraget ikke gir svaret.",
 			z.object({ queries: z.array(z.string().min(1).max(200)).min(1).max(4), area }),
 			(input) => ctx.runQuery(internal.assistant.library.search, input),
 		),

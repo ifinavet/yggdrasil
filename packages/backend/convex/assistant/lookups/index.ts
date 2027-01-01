@@ -4,7 +4,7 @@ import { emails } from "./emails";
 import { eventFigures } from "./eventFigures";
 import { eventDetails, eventFeedback, events, eventTasks } from "./events";
 import { eventTraffic } from "./eventTraffic";
-import { companies, statistics, studyPrograms } from "./insight";
+import { companies, forecast, statistics, studyPrograms } from "./insight";
 import { invoices } from "./invoices";
 import { jobListings } from "./jobListings";
 import { members, organization, products } from "./navet";
@@ -22,6 +22,7 @@ export const LOOKUPS: Readonly<Record<string, Lookup>> = {
 	get_event_tasks: eventTasks,
 	get_event_traffic: eventTraffic,
 	get_statistics: statistics,
+	get_forecast: forecast,
 	get_study_programs: studyPrograms,
 	get_companies: companies,
 	get_event_feedback: eventFeedback,

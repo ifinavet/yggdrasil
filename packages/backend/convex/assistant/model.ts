@@ -8,8 +8,7 @@ export const SMALL_MODEL = "anthropic/claude-haiku-5.5";
 
 export const PROVIDER = { only: ["anthropic"], data_collection: "deny" as const };
 
-const CACHE_CONTROL = { type: "ephemeral" as const };
-export const SHARED_CACHE_CONTROL = { ...CACHE_CONTROL, ttl: "1h" as const };
+export const CACHE_CONTROL = { type: "ephemeral" as const };
 
 const UNAVAILABLE = "Assistenten svarer ikke akkurat nå. Prøv igjen om litt.";
 const CONNECTION_ERROR = `${ASSISTANT_TITLE} får ikke brukt språkmodellen. Si fra til webansvarlig.`;
@@ -21,8 +20,15 @@ const STATUS_MESSAGES: Record<number, string> = {
 	429: "Assistenten får for mange spørsmål akkurat nå. Prøv igjen om litt.",
 };
 
-export const getLanguageModel = (name?: string) =>
-	openrouter.chat(name || process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
+export const getFirstModel = () =>
+	openrouter.chat(process.env.ASSISTANT_FIRST_MODEL || SMALL_MODEL, {
+		provider: PROVIDER,
+		cache_control: CACHE_CONTROL,
+		reasoning: { effort: "high" },
+	});
+
+export const getAnalysisModel = () =>
+	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
 		provider: PROVIDER,
 		cache_control: CACHE_CONTROL,
 	});
@@ -31,10 +37,7 @@ export const getSmallModel = () =>
 	openrouter.chat(SMALL_MODEL, { provider: PROVIDER, reasoning: { effort: "none" } });
 
 export const getQuickModel = () =>
-	openrouter.chat(process.env.ASSISTANT_MODEL || DEFAULT_MODEL, {
-		provider: PROVIDER,
-		reasoning: { effort: "low" },
-	});
+	openrouter.chat(SMALL_MODEL, { provider: PROVIDER, reasoning: { effort: "medium" } });
 
 const getStatus = (error: unknown) =>
 	APICallError.isInstance(error) ? error.statusCode : undefined;
