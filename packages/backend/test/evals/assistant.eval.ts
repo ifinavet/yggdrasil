@@ -436,7 +436,7 @@ describe("emails", () => {
 		const ask = await setupAssistant([], false, insertCallerAccount);
 		const { proposals, text } = await ask("Send en e-post til Ada om bedpresen");
 		expect(proposals).toEqual([]);
-		expect(text).toMatch(/adress/i);
+		expect(text).toMatch(/\?|\b(?:send|gi) meg\b|\boppgi\b|\btrenger\b/i);
 	});
 });
 

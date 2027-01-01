@@ -9,7 +9,7 @@
 		"test:watch": "vitest",
 		"eval": "EVAL_COMMIT=$(git describe --always --dirty '--exclude=*') vitest run --config test/evals/vitest.config.ts",
 		"eval:all": "pnpm eval -t .",
-		"eval:compare": "EVAL_LABEL=one-model ASSISTANT_FIRST_MODEL=anthropic/claude-sonnet-5.6 pnpm eval:all; EVAL_LABEL=haiku-first EVAL_BASELINE=one-model pnpm eval:all",
+		"eval:compare": "EVAL_LABEL=one-model ASSISTANT_FIRST_MODEL=anthropic/claude-sonnet-5.6 ASSISTANT_MODEL= pnpm eval:all; EVAL_LABEL=haiku-first EVAL_BASELINE=one-model ASSISTANT_FIRST_MODEL= ASSISTANT_MODEL= pnpm eval:all",
 		"eval:search": "vitest run --config test/search/vitest.config.ts measure",
 		"eval:search:words": "vitest run --config test/search/vitest.config.ts words",
 		"eval:search:queries": "vitest run --config test/search/vitest.config.ts queries",
