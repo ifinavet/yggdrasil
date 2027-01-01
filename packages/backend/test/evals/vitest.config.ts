@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import backendConfig from "../../vitest.config";
+import { EvalReporter } from "./reporter";
 
 const DEFAULT_EVALS = /^(?:answers|suggested changes|no suggestion) /;
 
@@ -17,6 +18,7 @@ export default defineConfig({
 		setupFiles: ["test/evals/spending.ts"],
 		testNamePattern: DEFAULT_EVALS,
 		silent: false,
+		reporters: ["default", new EvalReporter()],
 		testTimeout: 120_000,
 	},
 });
