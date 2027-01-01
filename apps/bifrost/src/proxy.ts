@@ -1,18 +1,14 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { isLocalDevelopment } from "@workspace/auth/local";
 import { type NextRequest, NextResponse } from "next/server";
-import { buildEntryRedirect } from "@/lib/entry-redirect";
 
-const forwardSearchParams = (request: NextRequest) => {
-	const redirect = buildEntryRedirect(request);
-	if (redirect) return redirect;
-	return NextResponse.next({
+const forwardSearchParams = (request: NextRequest) =>
+	NextResponse.next({
 		headers: {
 			"x-searchParams": request.nextUrl.searchParams.toString(),
 			"x-pathname": request.nextUrl.pathname,
 		},
 	});
-};
 
 export const proxy = isLocalDevelopment
 	? forwardSearchParams
