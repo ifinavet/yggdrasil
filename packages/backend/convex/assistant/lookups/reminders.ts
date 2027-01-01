@@ -3,7 +3,7 @@ import { defineLookup, type Lookup, noInput } from "./define";
 
 export const reminders: Lookup = defineLookup({
 	description:
-		"Hent påminnelsene brukeren har lagt inn til seg selv, og om varsler om frister er på (hasDeadlineNotices). reminderId bruker du bare i handlinger, og skriver den aldri i svaret.",
+		"Hent påminnelsene brukeren har lagt inn til seg selv, og om varsler om frister er på.",
 	input: noInput,
 	find: async (ctx, _input, isChannel) =>
 		isChannel

@@ -23,7 +23,10 @@ function groupSources(rows: readonly EventVisits[]) {
 
 export const eventTraffic: Lookup = defineLookup({
 	description:
-		"Hent hvor mange besøk siden til hvert publiserte arrangement i ett semester har hatt på ifinavet.no (visits), hvor besøkene kom fra (sources), og antall påmeldte, plasser og venteliste. Bruk den når noen lurer på hvorfor få eller mange meldte seg på, eller om folk fant arrangementet. Sammenlign med de andre arrangementene i semesteret. Et besøk er én økt, ikke én person, og interne er med i tallene. Mangler visits, er tallet ukjent, ikke null.",
+		"Hent hvor mange besøk siden til hvert publiserte arrangement i ett semester har hatt på ifinavet.no, hvor besøkene kom fra, og antall påmeldte, plasser og venteliste. Bruk den når noen lurer på hvorfor få eller mange meldte seg på, eller om folk fant arrangementet.",
+	rules: [
+		"visits er besøk, og sources er hvor de kom fra. Sammenlign med de andre arrangementene i semesteret. Et besøk er én økt, ikke én person, og interne er med i tallene. Mangler visits, er tallet ukjent, ikke null.",
+	],
 	input: semesterInput,
 	find: async (ctx, wanted) => {
 		const semesterEvents = await ctx.runQuery(api.events.queries.getAll, wanted);

@@ -125,7 +125,7 @@ const boardMeetings: Topic = {
 };
 
 const semesterResults: Topic = {
-	tools: ["get_statistics", "get_event_figures", "get_study_programs"],
+	tools: ["get_statistics", "get_forecast", "get_event_figures", "get_study_programs"],
 	suggest: (_ctx, { now }) => {
 		const semester = getLatestSemester(now);
 		const idea = { question: "Hvordan kan vi få flere studenter på arrangementene?" };

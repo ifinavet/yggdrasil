@@ -3,6 +3,7 @@ import type { ModelMessage } from "ai";
 import { z } from "zod";
 import { defineTool } from "./defineTool";
 import type { Chart } from "./schema";
+import { removeRules } from "./toolRules";
 
 const MAX_CHARTS = 2;
 const MAX_TITLE_LENGTH = 50;
@@ -18,10 +19,8 @@ const DECIMAL_FIGURE = /(?<!\d)(\d+)[.,](\d+)/g;
 const WHOLE_FIGURE = /(\d+)/g;
 const MINUS = /(?<![\p{L}\d])(?:−[ \u00a0]?|-)$/u;
 
-export const CHART_RULES = `Slik lager du diagrammer:
-- Ber brukeren om en graf eller et diagram, eller handler svaret om utvikling over minst tre perioder eller sammenligner minst fire ting med tall, henter du tallene først og viser dem med show_chart. Ett enkelt tall, eller to som sammenlignes, skriver du bare.
-- Diagrammet vises under svaret med alle tallene. Svaret er da én eller to setninger om det viktigste brukeren skal se, med kildenummer. List aldri opp tallene fra diagrammet i teksten, og skriv ikke om selve diagrammet.
-- Bruk tallene akkurat slik du fikk dem. Er perioden ikke ferdig, skriver du «hittil» i navnet, for eksempel «Høst 2026 hittil».`;
+const CHART_NOTICE =
+	"Diagrammet vises under svaret med alle tallene. Svaret er nå én eller to setninger om det viktigste brukeren skal se, med kildenummer. List aldri opp tallene fra diagrammet i teksten, og skriv ikke om selve diagrammet.";
 
 const isUnique = (names: readonly string[]) => new Set(names).size === names.length;
 const label = z.string().trim().min(1).max(MAX_LABEL_LENGTH);
@@ -55,7 +54,9 @@ export const chartInput = z
 		points: z
 			.array(
 				z.object({
-					label: label.describe("Perioden eller tingen, forkortet til høyst 20 tegn."),
+					label: label.describe(
+						"Perioden eller tingen, forkortet til høyst 20 tegn. Er perioden ikke ferdig, skriver du «hittil» bak, for eksempel «Høst 2026 hittil».",
+					),
 					values: z
 						.array(z.number().nullable())
 						.describe("Ett tall per tallrekke, i samme rekkefølge. null når tallet mangler."),
@@ -96,7 +97,9 @@ function readText({ content }: ModelMessage) {
 	return content
 		.map((part) => {
 			if (part.type === "text") return part.text;
-			return part.type === "tool-result" && part.output.type === "text" ? part.output.value : "";
+			return part.type === "tool-result" && part.output.type === "text"
+				? removeRules(part.output.value)
+				: "";
 		})
 		.join("\n");
 }
@@ -133,7 +136,7 @@ export function formatChart({ kind, title, unit, series, points }: Chart) {
 export function createChartTools(charts: Chart[]) {
 	return {
 		show_chart: defineTool(
-			"Vis tall du allerede har hentet, i et diagram under svaret.",
+			"Vis tall i et diagram under svaret. Bruk det når brukeren ber om en graf eller et diagram, og når svaret handler om utvikling over minst tre perioder eller sammenligner minst fire ting med tall. Ett enkelt tall, eller to som sammenlignes, skriver du bare. Hent tallene først, og bruk dem akkurat slik du fikk dem.",
 			chartInput,
 			(chart, { messages }) => {
 				if (charts.length >= MAX_CHARTS)
@@ -148,7 +151,7 @@ export function createChartTools(charts: Chart[]) {
 						outcome: "failed",
 					};
 				charts.push(chart);
-				return { text: "Diagrammet vises under svaret." };
+				return { text: CHART_NOTICE };
 			},
 		),
 	};

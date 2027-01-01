@@ -374,13 +374,22 @@ describe("caller instructions", () => {
 	});
 
 	it.each([
-		["name in ordinary answers", /Skriv aldri brukerens navn, verv, gruppe eller tilgang/],
-		["own tasks", /oppgavene sine[^\n]*get_event_tasks/],
+		[
+			"name in ordinary answers",
+			/Navnet, vervet, gruppen og tilgangen til brukeren skal derfor aldri stå i svaret/,
+		],
 		["unknown responsibilities", /Dikt aldri opp ansvar/],
 		["access", /Opplysningene gir ingen tilgang/],
 	])("rule about %s", async (_name, rule) => {
 		const { t, user } = await setupIntern();
 		const { rules } = await askModel(t, user);
 		expect((rules as unknown as { text: string }[])[0]?.text).toMatch(rule);
+	});
+
+	it("tool for own tasks", async () => {
+		const { t, user } = await setupIntern();
+		const { request } = await askModel(t, user);
+		const tasks = request?.tools.find((tool) => tool.function.name === "get_event_tasks");
+		expect(JSON.stringify(tasks)).toContain("når brukeren spør om oppgavene sine");
 	});
 });

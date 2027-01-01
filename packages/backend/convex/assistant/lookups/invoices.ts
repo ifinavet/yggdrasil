@@ -63,7 +63,10 @@ async function loadWhole(ctx: ActionCtx, invoice: Summary): Promise<LookupResult
 
 export const invoices: Lookup = defineLookup({
 	description:
-		"Hent fakturaene til bedriftene, med beløp uten mva, dato for leveransen og hva som eventuelt mangler (issue). Med company får du også fakturaadressen, referansen og organisasjonsnummeret. serviceAt er når leveransen skjer, og fakturaen kan ikke merkes som sendt før det. Selve fakturaen sendes utenfor Bifrost, og her merkes den bare. invoiceId bruker du bare i handlinger, og skriver den aldri i svaret.",
+		"Hent fakturaene til bedriftene, med beløp uten mva, dato for leveransen og hva som eventuelt mangler. Med company får du også fakturaadressen, referansen og organisasjonsnummeret.",
+	rules: [
+		"issue er det som mangler på fakturaen. serviceAt er når leveransen skjer, og fakturaen kan ikke merkes som sendt før det. Selve fakturaen sendes utenfor Bifrost, og her merkes den bare.",
+	],
 	input: z.object({
 		status: z
 			.enum(["pending", "sent", "cancelled"])

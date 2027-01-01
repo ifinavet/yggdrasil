@@ -100,6 +100,13 @@ describe("figures in a chart", () => {
 		expect(charts).toEqual([]);
 	});
 
+	it("refuses a figure from the rules of a tool", async () => {
+		const { charts } = await showChart(buildChart(300, 20), [
+			buildResult("<regler>\nBruk opptil 300 ord.\n</regler>\n\n20 påmeldte"),
+		]);
+		expect(charts).toEqual([]);
+	});
+
 	it("stops at two charts in one answer", async () => {
 		const { charts, reply } = await showChart(
 			chart,

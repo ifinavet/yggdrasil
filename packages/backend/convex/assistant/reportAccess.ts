@@ -22,6 +22,7 @@ export const TOOL_READERS: ReadonlyMap<string, ToolReaders> = new Map([
 	["get_reminders", "internals"],
 	["get_semester_plan", "internals"],
 	["get_statistics", "internals"],
+	["get_forecast", "internals"],
 	["get_study_programs", "internals"],
 	["get_web_traffic", "internals"],
 	["list_documents", "internals"],

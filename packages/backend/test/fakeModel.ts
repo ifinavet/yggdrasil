@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { removeRules } from "../convex/assistant/toolRules";
 
 type Sent = {
 	model: string;
@@ -81,7 +82,7 @@ export function createFakeModel(...turns: Turn[]) {
 	const getToolResults = () =>
 		(sent.at(-1)?.messages ?? [])
 			.filter(({ role }) => role === "tool")
-			.map(({ content }) => content ?? "");
+			.map(({ content }) => removeRules(content ?? ""));
 	return { sent, getToolResults, answerRequest };
 }
 

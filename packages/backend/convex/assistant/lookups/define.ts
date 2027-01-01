@@ -23,6 +23,7 @@ export type LookupResult = Readonly<{
 
 type Definition<Input> = Readonly<{
 	description: string;
+	rules?: readonly string[];
 	input: z.ZodType<Input>;
 	find: (
 		ctx: ActionCtx,
@@ -33,9 +34,9 @@ type Definition<Input> = Readonly<{
 
 export type Lookup = Definition<unknown>;
 
-export function defineLookup<Input>({ description, input, find }: Definition<Input>): Lookup {
+export function defineLookup<Input>({ input, find, ...definition }: Definition<Input>): Lookup {
 	return {
-		description,
+		...definition,
 		input,
 		find: (ctx, args, isChannel) => find(ctx, input.parse(args), isChannel),
 	};
