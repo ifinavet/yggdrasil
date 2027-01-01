@@ -5,6 +5,7 @@ export default createNextConfig({
 	widenClientFileUpload: false,
 	devIndicators: false,
 	redirects: [
+		{ source: "/", destination: "/events", permanent: false },
 		{ source: "/admissions", destination: "/organization?tab=admissions", permanent: false },
 		{ source: "/feedback-forms", destination: "/events/feedback-forms", permanent: false },
 		{ source: "/invoicing", destination: "/finance", permanent: false },
