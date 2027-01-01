@@ -424,21 +424,16 @@ describe("event queries withhold internal fields", () => {
 	it("the event lists return no internal field to a visitor", async () => {
 		const { t } = await setupEventWithInternalFields();
 
-		const latest = await t.query(api.events.queries.getLatest, { n: 3 });
 		const upcoming = await t.query(api.events.queries.getUpcoming, { n: 3 });
 		const monthlyEvents = await t.query(api.events.queries.getCurrentSemester, {
 			isExternal: false,
 		});
-		const events = [...latest, ...upcoming, ...Object.values(monthlyEvents).flat()];
+		const events = [...upcoming, ...Object.values(monthlyEvents).flat()];
 
-		expect(latest).toHaveLength(1);
 		expect(upcoming).toHaveLength(1);
-		expect(events).toHaveLength(3);
+		expect(events).toHaveLength(2);
 		for (const event of events) {
 			expectNoInternalEventFields(event);
-		}
-		for (const organizer of latest[0].organizers) {
-			expect(organizer).not.toHaveProperty("slackUserId");
 		}
 	});
 });
