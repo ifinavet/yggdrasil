@@ -35,6 +35,7 @@ export function EventMetadata({
 	const event = usePreloadedQuery(preloadedEvent);
 	const registrationSummary = usePreloadedQuery(preloadedRegistrationSummary);
 	const hasMounted = useHasMounted();
+	const hasStarted = useHasPassed(event.eventStart);
 
 	const availableSpots = Math.max(
 		0,
@@ -60,7 +61,8 @@ export function EventMetadata({
 					<Utensils className="size-6 min-w-6 md:size-8" /> {event.foodName ?? "Mer info kommer"}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
-					<Users className="size-6 min-w-6 md:size-8" /> {formatSpotsLabel(availableSpots)}
+					<Users className="size-6 min-w-6 md:size-8" />{" "}
+					{hasStarted ? "Påmelding stengt" : formatSpotsLabel(availableSpots)}
 				</p>
 				<p className="flex items-center gap-2 font-semibold md:text-lg">
 					<Globe className="size-6 min-w-6 md:size-8" /> {event.language}
